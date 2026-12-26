@@ -1,11 +1,11 @@
 """Part assembly: high/low pairs -> packed UVs -> Cycles bake -> composited textures -> skinned GLB."""
-import bpy, os, time, zlib, json, struct, io
+import bpy, os, tempfile, time, zlib, json, struct, io
 import numpy as np
 from scipy import ndimage as ndi
 import geo, blk, mats, rig as R
 from geo import M
 
-WORK = os.environ.get('HEROES_WORK', '/tmp/claude-0/s/144254699287/scratchpad/heroes')
+WORK = os.environ.get('HEROES_WORK') or os.path.join(tempfile.gettempdir(), 'hollowbound-heroes')  # bakes and cloth cache
 T0 = time.time()
 
 

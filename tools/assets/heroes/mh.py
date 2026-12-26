@@ -6,7 +6,8 @@ Only the CC0 asset files are read; no MakeHuman program code is used. Coordinate
 import json, os, functools
 import numpy as np
 
-DATA = os.environ.get('MH_DATA', '/tmp/claude-0/s/144254699287/scratchpad/ext/mh/makehuman/data')
+DATA = os.environ.get('MH_DATA', '')
+if not os.path.isdir(DATA): raise SystemExit('Set MH_DATA to the makehuman/data folder of a MakeHuman checkout (CC0 assets, see docs/licenses/heroes.md)')
 SCALE = 0.1  # MakeHuman works in decimetres
 
 
