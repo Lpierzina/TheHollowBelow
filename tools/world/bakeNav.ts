@@ -1,7 +1,7 @@
 /** Navigation meshes for people and small animals, built from the exact collision geometry. Args: human|small|both */
-import { init, exportNavMesh, NavMeshQuery } from '@recast-navigation/core';
+import { init, exportNavMesh, NavMeshQuery, type NavMesh } from '@recast-navigation/core';
 import { generateTiledNavMesh } from '@recast-navigation/generators';
-import { DOORS, INTERACTS, JUMP_LINKS, LIFT, PICKUPS, SPAWN_POINT, WAYLIGHTS } from '../../src/world/entities.ts';
+import { ARENA, DIGS, DOORS, INTERACTS, JUMP_LINKS, LIFT, PICKUPS, ROUTES, SPAWN_POINT, SPAWNS, WAYLIGHTS } from '../../src/world/entities.ts';
 import { OPS, type V3 } from '../../src/world/layout.ts';
 import { placedBoxes } from '../../src/world/props.ts';
 import { placed, propTable, save, terrain } from './common.ts';
@@ -30,6 +30,19 @@ for (const o of OPS) if (o.k === 'tunnel' && o.style === 'crawl') for (let i = 0
 }
 const pos = new Float32Array(P), idx = new Uint32Array(I);
 const V = (p: V3) => ({ x: p[0], y: p[1], z: p[2] });
+/**
+ * Clears the flags of every polygon that cannot be reached from the village or from any place the chapter uses, so that a ledge
+ * someone fell onto never counts as safe ground. Returns how many were cut.
+ */
+function cutIslands(nav: NavMesh, q: NavMeshQuery, k: 'human' | 'small'): string {
+  const beasts = (['fen', 'bristle', 'onyx'] as const).flatMap((c) => Object.values(ROUTES).flatMap((r) => [...r[c]]));
+  const seeds: V3[] = [SPAWN_POINT, ARENA.c, ...WAYLIGHTS.map((w) => w.p), ...PICKUPS.map((p) => p.p), ...SPAWNS.map((p) => p.p), ...INTERACTS.map((i) => i.p), ...DIGS.map((d) => d.p), ...(k === 'small' ? beasts : [])];
+  const seen = new Set<number>(), open: number[] = [], add = (r: number): void => { if (r && !seen.has(r)) { seen.add(r); open.push(r); } };
+  for (const p of seeds) add(q.findNearestPoly(V(p), { halfExtents: { x: 0.8, y: 1.2, z: 0.8 } }).nearestRef);
+  while (open.length) { const { tile, poly } = nav.getTileAndPolyByRefUnsafe(open.pop()!); for (let l = poly.firstLink(); l !== 0xffffffff && l !== -1; l = tile.links(l).next()) add(tile.links(l).ref()); }
+  let cut = 0, all = 0; for (let t = 0; t < nav.getMaxTiles(); t++) { const tile = nav.getTile(t), h = tile.header(); if (!h) continue; const base = nav.getPolyRefBase(tile); for (let i = 0; i < h.polyCount(); i++) { all++; if (!seen.has(base + i)) { cut++; nav.setPolyFlags(base + i, 0); } } }
+  return `${cut} of ${all} polygons cut off`;
+}
 const cfg = {
   human: { cs: 0.2, h: 1.75, r: 2, climb: 0.42 },
   small: { cs: 0.13, h: 0.66, r: 2, climb: 0.42 },
@@ -45,7 +58,7 @@ for (const k of ['human', 'small'] as const) {
     offMeshConnections: JUMP_LINKS.map((l, i) => ({ startPosition: V(l.a), endPosition: V(l.b), radius: 0.9, bidirectional: true, area: 0, flags: 1, userId: 1000 + i })),
   });
   if (!r.success) throw new Error(`${k}: ${r.error}`);
-  const q = new NavMeshQuery(r.navMesh, { maxNodes: 8192 }), data = exportNavMesh(r.navMesh);
+  const q = new NavMeshQuery(r.navMesh, { maxNodes: 8192 }), cut = cutIslands(r.navMesh, q, k), data = exportNavMesh(r.navMesh);
   const size = save(`nav_${k}.hbz`, data);
   const tests: [string, V3, V3][] = [['village-hall', [-3, 0, 80], [0, -2, 0]], ['hall-upper', [0, -2, 0], [0, -6, -38]], ['upper-store', [0, -6, -38], [-26, -6, -33]], ['upper-tool', [0, -6, -38], [25, -6, -30]], ['upper-ledge', [0, -6, -38], [-12, -2.9, -48.6]], ['upper-gallery', [0, -6, -38], [-38, -6, -54]],
     ['upper-D1', [0, -6, -38], [31, -6.9, -44]], ['D1-D2', [31, -6.9, -44], [45, -8, -44.6]], ['D2-camp', [45, -8, -44.6], [60, -10, -47]], ['camp-store', [60, -10, -47], [70, -10, -62.5]], ['camp-return', [60, -10, -47], [2, -6, -33]], ['camp-grotto', [60, -10, -47], [47, -19, -96]], ['grotto-ledge', [47, -19, -96], [60, -14.6, -88]], ['grotto-alcove', [47, -19, -96], [25, -19, -87]],
@@ -56,5 +69,5 @@ for (const k of ['human', 'small'] as const) {
   const goals: [string, V3, number][] = k === 'human' ? [...INTERACTS.filter((i) => i.who !== 'companion').map((i) => [i.id, i.p, i.r] as [string, V3, number]), ...PICKUPS.filter((p) => p.region !== 'den').map((p) => [p.id, p.p, 1.1] as [string, V3, number]), ...WAYLIGHTS.map((l) => [l.id, l.p, 2] as [string, V3, number])] : [...PICKUPS.map((p) => [p.id, p.p, 1.1] as [string, V3, number]), ...INTERACTS.filter((i) => i.who !== 'human' && !i.only).map((i) => [i.id, i.p, i.r] as [string, V3, number])];
   for (const [n, p, r2] of goals) { const w = q.computePath(V(SPAWN_POINT), V(p), { halfExtents: { x: 1.6, y: 1.4, z: 1.6 }, maxPathPolys: 2048, maxStraightPathPoints: 1024 }), e = w.path?.[w.path.length - 1], d = e ? Math.hypot(e.x - p[0], e.z - p[2]) : 99; if (d > r2 * 0.95 || Math.abs((e?.y ?? 99) - p[1]) > 1.6) bad.push(`${n}(${d.toFixed(1)})`); }
   for (const a of process.argv.slice(3)) { const [x, y, z] = a.split(',').map(Number); const n = q.findNearestPoly({ x, y, z }, { halfExtents: { x: 0.6, y: 0.8, z: 0.6 } }); console.log(a, n.nearestRef ? `${n.nearestPoint.x.toFixed(2)},${n.nearestPoint.y.toFixed(2)},${n.nearestPoint.z.toFixed(2)}` : 'none'); }
-  console.log(`${k}: ${(size / 1e3).toFixed(0)} kB gz, unreachable: ${bad.join(' | ') || 'none'} [${((Date.now() - t0) / 1000).toFixed(0)} s]`);
+  console.log(`${k}: ${(size / 1e3).toFixed(0)} kB gz, ${cut}, unreachable: ${bad.join(' | ') || 'none'} [${((Date.now() - t0) / 1000).toFixed(0)} s]`);
 }

@@ -285,7 +285,7 @@ export const SPAWN_POINT: V3 = [-3, 0, 80];
 /** Falling below this height in a region counts as an environmental fall. */
 export const FALL_LIMITS: { box: [number, number, number, number]; y: number; /** Washed out rather than hurt. */ soft?: boolean }[] = [
   { box: [-11.6, -121, -6.4, -86], y: -27.3, soft: true },
-  { box: [-90, -170, -26, -90], y: -46 },
+  { box: [-90, -170, -26, -90], y: -39 },
   { box: [-90, 20, 100, 130], y: -14 },
   { box: [-41, -65, -35, -59], y: -31 },
 ];

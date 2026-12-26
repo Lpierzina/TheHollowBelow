@@ -59,6 +59,8 @@ export type Op =
 const room = (c: V3, hx: number, hz: number, h: number, r: number, style: Style, dome = 0, rot = 0): Op => ({ k: 'room', c, hx, hz, h, r, style, dome, rot });
 const tunnel = (style: Style, w: number, h: number, ...p: V3[]): Op => ({ k: 'tunnel', p, w, h, style });
 const crawl = (...p: V3[]): Op => ({ k: 'tunnel', p, w: 1.3, h: 1.2, style: 'crawl' });
+/** Room to turn where a crawl bends, laid over it. */
+const bend = (...p: V3[]): Op => ({ k: 'tunnel', p, w: 1.9, h: 1.45, style: 'crawl' });
 const vent = (...p: V3[]): Op => ({ k: 'tunnel', p, w: 1.15, h: 1.0, style: 'crawl' });
 const ledge = (c: V3, hx: number, hz: number, top: number, bottom: number, style: Style, r = 0.6, taper = 0, rot = 0): Op => ({ k: 'ledge', c, hx, hz, top, bottom, r, style, taper, rot });
 
@@ -148,14 +150,18 @@ export const OPS: Op[] = [
   // remote intake chamber (first companion mechanism)
   room([-4, -20, -124], 4.6, 3.2, 4.8, 0.6, 'masonry', 0.2),
   crawl([-17.6, -26, -115.8], [-18.6, -25.4, -119.6], [-14.8, -22.2, -124.6], [-8, -20, -124.4]),
+  bend([-18.4, -25.4, -119.9], [-16.7, -23.8, -122.2], [-14.4, -22.05, -123.9], [-11.6, -20.75, -124.4]),
   crawl([9.4, -26, -115.8], [11, -25.2, -119.6], [6.6, -22.2, -124.6], [0, -20, -124.4]),
+  bend([10.9, -25.2, -119.9], [8.9, -23.65, -122.2], [6.2, -21.95, -123.9], [3.4, -20.75, -124.4]),
   crawl([-14.2, -19.2, -116.4], [-13, -19.4, -120.4], [-7.6, -20, -123]),
   vent([1.4, -16.6, -116.4], [0.8, -17, -120], [-1, -18, -122.6]),
   // brake loft over the west wall (second companion mechanism)
   room([-22.4, -21.4, -106], 3.6, 3.4, 4.2, 0.6, 'masonry', 0.2),
   tunnel('masonry', 2.6, 2.6, [-21, -21.4, -106], [-18, -21.4, -106]),
   crawl([-18.4, -26, -98.5], [-22.5, -25, -97], [-26.6, -22.6, -100], [-25, -21.4, -104.6]),
+  bend([-22.5, -25, -97], [-25.1, -23.5, -98.6], [-25.9, -22.4, -100.6], [-25.3, -21.55, -103]),
   crawl([-18.4, -26, -113], [-22.5, -24.9, -114.4], [-26.6, -22.6, -111.6], [-25, -21.4, -107.4]),
+  bend([-22.5, -24.9, -114.4], [-25.1, -23.45, -112.9], [-25.9, -22.45, -111], [-25.3, -21.55, -109]),
   tunnel('masonry', 3.8, 3.6, [-17, -26, -94], [-25, -26.6, -89.5], [-29.5, -27.6, -80], [-31, -28, -71]),
 
   // ---- H. Old Lift Station ----------------------------------------------------------------------------------

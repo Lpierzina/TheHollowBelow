@@ -69,7 +69,7 @@ export class Sim {
     const hs = this.nav.nearest('human', h, 2.5), cs = this.nav.nearest('small', c, 2.5);
     if (!hs || Math.abs(hs.y - h.y) > 2 || (regionAt(h.x, h.y + 0.5, h.z).id === 'warden' && h.z < -176 && !this.flags.has('warden_dead'))) { h = this.nav.nearest('human', { x: home.x + 1.4, y: home.y, z: home.z + 1.4 }, 3) ?? home; c = { ...h }; } else h = hs;
     if (!cs || Math.abs(cs.y - c.y) > 2) c = { ...h }; else c = cs;
-    this.placeParty(h, d.yaw); this.comp.body.teleport(c.x, c.y + 0.08, c.z); if (distXZ(h, c) < 0.8) this.bringPartner(true, true); this.settle(); this.control = d.control;
+    this.placeParty(h, d.yaw); this.comp.body.teleport(c.x, c.y + 0.08, c.z); if (distXZ(h, c) < 0.8 || (d.control === 'human' && d.order === 'follow' && distXZ(h, c) > 12)) this.bringPartner(true, true); this.settle(); this.control = d.control;
     this.hero.hp = clamp(d.hp, 1, this.hero.maxHp); this.comp.hp = clamp(d.compHp, 1, this.comp.maxHp); this.hero.focus = d.focus; this.story.reset(); this.region = regionAt(this.actor.p.x, this.actor.p.y + 0.5, this.actor.p.z);
   }
   capture(now: number): SaveData {
@@ -311,13 +311,19 @@ export class Sim {
     const all: Actor[] = [...this.party, ...this.foes]; for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const a = all[i], b = all[j]; if (!a.alive || !b.alive || (a instanceof Companion && a.flying) || (b instanceof Companion && b.flying)) continue; const dx = b.p.x - a.p.x, dz = b.p.z - a.p.z, m = a.radius + b.radius, l = Math.hypot(dx, dz); if (l >= m || l < 1e-4 || Math.abs(a.p.y - b.p.y) > 1.2) continue; const k = (m - l) * 0.5, pair = i === 0 && j === 1, wa = pair ? (a === this.actor ? 0.05 : 0.9) : b instanceof Warden ? 1.8 : 0.8, wb = pair ? (b === this.actor ? 0.05 : 0.9) : b instanceof Warden ? 0 : 0.8; if (a.mode !== 'climb') a.body.move((-dx / l) * k * wa, 0, (-dz / l) * k * wa); if (b.mode !== 'climb') b.body.move((dx / l) * k * wb, 0, (dz / l) * k * wb); }
   }
   private doors(dt: number): void { for (const d of DOORS) { const open = this.doorOpen(d.id), t = this.doorT.get(d.id) ?? 0, g = open ? 1 : 0; if (t === g) continue; const n = clamp(t + Math.sign(g - t) * dt / d.time, 0, 1); this.doorT.set(d.id, n); if (d.bridge) this.phys.setBlocked(d.id, n > 0.98); else this.phys.setBlocked(d.id, n < 0.62); } }
+  private strand = new Map<Actor, number>();
+  /** Standing for a few seconds on a ledge that leads nowhere, usually after a missed leap. */
+  private stranded(a: Actor, dt: number): boolean {
+    let t = this.strand.get(a) ?? 0; const was = t; if (!a.body.grounded || a.mode !== 'ground' || !a.alive || this.inputLocked || this.temp.has('riding') || this.onLift(a) || (a instanceof Companion && a.def.flies)) t = 0; else { t += dt; if (Math.floor(t * 2) !== Math.floor(was * 2) && this.nav.connected(a === this.hero ? 'human' : 'small', a.p)) t = 0; }
+    this.strand.set(a, t > 3 ? 0 : t); return t > 3;
+  }
   private falls(dt: number): void {
     this.safeT -= dt; const ok = (a: Actor) => a.body.grounded && a.mode === 'ground' && a.alive;
     if (this.safeT <= 0) { this.safeT = 0.4; if (ok(this.hero) && !this.temp.has('riding')) { const n = this.nav.nearest('human', this.hero.p, 0.5); if (n && Math.abs(n.y - this.hero.p.y) < 0.6) copy(this.safePos.h, n); } if ((ok(this.comp) || this.comp.mode === 'perch') && !this.temp.has('riding')) { const n = this.nav.nearest('small', this.comp.p, 0.5); if (n && Math.abs(n.y - this.comp.p.y) < 0.6) copy(this.safePos.c, n); } }
     for (const a of this.party) {
-      if (a instanceof Companion && (a.flying || a.mode === 'climb') && a.p.y > -58) continue; let soft = false, low = a.p.y < -62 || a.airT > 4.5 || !Number.isFinite(a.p.y); for (const f of FALL_LIMITS) if (a.p.x > f.box[0] && a.p.x < f.box[2] && a.p.z > f.box[1] && a.p.z < f.box[3] && a.p.y < f.y) { low = true; soft = !!f.soft; } if (!low) continue; if (a instanceof Hero) a.cancelMantle();
+      if (a instanceof Companion && (a.flying || a.mode === 'climb') && a.p.y > -58) continue; let wet = false; const lost = this.stranded(a, dt); let low = lost || a.p.y < -62 || a.airT > 4.5 || !Number.isFinite(a.p.y); for (const f of FALL_LIMITS) if (a.p.x > f.box[0] && a.p.x < f.box[2] && a.p.z > f.box[1] && a.p.z < f.box[3] && a.p.y < f.y) { low = true; wet = !!f.soft; } if (!low) continue; if (a instanceof Hero) a.cancelMantle();
       const to = a === this.hero ? this.safePos.h : this.safePos.c; a.body.teleport(to.x, to.y + 0.08, to.z); copy(a.prev, a.p); a.vel.x = a.vel.y = a.vel.z = 0; a.airT = 0; a.action = null; if (a instanceof Companion) { a.mode = 'ground'; a.climb = null; }
-      this.stats.falls++; if (a === this.actor) { this.emit({ t: 'fade', time: 1.1 }); this.fadeT = 0.7; if (a.hp > 14 && !soft) a.hp -= 12; this.sfx(soft ? 'splash_big' : 'fall', a.p, 0.9); }
+      this.stats.falls++; if (a === this.actor) { this.emit({ t: 'fade', time: 1.1 }); this.fadeT = 0.7; if (a.hp > 14 && !wet && !lost) a.hp -= 12; this.sfx(wet ? 'splash_big' : 'fall', a.p, 0.9); }
     }
   }
   private spawner(dt: number): void {

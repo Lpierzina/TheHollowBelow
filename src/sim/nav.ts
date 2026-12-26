@@ -27,6 +27,10 @@ export class Nav {
     const r = this.meshes[k].q.findNearestPoly(p, { halfExtents: { x: ext, y: 1.6, z: ext }, filter: this.filter });
     return r.nearestRef ? { x: r.nearestPoint.x, y: r.nearestPoint.y, z: r.nearestPoint.z } : null;
   }
+  /** Whether someone standing here could walk or drop down to ground that is part of the world's paths. */
+  connected(k: 'human' | 'small', p: Vec3): boolean {
+    return !!this.meshes[k].q.findNearestPoly({ x: p.x, y: p.y - 3, z: p.z }, { halfExtents: { x: 2.2, y: 4, z: 2.2 }, filter: this.filter }).nearestRef;
+  }
   path(k: 'human' | 'small', a: Vec3, b: Vec3): PathResult {
     const r = this.meshes[k].q.computePath(a, b, { halfExtents: { x: 1.4, y: 2, z: 1.4 }, filter: this.filter, maxPathPolys: 512, maxStraightPathPoints: 256 });
     if (!r.success || !r.path.length) return { pts: [], complete: false, blocked: null };
