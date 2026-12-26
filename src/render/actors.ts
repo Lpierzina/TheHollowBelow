@@ -41,19 +41,19 @@ export class CharacterLibrary {
 
 /** One animated character in the scene. */
 export class Model {
-  readonly root: Object3D; readonly anim: Animator; readonly human: HumanAnimator | null = null; readonly fur: Fur[] = []; readonly flash = { value: 0 }; readonly dissolve = { value: 0 }; readonly glow = { value: 1 }; readonly view: ActorView; readonly kind: string; lantern: Object3D | null = null; opacityFade = 0;
+  readonly root: Object3D; readonly anim: Animator; readonly human: HumanAnimator | null = null; readonly fur: Fur[] = []; readonly flash = { value: 0 }; readonly dissolve = { value: 0 }; readonly glow = { value: 1 }; /** Distance at which the model starts to fade in front of the camera. */ readonly near = { value: 1.15 }; readonly view: ActorView; readonly kind: string; lantern: Object3D | null = null; opacityFade = 0;
   constructor(kind: string, src: Object3D, lib: CharacterLibrary, q: Quality, tier: number, hero: boolean) {
     this.kind = kind; this.view = restView(kind); this.root = new Group(); const body = cloneSkinned(src); body.name = kind; this.root.name = `actor:${kind}`; const style = HUMANS[kind], gear = new Set<Object3D>();
     // instances glow, flash and dissolve on their own, so each owns its materials
     const mats = new Map<Material, Material>(); const own = (o: Object3D): void => o.traverse((n) => { const m = n as Mesh; if (!m.isMesh || (n as unknown as { isInstancedMesh?: boolean }).isInstancedMesh) return; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; const f = (x: Material) => { let c = mats.get(x); if (!c) { c = x.clone(); mats.set(x, c); } return c; }; m.material = Array.isArray(m.material) ? m.material.map(f) : f(m.material); });
     own(body); this.root.add(body);
+    if (kind === 'warden') this.near.value = 4.2;
     if (style) {
       const a = createHumanAnimator(body, style, lib.clips!); this.human = a; this.anim = a; if (lib.gear && style !== 'npc') { const g = lib.gear.clone(true); g.traverse((n) => gear.add(n)); own(g); a.equip(g, tier); }
     } else this.anim = BEASTS[kind](body);
-    const near = kind === 'warden' ? 4.2 : 1.15;
-    const seen = new Set<Material>(); const patch = (o: Object3D): void => o.traverse((n) => { const m = n as Mesh; if (!m.isMesh) return; for (const x of Array.isArray(m.material) ? m.material : [m.material]) { if (seen.has(x) || !(x as MeshStandardMaterial).isMeshStandardMaterial) continue; seen.add(x); lit(x, { rim: hero ? 0.55 : 0.4, flash: this.flash, dissolve: this.dissolve, nearFade: near }); } });
+    const seen = new Set<Material>(); const patch = (o: Object3D): void => o.traverse((n) => { const m = n as Mesh; if (!m.isMesh) return; for (const x of Array.isArray(m.material) ? m.material : [m.material]) { if (seen.has(x) || !(x as MeshStandardMaterial).isMeshStandardMaterial) continue; seen.add(x); lit(x, { rim: hero ? 0.55 : 0.4, flash: this.flash, dissolve: this.dissolve, nearFade: this.near }); } });
     const preset = FUR_PRESETS[kind as keyof typeof FUR_PRESETS]; if (preset) { const ms: SkinnedMesh[] = []; body.traverse((n) => { const s = n as SkinnedMesh; if (s.isSkinnedMesh && s.geometry.getAttribute('_fur')) ms.push(s); }); for (const s of ms) this.fur.push(createFur(s, { ...preset, shells: q.fur })); }
-    patch(body); for (const m of mats.values()) if (!seen.has(m) && (m as MeshStandardMaterial).isMeshStandardMaterial) lit(m, { rim: 0.35, flash: this.flash, dissolve: this.dissolve, nearFade: near });
+    patch(body); for (const m of mats.values()) if (!seen.has(m) && (m as MeshStandardMaterial).isMeshStandardMaterial) lit(m, { rim: 0.35, flash: this.flash, dissolve: this.dissolve, nearFade: this.near });
   }
   update(dt: number): void { const v = this.view; this.root.position.set(v.x, v.y, v.z); this.root.rotation.set(0, v.yaw, 0); if (this.kind === 'rune') { /* the raven animator owns pitch and roll */ } this.flash.value = Math.max(0, 1 - v.hurt / 0.16) * (this.kind === 'warden' ? 0.22 : 0.8); this.anim.update(dt, v); }
   private shade = true;
@@ -102,6 +102,12 @@ export class ActorsView {
   private npc(m: Model, n: NpcView, sim: Sim): void {
     const v = m.view; v.x = n.p.x; v.y = n.p.y; v.z = n.p.z; const a = sim.hero, d = Math.hypot(a.p.x - n.p.x, a.p.z - n.p.z), seated = n.anim === 'sit' || n.anim === 'hurt', want = d < 4.5 && !seated ? Math.atan2(a.p.x - n.p.x, a.p.z - n.p.z) : n.yaw, off = angDiff(want, v.yaw);
     v.turnRate = Math.abs(off) > 0.5 || v.speed ? Math.max(-2, Math.min(2, off * 3)) : 0; v.yaw += v.turnRate / 60; if (v.phase === 0 && v.action === '') v.yaw = n.yaw; const act = n.anim === 'idle' ? '' : n.anim; if (act !== v.action) { v.action = act; v.phase = 0; } v.phase += 1 / 60; v.look = d < 7 ? a.chest() : null; v.extra.windX = sim.region.level === 0 ? 0.9 : 0;
+  }
+  /** Fades the partner when they stand between the camera and the character being played. */
+  clearView(sim: Sim, cam: Vector3, dt: number): void {
+    const a = sim.actor, b = sim.partner, ma = this.models.get(a.uid), mb = this.models.get(b.uid); if (ma) ma.near.value = a === sim.hero ? 1.15 : 0.8; if (!mb) return; let want = 1.15;
+    if (!sim.cine && !sim.dialogue) { const y = a.p.y + a.height * 0.8, dx = a.p.x - cam.x, dy = y - cam.y, dz = a.p.z - cam.z, l = Math.hypot(dx, dy, dz) || 1, px = b.p.x - cam.x, py = Math.max(-0.1, Math.min(b.height, cam.y - b.p.y)) + b.p.y - cam.y, pz = b.p.z - cam.z, t = (px * dx + py * dy + pz * dz) / l, off = Math.hypot(px - (dx / l) * t, pz - (dz / l) * t); if (t > -0.4 && t < l + 0.1 && off < b.radius + 0.55) want = Math.min(8, (Math.max(0, t) + 0.55) / 0.4); }
+    mb.near.value += (want - mb.near.value) * (1 - Math.exp(-dt * 9));
   }
   reset(): void { for (const m of this.models.values()) m.human?.reset(); }
   clear(): void { for (const m of this.models.values()) m.dispose(); this.models.clear(); this.blobs.count = 0; }

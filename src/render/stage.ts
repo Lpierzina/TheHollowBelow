@@ -49,7 +49,7 @@ export class Stage {
   render(sim: Sim, alpha: number, dt: number, look: LookInput, paused = false): void {
     this.frame++; const g = paused ? 0 : dt; this.t += g; U.uTime.value = this.t; const { rig, world, fx, pipe } = this, a = sim.actor, L = pipe.look;
     this.actors.update(sim, alpha, g, { camPitch: rig.pitch }, { npcs: world.isVisible('stonehaven') || world.isVisible('camp') || this.frame < 3 });
-    rig.update(sim, alpha, dt, look, fx.shake); const cam = rig.cam; CameraRig.at(a, alpha, this.v); world.update(cam, this.v, dt, rig.cut || this.frame < 3);
+    rig.update(sim, alpha, dt, look, fx.shake); const cam = rig.cam; this.actors.clearView(sim, cam.position, dt); CameraRig.at(a, alpha, this.v); world.update(cam, this.v, dt, rig.cut || this.frame < 3);
     this.dyn.update(sim, g, fx.parts, cam.position); fx.update(sim, this.actors, g, alpha); this.ambient(sim, g, cam.position);
     this.light(sim, alpha, dt);
     // senses, wounds and grading

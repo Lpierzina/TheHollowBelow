@@ -8,6 +8,7 @@ import type { Actor } from '../sim/actor.ts';
 export interface LookInput { /** Radians to turn this frame. */ dx: number; dy: number; /** True when the player touched the camera recently enough to leave it alone. */ busy: boolean; zoom: number }
 interface Pose { p: Vector3; q: Quaternion; fov: number }
 const eyeDir = (yaw: number, pitch: number, o: Vector3): Vector3 => o.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+const dist0 = (human: boolean, sim: Sim): number => (human ? 3.3 : sim.comp.def.cam.dist);
 const smooth = (t: number): number => t * t * (3 - 2 * t);
 
 /**
@@ -41,7 +42,7 @@ export class CameraRig {
       else if (this.autoFollow && this.idle > 1.1 && act.speed > 1.2 && act.mode !== 'climb') { const y = Math.atan2(act.vel.x, act.vel.z), o = angDiff(y, this.yaw); if (Math.abs(o) < 2.5) this.yaw += clamp(o, -1, 1) * dt * 0.9 * Math.min(1, this.idle - 1.1); this.pitch = damp(this.pitch, human ? -0.1 : -0.16, 0.7, dt); }
     }
     // ---- switching bodies: glide across when close, cut when far
-    if (this.who !== act.uid) { if (this.who) { const d = cam.position.distanceTo(CameraRig.at(act, k, this.a)); if (d < 26 && this.phys.sees(cam.position, { x: act.p.x, y: act.p.y + act.height * 0.9, z: act.p.z })) this.start(0.5); else { this.fresh = true; this.cut = true; this.blend = 1; } this.yaw = angDiff(act.yaw, this.yaw) > 2.2 || angDiff(act.yaw, this.yaw) < -2.2 || d > 6 ? act.yaw : this.yaw; this.pitch = human ? -0.1 : -0.18; this.idle = 0; } this.who = act.uid; }
+    if (this.who !== act.uid) { if (this.who) { const d = cam.position.distanceTo(CameraRig.at(act, k, this.a)); if (d < 26 && this.phys.sees(cam.position, { x: act.p.x, y: act.p.y + act.height * 0.9, z: act.p.z })) this.start(0.5); else { this.fresh = true; this.cut = true; this.blend = 1; } this.yaw = angDiff(act.yaw, this.yaw) > 2.2 || angDiff(act.yaw, this.yaw) < -2.2 || d > 6 ? act.yaw : this.yaw; this.pitch = human ? -0.1 : -0.18; this.idle = 0; if (!sim.lockId) this.yaw += this.open(act, dist0(human, sim)); } this.who = act.uid; }
     // ---- pivot and boom by personality
     const boss = !!sim.warden && !sim.warden.asleep && sim.warden.alive, fight = sim.combatT > 0, fly = !human && sim.comp.flying; let h: number, dist: number, side: number, fov = this.fov;
     if (human) { h = act.crouch ? 1.12 : 1.56; dist = boss ? 5.4 : fight ? 4.1 : 3.3; side = boss ? 0.2 : fight ? 0.34 : 0.46; if (sim.hero.action?.name === 'shoot') { dist = 2.5; side = 0.6; fov -= 8; } }
@@ -70,6 +71,10 @@ export class CameraRig {
   private talker(sim: Sim): { p: Vector3; at: Vector3 } | null {
     const h = sim.hero.p; let n: Vec3 | null = null, bd = 4.2; for (const v of sim.npcs()) { const d = Math.hypot(v.p.x - h.x, v.p.z - h.z); if (d < bd) { bd = d; n = v.p; } } if (!n) return null; const key = `${n.x}|${sim.dialogue!.id}`; if (key === this.talkKey && this.lastTalk) return this.lastTalk; this.talkKey = key;
     const mx = (h.x + n.x) / 2, mz = (h.z + n.z) / 2, y = Math.atan2(n.x - h.x, n.z - h.z); let best: { p: Vector3; at: Vector3 } | null = null, bs = 0; for (const s of [0.62, -0.62, 1.1, -1.1]) { const a = y + Math.PI + s, o = { x: mx, y: Math.max(h.y, n.y) + 1.5, z: mz }, dx = Math.sin(a), dz = Math.cos(a), l = this.phys.sweep(o, dx, 0.05, dz, 0.25, 2.7); if (l > bs + 0.3) { bs = l; best = { p: new Vector3(o.x + dx * l, o.y + 0.08, o.z + dz * l), at: new Vector3(mx + (n.x - mx) * 0.55, n.y + 1.32, mz + (n.z - mz) * 0.55) }; } } return best;
+  }
+  /** Smallest turn that gives the camera room behind an actor. */
+  private open(a: Actor, want: number): number {
+    const o = { x: a.p.x, y: a.p.y + a.height * 0.9, z: a.p.z }, c = Math.cos(this.pitch); let best = 0, bs = -1; for (const t of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3]) { const y = this.yaw + t, l = this.phys.sweep(o, -Math.sin(y) * c, -Math.sin(this.pitch), -Math.cos(y) * c, 0.24, want), s = Math.min(l, want * 0.8) - Math.abs(t) * 0.3; if (s > bs + 0.05) { bs = s; best = t; } } return best;
   }
   private start(time: number): void { this.blend = 0; this.blendT = time; this.from.p.copy(this.cam.position); this.from.q.copy(this.cam.quaternion); this.from.fov = this.cam.fov; }
   private scene(id: string, time: number, dt: number, shake: number): void {
