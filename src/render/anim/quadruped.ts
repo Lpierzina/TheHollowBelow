@@ -530,17 +530,20 @@ export class Quadruped implements Animator {
     const S = this.spec, c = Math.cos(v.yaw), s = Math.sin(v.yaw), wz = v.extra.wall ?? S.wallZ;
     for (let i = 0; i < 4; i++) {
       const L = this.legs[i];
-      const x = L.side * (L.front ? 0.17 : 0.18) * S.H, y = this.climbHomeY(L) + (i === 0 || i === 3 ? 0.12 : -0.12) * S.climbStride;
+      const x = L.side * (L.front ? 0.25 : 0.27) * S.H, y = this.climbHomeY(L) + (i === 0 || i === 3 ? 0.12 : -0.12) * S.climbStride;
       L.wx = v.x + x * c + wz * s; L.wz = v.z - x * s + wz * c; L.wy = v.y + y; L.swing = false; L.done = true;
     }
   }
 
-  private climbHomeY(L: Leg): number { return this.spec.climbHeight + (L.front ? 0.84 : -0.78) * this.spec.H; }
+  private climbHomeY(L: Leg): number {
+    const z = this.rp[L.b1].z - this.center.z, l = L.l1 + L.l2;
+    return this.spec.climbHeight + z + (L.front ? 0.64 : -0.62) * l;
+  }
 
   private climb(dt: number, v: ActorView): void {
     const S = this.spec, C = this.C, H = S.H, wall = v.extra.wall ?? S.wallZ;
     const c = Math.cos(v.yaw), s = Math.sin(v.yaw), sp = Math.hypot(v.vy, this.lvx);
-    const moving = sp > 0.05, f = moving ? Math.max(sp / S.climbStride, 0.7) : 0, duty = 0.64, T = f > 0 ? 1 / f : 1;
+    const moving = sp > 0.05, f = moving ? Math.max(sp / (S.climbStride * (1 + 0.24 * sp)), 0.7) : 0, duty = 0.64, T = f > 0 ? 1 / f : 1;
     this.climbPhase = fract(this.climbPhase + f * dt);
     const ph = this.climbPhase, wob = sat(sp / 0.5);
     C[Ch.PITCH] = HALF_PI - 0.13 + 0.05 * wob * Math.cos(2 * TAU * ph);
@@ -555,7 +558,7 @@ export class Quadruped implements Animator {
       L.phase = fract(ph - (i === 0 ? 0 : i === 1 ? 0.5 : i === 2 ? 0.58 : 0.08));
       const st = L.phase < duty || !moving;
       if (st && !L.swing) L.done = false;
-      const hx = L.side * (L.front ? 0.17 : 0.18) * H, hy = this.climbHomeY(L);
+      const hx = L.side * (L.front ? 0.25 : 0.27) * H, hy = this.climbHomeY(L);
       if (!st && !L.swing && !L.done) { L.swing = true; L.u = 0; L.sx = L.wx; L.sy = L.wy; L.sz = L.wz; L.tsw = clamp((1 - duty) * T, 0.16, 0.5); }
       let wx = L.wx, wy = L.wy, wz = L.wz, lift = 0, m = -HALF_PI - (L.front ? 0.75 : 0.60), p = -HALF_PI;
       if (L.swing) {
@@ -565,7 +568,7 @@ export class Quadruped implements Animator {
         const gx = v.x + v.vx * left + tx * c + wall * s, gz = v.z + v.vz * left - tx * s + wall * c;
         wx = mix(L.sx, gx, e); wz = mix(L.sz, gz, e); wy = mix(L.sy, v.y + ty, e);
         lift = Math.sin(Math.PI * u) * (L.front ? 0.13 : 0.09) * H;
-        m += (L.front ? 0.9 : 0.5) * Math.sin(Math.PI * Math.pow(u, 0.7)); p += 1.0 * Math.sin(Math.PI * Math.pow(u, 0.6)) - 0.35 * smooth(0.6, 0.95, u) * (1 - smooth(0.95, 1, u));
+        m += (L.front ? 0.9 : 0.5) * bump(u, 0.4); p += 1.0 * bump(u, 0.3) - 0.35 * smooth(0.6, 0.95, u) * (1 - smooth(0.95, 1, u));
         L.load = Math.max(0, L.load - dt * 10);
         if (u >= 0.999) { L.swing = false; L.done = true; L.wx = wx; L.wy = wy; L.wz = wz; }
       } else L.load = Math.min(1, L.load + dt * 10);
@@ -793,6 +796,11 @@ export class Quadruped implements Animator {
       }
     }
     _t.add(_a);
+    if (L.front && O[Ch.HANG] < 0.5) { // a wrist lifted to shoulder height would throw the elbow over: hold it below the chest line
+      _d.set(0, -1, 0).applyQuaternion(mq[B.chest]);
+      const k = 0.24 * (L.l1 + L.l2), depth = _e2.copy(_t).sub(_v).dot(_d), q = Math.max(depth / k, 0);
+      if (q < 2) _t.addScaledVector(_d, k * (1 + (q * q) / 4) - depth);
+    }
     d = _t.distanceTo(_v);
     _d.copy(_t).sub(_v);
     const min = Math.abs(L.l1 - L.l2) * 1.08 + 0.01;
@@ -801,7 +809,7 @@ export class Quadruped implements Animator {
     d = clamp(d, min, max);
     // elbows bend backwards, stifles forwards and a little outwards
     // the hinge axis comes from the girdle, not from a pole target, so a leg stretched flat out can never flip
-    _n.set(L.front ? 1 : -1, 0, L.side * (L.front ? 0.10 : 0.22)).applyQuaternion(mq[base]);
+    _n.set(L.front ? 1 : -1, 0, L.side * ((L.front ? 0.10 : 0.22) + 0.55 * O[Ch.HANG])).applyQuaternion(mq[base]);
     _n.addScaledVector(_d, -_n.dot(_d)).normalize();
     const ca = clamp((L.l1 * L.l1 + d * d - L.l2 * L.l2) / (2 * L.l1 * d), -1, 1), sa = Math.sqrt(1 - ca * ca);
     _p.crossVectors(_n, _d); // unit, towards the bend

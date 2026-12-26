@@ -18,6 +18,10 @@ const attack = (a: string, w = 0.35, act = 0.22, rec = 0.45, speed = 0): Scene =
 const timed = (a: string, d = 1): Scene => (t, v) => { const u = (t - 0.5) / d; go(v, 0); if (u < 0 || u > 1) { v.action = ''; v.phase = 0; } else { v.action = a; v.phase = u; } };
 const loop = (a: string): Scene => (t, v) => { go(v, 0); if (t < 0.5) { v.action = ''; v.phase = 0; } else { v.action = a; v.phase = t - 0.5; } };
 
+const air = (v: ActorView) => { v.mode = 'fly'; if (v.y < 0.02) v.y = 1.4; };
+let land0 = 0;
+const dive = attack('dive', 0.4, 0.36, 0.5), peckf = attack('peck', 0.3, 0.2, 0.4), hitf = timed('hit', 0.5);
+
 export const SCENES: Record<string, Scene> = {
   idle: (_t, v) => { go(v, 0); },
   look: (t, v) => { go(v, 0); v.look = { x: Math.sin(t * 1.2) * 3, y: 1.2, z: 2.2 }; v.alert = 0.8; },
@@ -32,15 +36,33 @@ export const SCENES: Record<string, Scene> = {
   bite: attack('bite'), claw: attack('claw'), pounce: attack('pounce', 0.45, 0.4, 0.5), slam: attack('slam', 0.5, 0.25, 0.6), bite_run: attack('bite', 0.35, 0.22, 0.45, 4),
   howl: timed('howl', 2.6), shake: timed('shake', 1.3), interact: timed('interact', 0.9), nuzzle: timed('nuzzle', 1.6), dodge: timed('dodge', 0.45), hit: timed('hit', 0.4), revive: (t, v) => {
     go(v, 0); if (t < 1.2) { v.mode = 'downed'; v.action = 'downed'; v.phase = Math.min(1, t); } else if (t < 3) { v.mode = 'ground'; v.action = 'revive'; v.phase = (t - 1.2) / 1.8; } else { v.action = ''; v.phase = 0; } },
-  climbup: timed('climb', 0.8), brace: timed('brace', 0.8), land: timed('land', 0.35),
+  mantle: timed('climb', 0.8), brace: timed('brace', 0.8), land: timed('land', 0.35),
   dig: loop('dig'), sniff: loop('sniff'), sit: loop('sit'), rest: loop('rest'),
   guard: (t, v) => { go(v, 0); v.guard = t > 0.5; },
   downed: (t, v) => { go(v, 0); if (t > 0.5) { v.mode = 'downed'; v.action = 'downed'; v.phase = t - 0.5; } },
+  climbrun: (t, v) => { v.mode = 'climb'; v.vx = v.vz = 0; v.vy = t < 0.5 ? 0 : 3.2; },
   climb: (t, v) => { v.mode = 'climb'; v.vx = v.vz = 0; v.vy = t < 0.5 ? 0 : 1.1; },
   jump: (t, v) => {
     go(v, 5); const u = t - 0.8;
     if (u < 0) { v.mode = 'ground'; v.vy = 0; v.y = 0; } else { v.vy = 4.6 - 14 * u; v.mode = v.y <= 0 && u > 0.2 ? 'ground' : 'air'; if (v.mode === 'ground') { v.vy = 0; v.y = 0; } }
   },
+  // raven
+  hop: run(2.4), hopfast: run(3), strut: run(0.6), hopturn: run(2.2, 1.5),
+  hover: (t, v) => { go(v, 0); air(v); v.vy = Math.sin(t * 6) * 0.2; }, slowfly: (t, v) => { go(v, 3); air(v); v.vy = 0; },
+  cruise: (t, v) => { go(v, 8); air(v); v.vy = 0; }, fastfly: (t, v) => { go(v, 12.5); air(v); v.vy = 0; },
+  glide: (t, v) => { go(v, 8); air(v); v.vy = -1.6; v.pitch = -0.2; },
+  bank: (t, v) => { go(v, 8); air(v); v.vy = -0.6; v.turnRate = Math.sin(t * 1.3) * 2.6; v.roll += (Math.max(-0.95, Math.min(0.95, -v.turnRate * 0.32)) - v.roll) * 0.1; },
+  climbout: (t, v) => { go(v, 6); air(v); v.vy = 4; v.pitch = 0.55; }, stoop: (t, v) => { const k = ramp(t, 0.6, 1.1, 0, 1); go(v, 9); air(v); v.vy = -8 * k; v.pitch = -0.75 * k; },
+  takeoff: (t, v, dt) => {
+    const u = t - 0.5; if (u < 0) { go(v, 0); v.mode = 'perch'; v.vy = 0; v.pitch = 0; return; }
+    go(v, ramp(u, 0, 1.2, 0, 8)); air(v); v.vy = u < 0.05 ? 3.4 : v.vy + ((u < 0.9 ? 2.4 : 0) - v.vy) * (1 - Math.exp(-5 * dt)); v.action = u < 0.35 ? 'takeoff' : ''; v.phase = Math.min(1, u / 0.35); v.pitch += (Math.max(-1, Math.min(0.8, Math.atan2(v.vy, Math.max(v.speed, 2.5)))) - v.pitch) * (1 - Math.exp(-6 * dt)); },
+  landing: (t, v) => {
+    if (t < 0.02) v.y = 2.0;
+    if (v.y > 0.0) { const k = ramp(t, 0.6, 1.5, 1, 0); go(v, 7 * k + 0.4); air(v); v.vy = t < 0.5 ? -0.4 : -1.45; v.pitch = -0.15; v.action = ''; land0 = t; }
+    else { go(v, 0); v.vy = 0; v.y = 0; v.pitch = 0; const u = (t - land0) / 0.4; v.mode = 'ground'; v.action = u < 1 ? 'land' : ''; v.phase = Math.min(1, u); } },
+  peck: attack('peck', 0.3, 0.2, 0.4), dive: (t, v, dt) => { dive(t, v, dt); air(v); const p = v.action ? v.phase : 0; go(v, p > 0.6 && p < 2 ? 11 : 2); v.vy = p > 0.7 && p < 2 ? -3.4 : p >= 2 ? 1.6 : 0; if (t < 0.02) v.y = 1.6; }, diveground: attack('dive', 0.4, 0.36, 0.5),
+  peckfly: (t, v, dt) => { peckf(t, v, dt); air(v); v.vy = 0; }, hitfly: (t, v, dt) => { hitf(t, v, dt); air(v); v.vy = 0; },
+  caw: timed('caw', 1.1), grab: timed('grab', 0.9), dropit: timed('drop', 0.8), preen: loop('preen'), perch: (t, v) => { go(v, 0); v.mode = 'perch'; }, grip: (t, v) => { go(v, 0); v.mode = 'perch'; v.extra.grip = 1; },
   tour: (t, v) => {
     const s = t % 24; v.crouch = false; v.guard = false; v.action = ''; v.phase = 0; v.turnRate = 0.4;
     if (s < 3) go(v, 0); else if (s < 7) go(v, 1.2); else if (s < 11) go(v, 3); else if (s < 15) go(v, 8); else if (s < 18) { go(v, 0.7); v.crouch = true; } else { go(v, 0); v.turnRate = 0; v.action = 'sniff'; v.phase = s - 18; }

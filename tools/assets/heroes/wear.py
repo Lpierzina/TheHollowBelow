@@ -232,7 +232,7 @@ def torso_shell(B, off=.012, level=2, smooth=14, base=None):
 def boot(B, side='l', top=.55, off=.007, sole=.028, wrinkle=1., cuff=None, level=2, toe=1.0, slim=0.0):
     """Leather boot from the smooth foot helper: (upper shell, sole+heel). top = height as fraction ankle -> knee."""
     J = B.J; t = B.tights.copy(); t.a = {}; s = 1 if side == 'l' else -1; t = geo.select(t, (t.v[t.f][:, :, 0].mean(1) * s > .0) & (t.v[t.f][:, :, 1].max(1) < J['calf_' + side][1] + .06)); ank, toe_j = J['foot_' + side], J['toe_' + side]
-    t = geo.smooth(t, 10, .5, -.5); low = sstep(ank[1] + .06, ank[1] - .02, t.v[:, 1]); t = geo.offset(t, off + low * .004)
+    t = geo.smooth(t, 10, .5, -.5); low = sstep(ank[1] + .06, ank[1] - .02, t.v[:, 1]); t = geo.offset(t, off + low * .004 * (1 - 1.6 * slim))
     d = nrm((toe_j - ank) * [1, 0, 1]); f = (t.v - toe_j) @ d; k = sstep(-.02, .06, f); t.v[:, 1] += k * low * .006 * toe; t.v += d * (k * .012 * toe)[:, None]; t = geo.subsurf(t, level)
     f = (t.v - toe_j) @ d; y0 = sole; x = f + .30; bins = np.linspace(0, .5, 41); lowv = t.v[:, 1] < ank[1]; yb = np.array([t.v[lowv & (np.abs(x - q) < .012), 1].min() if (lowv & (np.abs(x - q) < .012)).any() else np.nan for q in bins]); ok = ~np.isnan(yb)
     yb = ndi.gaussian_filter1d(np.interp(bins, bins[ok], yb[ok]), 1.0); g = np.interp(x, bins, yb) - y0 + .002; t.v[:, 1] -= g * sstep(.055, .012, t.v[:, 1] - y0 - g); low = sstep(ank[1] + .06, ank[1] - .02, t.v[:, 1]); ty = ank[1] + (J['calf_' + side][1] - ank[1]) * top
@@ -242,7 +242,7 @@ def boot(B, side='l', top=.55, off=.007, sole=.028, wrinkle=1., cuff=None, level
     fp = t.v[t.v[:, 1] < ank[1] * .75 + .01]; from scipy.spatial import ConvexHull
     q = fp[:, [0, 2]]; hv = q[ConvexHull(q).vertices]; hv = geo.resample(hv, 64, closed=True); hv = geo.smooth_path(hv, 3, True); c = hv.mean(0); al = (hv - ank[[0, 2]]) @ d[[0, 2]]; mid = np.exp(-((al - .035) / .035) ** 2); sd = np.array([d[2], -d[0]]); hv = hv - np.outer(((hv - c) @ sd) * mid * .16, sd)
     tn = nrm(np.roll(hv, -1, 0) - np.roll(hv, 1, 0)); nn = np.stack([tn[:, 1], -tn[:, 0]], 1); nn *= np.sign(((hv - c) * nn).sum(1).mean())
-    def ringat(o, y): p = hv + nn * o; return np.c_[p[:, 0], np.full(len(p), 0) + y, p[:, 1]]
+    def ringat(o, y): p = hv + nn * (o * (1 - .6 * slim) - .0035 * slim); return np.c_[p[:, 0], np.full(len(p), 0) + y, p[:, 1]]
     al = (hv - ank[[0, 2]]) @ d[[0, 2]]; heel = sstep(.028, .012, al); lift = (1 - heel) * .0075 + sstep(.12, .24, al) * .012
     rows = [ringat(-.016, y0 + .013), ringat(.001, y0 + .011), ringat(.0055, y0 + .009), ringat(.0068, y0 + .006), ringat(.0068, y0 - .002), ringat(.0050, y0 - .004), ringat(.0050, 0) + np.c_[0 * lift, lift + .002, 0 * lift], ringat(.0030, 0) + np.c_[0 * lift, lift, 0 * lift]]
     rows.append(np.repeat(np.r_[c[0], .006, c[1]][None], len(hv), 0)); P = np.array(rows); P = np.concatenate([P, P[:, :1]], 1); k = len(hv); m = M(P.reshape(-1, 3), geo.grid(k, len(P) - 1), None); s_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P[2], axis=0), axis=1))]; vv = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P[:, 0], axis=0), axis=1))]
@@ -271,7 +271,7 @@ def cowl(c, n=4, r=.085, y=(.0, -.05), droop=.06, thick=(.030, .017), seed=0, gr
         rad = rr * (1 + .05 * np.sin(a * 2 + ph[2]) + .03 * np.sin(a * 5 + ph[3])) + droop * f * .30 * front ** 2; p = np.c_[np.sin(a) * rad * squash[0], yy, np.cos(a) * rad * squash[1]] + c
         rad_n = nrm(np.c_[np.sin(a), np.full(k, tilt + .25 * np.sin(a * 2 + ph[4])), np.cos(a)]); pr = np.array([(thick[0] * np.sin(q) * (1 - .15 * np.cos(q)), thick[1] * np.cos(q)) for q in np.arange(30) * -2 * PI / 30]); sc = np.stack([1 + .16 * np.sin(a * 3 + ph[5]) + .10 * np.sin(a * 7 + ph[1]), 1 + .22 * np.sin(a * 4 + ph[2])], 1)
         m = geo.sweep(p, pr, rad_n, True, scale=sc); N = geo.vnormals(m); vv = m.uv[:, 1] / m.uv[:, 1].max(); uu = m.uv[:, 0] / m.uv[:, 0].max(); q = np.c_[np.sin(uu * 2 * PI) * 1.4, np.cos(uu * 2 * PI) * 1.4, vv * 9 + i * 7]; w = noise3(q, 1.0, seed + i, 3); crease = -np.exp(-(np.abs(noise3(q + 5, .8, seed + 9 + i, 2)) / .10) ** 1.2)
-        m.v = m.v + N * (w * .0055 + crease * .0030)[:, None]; m = geo.smooth(m, 2, .45, 0); out.append(m)
+        m.v = m.v + N * (w * .0058 + crease * .0042)[:, None]; m = geo.smooth(m, 2, .45, 0); out.append(m)
     return out
 
 
@@ -322,13 +322,14 @@ def arrow(L=.78, k=1):
     return sh, geo.join(fl)
 
 
-def spaulder(B, trees, side, n=3, gap=.010, th=.005, cap=1.05, t0=.10, dt=.115, wid=1.55, flare=.012, edge=2.2, ridge=.006, axis=(.62, .78, 0), size=1.0, res=(34, 22), capt=.98):
+def spaulder(B, trees, side, n=3, gap=.010, th=.005, cap=1.05, t0=.10, dt=.115, wid=1.55, flare=.012, edge=2.2, ridge=.006, axis=(.62, .78, 0), size=1.0, res=(34, 22), capt=.98, boss=.013):
     """Dome over the shoulder plus `n` overlapping lames down the upper arm. Returns [(M, role)] with role cap | lame index."""
     k = 1 if side == 'l' else -1; J = B.J; c = J['upperarm_' + side] + np.array([-.024 * k, -.010, 0]); mir = np.array([k, 1, 1.]); a = nrm(np.array(axis) * mir); d = R.DIR['upperarm'] * mir; out = []
     sp = Sph(trees, c, a, d, 2.0, rmax=.30, smooth=(3, 3), gap=gap, rmin=.055)
     # cap: long over the arm (theta 0), short towards the neck
     def lim(u): th = u * PI; return cap * size * (.90 + .10 * np.cos(th) - .10 * np.cos(2 * th))
     cp = plate(sp, (-PI, PI), (.0, capt), 0., th, lambda u, v: lim(u) - v * capt * 2.0, lambda u, v: ridge * np.exp(-(np.sin(u * PI) / .16) ** 2) * (np.cos(u * PI) > 0) + flare * .6 * sstep(lim(u) - .25, lim(u), v * capt * 2.0), n=(res[0] * 2, res[1] * 2), close=True); out.append((cp, 'cap'))
+    if boss: rb = boss; bs = geo.lathe(geo.round_profile([[0, -.004], [rb * 1.35, -.003], [rb * 1.45, .001], [rb * 1.30, .0035], [rb * 1.05, .0030], [rb * .85, .0060], [rb * .45, rb * .42], [0, rb * .50]], .0010, 1), 20).xf(R.axis_rot([1, 0, 0], PI / 2)); q_, _ = geo.nearest((c + a * .16)[None], geo.bvh(cp)); vn = geo.vnormals(cp); near = np.linalg.norm(cp.v - q_[0], axis=1); near = (near < .035) & (near > .006) & ((vn @ a) > .3); n_ = nrm(vn[near].mean(0))[None]; out.append((bs.xf(frame_m(nrm(np.cross(n_[0], [0, 0, 1.])), n_[0]), q_[0] + n_[0] * .0010), 'boss'))
     e0 = J['upperarm_' + side]; e1 = J['forearm_' + side]; env = Env(trees, e0 - (e1 - e0) * .1, e1, np.array([.55 * k, .80, 0.]), rmax=.22, smooth=(2, 2), gap=gap)
     for i in range(n):
         a0 = t0 + .10 + dt * i; m = plate(env, (-wid * (1 - .05 * i), wid * (1 - .05 * i)), (a0, a0 + dt * 1.75), lambda u, v: .004 + .0065 * (n - i) * .55 + 0 * u, th, lambda u, v: np.minimum(1.0 - np.abs(u) ** (edge * 2.2), 1 - v - .10 * np.abs(u) ** 2 + .0) , lambda u, v: flare * v ** 2 + ridge * np.exp(-(u / .10) ** 2), n=res); out.append((m, i))
@@ -357,7 +358,11 @@ def hood_down(c, w=.165, drop=.135, thick=.046, seed=5):
     tw = thick * (.30 + .85 * f); hh = tw * (1 + 1.25 * f ** 2.5); rn = np.stack([np.sin(th), 0 * th, -np.cos(th)], -1); ca, sa = np.cos(Bb), np.sin(Bb); out_ = tw * ca * (1 + .25 * np.maximum(sa, 0)); up = hh * np.sign(sa) * np.abs(sa) ** .85 - .55 * hh * f ** 3 * np.maximum(-sa, 0) * np.exp(-(A / .35) ** 2); groove = np.exp(-((Bb - PI * .5) / .34) ** 2) * tw * .85 * f
     P = np.stack([cx, cy, cz], -1) + rn * out_[..., None] + np.stack([0 * cx, up - groove, 0 * cx], -1) + c; uv = np.stack([Bb * thick, A * w * 1.9], -1); m = M(P.reshape(-1, 3), geo.grid(r, k), uv.reshape(-1, 2)); N = geo.vnormals(m); ctr = (np.stack([cx, cy, cz], -1) + c).reshape(-1, 3)
     if (N * (m.v - ctr)).sum(1).mean() < 0: m = m.flip(); N = -N
-    q = np.stack([A * 4.2, np.cos(Bb) * 1.1, np.sin(Bb) * 1.1], -1).reshape(-1, 3); m.v = m.v + N * (noise3(q, 1., seed, 3) * .012 - np.exp(-(np.abs(noise3(q * [1, 1.6, 1.6] + 4, .7, seed + 3, 2)) / .10) ** 1.3) * .007)[:, None]; return geo.smooth(m, 2, .4, 0)
+    q = np.stack([A * 4.2, np.cos(Bb) * 1.1, np.sin(Bb) * 1.1], -1).reshape(-1, 3); m.v = m.v + N * (noise3(q, 1., seed, 3) * .012 - np.exp(-(np.abs(noise3(q * [1, 1.6, 1.6] + 4, .7, seed + 3, 2)) / .10) ** 1.3) * .007)[:, None]; m = geo.smooth(m, 2, .4, 0).tri(); n0 = len(m.v); row = r + 1; ends = []  # close the two ends
+    fl = (geo.vnormals(m)[:row] @ np.array([0, 0, 1.])).mean(); V = np.r_[m.v, [m.v[:row].mean(0)], [m.v[-row:].mean(0)] if False else [m.v[n0 - row:n0].mean(0)]]; e = np.concatenate([m.f[:, [0, 1]], m.f[:, [1, 2]], m.f[:, [2, 0]]]); S = {(int(i), int(j)) for i, j in e}
+    for b0, ci in ((0, n0), (n0 - row, n0 + 1)):
+        for j in range(r): i0, i1 = b0 + j, b0 + j + 1; ends.append([i1, i0, ci] if (i0, i1) in S else [i0, i1, ci])
+    return M(V, np.r_[m.f, np.array(ends)], np.r_[m.uv, np.zeros((2, 2))])
 
 
 def sheath_knife(L=.15, w=.030):
@@ -381,6 +386,21 @@ def cape(B, env, cols, name, ytop, ybot, R0=((0, .10, .35, 1.4), (.150, .200, .2
     m = cached(name, fn, env.R, ytop, ybot, R0, fan, split, amp, folds, back, rows, half, frames, shrink, bend, zc, sag, wedge); m = geo.subsurf(m, sub) if sub else m; m = geo.clip(m, rags(m, amp=rag, seed=seed, freq=freq, side=side)); m.a = {}; return geo.shell(geo.hem(m), thick, None, 2)
 
 
+def shawl(cols, name, neck, r0=.085, slope=.36, side=.36, front=.50, back=.60, rows=40, ang=132, frames=70, bend=.5, thick=.006, rag=.010, seed=3, freq=3., gap=.010, open_=.03, cut=None):
+    """Shawl pinned at the throat and draped over shoulders and upper arms by a cloth simulation; open at the front below the pin."""
+    def fn():
+        th = np.linspace(-PI + open_, PI - open_, ang + 1) + PI; s = np.linspace(0, 1, rows + 1); L = side + (back - side) * np.clip(-np.cos(th), 0, 1) ** 2.2 + (front - side) * np.clip(np.cos(th), 0, 1) ** 2.2
+        d = s[:, None] * L[None]; k = 1 / np.hypot(1, slope); r = r0 + d * k; P = np.stack([neck[0] + r * np.sin(th) * 1.05, neck[1] - d * k * slope, neck[2] + r * np.cos(th)], -1); m = sheet_grid(P)
+        pin = (m.a['gv'] < .05).astype(float); m = geo.drape(m, cols, pin, frames, -.02, None, 10., bend, 9., gap=gap, friction=5., quality=6); return geo.smooth(m, 2, .4, 0, pin=np.zeros(len(m.v), bool))
+    m = cached(name, fn, neck, r0, slope, side, front, back, rows, ang, frames, bend, gap, open_, np.concatenate([c.v for c in cols]).sum()); m = geo.subsurf(m, 1); m = geo.clip(m, rags(m, amp=rag, seed=seed, freq=freq, side=.004)); m.a = {}; return geo.shell(geo.hem(m), thick, None, 2)
+
+
+def blur_w(p, W, s=.045):
+    """Gaussian blur of skin weights over neighbouring points."""
+    from scipy.spatial import cKDTree
+    t = cKDTree(p); d, i = t.query(p, min(48, len(p))); g = np.exp(-(d / s) ** 2); o = (W[i] * g[..., None]).sum(1); return o / o.sum(1, keepdims=True)
+
+
 CAPEW = {'cloak_c': 4, 'cloak_l': 4, 'cloak_r': 4}
 COATW = {'coat_f_l': 2, 'coat_f_r': 2, 'coat_b_l': 2, 'coat_b_r': 2}
 
@@ -393,6 +413,16 @@ def body_chains(B, cloak=None, coat=None, hair=None, cx=.13, fx=(.10, .09)):
         for s, k in (('l', 1), ('r', -1)): out += [R.chain(f'coat_f_{s}', [fx[0] * k, hp[1] + .03, hp[2] + .12], coat[0], 'hips'), R.chain(f'coat_b_{s}', [fx[1] * k, hp[1] + .03, hp[2] - .12], coat[1], 'hips')]
     if hair: out.append(R.chain('hair', hair[0], hair[1], 'head'))
     return out
+
+
+def back_clear(B, b, names=('pack', 'bed'), gap=.02):
+    """`back` offset that puts sock_back just outside the worn pack."""
+    z = min(p.lo.v[np.abs(p.lo.v[:, 0]) < .2, 2].min() for p in b.parts if p.name.startswith(names) and not p.name.startswith('packstrap')); return B.J['chest'][2] - .125 - (z - gap)
+
+
+def spaul_w(B, sd, role, cap=(.55, .45)):
+    if role in ('cap', 'boss'): return uniform(B, **{f'clavicle_{sd}': cap[0], f'upperarm_{sd}': cap[1]})
+    return uniform(B, **{f'clavicle_{sd}': [.22, .10, 0][role], f'upperarm_{sd}': [.78, .90, 1.][role]})
 
 
 class Outfit:
@@ -411,7 +441,7 @@ class Outfit:
         s.env = Env(geo.bvh(s.core), [0, s.hp[1] - .1, s.hp[2] - .012], [0, s.nk[1], s.nk[2] - .02], [0, 0, 1.], smooth=(1, 1)); return s
     def ty(s, y): return (y - s.env.A[1]) / s.env.L
     def vest(s, arm=-.010, neck=.088, hip=-.035, crease=.0022, extra=None, seed=3):
-        v = s.t.v; f = np.minimum.reduce([arm - s.ap, s.neck_r - neck, v[:, 1] - (s.hp[1] + hip)]); f = f if extra is None else np.minimum(f, extra(v)); m = geo.hem(geo.clip(s.t, f)); return geo.offset(m, noise3(m.v * [1, 2.2, 1], 20, seed) * crease * sstep(s.ch[1] + .05, s.hp[1], m.v[:, 1]))
+        v = s.t.v; f = np.minimum.reduce([arm - s.ap, s.neck_r - neck, v[:, 1] - (s.hp[1] + hip), s.nk[1] + .035 - v[:, 1]]); f = f if extra is None else np.minimum(f, extra(v)); m = geo.hem(geo.clip(s.t, f)); return geo.offset(m, noise3(m.v * [1, 2.2, 1], 20, seed) * crease * sstep(s.ch[1] + .05, s.hp[1], m.v[:, 1]))
     def hands(s, glove, skin, gl=620, fg=1100, full=False, cut=.45, **kw):
         for sd in 'lr':
             sk, g = hand_parts(s.B, sd, full=full, cut=cut, **kw)
@@ -432,3 +462,15 @@ class Outfit:
         return next(p for p in b.parts if p.name == 'head').hi
     def result(s, hair, size=2048, hsize=1024, **sock):
         B = s.B; B.setup(R.bone_list(B.h, B.chains, R.sockets(B.h, **sock))); return dict(build=s.b, B=B, bones=B.bones, W=B.weights, focus=s.J['head'] + [0, .05, .1], height=B.height, sets=dict(body=dict(size=size), head=dict(size=hsize)), hair=hair)
+
+
+def scabbard(L=.80, w=.060, d=.020, curve=None, wraps=9):
+    """Leather scabbard hanging along +Y from its throat at the origin; edge towards +Z, face +X. dict(body, fit, wrap)."""
+    y = np.linspace(0, L, 44); hw = np.interp(y, [0, L * .72, L * .93, L], [w * .5, w * .44, w * .30, w * .10]); p = np.c_[0 * y, y, 0 * y]; pr = geo.rrect(1., 1., .30, 3); S = np.c_[np.full(44, d) * np.interp(y, [0, L], [1, .72]), hw * 2]
+    body = geo.sweep(p, pr, np.array([0, 0, 1.]), scale=np.c_[S[:, 0], S[:, 1]]) if False else geo.sweep(p, pr, np.array([1., 0, 0]), scale=np.c_[S[:, 1], S[:, 0]]); fit = []
+    def band(y0, y1, e, n=6): yy = np.linspace(y0, y1, n); h2 = np.interp(yy, y, hw) + e; q = geo.sweep(np.c_[0 * yy, yy, 0 * yy], pr, np.array([1., 0, 0]), scale=np.c_[h2 * 2, np.interp(yy, [0, L], [1, .72]) * d + e * 2]); return q
+    fit += [band(-.006, .040, .0035), band(.000, .006, .0055, 3), band(.034, .040, .0055, 3), band(L * .82, L + .004, .0032, 12), band(L * .82, L * .82 + .006, .0055, 3), band(L * .30, L * .30 + .022, .0035)]; fit.append(ring(.012, .0026, 16).xf(R.axis_rot([0, 1, 0], PI / 2), (0, .020, -w * .5 - .012))); fit.append(ring(.012, .0026, 16).xf(R.axis_rot([0, 1, 0], PI / 2), (0, L * .30 + .011, -w * .47 - .012)))
+    wr = [band(.055 + i * .0125, .055 + i * .0125 + .010, .0024 + .0004 * (i % 2), 4) for i in range(wraps)]; out = dict(body=body, fit=geo.join(fit), wrap=geo.join(wr))
+    if curve is not None:
+        for m in out.values(): m.v[:, 2] += curve(m.v[:, 1])
+    return out

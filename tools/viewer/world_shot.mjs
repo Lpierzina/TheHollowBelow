@@ -1,0 +1,10 @@
+// node tools/viewer/world_shot.mjs OUTPREFIX [--q medium] [--w 960 --h 540] [--lamp x,y,z] [--flow 1] name=x,y,z,tx,ty,tz[,fov] ...
+import { createServer } from 'vite'; import { createRequire } from 'node:module'; import path from 'node:path'; import { writeFileSync } from 'node:fs';
+const require = createRequire(import.meta.url); let pw; try { pw = require('playwright'); } catch { pw = require('/opt/node-tools/node_modules/playwright'); }
+const [out, ...rest] = process.argv.slice(2), a = {}, views = []; for (let i = 0; i < rest.length; i++) if (rest[i].startsWith('--')) a[rest[i].slice(2)] = rest[++i]; else views.push(rest[i]);
+const root = path.resolve(import.meta.dirname, '../..'), server = await createServer({ root, configFile: false, logLevel: 'error', server: { port: 0, hmr: false, watch: null }, optimizeDeps: { include: ['three'] }, cacheDir: path.join(root, 'node_modules/.vite-world') }); await server.listen();
+const browser = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), page = await browser.newPage({ viewport: { width: 1000, height: 600 } });
+page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log(m.type(), m.text().slice(0, 1500)); }); page.on('pageerror', (e) => console.error(String(e)));
+const w = a.w ?? 960, h = a.h ?? 540; await page.goto(`${server.resolvedUrls.local[0]}tools/viewer/world.html?q=${a.q ?? 'medium'}&w=${w}&h=${h}`); const t0 = Date.now(); await page.waitForFunction('window.READY===true', null, { timeout: 90000 }); console.log('loaded', Date.now() - t0, 'ms');
+for (const v of views) { const [n, c] = v.split('='), [r, d] = await page.evaluate(([c, o]) => { const r = window.shot(c, o); return [r, document.querySelector('canvas').toDataURL('image/jpeg', 0.92)]; }, [c.split(',').map(Number), { lamp: a.lamp?.split(',').map(Number), flow: !!a.flow, k: a.k ? Number(a.k) : undefined, exp: a.exp ? Number(a.exp) : undefined }]); writeFileSync(`${out}${n}.jpg`, Buffer.from(d.split(',')[1], 'base64')); console.log(n, JSON.stringify(r)); }
+await browser.close(); await server.close();

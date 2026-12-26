@@ -1,0 +1,417 @@
+"""Companions, mine creatures and the Stone Warden."""
+from bank import *
+
+C = dict(sheet='life', ref=4, far=40, prio=2, cd=.12, poly=2, vary=(.03, 1))
+WOLF = [([(0, 620), (.08, 820), (.2, 640)], 380, 1), (1500, 520, .5), (2750, 800, .22)]
+CAT = [(480, 300, 1), (1250, 480, .45), (2500, 800, .2)]
+BADGER = [(380, 240, 1), (980, 380, .5), (2050, 600, .22)]
+RAVEN = [(1180, 420, 1), (2050, 560, .7), (3500, 900, .4)]
+gate = lambda d, a=.1, h=.55: [(0, 0), (d * a, 1), (d * h, .75), (d, 0)]
+
+
+def sniff(r, d, k=1.0, pitch=1.0): return unit(breath(r, d, [(950 * pitch, 420, 1), (2300 * pitch, 700, .7), (4300 * pitch, 1300, .35)], [(0, 0), (d * .55, k), (d, 0)]))
+def huff(r, d, lo=420): return unit(breath(r, d, [([(0, lo * 1.5), (d, lo)], 260, 1), (lo * 3.1, 420, .45), (2700, 800, .12)], [(0, 0), (d * .1, 1), (d * .45, .45), (d, 0)]))
+
+
+# ================================================================ Fen, gray wolf
+def whine(r, d, f, g=1.0): return unit(throat(r, d, f, [(900, 700, 1), (1900, 900, .35), (3100, 900, .1)], 2.1, [(0, 0), (d * .22, 1), (d * .6, .7), (d, 0)], .006, 22, .09, vib=(7.5, .012), top=7000)) * g
+def bark(r, p=1.0, d=.17, rough=.03): return unit(throat(r, d, [(0, 250 * p), (.03, 470 * p), (.08, 430 * p), (d, 210 * p)], WOLF, .85, [(0, 0), (.012, 1), (d * .45, .7), (d, 0)], rough, 90, .32, sub=.25, drive=1.5, top=9000))
+def snarl(r, d, f=78, env=None): return unit(throat(r, d, [(0, f * .9), (d * .4, f * 1.15), (d, f * .85)], [(430, 260, 1), (1050, 420, .6), (2300, 700, .3)], .75, env or [(0, 0), (d * .2, 1), (d * .75, .8), (d, 0)], .07, 70, .45, am=(f * .42, .45), sub=.6, drive=1.4, top=7000))
+
+
+@sfx('fen_soft', 4, -15, **C)
+def _(r, i):
+    if i == 0: return mix((huff(r, .16), .25), (whine(r, .5, [(0, 620), (.16, 860), (.5, 560)]), 1, .13))
+    if i == 1: return mix((whine(r, .24, [(0, 700), (.24, 820)]), .7), (whine(r, .42, [(0, 760), (.12, 980), (.42, 600)]), 1, .28))
+    if i == 2: return mix((huff(r, .22, 380), .8), (huff(r, .18, 420), .5, .27), (whine(r, .3, [(0, 520), (.3, 640)]), .35, .4))
+    return mix((unit(throat(r, .55, [(0, 210), (.2, 290), (.55, 190)], WOLF, 1.7, gate(.55, .25), .012, 30, .14, top=5000)), 1), (whine(r, .26, [(0, 640), (.26, 760)]), .35, .4))
+
+
+@sfx('fen_call', 2, -10, **C)
+def _(r, i): return mix((bark(r, .95), .9), (bark(r, 1.08), 1, .24)) if i == 0 else mix((huff(r, .12), .3), (bark(r, 1.0, .2), 1, .12), (whine(r, .3, [(0, 560), (.12, 780), (.3, 620)]), .22, .36))
+
+
+@sfx('fen_note', 2, -13, **C)
+def _(r, i): return mix((sniff(r, .1), .5), (sniff(r, .11, 1, 1.1), .55, .15), (sniff(r, .09, 1, .95), .5, .3), (bark(r, .82, .15), .7, .52)) if i == 0 else mix((sniff(r, .12), .5), (sniff(r, .1), .5, .17), (whine(r, .4, [(0, 600), (.2, 900), (.4, 820)]), .7, .34))
+
+
+@sfx('fen_warn', 2, -9, **C)
+def _(r, i): return mix((snarl(r, 1.3, 74 + 6 * i), 1), (huff(r, .2, 360), .3, .02), *([(bark(r, .8, .16, .05), .8, 1.18)] if i else []))
+
+
+@sfx('howl', 2, -6, **{**C, 'far': 90, 'ref': 8, 'prio': 3, 'send': 1.5, 'poly': 1})
+def _(r, i):
+    d = 2.3; f = [[(0, 270), (.32, 470), (.55, 545), (1.55, 525), (d, 340)], [(0, 300), (.25, 420), (.8, 600), (1.7, 580), (d, 390)]][i]
+    return mix((unit(throat(r, d, f, [([(0, 520), (.5, 780), (d, 520)], 420, 1), (1350, 600, .28), (2800, 900, .09)], 1.5, [(0, 0), (.22, .7), (.6, 1), (1.5, .85), (d, 0)], .005, 9, .07, vib=(5.2, .008), top=8000)), 1), (huff(r, .2, 400), .1, 0))
+
+
+@sfx('bite', 3, -8, **C)
+def _(r, i): return mix((snarl(r, .22, 105, [(0, 0), (.03, 1), (.22, 0)]), .8), (strike('wood', r, .5, hard=.7, click=1), .7, .06), (strike('chitin', r, 1.2, hard=.7, click=1), .5, .063), (unit(whoosh(r, .18, [(0, 400), (.08, 1100), (.18, 400)], .8, [(0, 0), (.06, 1), (.18, 0)])), .4))
+
+
+@sfx('pounce', 2, -7, **C)
+def _(r, i): return mix((unit(whoosh(r, .5, [(0, 220), (.2, 850), (.5, 260)], .8, [(0, 0), (.16, 1), (.5, 0)])), .8), (snarl(r, .42, 92, [(0, 0), (.08, 1), (.42, 0)]), .8, .02), (thump(120, 60, .14), .5))
+
+
+# ================================================================ Onyx, black panther
+def chuff(r, k, gap=.115, d=.085):
+    it = []
+    for j in range(k): g = [.7, 1, .8, .55, .4][j]; it += [(mix((huff(r, d, 330), .8), (unit(throat(r, d, [(0, 105), (d, 82)], CAT, 1.3, [(0, 0), (d * .2, 1), (d, 0)], .03, 60, .3, top=4000)), .6)), g, j * gap * r.uniform(.92, 1.08))]
+    return unit(mix(*it))
+def purr(r, d, f=25.5, env=None): return unit(throat(r, d, [(0, f), (d * .5, f * 1.06), (d, f * .94)], [(170, 170, 1), (470, 260, .6), (1100, 420, .16)], .35, env or [(0, 0), (d * .25, 1), (d * .8, .8), (d, 0)], .035, 9, .22, top=2400))
+def growl_cat(r, d, f=62, env=None): return unit(throat(r, d, [(0, f * .85), (d * .4, f * 1.2), (d, f * .8)], [(330, 220, 1), (860, 360, .55), (1900, 700, .25)], .7, env or gate(d, .2, .7), .08, 60, .5, am=(27, .4), sub=.7, drive=1.4, top=6000))
+
+
+@sfx('onyx_soft', 3, -14, **C)
+def _(r, i): return [lambda: chuff(r, 4), lambda: mix((chuff(r, 2), .8), (purr(r, .9), .8, .22)), lambda: mix((unit(throat(r, .42, [(0, 135), (.18, 195), (.42, 120)], CAT, 1.5, gate(.42, .2), .02, 40, .16, am=(26, .5), top=4500)), 1), (chuff(r, 2), .4, .42))][i]()
+
+
+@sfx('onyx_call', 2, -11, **C)
+def _(r, i): return mix((unit(throat(r, .52, [(0, 150), (.16, 270), (.52, 135)], [([(0, 420), (.16, 820), (.52, 460)], 320, 1), (1500, 480, .5), (2600, 800, .2)], 1.0, gate(.52, .16), .03, 60, .3, sub=.3, drive=1.3)), 1), *([(chuff(r, 2), .4, .5)] if i else []))
+
+
+@sfx('onyx_note', 2, -14, **C)
+def _(r, i): return mix((sniff(r, .16, 1, .85), .35), (unit(throat(r, .5, [(0, 120), (.2, 165), (.5, 140)], CAT, 1.4, gate(.5, .25), .02, 40, .18, am=(25, .55), top=4500)), .9, .16)) if i == 0 else mix((purr(r, .7, 27), .9), (unit(throat(r, .2, [(0, 170), (.2, 230)], CAT, 1.5, gate(.2), .015, 40, .14, top=4500)), .5, .55))
+
+
+@sfx('onyx_warn', 2, -9, **C)
+def _(r, i):
+    d = .75; n = ns(d); h = shape(r, n, lambda t, f: band(t, f, [(0, 2600), (.2, 3800), (d, 2700)], .75)) * curve([(0, 0), (.06, 1), (.4, .6), (d, 0)], n); return mix((unit(h), .55), (growl_cat(r, 1.1, 58 + 5 * i), .9, .08 + .1 * i))
+
+
+@sfx('roar_cat', 2, -5, **{**C, 'far': 80, 'ref': 8, 'prio': 3, 'send': 1.4, 'poly': 1})
+def _(r, i):
+    d = 1.55; return mix((unit(throat(r, d, [(0, 95), (.22, 190 + 14 * i), (.75, 150), (d, 62)], [([(0, 420), (.28, 840), (.8, 720), (d, 380)], 380, 1), ([(0, 1100), (.3, 1500), (d, 1000)], 500, .6), (2600, 900, .3)], .7, [(0, 0), (.12, .7), (.3, 1), (.85, .75), (d, 0)], .06, 80, .5, am=(38, .25), sub=.8, drive=1.8)), 1), (boom(r, 52, .7), .25, .1), (growl_cat(r, .7, 48, [(0, 0), (.2, 1), (.7, 0)]), .35, .95))
+
+
+# ================================================================ Bristle, stoneback badger
+def churr(r, d, f=112, p=1.0): return unit(throat(r, d, [(0, f * .9 * p), (d * .35, f * 1.2 * p), (d, f * .85 * p)], BADGER, 1.0, gate(d, .15), .035, 60, .28, am=(31, .6), sub=.3, top=5000))
+
+
+@sfx('bristle_soft', 3, -14, **C)
+def _(r, i):
+    s = [(sniff(r, r.uniform(.05, .08), 1, r.uniform(.9, 1.2)), r.uniform(.35, .6), .1 * j) for j in range(5)]
+    return [lambda: mix(*s, (churr(r, .3), .9, .5)), lambda: mix((churr(r, .22), .8), (churr(r, .2, p=1.1), .9, .26), (churr(r, .34, p=.92), 1, .5)), lambda: mix(*s[:3], (huff(r, .24, 330), .8, .34), (churr(r, .16, p=1.15), .4, .5))][i]()
+
+
+@sfx('bristle_call', 2, -11, **C)
+def _(r, i): return mix((unit(throat(r, .22, [(0, 190), (.07, 320), (.22, 170)], BADGER, .9, gate(.22, .1), .035, 80, .34, sub=.4, drive=1.4)), 1), (churr(r, .42, 130), .9, .24)) if i == 0 else mix((churr(r, .24, 140), .8), (unit(throat(r, .26, [(0, 210), (.09, 340), (.26, 160)], BADGER, .9, gate(.26, .1), .035, 80, .34, sub=.4, drive=1.4)), 1, .22))
+
+
+@sfx('bristle_note', 2, -13, **C)
+def _(r, i): return mix(*[(sniff(r, .06, 1, r.uniform(.85, 1.2)), r.uniform(.4, .7), .085 * j) for j in range(6)], (churr(r, .24, 128 + 12 * i), .7, .56), *([(thump(150, 90, .07), .5, .85), (thump(150, 90, .07), .5, .96)] if i else []))
+
+
+@sfx('bristle_warn', 2, -9, **C)
+def _(r, i): return mix((unit(throat(r, 1.1, [(0, 84), (.3, 112), (1.1, 80)], BADGER, .75, gate(1.1, .12, .75), .07, 70, .5, am=(33, .5), sub=.6, drive=1.5)), 1), (huff(r, .2, 340), .4))
+
+
+@sfx('growl', 2, -6, **{**C, 'far': 60, 'ref': 6, 'prio': 3, 'poly': 1})
+def _(r, i):
+    d = 1.5; return mix((unit(throat(r, d, [(0, 72), (.35, 118 + 8 * i), (.9, 96), (d, 66)], [([(0, 340), (.4, 520), (d, 330)], 260, 1), (1000, 400, .6), (2200, 700, .3)], .65, gate(d, .14, .7), .07, 75, .5, am=(34, .45), sub=.8, drive=1.8)), 1), (thump(95, 55, .18), .6, .02), (thump(95, 55, .18), .5, .22), (grit(r, .5, 18), .14, .05))
+
+
+# ================================================================ Rune, raven
+def caw(r, d, f, g=1.0, rough=.55): return unit(throat(r, d, [(0, f * .88), (d * .2, f * 1.06), (d * .6, f), (d, f * .78)], [([(0, 950), (d * .3, 1350), (d, 1000)], 420, 1), (2150, 560, .8), (3700, 1000, .5)], .35, [(0, 0), (d * .08, 1), (d * .7, .8), (d, 0)], .035, 90, .3, am=(f * .21, rough), sub=.3, drive=1.3)) * g
+def tok(r, f=830): return unit(modal(np.array([1, 1.62, 2.71, 4.1]) * f, [.05, .035, .02, .012], [1, .5, .3, .15], .1, r)) + 0
+def gurgle(r, d, f): return unit(throat(r, d, [(0, f), (d * .4, f * 1.3), (d, f * .8)], RAVEN, .9, gate(d, .15), .03, 60, .14, am=(38, .8), top=7000))
+
+
+@sfx('rune_soft', 4, -15, **C)
+def _(r, i):
+    return [lambda: mix(*[(tok(r, 800 + 20 * j), 1 - .15 * j, .115 * j) for j in range(3)]), lambda: mix((gurgle(r, .22, 260), .8), (gurgle(r, .3, 330), 1, .24)), lambda: mix((gurgle(r, .34, 230), 1), (tok(r, 900), .7, .42), (tok(r, 760), .6, .52)), lambda: mix((unit(throat(r, .2, [(0, 520), (.2, 700)], RAVEN, 1.3, gate(.2), .015, 40, .12, am=(44, .4), top=7000)), .8), (unit(throat(r, .26, [(0, 640), (.26, 430)], RAVEN, 1.3, gate(.26), .015, 40, .12, am=(42, .45), top=7000)), .9, .22))][i]()
+
+
+@sfx('rune_call', 2, -10, **C)
+def _(r, i): return mix((caw(r, .34, 430), 1), *([(caw(r, .28, 455), .85, .42)] if i else []))
+
+
+@sfx('rune_note', 2, -13, **C)
+def _(r, i): return mix(*[(tok(r, 880 + 60 * i), .8, .09 * j) for j in range(4)], (gurgle(r, .24, 340), .7, .42)) if i == 0 else mix((caw(r, .18, 520, 1, .3), .8), (tok(r, 940), .6, .26), (tok(r, 1010), .6, .35))
+
+
+@sfx('rune_warn', 2, -9, **C)
+def _(r, i): return mix(*[(caw(r, .2, 500 + 12 * j), .9 + .05 * j, (.235 - .02 * i) * j) for j in range(3 + i)])
+
+
+@sfx('caw', 2, -6, **{**C, 'far': 70, 'ref': 7, 'prio': 3, 'poly': 1, 'send': 1.3})
+def _(r, i): return mix((caw(r, .3, 440), .9), (caw(r, .26, 480), 1, .34), (caw(r, .38, 420, 1, .7), 1, .66), *([(tok(r, 900), .4, 1.08), (tok(r, 780), .4, 1.18)] if i else []))
+
+
+@sfx('peck', 3, -9, **C)
+def _(r, i): return mix((strike('wood', r, .45, hard=.8, click=1), .9), (strike('chitin', r, 1.0, hard=.7, click=1), .5), (thump(260, 140, .06), .5), (cloth(r, .16, lo=1200, hi=5200, flut=55), .2))
+
+
+@sfx('dive', 2, -8, **C)
+def _(r, i): return mix((unit(whoosh(r, .6, [(0, 500), (.3, 2100), (.6, 600)], .6, [(0, 0), (.28, 1), (.6, 0)], .08)), 1), (cloth(r, .5, lo=1000, hi=5200, flut=60), .3), (caw(r, .2, 540, 1, .3), .4, .02))
+
+
+@sfx('claw', 4, -8.5, **C)
+def _(r, i): return mix(*[(unit(whoosh(r, .17, [(0, 700), (.06, 2500), (.17, 900)], .5, [(0, 0), (.05, 1), (.17, 0)])), .5, .013 * j) for j in range(3)], (unit(grind(r, .12, 260, 'chitin', 1.0, [(0, 0), (.03, 1), (.12, 0)], .7, .7)), .35, .05), (growl_cat(r, .18, 95, [(0, 0), (.04, 1), (.18, 0)]), .3), (thump(150, 80, .08), .4, .05))
+
+
+# ---------------------------------------------------------------- hurt, down, up: one set per species, with a neutral fallback
+def yelp(who, r, i):
+    if who == 'fen': return unit(throat(r, .26, [(0, 760), (.05, 1280 + 120 * i), (.26, 640)], [(1150, 700, 1), (2400, 900, .5)], 1.2, gate(.26, .08), .012, 40, .12, top=9000))
+    if who == 'onyx': return mix((unit(throat(r, .34, [(0, 300), (.07, 560 + 40 * i), (.34, 230)], [(820, 420, 1), (1700, 600, .6), (2900, 900, .3)], .8, gate(.34, .1), .04, 80, .45, sub=.4, drive=1.4)), 1))
+    if who == 'bristle': return unit(throat(r, .26, [(0, 280), (.06, 470 + 40 * i), (.26, 200)], BADGER, .8, gate(.26, .1), .045, 80, .4, sub=.5, drive=1.4))
+    if who == 'rune': return caw(r, .22, 620 + 40 * i, 1, .3)
+    return mix((huff(r, .22, 480), 1), (unit(throat(r, .2, [(0, 340), (.05, 460), (.2, 280)], WOLF, 1.4, gate(.2, .1), .02, 40, .3, top=5000)), .35))
+
+
+HURT = [(thump, .7)]
+for who in ('', 'fen', 'onyx', 'bristle', 'rune'):
+    tag = '_' + who if who else ''
+    sfx('companion_hurt' + tag, 2, -9, **{**C, 'prio': 3, 'cd': .3})(lambda r, i, w=who: mix((thump(170, 70, .13, .02), .6), (cloth(r, .16, lo=300, hi=2200), .25), (yelp(w, r, i), .8, .012)))
+
+
+def fall_voice(who, r):
+    if who == 'fen': return whine(r, 1.1, [(0, 820), (.2, 880), (1.1, 420)])
+    if who == 'onyx': return unit(throat(r, 1.1, [(0, 210), (.2, 240), (1.1, 95)], CAT, 1.1, gate(1.1, .12), .03, 50, .35, am=(24, .3), sub=.3))
+    if who == 'bristle': return unit(throat(r, .95, [(0, 190), (.15, 210), (.95, 85)], BADGER, 1.0, gate(.95, .1), .035, 50, .35, am=(27, .4), sub=.3))
+    if who == 'rune': return mix((caw(r, .4, 400, 1, .7), .8), (gurgle(r, .5, 200), .7, .42))
+    return huff(r, .8, 380)
+
+
+def rise_voice(who, r):
+    if who == 'fen': return mix((whine(r, .24, [(0, 560), (.24, 820)]), .5), (bark(r, 1.05, .16), 1, .28))
+    if who == 'onyx': return mix((chuff(r, 3), 1), (purr(r, .5), .6, .36))
+    if who == 'bristle': return mix((churr(r, .2, 130), .8), (churr(r, .3, 140), 1, .24))
+    if who == 'rune': return mix((gurgle(r, .2, 300), .7), (caw(r, .24, 470), .9, .24))
+    return mix((sniff(r, .16), .6), (huff(r, .24, 420), .8, .22))
+
+
+def shake(r, d=.6):
+    n = ns(d); t = tt(n); return unit(bp(white(r, n), 500, 4200, 1) * (.5 + .5 * np.sin(TAU * 13 * t)) ** 2 * curve([(0, 0), (.1, 1), (d * .7, .8), (d, 0)], n))
+
+
+for who in ('', 'fen', 'onyx', 'bristle', 'rune'):
+    tag = '_' + who if who else ''
+    sfx('companion_down' + tag, 1, -7, **{**C, 'prio': 3, 'cd': .5, 'far': 50})(lambda r, i, w=who: mix((thump(120, 55, .2, .03), .7), (cloth(r, .4, lo=300, hi=2600, flut=14), .4, .02), (fall_voice(w, r), .75, .06)))
+    sfx('companion_up' + tag, 1, -10, **{**C, 'prio': 3, 'cd': .5})(lambda r, i, w=who: mix((shake(r), .45), (rise_voice(w, r), .85, .45)))
+
+
+# ================================================================ Cave Skitterer: chitin, clicks, thin air
+E = dict(sheet='life', ref=4, far=34, prio=1, cd=.08, poly=3, vary=(.06, 1.5))
+
+
+def clicks(r, times, size=(.8, 1.3), hard=.7): return mix(*[(strike('chitin', r, r.uniform(*size), hard=hard, click=.9), r.uniform(.5, 1), max(0, t)) for t in times])
+def chitter(r, d, r0, r1, env=None, size=.9):
+    n = ns(d); x = np.zeros(n); ph = np.cumsum(curve([(0, r0), (d, r1)], n) * (1 + .25 * wander(r, n, 12))) / SR; h = np.flatnonzero(np.diff(np.floor(ph)) > 0); x[h] = r.uniform(.4, 1, len(h)); y = excite(x, 'chitin', rng('sk'), size, .75, 1.4)
+    return unit(y * curve(env or gate(d, .1, .7), n))
+def hiss(r, d, c=4200, w=.5, env=None): return unit(shape(r, ns(d), lambda t, f: band(t, f, [(0, c * .8), (d * .3, c), (d, c * .7)], w)) * (.6 + .4 * wander(r, ns(d), 30)) * curve(env or gate(d, .15), ns(d)))
+
+
+@sfx('skitterer_idle', 3, -15, **E)
+def _(r, i): return mix((clicks(r, np.cumsum(r.uniform(.03, .13, 6 + i))), .9), (hiss(r, .4, 3600), .09, .1))
+
+
+@sfx('skitterer_step', 5, -19, **{**E, 'prio': 0, 'cd': .05, 'far': 20})
+def _(r, i): return clicks(r, np.cumsum(r.uniform(.012, .034, 4)), (.6, 1.0), .6)
+
+
+@sfx('skitterer_curious', 2, -13, **E)
+def _(r, i): return mix((clicks(r, [0, .16, .3, .41, .5, .56, .61], (1.0, 1.5)), 1), (chitter(r, .22, 40, 70), .4, .66))
+
+
+@sfx('skitterer_alert', 2, -9, **{**E, 'prio': 2})
+def _(r, i): return mix((chitter(r, .75, 46, 24), .9), (hiss(r, .7, 3400, .4), .4), (unit(throat(r, .6, [(0, 640), (.12, 980), (.6, 560)], [(1900, 700, 1), (3600, 900, .7)], .5, gate(.6, .1), .09, 120, .5, am=(52, .6))), .3, .02))
+
+
+@sfx('skitterer_windup', 2, -12, **{**E, 'prio': 2})
+def _(r, i): return mix((chitter(r, .42, 18, 80, [(0, 0), (.36, 1), (.42, 0)]), 1), (hiss(r, .42, 3000, .5, [(0, 0), (.36, 1), (.42, 0)]), .3))
+
+
+@sfx('skitterer_death', 2, -9, **{**E, 'prio': 2})
+def _(r, i): return mix((crunch_(r), .8), (chitter(r, 1.0, 60, 7, [(0, 1), (.4, .7), (1.0, 0)]), .7, .04), (hiss(r, .9, 2600, .6, [(0, 0), (.1, 1), (.9, 0)]), .3, .05), (clicks(r, [.75, .83, .95], (1.1, 1.7), .4), .5), (thump(130, 70, .12), .5, .5))
+
+
+def crunch_(r, size=1.5): return unit(mix((unit(rubble(r, .2, 26, 'chitin', (.7, 1.8), [(0, 1), (.2, .05)], .7)), .9), (strike('wood', r, .8, hard=.5, click=.8), .5), (thump(180, 80, .1), .7)))
+
+
+@sfx('skitter_bite', 2, -9, **{**E, 'prio': 2})
+def _(r, i): return mix((strike('chitin', r, 1.7, hard=.8, click=1), .9), (strike('chitin', r, 1.5, hard=.8, click=1), .8, .045), (crunch_(r), .5, .03), (hiss(r, .16), .25))
+
+
+@sfx('skitter_leap', 2, -10, **{**E, 'prio': 2})
+def _(r, i): return mix((clicks(r, [0, .01, .025, .03]), .7), (unit(whoosh(r, .4, [(0, 500), (.15, 1700), (.4, 700)], .7, [(0, 0), (.12, 1), (.4, 0)])), .8), (chitter(r, .34, 70, 40), .45, .03))
+
+
+# ================================================================ Hollow Stalker: breath in the dark
+S = {**E, 'far': 42, 'prio': 2, 'vary': (.04, 1)}
+HOL = [(420, 200, 1), (1150, 340, .7), (2650, 600, .4)]
+
+
+def rasp(r, d, up=False, env=None, k=1.0):
+    a, b = (.8, 1.25) if up else (1.2, .75); n = ns(d); x = breath(r, d, [([(0, h * a * k), (d, h * b * k)], w, g) for h, w, g in HOL], env or gate(d, .3, .6)); return unit(x * (.45 + .55 * np.abs(wander(r, n, 24))))
+def fry(r, d, r0, r1, env=None):
+    """Vocal fry: single glottal pops slow enough to count."""
+    n = ns(d); ph = np.cumsum(curve([(0, r0), (d, r1)], n) * (1 + .3 * wander(r, n, 10))) / SR; x = np.zeros(n); h = np.flatnonzero(np.diff(np.floor(ph)) > 0); x[h] = r.uniform(.4, 1, len(h)); y = sum(g * modal([f], [.03], [1], .06, r)[:ns(.06)] for f, w, g in HOL); return unit(signal.fftconvolve(x, y)[:n] * curve(env or gate(d, .1, .7), n))
+
+
+@sfx('stalker_idle', 2, -14, **S)
+def _(r, i): return mix((rasp(r, .7, True), .7), (rasp(r, .9), .8, .75), (fry(r, .8, 26, 13), .28, .8)) if i < 1 else mix((rasp(r, 1.0), .7), (fry(r, 1.0, 34, 10), .5, .15))
+
+
+@sfx('stalker_step', 4, -18, **{**S, 'prio': 0, 'far': 24})
+def _(r, i): return mix((thump(105, 58, .12, .025, .005), .9), (scuff(r, .09, 500, 2200), .22, .01), (clicks(r, [0, .02], (1.3, 1.9), .5), .14, .02))
+
+
+@sfx('stalker_curious', 2, -12, **S)
+def _(r, i): return mix((fry(r, .9, 9, 30 + 6 * i, [(0, 0), (.2, .7), (.8, 1), (.9, 0)]), .8), (rasp(r, .5, True), .6, .5))
+
+
+@sfx('stalker_alert', 2, -7, **{**S, 'far': 60, 'prio': 3})
+def _(r, i):
+    d = 1.15; return mix((rasp(r, .3, True, [(0, 0), (.26, 1), (.3, 0)]), .4), (unit(throat(r, d, [(0, 330), (.14, 610 + 40 * i), (.6, 540), (d, 240)], [([(0, 700), (.15, 1250), (d, 700)], 420, 1), (2300, 600, .8), (3500, 900, .4)], .55, [(0, 0), (.09, 1), (.6, .7), (d, 0)], .07, 130, .9, am=(31, .35), sub=.6, drive=1.5)), .8, .22), (rasp(r, 1.0), .45, .3), (fry(r, .5, 30, 9), .3, 1.1))
+
+
+@sfx('stalker_windup', 2, -10, **S)
+def _(r, i): return mix((rasp(r, .55, True, [(0, 0), (.46, 1), (.55, 0)], 1.1), .9), (fry(r, .5, 14, 46, [(0, 0), (.45, 1), (.5, 0)]), .4))
+
+
+@sfx('stalker_swipe', 2, -8, **S)
+def _(r, i): return mix((unit(whoosh(r, .36, [(0, 300), (.14, 1500), (.36, 380)], .7, [(0, 0), (.13, 1), (.36, 0)])), 1), (rasp(r, .3, k=1.2), .5), (unit(grind(r, .16, 210, 'chitin', 1.6, [(0, 0), (.04, 1), (.16, 0)], .7, .7)), .28, .1))
+
+
+@sfx('stalker_rake', 2, -6.5, **S)
+def _(r, i): return mix((unit(whoosh(r, .5, [(0, 180), (.18, 1100), (.5, 260)], .8, [(0, 0), (.17, 1), (.5, 0)])), 1), (unit(throat(r, .4, [(0, 190), (.1, 290), (.4, 150)], HOL, .6, gate(.4, .12), .08, 110, .8, sub=.7, drive=1.4)), .5), (unit(grind(r, .3, 170, 'stone', .7, [(0, 0), (.05, 1), (.3, 0)], .8, .7)), .4, .15), (thump(120, 60, .14), .5, .16))
+
+
+@sfx('stalker_death', 1, -8, **S)
+def _(r, i): return mix((unit(throat(r, .5, [(0, 420), (.1, 480), (.5, 190)], HOL, .7, gate(.5, .08), .07, 110, .8, sub=.6)), .7), (rasp(r, 1.5, env=[(0, 0), (.25, 1), (1.5, 0)]), .7, .35), (fry(r, 1.2, 28, 5, [(0, 0), (.1, 1), (1.2, 0)]), .45, .5), (thump(95, 48, .22), .8, .85), (cloth(r, .3, lo=300, hi=1800), .25, .87), (thump(90, 52, .16), .4, 1.05))
+
+
+# ================================================================ Crystal Crawler: glass and quarry stone
+K = {**E, 'ref': 5, 'far': 45, 'prio': 2, 'vary': (.03, 1)}
+
+
+def glass(r, d, rate, size=2.4, env=None): return unit(grind(r, d, rate, 'crystal', size, env or gate(d, .2, .7), .35, .65, .5))
+def squeal(r, d, f, env=None):
+    n = ns(d); c = curve(f, n, 'exp') * (1 + .02 * wander(r, n, 25)); p = TAU * np.cumsum(c) / SR; y = sum(np.sin(p * k + k) * g for k, g in ((1, 1), (1.503, .5), (2.32, .35), (2.91, .2))) * (.4 + .6 * np.abs(wander(r, n, 38))); return unit(y * curve(env or gate(d, .15), n))
+
+
+@sfx('crawler_idle', 2, -14, **K)
+def _(r, i): return mix((glass(r, 1.0, 14 + 5 * i), .6), (unit(grind(r, 1.1, 12, 'stone', 3.0, gate(1.1, .3), .6, .3)), .6), (squeal(r, .5, [(0, 620), (.5, 520)]), .07, .3))
+
+
+@sfx('crawler_step', 4, -13, **{**K, 'prio': 1, 'far': 34})
+def _(r, i): return mix((thump(95, 50, .16, .03), 1), (strike('stone', r, 2.4, hard=.35, click=.5), .6), (shatter(r, .3, 7, (.4, 1.2)), .22, .02), (strike('stone', r, 1.6, hard=.4, click=.4), .35, r.uniform(.07, .11)))
+
+
+@sfx('crawler_curious', 2, -12, **K)
+def _(r, i): return mix((glass(r, .7, 24), .7), (squeal(r, .6, [(0, 480), (.4, 760), (.6, 700)]), .22, .1), (unit(grind(r, .7, 18, 'stone', 2.6, gate(.7), .6, .3)), .5))
+
+
+@sfx('crawler_alert', 2, -7, **{**K, 'prio': 3})
+def _(r, i): return mix((boom(r, 56, .5), .6), (glass(r, 1.2, 44, 2.8), .7), (squeal(r, 1.0, [(0, 520), (.2, 980 + 60 * i), (1.0, 640)]), .4, .06), (unit(grind(r, 1.2, 24, 'stone', 3.4, gate(1.2, .1), .6, .3)), .7), (shatter(r, .6, 14), .2, .05))
+
+
+@sfx('crawler_windup', 2, -9, **K)
+def _(r, i): return mix((glass(r, .75, 60, 2.2, [(0, 0), (.65, 1), (.75, 0)]), .7), (squeal(r, .72, [(0, 420), (.72, 900)], [(0, 0), (.62, 1), (.72, 0)]), .25), (unit(grind(r, .75, 30, 'stone', 3, [(0, 0), (.6, 1), (.75, 0)], .6, .3)), .6))
+
+
+@sfx('crawler_ram', 2, -5, **K)
+def _(r, i): return mix((boom(r, 54, .5), .8), (unit(grind(r, .95, 40, 'stone', 3.0, [(0, 0), (.08, 1), (.6, .7), (.95, 0)], .65, .35)), .9), (unit(whoosh(r, .9, [(0, 200), (.2, 800), (.9, 260)], .9, [(0, 0), (.12, 1), (.9, 0)])), .6), (shatter(r, .8, 22, (.4, 1.4), [(0, .3), (.2, 1), (.8, .1)]), .35))
+
+
+@sfx('crawler_stomp', 2, -4.5, **K)
+def _(r, i): return mix((boom(r, 48, .7), 1), (strike('stone', r, 3.4, hard=.5, click=.8), .7), (shatter(r, .8, 26, (.4, 1.6)), .4, .01), (grit(r, .5, 22), .2, .04))
+
+
+@sfx('crawler_shards', 2, -6, **K)
+def _(r, i): return mix((shatter(r, .8, 48, (.3, 1.6)), 1), (strike('crystal', r, 2.6, 1.0, .7, 1), .5), (unit(whoosh(r, .6, [(0, 1200), (.1, 3400), (.6, 1500)], .7, [(0, 0), (.04, 1), (.6, 0)])), .6), (thump(160, 70, .16), .7))
+
+
+@sfx('crawler_death', 1, -5, **{**K, 'prio': 3})
+def _(r, i): return mix((shatter(r, 1.3, 70, (.35, 2.4)), .9), (strike('crystal', r, 3.2, 1.6, .6, .8), .4), (squeal(r, .9, [(0, 800), (.9, 260)], [(0, 0), (.05, 1), (.9, 0)]), .2), (boom(r, 52, .7), .8, .3), (unit(rubble(r, 1.4, 50, 'stone', (.4, 2.0), [(0, 0), (.3, 1), (1.4, .02)], .5)), .5, .25), (shatter(r, .8, 10, (.5, 1.0)), .14, 1.2))
+
+
+@sfx('crystal_crack', 2, -5, **{**K, 'prio': 3, 'far': 50})
+def _(r, i): return mix((strike('crystal', r, 2.2, 1.0, .85, 1.2), .7), (strike('stone', r, 2.0, hard=.8, click=1), .8), (crackle(r, .5, 26, [(0, 1), (.5, .05)]), .35, .01), (shatter(r, .7, 18, (.3, 1.0)), .4, .03), (boom(r, 62, .4), .7))
+
+
+@sfx('crystal_break', 1, -4, **{**K, 'prio': 3, 'far': 55})
+def _(r, i): return mix((shatter(r, 1.2, 80, (.3, 2.2)), 1), (strike('crystal', r, 3.0, 1.3, .8, 1), .5), (boom(r, 56, .5), .8), (unit(whoosh(r, .7, [(0, 3600), (.7, 900)], .9, [(0, 0), (.01, 1), (.7, 0)])), .4), (unit(rubble(r, 1.1, 30, 'stone', (.3, 1.4), [(0, .4), (.2, 1), (1.1, .02)], .6)), .35, .06))
+
+
+# ================================================================ the Stone Warden
+# It hums the first interval of the Seal's song, but the fifth has sagged to a tritone: D to A flat.
+Q = dict(sheet='warden', ref=11, far=95, prio=3, cd=.12, poly=2, vary=(.025, .5), cut=24)
+D2, AB2, D1 = hz('D2'), hz('Ab2'), hz('D1')
+
+
+def quarry(r, d, rate=14, size=7, env=None): return unit(unit(grind(r, d, rate, 'stone', size, env or gate(d, .15, .7), .55, .25)) + .35 * unit(grind(r, d, rate * 2.6, 'stone', size * .4, env or gate(d, .15, .7), .7, .45)))
+def horn(r, d, f, env=None, open_=1.0, rough=.02):
+    """A bronze throat the size of a doorway."""
+    return unit(throat(r, d, f, [(180 * open_, 150, 1), (430 * open_, 220, .6), (880 * open_, 360, .28), (1900, 700, .08)], 1.0, env or gate(d, .3, .7), rough, 26, .12, sub=.25, drive=1.3, top=4200))
+def bronze(r, size, dur, hard=.35): return strike('bronze', r, size, dur, hard, .4)
+
+
+@sfx('warden_step', 3, -4, **Q)
+def _(r, i): return mix((boom(r, 36, .8), 1), (strike('stone', r, 6.5, hard=.35, click=.7), .6), (quarry(r, .5, 22, 5, [(0, 1), (.5, 0)]), .35, .02), (unit(rubble(r, .7, 34, 'stone', (.25, 1.5), [(0, .7), (.15, 1), (.7, .02)], .5)), .3, .05), (bronze(r, 4.5, .8, .2), .08))
+
+
+@sfx('warden_windup', 2, -5, **Q)
+def _(r, i): return mix((quarry(r, 1.1, 18, 6, [(0, 0), (.9, 1), (1.1, 0)]), .8), (horn(r, 1.15, [(0, D2 * .97), (.8, D2 * 1.06), (1.15, AB2)], [(0, 0), (.85, 1), (1.15, 0)], 1.0, .03), .6), (unit(whoosh(r, 1.1, [(0, 80), (1.0, 420), (1.1, 300)], .8, [(0, 0), (.95, 1), (1.1, 0)])), .45))
+
+
+@sfx('warden_slam', 2, 0, **Q)
+def _(r, i): return mix((boom(r, 31, 1.5, .5), 1), (strike('stone', r, 8, hard=.55, click=1), .8), (unit(rubble(r, 1.5, 120, 'stone', (.3, 3.0), [(0, .6), (.08, 1), (.5, .4), (1.5, .02)], .5)), .65, .02), (quarry(r, .8, 16, 6, [(0, 1), (.8, 0)]), .4, .03), (bronze(r, 5.5, 1.4), .16), (boom(r, 52, .5), .4, .13))
+
+
+@sfx('warden_sweep', 2, -2, **Q)
+def _(r, i): return mix((unit(whoosh(r, .95, [(0, 70), (.35, 420), (.95, 100)], .95, [(0, 0), (.33, 1), (.95, 0)])), 1), (unit(whoosh(r, .9, [(0, 240), (.35, 1300), (.9, 300)], .8, [(0, 0), (.33, 1), (.9, 0)])), .4), (quarry(r, .9, 24, 5, [(0, 0), (.25, 1), (.9, 0)]), .55), (horn(r, .8, [(0, D2), (.8, D2 * .9)], gate(.8, .2)), .25))
+
+
+@sfx('warden_stomp', 2, 0, **Q)
+def _(r, i):
+    d = 1.7; n = ns(d); ringing = shape(r, n, lambda t, f: band(t, f, [(0, 900), (d, 140)], .9)) * curve([(0, 0), (.06, 1), (d, 0)], n); return mix((boom(r, 29, 1.7, .6), 1), (strike('stone', r, 9, hard=.5, click=1), .7), (unit(ringing), .55, .04), (unit(rubble(r, 1.6, 90, 'stone', (.25, 2.0), [(0, .3), (.3, 1), (1.6, .02)], .5)), .4, .1), (bronze(r, 6, 1.6), .2))
+
+
+@sfx('warden_charge', 1, -1, **Q)
+def _(r, i):
+    st = [(mix((boom(r, 40, .45), 1), (strike('stone', r, 5.5, hard=.4, click=.7), .6)), .75 + .05 * k, t) for k, t in enumerate((0, .27, .53, .78, 1.02, 1.26, 1.48))]; return mix(*st, (quarry(r, 1.8, 30, 6, [(0, 0), (.2, 1), (1.4, .9), (1.8, 0)]), .8), (horn(r, 1.7, [(0, D2), (1.2, D2 * 1.12), (1.7, D2)], gate(1.7, .15, .8), 1.15, .04), .45), (unit(rubble(r, 1.8, 90, 'stone', (.25, 1.4), None, .5)), .3))
+
+
+@sfx('warden_crash', 2, 0, **Q)
+def _(r, i): return mix((boom(r, 33, 1.3, .5), 1), (strike('stone', r, 7, hard=.65, click=1), .9), (unit(rubble(r, 1.9, 170, 'stone', (.3, 3.4), [(0, .8), (.12, 1), (.7, .4), (1.9, .02)], .55)), .8, .02), (bronze(r, 4.2, 1.8, .5), .32))
+
+
+@sfx('warden_beam', 1, -3, **Q)
+def _(r, i):
+    d = 3.1; e = [(0, 0), (.12, 1), (2.6, .85), (d, 0)]; return mix((shimmer(r, d, [D2 * 2, AB2 * 2, D2 * 4, AB2 * 4], e, .012, .2), .6), (unit(whoosh(r, d, [(0, 700), (.3, 1500), (d, 1000)], .8, e)), .5), (quarry(r, d, 40, 3, e), .4), (bronze(r, 2.6, 2.5, .7), .4), (boom(r, 44, .7), .6))
+
+
+@sfx('warden_groan', 2, -4, **Q)
+def _(r, i):
+    d = 1.9; f = [[(0, D2), (.7, D2 * 1.01), (1.1, AB2 * .99), (d, AB2 * .95)], [(0, AB2), (.6, AB2), (1.1, D2 * 1.03), (d, D2 * .97)]][i]; return mix((horn(r, d, f, gate(d, .25, .7)), 1), (quarry(r, d, 11, 7), .45), (unit(grind(r, d, 7, 'bronze', 5, gate(d, .3), .3, .3, .4)), .3))
+
+
+@sfx('warden_wake', 1, -1, **Q)
+def _(r, i):
+    d = 5.0; return mix((unit(rubble(r, 3.4, 120, 'stone', (.25, 1.8), [(0, 0), (.6, .6), (2.4, 1), (3.4, .1)], .5)), .45), (quarry(r, 4.4, 12, 8, [(0, 0), (1.2, .7), (3.2, 1), (4.4, 0)]), .9), (boom(r, 34, 1.1), .8, .9), (boom(r, 32, 1.2), .9, 2.3), (boom(r, 29, 1.6), 1, 3.5), (strike('stone', r, 8, hard=.5, click=.9), .7, 3.5), (horn(r, 3.0, [(0, D1 * 2), (1.2, D2 * 1.02), (1.9, AB2), (3.0, AB2 * .94)], [(0, 0), (1.1, .8), (1.9, 1), (3.0, 0)], 1.1), .75, 1.7), (shimmer(r, 3.6, [D2 * 2, AB2 * 2], [(0, 0), (2.0, 1), (3.6, 0)]), .16, 1.2))
+
+
+@sfx('warden_roar', 2, 0, **Q)
+def _(r, i):
+    d = 2.7; return mix((horn(r, d, [(0, D2 * .9), (.35, D2 * 1.5), (.9, AB2 * 1.02), (1.8, AB2 * .97), (d, D2 * .8)], [(0, 0), (.25, 1), (1.6, .85), (d, 0)], 1.45, .045), 1), (horn(r, d, [(0, D2), (.4, D2 * 2), (1.8, D2 * 1.96), (d, D2 * 1.2)], [(0, 0), (.4, .9), (1.6, .7), (d, 0)], 1.7, .04), .5), (quarry(r, d, 20, 6), .75), (boom(r, 34, 1.4), .7, .05), (unit(rubble(r, 2.4, 90, 'stone', (.2, 1.4), [(0, .2), (.5, 1), (2.4, .05)], .5)), .3))
+
+
+@sfx('core_open', 1, -2, **Q)
+def _(r, i): return mix((strike('crystal', r, 4.0, 2.0, .7, 1), .5), (bronze(r, 3.2, 2.2, .6), .5), (quarry(r, 1.4, 26, 4, [(0, 1), (1.4, 0)]), .6), (shimmer(r, 2.4, [hz('D4'), hz('A4'), hz('D5')], [(0, 0), (.15, 1), (2.4, 0)]), .4, .08), (horn(r, 1.6, [(0, AB2), (.4, D2 * 1.05), (1.6, D2 * .92)], [(0, 0), (.1, 1), (1.6, 0)], 1.2), .55), (shatter(r, .9, 24), .25), (boom(r, 40, .9), .8))
+
+
+@sfx('warden_death', 1, 0, **Q)
+def _(r, i):
+    # the sagging note finally climbs home: A flat up to A over D
+    d = 6.0; A2 = hz('A2'); fallen = [(mix((boom(r, 30 + 3 * k, 1.1), .9), (strike('stone', r, 7, hard=.45, click=.9), .7)), g, t) for k, (g, t) in enumerate(((.8, .5), (.8, 1.5), (1, 3.1), (.7, 3.6)))]
+    return mix((horn(r, 2.6, [(0, AB2 * 1.3), (.5, AB2), (1.6, AB2 * .96), (2.6, D2)], [(0, 0), (.15, 1), (1.5, .8), (2.6, 0)], 1.25, .035), .9), *fallen, (quarry(r, 3.6, 15, 8, [(0, 0), (.4, 1), (3.0, .9), (3.6, 0)]), .7, .2), (unit(rubble(r, 4.4, 240, 'stone', (.25, 3.0), [(0, .2), (1.4, .7), (3.0, 1), (4.4, .02)], .5)), .6, .4), (horn(r, 2.8, [(0, D2), (2.8, D2)], [(0, 0), (1.0, 1), (2.8, 0)], .9, .008), .3, 3.2), (shimmer(r, 2.9, [D2 * 2, A2 * 2, D2 * 4], [(0, 0), (1.1, 1), (2.9, 0)]), .32, 3.1), (bronze(r, 6, 2.6, .25), .2, 3.1))
+
+
+@sfx('rock_warn', 2, -7, **{**Q, 'ref': 8, 'far': 70})
+def _(r, i): return mix((quarry(r, 1.2, 20, 4, [(0, 0), (.5, .7), (1.0, 1), (1.2, 0)]), .7), (crackle(r, 1.0, 20, [(0, .3), (1.0, 1)]), .2), (grit(r, 1.1, 34), .5, .1), (strike('stone', r, 4, hard=.7, click=1), .5, .02))
+
+
+@sfx('rock_impact', 3, -3, **{**Q, 'ref': 8, 'far': 70, 'prio': 2})
+def _(r, i): return mix((boom(r, 44, .7), 1), (strike('stone', r, r.uniform(3.5, 5), hard=.6, click=1), .8), (unit(rubble(r, 1.0, 60, 'stone', (.3, 2.0), [(0, 1), (.2, .6), (1.0, .02)], .55)), .6, .01))

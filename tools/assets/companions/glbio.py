@@ -47,7 +47,7 @@ class Glb:
             self.j[k] = ['EXT_texture_webp']
         return len(self.j['textures']) - 1, len(b.getvalue())
 
-    def material(self, name, base=None, normal=None, orm=None, color=(1, 1, 1, 1), rough=1.0, metal=0.0, emissive=None, double=False, emap=None):
+    def material(self, name, base=None, normal=None, orm=None, color=(1, 1, 1, 1), rough=1.0, metal=0.0, emissive=None, double=False, emap=None, specular=None):
         m = dict(name=name, pbrMetallicRoughness=dict(baseColorFactor=list(color), roughnessFactor=rough, metallicFactor=metal))
         if base is not None:
             m['pbrMetallicRoughness']['baseColorTexture'] = dict(index=base)
@@ -62,6 +62,11 @@ class Glb:
             m['emissiveTexture'] = dict(index=emap)
         if double:
             m['doubleSided'] = True
+        if specular is not None:
+            m['extensions'] = dict(KHR_materials_specular=dict(specularFactor=specular[0], specularColorFactor=list(specular[1])))
+            self.j.setdefault('extensionsUsed', [])
+            if 'KHR_materials_specular' not in self.j['extensionsUsed']:
+                self.j['extensionsUsed'].append('KHR_materials_specular')
         self.j['materials'].append(m)
         return len(self.j['materials']) - 1
 

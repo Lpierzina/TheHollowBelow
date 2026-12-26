@@ -61,7 +61,7 @@ def head_mesh(h, sculpt=None, ycut=None):
     # close the lips: the cavity opening is the boundary loop around the mouth
     bl = [lp for lp in geo.boundary_loops(lo) if len(lp) < 80 and lo.v[lp][:, 2].mean() > front - .03 and np.abs(lo.v[lp][:, 0].mean()) < .004 and lip[:, 1].min() - .01 < lo.v[lp][:, 1].mean() < lip[:, 1].max() + .02]
     if bl:
-        q = lo.v[max(bl, key=len)]; o = np.argsort(np.abs(q[:, 0])); ax_ = np.abs(q[:, 0]); mw = ax_.max(); g = np.linspace(0, mw, 9); up_ = np.array([q[(np.abs(ax_ - x_) < mw * .2), 1].max() for x_ in g]); dn_ = np.array([q[(np.abs(ax_ - x_) < mw * .2), 1].min() for x_ in g]); X_ = np.abs(lo.v[:, 0]); mid_ = np.interp(X_, g, (up_ + dn_) / 2); half = np.interp(X_, g, (up_ - dn_) / 2) + .0004; t_ = lo.v[:, 1] - mid_; k_ = (X_ < mw * 1.05) & (lo.v[:, 2] > front - .035); lo.v[:, 1] -= np.where(k_, np.sign(t_) * np.minimum(np.abs(t_), half) * np.exp(-(np.maximum(np.abs(t_) - half, 0) / .0045) ** 2), 0); h['mouth'] = (g, (up_ + dn_) / 2)
+        q = lo.v[max(bl, key=len)]; o = np.argsort(np.abs(q[:, 0])); ax_ = np.abs(q[:, 0]); mw = ax_.max(); g = np.linspace(0, mw, 9); g = np.array([x_ for x_ in g if (np.abs(ax_ - x_) < mw * .2).any()]); up_ = np.array([q[(np.abs(ax_ - x_) < mw * .2), 1].max() for x_ in g]); dn_ = np.array([q[(np.abs(ax_ - x_) < mw * .2), 1].min() for x_ in g]); X_ = np.abs(lo.v[:, 0]); mid_ = np.interp(X_, g, (up_ + dn_) / 2); half = np.interp(X_, g, (up_ - dn_) / 2) + .0004; t_ = lo.v[:, 1] - mid_; k_ = (X_ < mw * 1.05) & (lo.v[:, 2] > front - .035); lo.v[:, 1] -= np.where(k_, np.sign(t_) * np.minimum(np.abs(t_), half) * np.exp(-(np.maximum(np.abs(t_) - half, 0) / .0045) ** 2), 0); h['mouth'] = (g, (up_ + dn_) / 2)
     if sculpt is not None: lo.v = lo.v + sculpt(h, lo.v, src)
     lo.a = {'src': lo.a['src']}
     for k, x in region_masks(h).items(): lo.a[k] = x[src]
@@ -92,13 +92,13 @@ def skin_material(name, base, blood, shadow, stubble=0., stub_col='#2a211b', age
     lp = a('lip').step(.12, .42); lc = g.mix(mats.srgb(lips), tuple(min(1, x * 1.35) for x in mats.srgb(lips)), mid.step(.3, .7)); col = g.mix(col, lc, lp * lip_amt); col = g.mix(col, tuple(x * .22 for x in mats.srgb(lips)), a('mline') * .85)
     if freckles: fr = g.voronoi(330).step(.33, .12) * g.noise(90, 3).step(.45, .6); col = g.mix(col, tuple(x * .55 for x in b), fr * freckles * (a('chek2') + a('nose') + a('cheek')).clamp())
     h = fine * .00016 + g.voronoi(900).step(0., .6) * .00016 + mid * .00035 * (1 + age * 1.5); pr = g.noise(1., 4, .65, .5, v=g.scale(g.pos(), (28., 28., 210.)))
-    wr = a('wrk') * (.25 + age); h = h + (pr.step(.44, .52) * wr * .0011); col = g.mix(col, tuple(x * .72 for x in b), pr.step(.50, .42) * wr * .55)
+    wr = a('wrk') * (.25 + age); h = h + (pr.step(.44, .52) * wr * .0006); col = g.mix(col, tuple(x * .72 for x in b), pr.step(.50, .42) * wr * .32)
     lipl = g.noise(1., 2, .5, v=g.scale(g.pos(), (900., 200., 60.))); h = h + lipl * lp * .0004
     r = .50 + fine * .10 + mid * .08 - a('nose') * .10 - a('fore') * .06 - lp * .14
     if stubble:
         s = a('stub'); hv = g.voronoi(1150); hair = hv.step(.42, .18) * g.noise(140, 3).step(.32, .55); sc = mats.srgb(stub_col); col = g.mix(col, tuple(x * .55 + y * .45 for x, y in zip(sc, b)), s * stubble * .55); col = g.mix(col, sc, s * hair * stubble * .85); h = h + hair * s * .00045; r = r + s * .10
-    bw = a('browp'); col = g.mix(col, mats.srgb(stub_col), bw * (.55 + g.noise(1., 3, .6, v=g.scale(g.pos(), (700., 300., 300.))) * .5)); cap = a('scalp'); col = g.mix(col, mats.srgb(stub_col), cap * .92); r = r + cap * .1
-    sc = a('scar'); col = g.mix(col, tuple(min(1, x * 1.5 + .04) for x in b), sc * .75); h = h - sc * .0009
+    bw = a('browp'); col = g.mix(col, mats.srgb(stub_col), bw * (.55 + g.noise(1., 3, .6, v=g.scale(g.pos(), (700., 300., 300.))) * .5)); cap = a('scalp'); cap = (cap * 2.2 - g.noise(1., 3, .7, v=g.scale(g.pos(), (520., 520., 130.))) * 1.1 * (1. - cap)).clamp(); col = g.mix(col, tuple(x * .8 for x in mats.srgb(stub_col)), cap * .97); r = r + cap * .1
+    sc = a('scar'); col = g.mix(col, tuple(min(1, x * 1.5 + .04) for x in b), sc * .5); h = h - sc * .0011
     cav = a('cav'); col = g.mix(col, tuple(x * .30 for x in sh), (cav * .85).clamp()); dn = g.noise(26, 4, .65).step(.52, .72); col = g.mix(col, (.060, .042, .030), dn * grime * .55); r = r + dn * grime * .15
     return g.out(col, r.clamp(), 0., h)
 
@@ -118,7 +118,7 @@ def paint_masks(B, hi, stubble=False, scar=None, scalp=None, brow=None, liner=0.
     v = hi.v; a = hi.a; z = lambda: np.zeros(len(v)); L = nrm; ey = B.eyes; lip = v[a['lip'] > .5]; mc = lip.mean(0); mw = np.abs(lip[:, 0]).max(); yl = np.sort(lip[:, 1]); front = v[:, 2] > B.J['head'][2] + .02; a['sock'] = z(); a['liner'] = z(); a['wrk'] = z(); a['hilite'] = z(); a['stub'] = z(); a['mline'] = z(); a['scar'] = z(); a['scalp'] = z(); a['browp'] = z(); a['flush'] = z(); x = np.abs(v[:, 0])
     c, r = ey['l']; k = r / .0125; d = np.stack([x - c[0], v[:, 1] - c[1]], 1); e = np.sqrt((d[:, 0] / (.026 * k)) ** 2 + ((d[:, 1] - .002) / (.019 * k)) ** 2); a['sock'] = sstep(1.25, .55, e) * front; inner = sstep(-.004, -.020 * k, d[:, 0]) * sstep(1.7, .9, e) * front; a['sock'] = np.maximum(a['sock'] * .7, inner * .8)
     lid = np.linalg.norm(v * [0, 1, 1] + np.c_[x, 0 * x, 0 * x] - c, axis=1) / r; a['liner'] = sstep(1.16, 1.06, lid) * front  # close to the eyeball: lid margins
-    a['mline'] = np.exp(-((v[:, 1] - np.interp(x, *B.h['mouth']) if 'mouth' in B.h else 0) / .0010) ** 2) * (x < mw * .98) * (v[:, 2] > mc[2] - .02) * front
+    a['mline'] = (np.exp(-((v[:, 1] - np.interp(x, *B.h['mouth'])) / .0010) ** 2) if 'mouth' in B.h else 0 * x) * (x < mw * .98) * (v[:, 2] > mc[2] - .02) * front
     crow = np.exp(-(((d[:, 0] - .034 * k) / .012) ** 2 + ((d[:, 1] - .001) / .013) ** 2)); a['wrk'] = np.clip(crow + a.get('fore', 0) * .5 * sstep(.055, .035, x) + a.get('bag', 0) * .4, 0, 1); a['hilite'] = np.exp(-(x / .0045) ** 2) * sstep(mc[1] + .015, mc[1] + .035, v[:, 1]) * sstep(c[1] + .012, c[1] - .005, v[:, 1]) * front
     if stubble:
         jaw = B.J['jaw']; lip_d = np.abs(v[:, 1] - mc[1]); top = np.interp(v[:, 2], [jaw[2] - .02, jaw[2] + .02, mc[2] - .03, mc[2]], [c[1] - .012, mc[1] + .035, mc[1] + .016, mc[1] + .026]); s = sstep(top + .006, top - .014, v[:, 1]) * sstep(B.J['neck'][1] + .015, B.J['neck'][1] + .055, v[:, 1]) * (v[:, 2] > jaw[2] - .022); s *= 1 - sstep(.25, .6, a['lip']); a['stub'] = s

@@ -44,6 +44,8 @@ function materials(x: number, y: number, z: number, ny: number, style: string, o
 
 export function group(ox: number, oy: number, oz: number, subs: number): TerrainChunk | null {
   const P: number[] = [], N: number[] = [], St: number[] = [], I: number[] = [], weld = new Map<string, number>();
+  // the open sky ends at the edge of the carved volume; that edge is not rock
+  const lid = (i: number) => (P[i * 3 + 2] > 8 || P[i * 3 + 1] > 18) && P[i * 3 + 1] > -50 && (P[i * 3 + 1] > 59.4 || (P[i * 3 + 2] < -23.4 && P[i * 3 + 1] > 18) || Math.abs(P[i * 3]) > 89.4 || P[i * 3 + 2] > 129.4);
   for (let k = 0; k < subs; k++) for (let j = 0; j < subs; j++) for (let i = 0; i < subs; i++) {
     const m = meshChunk(ox + i * S, oy + j * S, oz + k * S, SUB);
     if (!m) continue;
@@ -54,7 +56,7 @@ export function group(ox: number, oy: number, oz: number, subs: number): Terrain
       if (id === undefined) { id = P.length / 3; weld.set(key, id); P.push(x, y, z); N.push(m.nrm[q * 3], m.nrm[q * 3 + 1], m.nrm[q * 3 + 2]); St.push(m.style[q]); }
       map[q] = id;
     }
-    for (let q = 0; q < m.idx.length; q += 3) { const a = map[m.idx[q]], b = map[m.idx[q + 1]], c = map[m.idx[q + 2]]; if (a !== b && b !== c && a !== c) I.push(a, b, c); }
+    for (let q = 0; q < m.idx.length; q += 3) { const a = map[m.idx[q]], b = map[m.idx[q + 1]], c = map[m.idx[q + 2]]; if (a !== b && b !== c && a !== c && !(lid(a) && lid(b) && lid(c))) I.push(a, b, c); }
   }
   if (!I.length) return null;
   const n = P.length / 3, pos = new Float32Array(P), attr = new Float32Array(n * 6), mat: number[] = [], W = new Float32Array(n * 5);

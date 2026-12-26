@@ -8,6 +8,7 @@ import { restView, type ActorView, type Animator } from '../../src/render/anim/t
 import { createFenAnimator } from '../../src/render/anim/fen';
 import { createOnyxAnimator } from '../../src/render/anim/onyx';
 import { createBristleAnimator } from '../../src/render/anim/bristle';
+import { createRavenAnimator } from '../../src/render/anim/raven';
 import { SCENES, type Scene as Take } from './companions.scenes';
 
 const q = new URLSearchParams(location.search);
@@ -48,9 +49,9 @@ gltf.scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) { o.cas
 if (name in FUR_PRESETS && shells > 0) for (const m of skinned) if (m.geometry.getAttribute('_fur')) furs.push(createFur(m, { ...FUR_PRESETS[name as 'fen'], shells }));
 
 const wall = new THREE.Mesh(new THREE.BoxGeometry(6, 8, 0.05), new THREE.MeshStandardMaterial({ map: floor.material.map, roughness: 0.95 }));
-wall.position.set(0, 4, { fen: 0.40, onyx: 0.42, bristle: 0.34 }[name] ?? 0.4); wall.position.z += 0.025; wall.visible = false; wall.receiveShadow = true; scene.add(wall);
+wall.position.set(0, 4, { fen: 0.40, onyx: 0.39, bristle: 0.34 }[name] ?? 0.4); wall.position.z += 0.025; wall.visible = false; wall.receiveShadow = true; scene.add(wall);
 
-const make: Record<string, (r: THREE.Object3D) => Animator> = { fen: createFenAnimator, onyx: createOnyxAnimator, bristle: createBristleAnimator };
+const make: Record<string, (r: THREE.Object3D) => Animator> = { fen: createFenAnimator, onyx: createOnyxAnimator, bristle: createBristleAnimator, rune: createRavenAnimator };
 const anim: Animator | null = q.has('raw') || !make[name] ? null : make[name](actor);
 
 export interface Shot { az?: number; el?: number; dist?: number; x?: number; y?: number; z?: number }
@@ -109,7 +110,7 @@ function strip(take: Take, o: { cols: number; rows: number; w: number; h: number
 
 const stage = { THREE, scene, cam, renderer, gltf, actor, furs, key, W, H, anim,
   shot(s: Shot) { aim(s); renderer.render(scene, cam); },
-  strip(take: string, o: Parameters<typeof strip>[1]) { wall.visible = take === 'climb'; return strip(SCENES[take] ?? SCENES.idle, o); } };
+  strip(take: string, o: Parameters<typeof strip>[1]) { wall.visible = take.startsWith('climb'); return strip(SCENES[take] ?? SCENES.idle, o); } };
 declare global { interface Window { stage: typeof stage; STAGE_READY: boolean } }
 window.stage = stage;
 if (anim && !q.has('raw')) anim.update(0.016, restView(name));

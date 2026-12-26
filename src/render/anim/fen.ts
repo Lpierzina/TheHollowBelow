@@ -23,7 +23,7 @@ const SPEC: QuadSpec = {
   H: 0.82, gaits: [walk, trot, gallop], v1: 1.9, v2: 4.7, maxReach: 0.56,
   scapRise: 0.012, scapSwing: 0.006, jawOpen: 0.62,
   tail: { k: 13, z: 0.42, pitch: 0.02, curl: 0.03, sway: 0.09, swayRate: 1.5, inertia: 1.0 },
-  neckRest: 0.02, headRest: 0, eyeYaw: 0.54, wallZ: 0.40, climbHeight: 0.78, climbHug: 0.30, climbStride: 0.55, spring: 15, idleSway: 1, breath: 0.014, breathRate: 0.42,
+  neckRest: 0.02, headRest: 0, eyeYaw: 0.54, wallZ: 0.40, climbHeight: 0.80, climbHug: 0.33, climbStride: 0.48, spring: 15, idleSway: 1, breath: 0.014, breathRate: 0.42,
   crouch: clip({ BY: [0, -0.17], NECKP: [0, -0.42], HEADP: [0, 0.30], EARP: [0, 0.05], PITCH: [0, -0.02], TAILP: [0, -0.02], SCL: [0, 0.018], SCR: [0, 0.018] }),
   clips: {
     ...commonClips(plan),

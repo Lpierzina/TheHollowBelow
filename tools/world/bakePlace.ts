@@ -25,6 +25,7 @@ for (const q of PLACEMENTS) {
     const t = march(x + Math.sin(ang) * 14, y, z + Math.cos(ang) * 14, Math.sin(ang), 0, Math.cos(ang), 40);
     if (t < 4) continue;
     x += Math.sin(ang) * (14 + t); z += Math.cos(ang) * (14 + t); yaw = ang + Math.PI;
+    if (Math.hypot(x + 52, z + 150) < 8 || Math.hypot(x + 52, z + 104) < 8) continue; // keep the road clear
   } else if (q.id === 'ceil') { const t = march(x, y, z, 0, 1, 0, 16); if (t < 0) continue; y += t + 0.15; }
   else if (!q.fix) {
     let start = y + 1.4;

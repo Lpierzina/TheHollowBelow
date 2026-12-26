@@ -28,7 +28,7 @@ export function twitch(t: number, seed: number): number {
 type F32 = Float32Array;
 const Q0 = new Float32Array(4), Q1 = new Float32Array(4), V0 = new Float32Array(3), M0 = new Float32Array(9);
 
-function qmul(o: F32, oi: number, a: F32, ai: number, b: F32, bi: number): void {
+export function qmul(o: F32, oi: number, a: F32, ai: number, b: F32, bi: number): void {
   const ax = a[ai], ay = a[ai + 1], az = a[ai + 2], aw = a[ai + 3], bx = b[bi], by = b[bi + 1], bz = b[bi + 2], bw = b[bi + 3];
   o[oi] = aw * bx + ax * bw + ay * bz - az * by; o[oi + 1] = aw * by - ax * bz + ay * bw + az * bx;
   o[oi + 2] = aw * bz + ax * by - ay * bx + az * bw; o[oi + 3] = aw * bw - ax * bx - ay * by - az * bz;
@@ -258,7 +258,7 @@ export class Trail {
     if (!this.live || Math.abs(p[0] - X) + Math.abs(p[1] - Y) + Math.abs(p[2] - Z) > 5 * this.len * scale + .5) { p[0] = X; p[1] = Y; p[2] = Z; u.fill(0); this.live = true; }
     const w = this.freq * 6.2832, z = this.damp, wd = w * Math.sqrt(1 - z * z), e = Math.exp(-z * w * dt), C = Math.cos(wd * dt), S = Math.sin(wd * dt), a = (z * w) / wd;
     for (let k = 0; k < 3; k++) { const g = k === 0 ? X : k === 1 ? Y : Z, x0 = p[k] - g, v0 = u[k]; p[k] = g + e * (x0 * (C + a * S) + (v0 / wd) * S); u[k] = e * (v0 * (C - a * S) - x0 * ((w * w) / wd) * S); }
-    if (p[1] < v.y + floor) { p[1] = v.y + floor; u[1] = Math.max(u[1], 0); u[0] *= .9; u[2] *= .9; }
+    if (p[1] < v.y + floor) { p[1] = v.y + floor; u[1] = Math.max(u[1], 0); const f = Math.exp(-dt * 6); u[0] *= f; u[2] *= f; }
     const dx = (p[0] - v.x) / scale, dy = (p[1] - v.y) / scale, dz = (p[2] - v.z) / scale; gx = dx * c - dz * s - ox; gy = dy - oy; gz = dx * s + dz * c - oz; const l = Math.hypot(gx, gy, gz) || 1; gx /= l; gy /= l; gz /= l;
     const ax = V0[0] / this.len, ay = V0[1] / this.len, az = V0[2] / this.len; let hx = ay * gz - az * gy, hy = az * gx - ax * gz, hz = ax * gy - ay * gx; const sn = Math.hypot(hx, hy, hz), ang = Math.min(Math.atan2(sn, ax * gx + ay * gy + az * gz), this.limit);
     if (sn > 1e-5) { const h = Math.sin(ang / 2) / sn; hx *= h; hy *= h; hz *= h; Q0[0] = hx; Q0[1] = hy; Q0[2] = hz; Q0[3] = Math.cos(ang / 2); qmul(Q1, 0, Q0, 0, rig.mq, i * 4); Q0.set(Q1); rig.setModel(i, Q0, 0); }

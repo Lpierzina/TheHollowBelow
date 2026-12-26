@@ -27,7 +27,7 @@ export interface Region {
 }
 
 export const REGIONS: Region[] = [
-  { id: 'stonehaven', name: 'Stonehaven', level: 0, box: [-80, -40, 21, 90, 60, 125], ambient: [0.34, 0.34, 0.40], fog: { density: 0.0035, color: [0.95, 0.78, 0.62] }, label: [0, 0, 62] },
+  { id: 'stonehaven', name: 'Stonehaven', level: 0, box: [-80, -40, 21, 90, 60, 125], ambient: [0.92, 0.98, 1.26], fog: { density: 0.0019, color: [0.95, 0.80, 0.66] }, label: [0, 0, 62] },
   { id: 'entrance', name: 'Mine Entrance', level: 1, box: [-15, -5, -19.5, 15, 6, 21], ambient: [0.060, 0.056, 0.058], fog: { density: 0.014, color: [0.42, 0.40, 0.40] }, label: [0, -2, 0] },
   { id: 'upper_works', name: 'Upper Works', level: 1, box: [-33, -9, -52, 31, 6, -15], ambient: [0.056, 0.050, 0.046], fog: { density: 0.015, color: [0.46, 0.36, 0.27] }, label: [0, -6, -38] },
   { id: 'collapsed', name: 'Collapsed Tunnel', level: 1, box: [23, -12, -57, 51, 4, -31], ambient: [0.048, 0.046, 0.048], fog: { density: 0.020, color: [0.36, 0.34, 0.33] }, label: [36, -7, -44] },
@@ -218,7 +218,9 @@ export function terrainHeight(x: number, z: number, noise: (x: number, y: number
   h *= 1 - s(12, 5, Math.abs(x)) * s(46, 34, z);
   const wob = noise(x * 0.09, 1.7, z * 0.09) * 3.4 + noise(x * 0.27, 5.2, z * 0.27) * 1.1;
   const north = s(26, 12, z + wob * s(4, 12, Math.abs(x)));
-  h += north * (78 + wob * 2) + s(28, 25.5, z) * s(3.6, 9, Math.abs(x)) * 3;
+  // the cliff rises steeply, then breaks into a ragged skyline
+  const q = north * (78 + wob * 2), cap = 33 + noise(x * 0.045, 6.6, z * 0.03) * 11 + (1 - Math.abs(noise(x * 0.11, 2.4, z * 0.08)) * 2) * 6;
+  h += (q < cap * 0.72 ? q : cap * (1 - 0.28 * Math.exp(-(q - cap * 0.72) / (cap * 0.28)))) + s(28, 25.5, z) * s(3.6, 9, Math.abs(x)) * 3;
   const west = s(-37, -60, x + wob);
   h += west * (26 + wob * 2);
   const south = s(96, 116, z + wob);

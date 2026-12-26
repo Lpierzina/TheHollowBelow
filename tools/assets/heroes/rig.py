@@ -10,7 +10,7 @@ REST CONVENTIONS (never change once animations exist)
     thigh swings back, spine leans forward; identical signs left and right.
 * sock_hand_*: +Y = handle towards the thumb side (blade direction), +Z = along the fingers, away from the forearm (cutting edge).
     +X = back of the hand on the left (shield face), palm on the right.
-* sock_back: +Y = blade direction (down to the left hip), +Z = away from the back.
+* sock_back: +Y = blade direction (down to the left hip), +X = away from the back, so a stowed shield (face +X) or bow (plane YZ) lies flat.
 * sock_hip_*: +Y = blade direction (down and back), +X = outwards.  sock_lantern: identity.
 * cloth chains: +Y down the chain, +Z ~ away from the body.
 """
@@ -146,7 +146,7 @@ def rest_frames():
     F['eye_l'] = F['eye_r'] = frame([0, 0, 1.], x=lat)
     m = np.array([-1, 1, 1.])
     F['sock_hand_l'] = frame(h[:, 2], z=h[:, 1]); F['sock_hand_r'] = frame(h[:, 2] * m, z=h[:, 1] * m)
-    F['sock_back'] = frame([.50, -.866, 0], z=[0, 0, -1.])
+    F['sock_back'] = frame([.50, -.866, 0], x=[0, 0, -1.])
     F['sock_hip_l'] = frame([.10, -.86, -.50], x=[1., 0, 0]); F['sock_hip_r'] = frame([-.10, -.86, -.50], x=[-1., 0, 0])
     F['sock_lantern'] = np.eye(3)
     return F

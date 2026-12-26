@@ -24,7 +24,7 @@ const SPEC: QuadSpec = {
   H: 0.72, gaits: [walk, trot, gallop], v1: 2.1, v2: 4.4, maxReach: 0.64,
   scapRise: 0.034, scapSwing: 0.012, jawOpen: 0.66,
   tail: { k: 8.5, z: 0.36, pitch: 0.0, curl: 0.03, sway: 0.13, swayRate: 1.05, inertia: 1.7 },
-  neckRest: -0.02, headRest: 0, eyeYaw: 0.44, wallZ: 0.42, climbHeight: 0.70, climbHug: 0.27, climbStride: 0.62, spring: 13, idleSway: 0.8, breath: 0.012, breathRate: 0.33,
+  neckRest: -0.02, headRest: 0, eyeYaw: 0.44, wallZ: 0.39, climbHeight: 0.86, climbHug: 0.32, climbStride: 0.54, spring: 13, idleSway: 0.8, breath: 0.012, breathRate: 0.33,
   // the stalk: belly near the ground, blades above the spine, head carried below them
   crouch: clip({ BY: [0, -0.235], NECKP: [0, -0.34], HEADP: [0, 0.30], EARP: [0, 0.10], PITCH: [0, -0.035], FLEX: [0, 0.05], TAILP: [0, 0.10], TAILC: [0, 0.03], SCL: [0, 0.052], SCR: [0, 0.052], LID: [0, 0.10] }),
   clips: {

@@ -169,6 +169,23 @@ def flat(c0, rough=0.5, var=0.08, bump=0.0):
     return paint
 
 
+def eyelid(c0, edge='#0b0a0b'):
+    """Closed lid: short nap, two soft creases and a dark lash line along the leading edge."""
+    c0, edge = hexc(c0), hexc(edge)
+
+    def paint(t, ctx):
+        e = t.st[:, 1]
+        q = (e - e.min()) / max(float(np.ptp(e)), 1e-6)
+        Q = np.stack([t.st[:, 0] * 2.2, e * 0.5, np.zeros_like(e)], 1).astype(F)
+        n, m = N1.fbm(Q, 0.0016, 3), N1.fbm(t.P, 0.004, 2)
+        fold = np.exp(-np.square((q - 0.34 - 0.02 * m) / 0.022)) + 0.7 * np.exp(-np.square((q - 0.52 - 0.03 * m) / 0.026))
+        c = np.tile(c0, (len(n), 1)) * (1 + 0.38 * n)[:, None] * (1 - 0.45 * np.clip(fold, 0, 1))[:, None]
+        c = mix(c, edge, smoothstep(0.20, 0.13, q + 0.02 * n))
+        g = skin_bump(t, 0.0012, 0.00022)[1]
+        return c, g, np.stack([1 - 0.4 * np.clip(fold, 0, 1), np.clip(0.74 + 0.1 * n, 0, 1), np.zeros_like(n)], 1).astype(F)
+    return paint
+
+
 def tooth(t, ctx):
     u = np.clip(t.st[:, 0] / t.part.length, 0, 1)
     c = mix(np.tile(hexc('#a8895c'), (len(u), 1)), hexc('#e9dfc6'), smoothstep(0.0, 0.45, u))

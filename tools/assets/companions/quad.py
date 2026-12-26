@@ -151,6 +151,27 @@ def merge(parts, name):
     return parts
 
 
+def whisker_parts(mod, fld, sk):
+    """Fine tapered vibrissae in three rows on each whisker pad."""
+    w = getattr(mod, 'WHISKERS', None)
+    if not w:
+        return []
+    out, r = [], np.random.default_rng(9)
+    for row in range(3):
+        for i in range(4 if row else 3):
+            p = np.array([w['x'], w['y'] - w['dy'] * row, w['z'] - w['dz'] * (i + 0.4 * row)])
+            L = w['length'] * (0.62 + 0.38 * np.sin(np.pi * (0.25 + 0.22 * i))) * r.uniform(0.9, 1.1)
+            for sx in (1, -1):
+                q = fld.project(mod.HEAD.to_world(np.array([p * [sx, 1, 1]])).astype(F), 12, 0.02)[0].astype(float)
+                d = unit(np.array([1.0 * sx, 0.16 - 0.16 * row + r.normal(0, 0.05), 0.10 - 0.22 * i]))
+                d = mod.HEAD.R @ d
+                t = np.array([-0.03, 0.3, 0.65, 1.0])
+                pts = q + d * L * t[:, None] + np.array([0, -0.20, -0.16]) * L * (t ** 2)[:, None]
+                v, f, pc = tube(pts, w['r'] * np.array([1, 0.8, 0.5, 0.12]), 3, cap=False)
+                out.append(assign(Part('whisker', v, f, 'whisker', pc=pc, authored=True, density=0.25), sk, {'head': 1.0}))
+    return out
+
+
 def lid_parts(mod, sk):
     """Hidden eyelid shells: a band of sphere tucked under the brow, swung over the eye by lid_l / lid_r."""
     out = []
@@ -207,12 +228,33 @@ def build(mod, size=2048, h=0.0024, hh=0.0012, tris=13000, out=None, clay=False,
     fur, comb = mod.groom(v, n, smooth_attr(fur, f, 1), comb, ctx)
     lab, cut = quad_charts(v, f, M, sk, sc, mod.HEAD)
     body = Part('coat', v, f, 'coat', chart=lab, cut=cut, density={**DENS, **getattr(mod, 'DENS', {})}, J=J, Wt=W, fur=fur, comb=comb, mat='coat', field=fld)
-    parts = [body] + mod.gear(ctx, sk, body, claws) + lid_parts(mod, sk)
+    parts = [body] + mod.gear(ctx, sk, body, claws) + whisker_parts(mod, fld, sk) + lid_parts(mod, sk)
     export(mod, parts, sk, ctx, size, out, q_tex)
+
+
+def mirrored(parts, uv, sk):
+    """Expand prototypes: parts with `src` reuse its texture, parts with `mirror` get a right-hand twin."""
+    at, off, own = {}, 0, []
+    for p in parts:
+        if getattr(p, 'src', None) is None:
+            at[id(p)] = uv[off:off + len(p.f)]
+            off += len(p.f)
+    out, U = [], []
+    swap = np.array([sk.names.index(n[:-2] + '_r') if n.endswith('_l') else sk.names.index(n[:-2] + '_l') if n.endswith('_r') else i for i, n in enumerate(sk.names)], np.uint8)
+    for p in parts:
+        u = at[id(p.src if getattr(p, 'src', None) is not None else p)]
+        out.append(p)
+        U.append(u)
+        if getattr(p, 'mirror', False):
+            q = Part(p.name, p.v * [-1, 1, 1], p.f[:, ::-1], p.painter, mat=p.mat, J=np.where(p.W > 0, swap[p.J], 0).astype(np.uint8), Wt=p.W, fur=p.fur, comb=None if p.comb is None else p.comb * [-1, 1, 1])
+            out.append(q)
+            U.append(u[:, ::-1])
+    return out, np.concatenate(U)
 
 
 def export(mod, parts, sk, ctx, size, out, q_tex, extra=None, double_gear=False):
     # one atlas
+    full, parts = parts, [p for p in parts if getattr(p, 'src', None) is None]
     off, foff = 0, 0
     V, FF, ch, cu, pin, sc_ = [], [], [], [], {}, {}
     for i, p in enumerate(parts):
@@ -229,6 +271,7 @@ def export(mod, parts, sk, ctx, size, out, q_tex, extra=None, double_gear=False)
     uv, isl = meshops.unwrap(np.concatenate(V), np.concatenate(FF), np.concatenate(ch), np.concatenate(cu), sc_, pin)
     log('unwrapped', isl.max() + 1, 'islands')
     base, nrm, orm = bake(parts, uv, size, mod.PAINT, ctx)
+    parts, uv = mirrored(full, uv, sk)
     from PIL import Image
     orm = np.asarray(Image.fromarray(orm).resize((size // 2, size // 2), Image.LANCZOS))
     g = glbio.Glb()
@@ -239,8 +282,12 @@ def export(mod, parts, sk, ctx, size, out, q_tex, extra=None, double_gear=False)
     img, em = mod.eye_images()
     te, _ = g.texture(img, n + '_eye', 92)
     tg = g.texture(em, n + '_eyeglow', 90)[0] if em is not None else None
-    mats = dict(coat=g.material(n + '_coat', tb, tn, to), gear=g.material(n + '_gear', tb, tn, to, double=double_gear),
+    mats = dict(coat=g.material(n + '_coat', tb, tn, to, specular=getattr(mod, 'SPECULAR', None)), gear=g.material(n + '_gear', tb, tn, to, double=double_gear),
                 eye=g.material(n + '_eye', te, rough=0.07, emap=tg, emissive=(1, 1, 1) if tg is not None else None))
+    if any(p.mat == 'feather' for p in parts):
+        mats['feather'] = g.material(n + '_feather', tb, tn, to, double=True, specular=getattr(mod, 'SPECULAR', None))
+    for m, (c, e) in getattr(mod, 'EMISSIVE', {}).items():
+        mats[m] = g.material(n + '_' + m, color=(*c, 1), rough=0.4, emissive=e)
     base_n = sk.write(g)
     g.j['scenes'][0]['nodes'].append(base_n)
     tot = {}
@@ -261,7 +308,7 @@ def export(mod, parts, sk, ctx, size, out, q_tex, extra=None, double_gear=False)
     for m, o in buf.items():
         at = {'POSITION': (o['v'].astype(F), False), 'NORMAL': (o['n'].astype(F), False), 'TEXCOORD_0': (o['uv'].astype(F), False),
               'JOINTS_0': (o['J'], False), 'WEIGHTS_0': (quant_weights(o['W']), True)}
-        if m == 'coat':
+        if m == 'coat' and getattr(mod, 'FUR', True):
             at['_FUR'] = (np.clip(o['fur'], 0, 1).astype(F), False)
             at['_COMB'] = (o['comb'].astype(F), False)
         g.j['scenes'][0]['nodes'].append(g.node(name=f'{n}_{m}', mesh=g.mesh(f'{n}_{m}', [g.prim(o['f'], at, mats[m])]), skin=0))

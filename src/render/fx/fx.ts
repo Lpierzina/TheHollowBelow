@@ -1,0 +1,124 @@
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, OctahedronGeometry, PlaneGeometry, PointLight, Quaternion, RingGeometry, ShaderMaterial, SphereGeometry, Vector3, type Texture } from 'three';
+import type { SimEvent } from '../../sim/events.ts';
+import type { Sim } from '../../sim/sim.ts';
+import type { Projectile } from '../../sim/combat.ts';
+import type { ActorsView } from '../actors.ts';
+import { lit, U } from '../lit.ts';
+import type { PropKit } from '../world/props.ts';
+import { climbBoxes } from '../world/props.ts';
+import { Particles } from './particles.ts';
+
+type RGB = [number, number, number];
+const TEAL: RGB = [0.16, 1, 0.78], AMBER: RGB = [1, 0.52, 0.16], EMBER: RGB = [1, 0.32, 0.08], FROST: RGB = [0.45, 0.8, 1], DUST: RGB = [0.62, 0.55, 0.46], PALE: RGB = [0.9, 0.92, 1], BLOOD: RGB = [0.24, 0.6, 0.5], GOLD: RGB = [1, 0.8, 0.4];
+const Q = new Quaternion(), V = new Vector3(), W = new Vector3(), M = new Matrix4(), Z = new Vector3(0, 0, 1), Y = new Vector3(0, 1, 0), S1 = new Vector3(1, 1, 1);
+/** Short-lived lights borrowed from a fixed pool, so the shader's light count never changes. */
+export class LightPool {
+  readonly lights: PointLight[]; private readonly s: { t: number; life: number; k: number }[];
+  constructor(n: number) { this.lights = Array.from({ length: n }, () => { const l = new PointLight(0xffffff, 0, 9, 1.7); l.castShadow = false; return l; }); this.s = this.lights.map(() => ({ t: 1, life: 0, k: 0 })); }
+  flash(p: { x: number; y: number; z: number }, c: RGB, k: number, life: number, r = 9): void { let b = 0, bv = 1e9; this.s.forEach((s, i) => { const v = s.life > 0 ? s.k * (1 - s.t / s.life) : -1; if (v < bv) { bv = v; b = i; } }); const l = this.lights[b]; l.position.set(p.x, p.y, p.z); l.color.setRGB(...c); l.distance = r; this.s[b] = { t: 0, life, k }; l.intensity = k; }
+  update(dt: number): void { this.s.forEach((s, i) => { if (s.life <= 0) return; s.t += dt; const f = 1 - s.t / s.life; if (f <= 0) { s.life = 0; this.lights[i].intensity = 0; } else this.lights[i].intensity = s.k * f * f; }); }
+}
+export interface NumberLabel { x: number; y: number; z: number; text: string; kind: string; t: number }
+
+/** Turns simulation events into light, sparks and motion, and draws the transient things no actor owns. */
+export class Effects {
+  readonly group = new Group(); readonly parts: Particles; readonly pool: LightPool; readonly numbers: NumberLabel[] = []; shake = 0; stop = 0; private t = 0;
+  private readonly rings: { m: Mesh; t: number; life: number; r: number }[] = []; private readonly shots = new Map<number, Mesh>(); private readonly geo: Record<string, BufferGeometry>; private readonly mats: Record<string, MeshStandardMaterial | ShaderMaterial>;
+  private readonly beam: Mesh; private readonly bossBeam: Mesh; private readonly bossRing: Mesh; private readonly marks: InstancedMesh; private readonly stones: InstancedMesh; private readonly shell: Mesh; private readonly trail: Mesh; private readonly paths: InstancedMesh; private readonly swing: Mesh; private swingT = 9; private swingOf = -1; private readonly climb: Group; private readonly climbs = climbBoxes();
+  constructor(cap: number, tex: Texture, kit: PropKit, lights: number) {
+    this.group.name = 'fx'; this.parts = new Particles(cap, tex); this.pool = new LightPool(lights); this.group.add(this.parts.soft.mesh, this.parts.glow.mesh, ...this.pool.lights);
+    const glowMat = (c: RGB, k = 1, a = 1): ShaderMaterial => new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, uniforms: { c: { value: new Color(...c).multiplyScalar(k) }, a: { value: a }, uTime: U.uTime, uNoise: U.uNoise }, vertexShader: 'varying vec2 vUv; varying vec3 vN, vV; varying vec3 vW; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 p = viewMatrix * w; vN = normalize(mat3(viewMatrix) * mat3(modelMatrix) * normal); vV = normalize(-p.xyz); gl_Position = projectionMatrix * p; }', fragmentShader: 'uniform vec3 c; uniform float a; varying vec2 vUv; varying vec3 vN, vV; void main() { gl_FragColor = vec4(c, a); }' });
+    const arrow = new CylinderGeometry(0.008, 0.008, 0.74, 5); arrow.rotateX(Math.PI / 2); const knife = new ConeGeometry(0.03, 0.26, 4); knife.rotateX(Math.PI / 2); knife.scale(1, 0.35, 1); const bolt = new OctahedronGeometry(0.11, 0); bolt.scale(0.6, 0.6, 2.4); const ember = new IcosahedronGeometry(0.17, 1), shard = new OctahedronGeometry(0.13, 0); shard.scale(0.6, 0.6, 2);
+    this.geo = { arrow, knife, bolt, ember, shard }; const steel = lit(new MeshStandardMaterial({ color: 0x9a8f80, roughness: 0.4, metalness: 0.6 })) as MeshStandardMaterial;
+    this.mats = { arrow: steel, knife: steel, bolt: glowMat(FROST, 2.4), ember: glowMat(EMBER, 3.2), shard: glowMat(TEAL, 2.2) };
+    // conduit beam and the Warden's own beam: a hot core with drifting noise around it
+    const beamGeo = new CylinderGeometry(1, 1, 1, 14, 1, true); beamGeo.translate(0, 0.5, 0); beamGeo.rotateX(Math.PI / 2);
+    const beamMat = (c: RGB): ShaderMaterial => { const m = glowMat(c, 2.6); m.fragmentShader = 'uniform vec3 c; uniform float a, uTime; uniform highp sampler3D uNoise; varying vec2 vUv; varying vec3 vN, vV, vW; void main() { float f = abs(dot(normalize(vN), normalize(vV))); float n = texture(uNoise, vec3(vUv.x * 2.0, vUv.y * 3.0 - uTime * 2.4, uTime * 0.3)).r; gl_FragColor = vec4(c * (pow(f, 2.2) * 1.4 + pow(f, 9.0) * 3.0) * (0.55 + n), a * f); }'; return m; };
+    this.beam = new Mesh(beamGeo, beamMat(TEAL)); this.bossBeam = new Mesh(beamGeo, beamMat([0.35, 0.95, 1])); const rg = new RingGeometry(0.86, 1, 72, 1); rg.rotateX(-Math.PI / 2); this.bossRing = new Mesh(rg, glowMat(TEAL, 1.6, 0.8));
+    const mk = new RingGeometry(0.78, 1, 40); mk.rotateX(-Math.PI / 2); this.marks = new InstancedMesh(mk, glowMat([1, 0.28, 0.1], 1.7, 0.75), 12); this.stones = new InstancedMesh(kit.list('boulder_c')[0]?.geo ?? new IcosahedronGeometry(0.5, 0), lit(new MeshStandardMaterial({ color: 0x5b5850, roughness: 0.95 })), 12); for (const m of [this.marks, this.stones]) { m.count = 0; m.frustumCulled = false; }
+    const sh = glowMat([0.45, 0.62, 1], 0.9); sh.fragmentShader = 'uniform vec3 c; uniform float a, uTime; uniform highp sampler3D uNoise; varying vec2 vUv; varying vec3 vN, vV, vW; void main() { float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.4); float n = texture(uNoise, vW * 0.35 + vec3(0.0, uTime * 0.16, 0.0)).r; gl_FragColor = vec4(c * (f * 1.4 + smoothstep(0.52, 0.6, n) * 0.35), a * (f + 0.1)); }'; this.shell = new Mesh(new IcosahedronGeometry(1.15, 4), sh);
+    // scent ribbon
+    const tg = new BufferGeometry(); tg.setAttribute('position', new BufferAttribute(new Float32Array(400 * 6), 3)); tg.setAttribute('uv', new BufferAttribute(new Float32Array(400 * 4), 2)); const ix: number[] = []; for (let i = 0; i < 399; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); tg.setIndex(ix);
+    const tm = glowMat(GOLD, 1.5); tm.depthTest = false; tm.fragmentShader = 'uniform vec3 c; uniform float a, uTime; uniform highp sampler3D uNoise; varying vec2 vUv; varying vec3 vN, vV, vW; void main() { float e = 1.0 - abs(vUv.x * 2.0 - 1.0); float n = texture(uNoise, vec3(vUv.x * 0.5, vUv.y * 0.10 - uTime * 0.16, uTime * 0.05)).r, p = smoothstep(0.55, 1.0, sin(vUv.y * 1.1 - uTime * 4.2) * 0.5 + 0.5); gl_FragColor = vec4(c * (0.5 + p * 1.6), a * pow(e, 1.6) * smoothstep(0.3, 0.75, n + p * 0.25)); }'; this.trail = new Mesh(tg, tm); this.trail.frustumCulled = false; this.trail.renderOrder = 7;
+    const pg = new PlaneGeometry(0.3, 0.3); pg.rotateX(-Math.PI / 2); this.paths = new InstancedMesh(pg, glowMat(GOLD, 1), 1); this.paths.count = 0;
+    // weapon arc
+    const sg = new BufferGeometry(), sp: number[] = [], su: number[] = [], si: number[] = []; for (let i = 0; i <= 24; i++) { const a = -1.15 + (i / 24) * 2.3; sp.push(Math.sin(a) * 0.75, 0, Math.cos(a) * 0.75, Math.sin(a), 0, Math.cos(a)); su.push(i / 24, 0, i / 24, 1); if (i) { const k = i * 2; si.push(k - 2, k - 1, k, k - 1, k + 1, k); } } sg.setAttribute('position', new BufferAttribute(new Float32Array(sp), 3)); sg.setAttribute('uv', new BufferAttribute(new Float32Array(su), 2)); sg.setIndex(si); sg.computeVertexNormals();
+    const sm = glowMat(PALE, 0.8); sm.fragmentShader = 'uniform vec3 c; uniform float a; varying vec2 vUv; varying vec3 vN, vV; void main() { float h = a, t = smoothstep(h - 0.75, h, vUv.x) * step(vUv.x, h); gl_FragColor = vec4(c, t * pow(vUv.y, 2.6) * smoothstep(1.7, 1.0, h) * 0.8); }'; this.swing = new Mesh(sg, sm); this.swing.frustumCulled = false;
+    this.climb = new Group(); for (const c of this.climbs) { const g = new PlaneGeometry(c.w * 2, c.h), m = glowMat([0.75, 0.86, 1], 0.7); m.depthTest = false; m.fragmentShader = 'uniform vec3 c; uniform float a, uTime; varying vec2 vUv; varying vec3 vN, vV; void main() { vec2 e = min(vUv, 1.0 - vUv); float b = smoothstep(0.0, 0.12, e.x) * smoothstep(0.0, 0.05, e.y), l = smoothstep(0.8, 1.0, sin(vUv.y * 26.0 - uTime * 3.0)); gl_FragColor = vec4(c * (0.25 + l), a * b * 0.6); }'; const q = new Mesh(g, m); q.position.copy(c.p).addScaledVector(c.n, 0.1); q.position.y += c.h / 2; q.lookAt(V.copy(q.position).add(c.n)); this.climb.add(q); }
+    this.group.add(this.beam, this.bossBeam, this.bossRing, this.marks, this.stones, this.shell, this.trail, this.swing, this.climb); for (const m of [this.beam, this.bossBeam, this.bossRing, this.shell, this.trail, this.swing]) m.visible = false; void SphereGeometry;
+  }
+  private ring(p: { x: number; y: number; z: number }, r: number, c: RGB, life = 0.5): void { const m = new Mesh((this.bossRing.geometry), (this.bossRing.material as ShaderMaterial).clone()); (m.material as ShaderMaterial).uniforms.c.value = new Color(...c).multiplyScalar(1.6); m.position.set(p.x, p.y + 0.08, p.z); this.group.add(m); this.rings.push({ m, t: 0, life, r }); }
+  /** Returns sound-free visual response to an event. */
+  event(e: SimEvent, cam: Vector3): void {
+    const near = (x?: number, y?: number, z?: number): number => x === undefined ? 1 : Math.max(0, 1 - Math.hypot(x - cam.x, (y ?? 0) - cam.y, (z ?? 0) - cam.z) / 30);
+    if (e.t === 'shake') { this.shake = Math.min(1.2, Math.max(this.shake, e.amt * near(e.x, e.y, e.z))); return; } if (e.t === 'hitstop') { this.stop = Math.max(this.stop, e.time); return; } if (e.t !== 'fx') return;
+    const { x, y, z } = e, s = e.s ?? 1, b = this.parts, p = { x, y, z }; if (Math.hypot(x - cam.x, z - cam.z) > 60) return;
+    switch (e.id) {
+      case 'number': if (this.numbers.length < 24) this.numbers.push({ x: x + (Math.random() - 0.5) * 0.4, y, z: z + (Math.random() - 0.5) * 0.4, text: String(s), kind: e.kind ?? '', t: 0 }); break;
+      case 'spark': case 'block': case 'bolt_hit': { const c = e.id === 'bolt_hit' ? FROST : e.kind === 'ember' ? EMBER : e.id === 'block' ? GOLD : e.kind === 'crystal' ? TEAL : PALE; b.burst({ n: 12 * s, ...p, v: 6, vy: 1.4, g: 9, drag: 2, life: 0.32, size: 0.12, cell: 2, stretch: 1, c, add: true }); b.burst({ n: 1, ...p, life: 0.12, size: 0.5 * s, cell: 7, c, add: true, spin: 6 }); if (e.id !== 'block') b.burst({ n: 5, ...p, v: 1.4, life: 0.5, size: 0.12, grow: 0.5, cell: 1, c: e.id === 'spark' ? BLOOD : c, a: 0.4 }); this.pool.flash(p, c, 7 * s, 0.16, 6); break; }
+      case 'crystal': b.burst({ n: 9 * s, ...p, r: 0.35, v: 3, vy: 1.8, g: 8, life: 0.8, size: 0.09, cell: 4, spin: 9, c: [0.5, 1, 0.9] }); b.burst({ n: 6 * s, ...p, r: 0.3, v: 2.2, vy: 1, g: 4, life: 0.6, size: 0.07, cell: 0, c: TEAL, add: true }); break;
+      case 'dig': b.burst({ n: 6, ...p, r: 0.4, v: 2.6, vy: 2.6, g: 9, life: 0.7, size: 0.075, cell: 4, spin: 8, c: DUST }); b.burst({ n: 2, ...p, r: 0.4, v: 0.7, vy: 0.5, drag: 1.5, life: 1, size: 0.28, grow: 0.5, cell: 1, c: DUST, a: 0.4 }); break;
+      case 'dust': case 'step_dust': b.burst({ n: e.id === 'dust' ? 8 * s : 1.5, x, y: y + 0.08, z, r: 0.25 * s, v: 1.1, vy: 0.35, drag: 2.4, life: 0.9, size: (e.id === 'dust' ? 0.2 : 0.11) * s, grow: 0.5, cell: 1, c: DUST, a: 0.33 }); break;
+      case 'slam': case 'stomp': case 'rockfall': b.burst({ n: 20 * s, x, y: y + 0.15, z, r: 0.7 * s, v: 4.5, vy: 1, drag: 2.8, life: 1.3, size: 0.42 * s, grow: 0.9, cell: 1, c: DUST, a: 0.5 }); b.burst({ n: 14 * s, x, y: y + 0.2, z, r: 0.5 * s, v: 4.5, vy: 4.5, g: 12, life: 0.9, size: 0.12, cell: 4, spin: 9, c: DUST }); if (e.id !== 'rockfall') this.ring(p, 3.4 * s, e.id === 'stomp' ? TEAL : GOLD); break;
+      case 'splash': b.burst({ n: 9 * s, x, y: y + 0.05, z, r: 0.2, v: 1.6, vy: 2.4, g: 9, life: 0.5, size: 0.06, cell: 0, c: [0.75, 0.95, 1], a: 0.8 }); this.ring({ x, y: y - 0.02, z }, 0.8 * s + 0.3, [0.12, 0.2, 0.22], 0.7); break;
+      case 'heal': b.burst({ n: 18, ...p, r: 0.55, v: 0.4, vy: 1.5, drag: 0.6, life: 1.1, size: 0.09, cell: 7, c: [1, 0.72, 0.3], c2: [0.5, 1, 0.4], add: true }); this.pool.flash(p, AMBER, 9, 0.7, 7); break;
+      case 'hurt': b.burst({ n: 8, ...p, v: 3.4, vy: 0.8, g: 6, life: 0.4, size: 0.1, cell: 2, stretch: 0.8, c: [1, 0.25, 0.14], add: true }); break;
+      case 'kindle': b.burst({ n: 34, x, y: y + 0.9, z, r: 0.25, v: 1.6, vy: 2.2, drag: 1, life: 1.6, size: 0.08, cell: 0, c: AMBER, c2: EMBER, add: true }); this.ring(p, 4, AMBER, 1); this.pool.flash({ x, y: y + 1.4, z }, AMBER, 30, 1.4, 14); break;
+      case 'ember_burst': b.burst({ n: 40 * s, ...p, r: 0.2, v: 7, vy: 1.5, g: 5, drag: 1.6, life: 0.8, size: 0.13, cell: 0, c: [1, 0.62, 0.2], c2: EMBER, add: true }); b.burst({ n: 10, ...p, r: 0.4, v: 1.8, vy: 0.8, drag: 1.6, life: 1.1, size: 0.5, grow: 0.8, cell: 1, c: [0.3, 0.26, 0.24], a: 0.55 }); this.pool.flash(p, EMBER, 46, 0.5, 13); this.ring(p, 2.8, EMBER, 0.35); break;
+      case 'core_burst': b.burst({ n: 60 * s, ...p, r: 0.6, v: 8, vy: 1, drag: 1.4, life: 1.2, size: 0.15, cell: 0, c: TEAL, c2: [0.1, 0.4, 1], add: true }); b.burst({ n: 24, ...p, r: 0.5, v: 11, life: 0.5, size: 0.3, cell: 2, stretch: 1.2, c: TEAL, add: true }); this.pool.flash(p, TEAL, 80 * s, 0.9, 20); this.ring({ x, y: y - 3.2, z }, 9 * s, TEAL, 0.8); break;
+      case 'alert': b.burst({ n: 1, x, y: y + 0.5, z, life: 0.45, size: 0.4, cell: 7, c: [1, 0.35, 0.12], add: true }); break;
+      case 'arrive': b.burst({ n: 16, x, y: y + 0.4, z, r: 0.4, v: 0.8, vy: 0.6, life: 0.8, size: 0.09, cell: 0, c: AMBER, add: true }); break;
+      case 'call_ring': this.ring(p, 8 * s, e.kind === 'rune' ? [0.5, 0.6, 1] : GOLD, 0.7); break;
+      case 'claw_climb': b.burst({ n: 3, ...p, v: 1.4, vy: -0.4, g: 7, life: 0.6, size: 0.05, cell: 4, c: DUST }); break;
+      default: b.burst({ n: 6, ...p, v: 1.5, life: 0.5, size: 0.1, cell: 0, c: PALE, add: true });
+    }
+  }
+  update(sim: Sim, actors: ActorsView, dt: number, alpha: number): void {
+    this.t += dt; this.shake = Math.max(0, this.shake - dt * (1.4 + this.shake * 1.6)); this.pool.update(dt); const b = this.parts;
+    for (let i = this.numbers.length - 1; i >= 0; i--) { const n = this.numbers[i]; n.t += dt; n.y += dt * (0.9 - n.t * 0.6); if (n.t > 0.95) this.numbers.splice(i, 1); }
+    for (let i = this.rings.length - 1; i >= 0; i--) { const r = this.rings[i]; r.t += dt; const f = r.t / r.life; if (f >= 1) { r.m.removeFromParent(); (r.m.material as ShaderMaterial).dispose(); this.rings.splice(i, 1); continue; } const s = r.r * (1 - (1 - f) ** 3); r.m.scale.set(s, 1, s); (r.m.material as ShaderMaterial).uniforms.a.value = (1 - f) ** 2 * 0.8; }
+    this.projectiles(sim.combat.projectiles, dt, alpha); this.warden(sim, dt);
+    const h = sim.hero, B = sim.beamFx; this.beam.visible = !!B && !!sim.warden; if (B && sim.warden) { const w = sim.warden.p; V.set(B.from.x, B.from.y, B.from.z); W.set(w.x, w.y + 3.4, w.z); this.stretch(this.beam, V, W, 0.17 + Math.sin(this.t * 40) * 0.03); if (Math.random() < 0.7) b.burst({ n: 2, x: W.x, y: W.y, z: W.z, r: 0.3, v: 5, life: 0.4, size: 0.1, cell: 2, stretch: 1, c: TEAL, add: true }); }
+    // guard and weapon trails
+    const g = h.def.guard.kind, up = h.guarding && h.alive; this.shell.visible = up && g === 'barrier'; if (this.shell.visible) { this.shell.position.set(h.p.x, h.p.y + 0.95, h.p.z); (this.shell.material as ShaderMaterial).uniforms.a.value = 0.8; }
+    if (h.veil > 0.2 && Math.random() < 0.5) b.burst({ n: 1, x: h.p.x, y: h.p.y + 0.8, z: h.p.z, r: 0.6, v: 0.3, vy: 0.3, life: 0.8, size: 0.35, cell: 1, c: [0.16, 0.14, 0.24], a: 0.35 });
+    const a = h.action, k = a?.atk; if (k && k.range && a!.t >= k.windup * 0.8 && this.swingOf !== a!.hits as unknown) { this.swingOf = a!.hits as unknown as number; this.swingT = 0; const n = a!.name, tilt = n === 'light1' ? 0.35 : n === 'light2' ? -0.3 : n === 'heavy' ? 1.25 : 0.1; this.swing.scale.setScalar(k.range * 0.84); this.swing.rotation.set(0, h.yaw, n === 'light2' ? Math.PI + tilt : tilt, 'YXZ'); (this.swing.material as ShaderMaterial).uniforms.c.value.setRGB(...(h.def.id === 'elara' ? FROST : sim.items.weapon_t2 ? TEAL : PALE)).multiplyScalar(0.9); }
+    this.swingT += dt; const st = this.swingT / 0.2; this.swing.visible = st < 1.7; if (this.swing.visible) { this.swing.position.set(h.p.x, h.p.y + 1.12, h.p.z); (this.swing.material as ShaderMaterial).uniforms.a.value = st; }
+    if (h.def.id === 'elara' && a?.name === 'heavy' && a.atk && a.t > a.atk.windup && a.t < a.atk.windup + a.atk.active) b.burst({ n: 8, x: h.p.x, y: h.p.y + 1.1, z: h.p.z, dx: Math.sin(h.yaw), dy: 0, dz: Math.cos(h.yaw), cone: 0.5, v: 11, drag: 2, life: 0.55, size: 0.2, grow: 0.5, cell: 1, c: [0.3, 0.6, 0.9], add: true });
+    this.senses(sim, dt); void actors;
+    b.update(dt);
+  }
+  private stretch(m: Mesh, a: Vector3, z: Vector3, r: number): void { const d = z.clone().sub(a), l = d.length(); m.position.copy(a); m.quaternion.setFromUnitVectors(Z, d.divideScalar(l || 1)); m.scale.set(r, r, l); }
+  private projectiles(list: Projectile[], _dt: number, alpha: number): void {
+    const live = new Set<number>(); for (const p of list) {
+      live.add(p.id); let m = this.shots.get(p.id); if (!m) { const g = this.geo[p.kind] ? p.kind : 'bolt'; m = new Mesh(this.geo[g], this.mats[g]); this.shots.set(p.id, m); this.group.add(m); }
+      m.position.set(p.prev.x + (p.p.x - p.prev.x) * alpha, p.prev.y + (p.p.y - p.prev.y) * alpha, p.prev.z + (p.p.z - p.prev.z) * alpha); const l = Math.hypot(p.v.x, p.v.y, p.v.z) || 1; if (!p.dead) m.quaternion.setFromUnitVectors(Z, V.set(p.v.x / l, p.v.y / l, p.v.z / l)); m.visible = !(p.dead > 0 && p.kind !== 'arrow' && p.kind !== 'knife');
+      if (!p.dead) { const c = p.kind === 'ember' ? EMBER : p.kind === 'shard' ? TEAL : p.kind === 'bolt' ? FROST : null; if (c) { this.parts.burst({ n: 1.5, x: m.position.x, y: m.position.y, z: m.position.z, r: 0.05, v: 0.5, life: 0.3, size: p.kind === 'ember' ? 0.2 : 0.11, cell: p.kind === 'ember' ? 6 : 0, c, add: true }); if (Math.random() < 0.3) this.pool.flash(m.position, c, p.kind === 'ember' ? 14 : 5, 0.12, 7); } else this.parts.burst({ n: 0.6, x: m.position.x, y: m.position.y, z: m.position.z, life: 0.16, size: 0.05, cell: 0, c: PALE, a: 0.3, add: true }); }
+    }
+    for (const [id, m] of this.shots) if (!live.has(id)) { m.removeFromParent(); this.shots.delete(id); }
+  }
+  private warden(sim: Sim, dt: number): void {
+    const w = sim.warden, bb = this.bossBeam, r = this.bossRing; bb.visible = !!w && w.beamLen > 0; r.visible = !!w && w.ringR > 0; let n = 0;
+    if (w) {
+      if (bb.visible) { const o = w.beamFrom, d = w.beamDir; V.set(o.x, o.y, o.z); W.set(o.x + d.x * w.beamLen, o.y + d.y * w.beamLen, o.z + d.z * w.beamLen); this.stretch(bb, V, W, 0.34 + Math.sin(this.t * 36) * 0.05); this.parts.burst({ n: 3, x: W.x, y: W.y, z: W.z, r: 0.2, v: 5, vy: 2, g: 7, life: 0.5, size: 0.1, cell: 2, stretch: 1, c: FROST, add: true }); if (Math.random() < 0.4) this.pool.flash(W, TEAL, 22, 0.2, 10); }
+      if (r.visible) { r.position.set(w.p.x, w.p.y + 0.12, w.p.z); r.scale.set(w.ringR, 1, w.ringR); (r.material as ShaderMaterial).uniforms.a.value = Math.max(0, 1 - w.ringR / 12) * 0.9; for (let i = 0; i < 4; i++) { const a = Math.random() * 6.283; this.parts.burst({ n: 1, x: w.p.x + Math.cos(a) * w.ringR, y: w.p.y + 0.1, z: w.p.z + Math.sin(a) * w.ringR, v: 0.6, vy: 1.6, g: 4, life: 0.5, size: 0.17, cell: 1, c: DUST, a: 0.5 }); } }
+      for (const s of w.stones) { if (n >= 12) break; const f = Math.min(1, s.t / s.dur), k = s.r * (1.5 - 0.5 * f); M.compose(V.set(s.x, s.y + 0.07, s.z), Q.identity(), W.set(k, 1, k)); this.marks.setMatrixAt(n, M); const hgt = s.t < s.dur ? (1 - f * f) * 15 : 0, sc = s.t < s.dur ? 0.95 : Math.max(0.01, 0.95 - (s.t - s.dur) * 1.6); M.compose(V.set(s.x, s.y + hgt, s.z), Q.setFromAxisAngle(Y, s.x + s.t * 2), W.set(sc, sc, sc)); this.stones.setMatrixAt(n, M); n++; }
+      if (w.exposed > 0 && w.alive) this.parts.burst({ n: 1.2, x: w.p.x + Math.sin(w.yaw) * 0.9, y: w.p.y + 3.2, z: w.p.z + Math.cos(w.yaw) * 0.9, r: 0.4, v: 0.8, vy: 1.4, life: 0.8, size: 0.1, cell: 7, c: TEAL, add: true });
+    }
+    this.marks.count = this.stones.count = n; this.marks.visible = this.stones.visible = n > 0; if (n) { this.marks.instanceMatrix.needsUpdate = this.stones.instanceMatrix.needsUpdate = true; } void dt;
+  }
+  private sense = 0; private readonly foeT = new Map<number, number>();
+  /** What the companion perceives, drawn only while its sense is held. */
+  private senses(sim: Sim, dt: number): void {
+    const c = sim.comp; this.sense = sim.control === 'companion' || c.sensing ? c.senseAmt : Math.max(0, this.sense - dt * 4); const k = this.sense, tr = this.trail, id = c.def.id, tm = tr.material as ShaderMaterial; tr.visible = k > 0.02 && sim.trail.length > 1; tm.uniforms.a.value = k * 0.85; tm.uniforms.c.value.setRGB(...({ fen: [1, 0.72, 0.28], onyx: [0.72, 0.84, 1], bristle: [1, 0.55, 0.3], rune: [0.5, 0.75, 1] }[id] as RGB)).multiplyScalar(1.4);
+    if (tr.visible) this.ribbon(sim.trail, c.p); this.climb.visible = k > 0.02 && id === 'onyx'; if (this.climb.visible) for (const [i, m] of this.climb.children.entries()) { const q = this.climbs[i]; m.visible = q.p.distanceTo(V.set(c.p.x, c.p.y, c.p.z)) < 30; ((m as Mesh).material as ShaderMaterial).uniforms.a.value = k; }
+    for (const f of sim.foes) if (f.alive && f.revealed > 0) { const t = (this.foeT.get(f.uid) ?? 0) - dt; if (t <= 0) { this.parts.burst({ n: 2, x: f.p.x, y: f.p.y + f.height * 0.5, z: f.p.z, r: f.radius, v: 0.25, vy: 0.6, life: 0.9, size: 0.2, cell: 0, c: [1, 0.24, 0.12], a: 0.6, add: true }); this.foeT.set(f.uid, 0.07); } else this.foeT.set(f.uid, t); }
+    void S1;
+  }
+  private ribbon(pts: { x: number; y: number; z: number }[], from: { x: number; y: number; z: number }): void {
+    const g = this.trail.geometry, P = g.attributes.position as BufferAttribute, T = g.attributes.uv as BufferAttribute; let n = 0, d = 0; const line = [from, ...pts]; let px = from.x, py = from.y + 0.3, pz = from.z;
+    for (let i = 0; i + 1 < line.length && n < 398; i++) { const a = line[i], b = line[i + 1], l = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), m = Math.max(1, Math.ceil(l / 0.5)); for (let k = 1; k <= m && n < 398; k++) { const t = k / m, w = Math.sin(d * 0.9) * 0.12, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t + 0.3 + Math.sin(d * 1.4 + this.t) * 0.07, z = a.z + (b.z - a.z) * t, dx = x - px, dz = z - pz, q = Math.hypot(dx, dz) || 1, r = 0.17; d += Math.hypot(dx, y - py, dz); P.setXYZ(n * 2, x - (dz / q) * (r - w), y + 0.06, z + (dx / q) * (r - w)); P.setXYZ(n * 2 + 1, x + (dz / q) * (r + w), y - 0.06, z - (dx / q) * (r + w)); T.setXY(n * 2, 0, d); T.setXY(n * 2 + 1, 1, d); n++; px = x; py = y; pz = z; } }
+    P.needsUpdate = T.needsUpdate = true; g.setDrawRange(0, Math.max(0, (n - 1) * 6));
+  }
+  clear(): void { this.parts.clear(); this.numbers.length = 0; for (const r of this.rings) r.m.removeFromParent(); this.rings.length = 0; for (const m of this.shots.values()) m.removeFromParent(); this.shots.clear(); this.shake = this.stop = 0; }
+}

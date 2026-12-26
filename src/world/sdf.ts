@@ -48,7 +48,7 @@ function build(op: Op): Prim {
   switch (op.k) {
     case 'terrain':
       return {
-        op, carve: true, style: 'terrain', box: [-90, -80, 8, 90, 60, 130],
+        op, carve: true, style: 'terrain', box: [-90, -80, -24, 90, 60, 130],
         d: (x, y, z) => (terrainHeight(x, z, noise3) + 0.35 * fbm3(x * 0.35, y * 0.3, z * 0.35, 2) * clamp((26 - z) / 6 + Math.max(0, (Math.abs(x) - 34) / 8), 0, 2) - y) * 0.55,
       };
     case 'room': {

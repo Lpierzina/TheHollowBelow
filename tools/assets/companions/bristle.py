@@ -462,7 +462,8 @@ def _boss(s, v):
     return -0.0008 * np.maximum(ring, pet)
 
 
-PAINT = dict(lid=flat('#1a181c', 0.8, 0.10, 0.0002), coat=coat, claw=horn('#4a4038', '#cbb893', 0.38), tooth=tooth, tongue=flat('#a4514e', 0.38, 0.10, 0.0002), slate=slate,
+WHISKERS = dict(x=0.040, y=-0.010, dy=0.0075, z=0.178, dz=0.0100, length=0.060, r=0.00045)
+PAINT = dict(whisker=flat('#2a2624', 0.45, 0.1), lid=eyelid('#26232a'), coat=coat, claw=horn('#4a4038', '#cbb893', 0.38), tooth=tooth, tongue=flat('#a4514e', 0.38, 0.10, 0.0002), slate=slate,
              strap=leather('#4c2f1c', '#93663c', width=0.034, tool=_knot, rough=0.58), boss=metal('#a87b42', '#46301a', 0.38, _boss, '#4d7a68'), bronze=metal('#a87b42', '#46301a', 0.36))
 
 

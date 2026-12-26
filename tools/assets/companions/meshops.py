@@ -1,5 +1,6 @@
 """Blender-backed mesh operations: symmetric decimation, seams by chart labels, unwrap and packing."""
 import numpy as np
+from scipy.spatial import cKDTree
 import bpy
 import bmesh
 
@@ -38,6 +39,10 @@ def arrays(ob):
 
 def decimate(v, f, tris, weight=None, sym=True):
     """Quadric collapse to `tris`; weight 0..1 keeps density where high."""
+    if len(f) > 16 * tris:  # weighted collapse stalls when asked for too much at once
+        v0 = v
+        v, f = decimate(v, f, 12 * tris, weight, sym)
+        weight = None if weight is None else weight[cKDTree(v0).query(v)[1]]
     reset()
     ob = to_obj(v, f)
     m = ob.modifiers.new('d', 'DECIMATE')
@@ -48,7 +53,7 @@ def decimate(v, f, tris, weight=None, sym=True):
         m.symmetry_axis = 'X'
     if weight is not None:
         g = ob.vertex_groups.new(name='w')
-        q = np.clip(np.round((1 - weight) * 20), 0, 20).astype(int)
+        q = np.clip(np.round((1 - weight) * 20), 1, 20).astype(int)  # zero would lock vertices outright
         for lv in range(21):
             idx = np.nonzero(q == lv)[0]
             if len(idx):

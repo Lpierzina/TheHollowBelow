@@ -36,11 +36,11 @@ const ST: Record<string, Clip> = {
     [0, ZERO],
     [.18, { y: -.16, z: .02, s1: .10, s2: .10, cp: .10, np: .15, live: -.6, ...L(0), ...R_(0) }],
     [.55, { y: .06, z: -.02, pitch: -.45, s1: -.34, s2: -.34, cp: -.22, np: -.22, hp: -.10, jaw: .5, flare: .9, throat: .8, ...L(1, .62, 1.35, .35, -1.0, -.5), ...R_(1, -.62, 1.35, .35, -1.0, -.5) }],
-    [.85, { y: .12, z: .0, pitch: -.52, s1: -.42, s2: -.40, cp: -.30, np: -.42, hp: -.30, jaw: 1.0, flare: 1.2, throat: 1.25, eyes: 1, live: -.9, shake: .6, ...L(1, .46, 2.12, -.02, -2.2, -.9), ...R_(1, -.46, 2.12, -.02, -2.2, -.9) }],
-    [1.0, { y: .13, z: -.03, pitch: -.55, s1: -.45, s2: -.43, cp: -.34, np: -.45, hp: -.32, shake: 1, throat: 1.3, ...L(1, .44, 2.16, -.12, -2.4, -1), ...R_(1, -.44, 2.16, -.12, -2.4, -1) }],
+    [.85, { y: .12, z: .0, pitch: -.52, s1: -.42, s2: -.40, cp: -.30, np: -.24, hp: .02, jaw: 1.0, flare: 1.2, throat: 1.25, eyes: 1, live: -.9, shake: .6, ...L(1, .46, 2.12, -.02, -2.2, -.9), ...R_(1, -.46, 2.12, -.02, -2.2, -.9) }],
+    [1.0, { y: .13, z: -.03, pitch: -.55, s1: -.45, s2: -.43, cp: -.34, np: -.26, hp: .0, shake: 1, throat: 1.3, ...L(1, .44, 2.16, -.12, -2.4, -1), ...R_(1, -.44, 2.16, -.12, -2.4, -1) }],
     [1.16, { y: .02, z: .14, pitch: -.28, s1: -.10, s2: .02, cp: .10, np: .10, hp: .05, shake: 0, flare: .5, ...L(1, .28, 1.45, 1.05, -.6, .1), ...R_(1, -.28, 1.45, 1.05, -.6, .1) }],
-    [1.34, { y: -.26, z: .30, pitch: .10, s1: .16, s2: .20, cp: .22, np: .05, hp: .18, jaw: .6, throat: .2, flare: .1, ...L(1, .24, .20, 1.02, .3, .6), ...R_(1, -.24, .20, 1.02, .3, .6) }],
-    [1.60, { y: -.30, z: .28, cp: .26, ...L(1, .25, .17, .92, .2, .7), ...R_(1, -.25, .17, .92, .2, .7) }],
+    [1.34, { y: -.26, z: .30, pitch: .10, s1: .16, s2: .20, cp: .22, np: .05, hp: .18, jaw: .6, throat: .2, flare: .1, ...L(1, .24, .33, 1.02, .3, .6), ...R_(1, -.24, .33, 1.02, .3, .6) }],
+    [1.60, { y: -.30, z: .28, cp: .26, ...L(1, .25, .30, .92, .2, .7), ...R_(1, -.25, .30, .92, .2, .7) }],
     [2.15, { y: -.26, z: .20, pitch: .06, s1: .14, s2: .16, cp: .16, np: .20, hp: .10, jaw: .15, live: -.5, throat: 0, eyes: 0, ...L(1, .27, .175, .66), ...R_(1, -.27, .175, .66) }],
     [2.60, { y: -.10, z: .06, ...L(0, .30, .175, .46), ...R_(0, -.30, .175, .46) }], [3, ZERO]]),
   // backward leap; the simulation carries the arc, eyes go dark in flight
@@ -61,17 +61,17 @@ const ST: Record<string, Clip> = {
     [.45, { y: -.16, z: -.10, cy: -.10, np: .15, hr: -.10, eyes: .6, ...L(0, .33, .20, .44) }], [1, ZERO]]),
   // sags onto its elbows, head hanging sideways, throat glowing
   stagger: Clip.of(S, [
-    [0, ZERO], [.08, { z: -.14, y: .02, pitch: -.30, s1: -.15, s2: -.20, cp: -.25, cy: .25, np: -.45, hp: -.4, hr: .5, jaw: 1.1, throat: 1.2, eyes: -.6, live: -1, ...L(1, .62, .95, .40, -.6, -.9), ...R_(1, -.50, .60, .48, -.4, -.8) }],
+    [0, ZERO], [.08, { z: -.14, y: .02, pitch: -.30, s1: -.15, s2: -.20, cp: -.25, cy: .25, np: -.36, hp: -.12, hr: .5, jaw: 1.1, throat: 1.2, eyes: -.6, live: -1, ...L(1, .62, .95, .40, -.6, -.9), ...R_(1, -.50, .60, .48, -.4, -.8) }],
     [.20, { z: .06, y: -.44, pitch: .14, roll: .10, s1: .12, s2: .16, cp: .16, cy: .12, cr: .16, np: -.35, hp: -.42, hr: .55, hang: .8, jaw: .7, flare: .3, throat: 1.3, eyes: -.75, ...L(1, .46, .17, .56, .2, .4), ...R_(1, -.42, .16, .60, .2, .4) }],
     [.50, { y: -.47, roll: .07, cr: .10, hr: .45, np: -.30, throat: 1.3 }], [.78, { z: .06, y: -.45, pitch: .14, roll: .10, s1: .12, s2: .16, cp: .16, cy: .10, cr: .14, np: -.35, hp: -.40, hr: .52, hang: .8, jaw: .6, throat: 1.2, eyes: -.7, live: -.9, ...L(1, .46, .17, .56, .2, .4), ...R_(1, -.42, .16, .60, .2, .4) }],
     [.90, { y: -.20, roll: .02, np: .10, hp: .1, hr: -.25, hang: .1, throat: .3, eyes: .5, ...L(0, .33, .175, .44), ...R_(0, -.33, .175, .44) }], [1, ZERO]]),
   // rears as if to strike, then the frame gives way and folds onto its side
   death: Clip.of(S, [
-    [0, ZERO], [.14, { y: .05, z: -.10, pitch: -.42, s1: -.30, s2: -.30, cp: -.30, cy: .30, np: -.50, hp: -.45, hr: .35, jaw: 1.3, flare: 1.2, throat: 1.8, eyes: 1.5, live: -1, ...L(1, .60, 1.55, .30, -1.2, -1), ...R_(1, -.72, 1.10, .20, -.8, -1) }],
+    [0, ZERO], [.14, { y: .05, z: -.10, pitch: -.42, s1: -.30, s2: -.30, cp: -.30, cy: .30, np: -.40, hp: -.14, hr: .35, jaw: 1.3, flare: 1.2, throat: 1.8, eyes: 1.5, live: -1, ...L(1, .60, 1.55, .30, -1.2, -1), ...R_(1, -.72, 1.10, .20, -.8, -1) }],
     [.30, { y: -.22, z: .0, pitch: -.18, roll: -.18, s1: -.05, s2: -.05, cp: .05, cy: -.10, cr: -.20, np: -.10, hp: .10, hr: -.30, hang: .6, eyes: -.2, throat: 1, ...L(1, .30, .85, .75, .2, .2), ...R_(1, -.55, .20, .55, .2, .3) }],
     [.46, { y: -.60, z: .06, pitch: .06, roll: -.75, s1: .10, s2: .08, cp: .12, cr: -.25, np: .20, hp: .30, hang: 1, jaw: .8, flare: .5, ...L(1, .10, .55, .90, .4, .3), ...R_(1, -.66, .12, .62, .1, .3), ...H(.5, -.10, .05, .10) }],
-    [.58, { y: -.735, roll: -1.22, z: .10, np: .30, hr: -.65, eyes: -.75, throat: .3, ...L(1, -.18, .22, .92, .3, .4), ...R_(1, -.80, .06, .52, .0, .4), ...H(1, -.02, .06, .16) }], [.64, { y: -.71, roll: -1.17 }],
-    [.74, { y: -.745, roll: -1.25, hr: -.70 }], [1, { x: 0, y: -.75, z: .10, pitch: .06, roll: -1.26, s1: .16, s2: .14, cp: .18, cr: -.20, np: .42, hp: .40, hr: -.72, hang: 1, jaw: .55, flare: 0, throat: -1, eyes: -1, live: -1, ...L(1, -.30, .13, .82, .2, .7), ...R_(1, -.84, .06, .40, .0, .6), ...H(1, .0, .08, .24) }]]),
+    [.58, { y: -.69, roll: -1.22, z: .10, np: .30, hr: -.65, eyes: -.75, throat: .3, ...L(1, .52, .16, 1.22, .3, .4), ...R_(1, -.80, .06, .52, .0, .4), ...H(1, -.02, .06, .16) }], [.64, { y: -.665, roll: -1.17 }],
+    [.74, { y: -.70, roll: -1.25, hr: -.70 }], [1, { x: 0, y: -.705, z: .10, pitch: .06, roll: -1.26, s1: .16, s2: .14, cp: .18, cr: -.20, np: .42, hp: .40, hr: -.72, hang: 1, jaw: .55, flare: 0, throat: -1, eyes: -1, live: -1, ...L(1, .66, .10, 1.36, .1, .5), ...R_(1, -.84, .06, .40, .0, .6), ...H(1, .0, .08, .24) }]]),
   // long hands first, then the mask, then everything else
   emerge: Clip.of(S, [
     [0, { ...ZERO, y: -1.55, z: -.35, pitch: -.95, s1: -.1, s2: -.05, np: .4, hp: .5, eyes: -1, live: -1, flare: -.3, ...L(1, .30, -.25, .10, -.6, -.4), ...R_(1, -.30, -.40, .10, -.6, -.4), ...H(1, 0, .2, .1) }],
@@ -105,7 +105,7 @@ export function createStalkerAnimator(root: Object3D): Animator {
       feet.frame(v, k); feet.update(dt, v, gait, v.mode === 'air');
       const acc = dt > 0 ? clamp((sp - lastSpeed) / dt, -20, 20) : 0; lastSpeed = sp; lean += (clamp(acc * .010, -.16, .16) - lean) * ease(dt, .12); turn += (clamp(v.turnRate, -3, 3) - turn) * ease(dt, .12); slope(SL, v); sP += (SL[0] * .6 - sP) * ease(dt, .2); sR += (SL[1] * .4 - sR) * ease(dt, .2);
       const cyc = feet.cycle * 6.2832, bound = Math.sin(cyc), bound2 = Math.cos(cyc), br = Math.sin(time * 1.5), tremble = c[S.shake] * Math.sin(time * 41) * .012, calm = live * (1 - run); rock += (((feet.up[0] - feet.up[1]) * .5 + (feet.up[2] - feet.up[3])) * .5 - rock) * ease(dt, .09);
-      const drop = -.50 * flat - .10 * run - .03 * walk;
+      const drop = -.60 * flat - .10 * run - .03 * walk;
       rig.reset();
       rig.move(hips, c[S.x] + tremble - rock * .035 * walk, c[S.y] + drop * live + (br * .008 + Math.sin(cyc * 2) * .018 * walk) * live + bound2 * .075 * run, c[S.z] + .05 * flat);
       rig.rot(hips, c[S.pitch] + (sP - .02 * flat + .10 * run + bound * .20 * run + lean) * live, c[S.yaw] + rock * .06 * walk + turn * .04, c[S.roll] + (sR - rock * .07 * walk - turn * .06 * run));
@@ -119,19 +119,19 @@ export function createStalkerAnimator(root: Object3D): Animator {
       const free = clamp(c[S.hang]); qeuler(Q, 0, c[S.hp] + lookP + .12 * run * live + (.10 + .02 * br) * live + tremble * 3, lookY + c[S.hy] + c[S.ny] * .5 + c[S.yaw] + c[S.cy] * .35, c[S.hr] + tilt + tremble * 4); rig.setModel(head, Q, 0, (1 - free) * .92 * (1 - .55 * clamp(-c[S.np] * 1.6))); if (free > .01) { rig.add(head, 0, 0, c[S.hr] * free); rig.fk(head); }
       rig.rot(jaw, Math.max(0, c[S.jaw]) * .52 + Math.max(0, twitch(time * 2.2, 9)) * .07 * live + c[S.shake] * Math.abs(Math.sin(time * 33)) * .10, 0, 0);
       // ---- limbs
-      const hb = hips * 3;
+      const hb = hips * 3, fallen = smooth(.6, 1.2, Math.abs(c[S.roll]));   // lying down, elbows point up instead of into the floor
       for (let a = 0; a < 2; a++) {
         const A = arms[a], o = a ? S.rw : S.lw, w = clamp(c[o]), f = a * 3, up = feet.up[a], st = feet.step[a]; const lift = up * (.35 + .5 * run); let x = feet.pos[f], y = feet.pos[f + 1], z = feet.pos[f + 2], pitch = up > 0 ? lift * lerp(1.3, -.4, smooth(.25, .85, st)) : 0;
         qeuler(Q, 0, pitch, 0, 0); qrot(V, 0, Q, 0, A.side * -.007, .175, -.12); x += V[0]; y += V[1]; z += V[2];
         if (w > .001) { x = lerp(x, c[o + 1], w); y = lerp(y, c[o + 2] + tremble, w); z = lerp(z, c[o + 3], w); pitch = lerp(pitch, c[o + 4], w); if (w > .6) feet.anchor(a, x + A.side * .007, z + .12); }
-        const reach = clamp((y - .6) * .8, 0, 1) * w; rig.rot(A.clav, -reach * .25, 0, A.side * reach * .35); rig.fk(A.clav); rig.fk(A.limb.a); A.limb.solve(x, y, z, A.side * (.8 * flat + 1.6 * reach), .7 * flat - .7 * reach, -.6 * reach, 1, 1);
+        const reach = clamp((y - .6) * .8, 0, 1) * w; rig.rot(A.clav, -reach * .25, 0, A.side * reach * .35); rig.fk(A.clav); rig.fk(A.limb.a); A.limb.solve(x, y, z, A.side * (.8 * flat + 1.6 * reach), .7 * flat - .7 * reach + 3 * fallen, -.6 * reach, 1, 1);
         qeuler(Q, 0, pitch, A.side * .12 * flat, 0); rig.setModel(A.hand, Q, 0); const cl = c[o + 5] * w, fl = up * .5; rig.fk(A.hand); rig.rot(A.f1, cl * .55 + fl * .7, 0, 0); rig.fk(A.f1); rig.rot(A.f2, cl * .70 + fl * .5, 0, 0); rig.fk(A.f2);
       }
       const kw = clamp(c[S.kw]);
       for (let l = 0; l < 2; l++) {
         const G = legs[l], f = (l + 2) * 3, up = feet.up[l + 2], st = feet.step[l + 2]; let x = feet.pos[f], y = feet.pos[f + 1], z = feet.pos[f + 2], pitch = up * lerp(.7 + .4 * run, -.25, smooth(.25, .8, st)) - .10 * flat;
         const back = z - rig.mp[hb + 2]; pitch += clamp(-back - .10, 0, .6) * .9 * (.3 + .7 * run);   // heel peels up as the leg trails
-        if (kw > .001) { qrot(V, 0, rig.mq, hips * 4, HOME[l + 2][0] + c[S.kx] * G.side - rig.rest[hb], c[S.ky] - rig.rest[hb + 1], HOME[l + 2][2] + c[S.kz] - rig.rest[hb + 2]); x = lerp(x, V[0] + rig.mp[hb], kw); y = lerp(y, Math.max(V[1] + rig.mp[hb + 1], Math.min(.02, (rig.mp[hb + 1] - .35) * 2.5)), kw); z = lerp(z, V[2] + rig.mp[hb + 2], kw); pitch = lerp(pitch, .35, kw); if (kw > .6) feet.anchor(l + 2, x, z); }
+        if (kw > .001) { qrot(V, 0, rig.mq, hips * 4, HOME[l + 2][0] + c[S.kx] * G.side - rig.rest[hb], c[S.ky] - rig.rest[hb + 1], HOME[l + 2][2] + c[S.kz] - rig.rest[hb + 2]); x = lerp(x, V[0] + rig.mp[hb], kw); y = lerp(y, Math.max(V[1] + rig.mp[hb + 1], Math.min(.02, (rig.mp[hb + 1] - .35) * 2.5)), kw); z = lerp(z, V[2] + rig.mp[hb + 2], kw); y += kw * (1 - kw) * .3; pitch = lerp(pitch, .35, kw); if (kw > .6) feet.anchor(l + 2, x, z); }
         qeuler(Q, 0, pitch, 0, 0); qrot(V, 0, Q, 0, -.011 * G.side, .28 - .02, -.15); rig.fk(G.limb.a); const sink = clamp((.92 - rig.mp[G.limb.a * 3 + 1]) / .35); G.limb.solve(x + V[0], y + V[1] + .02, z + V[2], G.side * .9 * sink, 1.5 * sink, .8 * sink, 1, 1 - .5 * sink);   // folded legs keep the knee up and out
         rig.setModel(G.foot, Q, 0); rig.fk(G.foot); qeuler(Q, 0, up > 0 ? pitch * .4 + .25 * up : 0, 0, 0); rig.setModel(G.toe, Q, 0, .9);
       }

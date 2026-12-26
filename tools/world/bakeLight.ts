@@ -5,6 +5,7 @@ import { LOOSE_LIGHTS, PROP_LIGHTS } from '../../src/world/placements.ts';
 import { placedBoxes } from '../../src/world/props.ts';
 import { SUN_DIR, LIGHT_SCALE, encodeLight } from '../../src/world/light.ts';
 import { placed, propTable, save } from './common.ts';
+import { rock } from '../../src/world/sdf.ts';
 import type { LightDef } from './lightWorker.ts';
 
 const t0 = Date.now(), vox = 0.6, lvox = 1.2, org = [...BOUNDS.min];
@@ -44,9 +45,11 @@ for (let it = 0; it < 14; it++) {
   }
   [cur, nxt] = [nxt, cur];
 }
+/** Share of open sky overhead, so the mine mouth is dark instead of day-lit. */
+function sky(x: number, y: number, z: number): number { if (z > 40) return 1; let s = 0; for (const [dx, dz] of [[0, 0], [0, 0.22], [0.4, 0.1], [-0.4, 0.1]]) { let hit = false; for (let h = 1.5; h < 24 && !hit; h += 1.5) hit = rock(x + dx * h, y + h, z + dz * h) > 0; if (!hit) s++; } return 0.07 + 0.93 * (s / 4); }
 const out = new Uint8Array(n * 4);
 for (const c of cells) {
-  const i = c % nx, j = Math.floor(c / nx) % ldim[1], k = Math.floor(c / nxy), r = regionAt(org[0] + (i + 0.5) * lvox, org[1] + (j + 0.5) * lvox, org[2] + (k + 0.5) * lvox), o = O[c * 2] / 255, am = 0.35 + 0.65 * Math.min(1, o * 1.35);
+  const i = c % nx, j = Math.floor(c / nx) % ldim[1], k = Math.floor(c / nxy), r = regionAt(org[0] + (i + 0.5) * lvox, org[1] + (j + 0.5) * lvox, org[2] + (k + 0.5) * lvox), o = O[c * 2] / 255, am = (0.35 + 0.65 * Math.min(1, o * 1.35)) * (r.id === 'stonehaven' ? sky(org[0] + (i + 0.5) * lvox, org[1] + (j + 0.5) * lvox, org[2] + (k + 0.5) * lvox) : 1);
   for (let a = 0; a < 3; a++) out[c * 4 + a] = Math.max(1, Math.min(255, Math.round(Math.sqrt((D[c * 3 + a] + cur[c * 3 + a] * 1.5 + r.ambient[a] * am) / LIGHT_SCALE) * 255)));
   out[c * 4 + 3] = O[c * 2 + 1];
 }

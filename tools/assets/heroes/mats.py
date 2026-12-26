@@ -199,10 +199,10 @@ def cloth(name, color, dark=None, weave=1.0, kind='plain', rough=.9, stitch=None
     col, f = _dirt(g, col, dirt); return g.out(col, (r + f * .05).clamp(), 0., height, emit)
 
 
-def metal(name, color='#8a8f96', tint2=None, rough=.36, wear=.8, hammered=.5, border=None, field=None, dirt=.8, rivets=None, brushed=.4, patina=None, scratches=.5, strap=None):
+def metal(name, color='#8a8f96', tint2=None, rough=.36, wear=.8, hammered=.5, border=None, field=None, dirt=.8, rivets=None, brushed=.4, patina=None, scratches=.5, strap=None, rune=None):
     """Forged metal. border: (image, length, width, depth, inlay colour or None) follows the plate edge; field: (image, su, sv, depth, inlay colour);
-    rivets: (hem distance, pitch, radius); patina: colour collected in cavities."""
-    g = G(name); c = srgb(color); d = srgb(tint2) if tint2 else tuple(x * .45 for x in c); wear_a, cav, h, s = g.attr('wear'), g.attr('cav'), g.attr('hem'), g.attr('hems')
+    rivets: (hem distance, pitch, radius); patina: colour collected in cavities; rune: emissive colour of the carved lines."""
+    glow_ = 0.; g = G(name); c = srgb(color); d = srgb(tint2) if tint2 else tuple(x * .45 for x in c); wear_a, cav, h, s = g.attr('wear'), g.attr('cav'), g.attr('hem'), g.attr('hems')
     big, mid = g.noise(7, 4, .65, .5), g.noise(45, 5, .7); col = g.mix(d, c, big.step(.25, .70) * .75 + mid.step(.35, .65) * .25)
     ham = g.voronoi(38, 'SMOOTH_F1'); height = ham * ham * .0060 * hammered + g.noise(14, 2) * .0010 * hammered
     r = rough + (mid - .5) * .30 + (big - .5) * .22
@@ -210,7 +210,8 @@ def metal(name, color='#8a8f96', tint2=None, rough=.36, wear=.8, hammered=.5, bo
     sc = g.noise(1., 2, .5, .6, v=g.scale(g.pos(), (70., 300., 40.))); scr = (sc - .5).abs().step(.012, .0) * g.noise(13, 3).step(.45, .62) * scratches; height = height - scr * .00035
     grime = (cav * 1.2 + mid.step(.56, .74) * .30 * dirt).clamp()
     def carve(t, dep, inlay):
-        nonlocal height, col, r, grime
+        nonlocal height, col, r, grime, glow_
+        glow_ = t if isinstance(glow_, float) else glow_.max(t)
         height = height - t * dep; grime = (grime + t * (.75 if inlay is None else .15)).clamp()
         if inlay: col = g.mix(col, srgb(inlay), t); r = r + t * .02
     if border:
@@ -225,7 +226,7 @@ def metal(name, color='#8a8f96', tint2=None, rough=.36, wear=.8, hammered=.5, bo
     bright = tuple(min(1., x * 1.55 + .06) for x in c); col = g.mix(col, bright, e * .85); r = r - e * .10; grime = grime * (1. - e * .8)
     gc = srgb(patina) if patina else (.016, .012, .010); col = g.mix(col, gc, grime * dirt * .85); r = (r + grime * dirt * .38).clamp(); met = 1. - grime * dirt * .55
     low = g.attr('hgt').step(.45, .02) * g.noise(9, 4, .6).step(.35, .62) * .5; col = g.mix(col, (.05, .038, .027), low); met = met * (1. - low * .8); r = r + low * .3
-    return g.out(col, r.max(.16).min(.95), met.clamp(), height)
+    return g.out(col, r.max(.16).min(.95), met.clamp(), height, g.mix((0., 0., 0.), srgb(rune), glow_.step(.35, .8) * (.7 + g.noise(11, 3) * .6)) if rune and not isinstance(glow_, float) else None)
 
 
 def mail(name, color='#7d8087', ring=.0085):

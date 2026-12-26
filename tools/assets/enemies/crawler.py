@@ -68,7 +68,7 @@ for k in 'fh':
     h, kn, an = [np.array(x) for x in LEG[k]]; big = 1.0 if k == 'f' else .90; ft = an * [1, 0, 1]
     P_ += both(k + 'hip', tube([h + [-.08, 0, 0], h, h * .45 + kn * .55 + [0, .02, 0], kn], [.135 * big, .130 * big, .112 * big, .100 * big], n=7, k=.03), [('chest' if k == 'f' else 'body', 0), (f'leg_{k}1_l', .35)], k=.05, relief=hide, soft=.05)
     P_ += both(k + 'shin', tube([kn, kn * .5 + an * .5 + [.008, 0, 0], an], [.100 * big, .122 * big, .082 * big], n=6, k=.03), f'leg_{k}2_l', k=.03, relief=hide, soft=.045)
-    P_ += both(k + 'foot', tube([an, ft + [0, .060, .012]], [.084 * big, .118 * big], n=3, k=.02), f'leg_{k}3_l', k=.03, relief=hide, soft=.035)
+    P_ += both(k + 'foot', tube([an, ft + [0, .108 * big, .012]], [.084 * big, .118 * big], n=3, k=.02), f'leg_{k}3_l', k=.03, relief=hide, soft=.035)
     P_ += both(k + 'kcap', ellipsoid(kn + [.040, .050, .012], (.092 * big, .070, .100 * big), euler(0, 0, -38)), f'leg_{k}2_l', k=.010, mat='rock', relief=rocky, soft=.02)
     P_ += both(k + 'splt', tube([kn + [.075, -.070, .03], kn * .5 + an * .5 + [.095, -.01, .035], an + [.078, .030, .035]], [.070 * big, .078 * big, .040 * big], n=5, k=.01, squash=((1, 0, .35), .60)), f'leg_{k}2_l', k=.010, mat='rock', relief=rocky, soft=.02)
     P_ += both(k + 'hcap', ellipsoid(h + [.090, .085, .0], (.105 * big, .062, .110 * big), euler(0, 0, -14)), f'leg_{k}1_l', k=.012, mat='rock', relief=rocky, soft=.03)

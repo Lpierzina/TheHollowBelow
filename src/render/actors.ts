@@ -1,0 +1,109 @@
+import { Bone, BufferGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, Quaternion, SkinnedMesh, Vector3, type Material, type MeshStandardMaterial } from 'three';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import type { Actor } from '../sim/actor.ts';
+import { Companion } from '../sim/companion.ts';
+import { Enemy } from '../sim/enemy.ts';
+import { Hero } from '../sim/hero.ts';
+import { angDiff } from '../sim/math.ts';
+import type { Sim } from '../sim/sim.ts';
+import type { NpcView } from '../sim/story.ts';
+import { createBristleAnimator } from './anim/bristle.ts';
+import { createCrawlerAnimator } from './anim/crawler.ts';
+import { createFenAnimator } from './anim/fen.ts';
+import { createHumanAnimator, loadHumanClips, type HumanAnimator, type HumanClipLibrary, type HumanStyle } from './anim/human.ts';
+import { createOnyxAnimator } from './anim/onyx.ts';
+import { createRavenAnimator } from './anim/raven.ts';
+import { createSkittererAnimator } from './anim/skitterer.ts';
+import { createStalkerAnimator } from './anim/stalker.ts';
+import { restView, type ActorView, type Animator } from './anim/types.ts';
+import { createWardenAnimator } from './anim/warden.ts';
+import { asset } from './files.ts';
+import { createFur, FUR_PRESETS, type Fur } from './fur.ts';
+import { lit } from './lit.ts';
+import type { Quality } from './quality.ts';
+import { gltf } from './world/world.ts';
+
+const HUMANS: Record<string, HumanStyle> = { kael: 'kael', nyra: 'nyra', bram: 'bram', elara: 'elara', elder: 'npc', smith: 'npc', merchant: 'npc', miner: 'npc' };
+const BEASTS: Record<string, (r: Object3D) => Animator> = {
+  fen: createFenAnimator, onyx: createOnyxAnimator, bristle: createBristleAnimator, rune: createRavenAnimator, skitterer: createSkittererAnimator, stalker: createStalkerAnimator, crawler: createCrawlerAnimator, warden: createWardenAnimator,
+};
+/** Loaded character sources, shared by every instance. */
+export class CharacterLibrary {
+  private readonly src = new Map<string, Object3D>(); private readonly wait = new Map<string, Promise<void>>(); clips: HumanClipLibrary | null = null; gear: Object3D | null = null;
+  async load(kinds: Iterable<string>): Promise<void> {
+    const jobs = [...kinds].map((k) => { let w = this.wait.get(k); if (!w) { w = gltf.loadAsync(asset(`chars/${k}.glb`)).then((g) => { this.src.set(k, g.scene); }, (e) => { console.error(`character ${k} missing`, e); }); this.wait.set(k, w); } return w; });
+    let c = this.wait.get('#clips'); if (!c) { c = Promise.all([loadHumanClips(asset('anim/human.bin')).then((l) => { this.clips = l; }), gltf.loadAsync(asset('chars/gear.glb')).then((g) => { this.gear = g.scene; }, (e) => { console.error('gear missing', e); })]).then(() => undefined); this.wait.set('#clips', c); } await Promise.all([...jobs, c]);
+  }
+  has(k: string): boolean { return this.src.has(k); }
+  make(kind: string, q: Quality, tier = 1, hero = false): Model | null { const s = this.src.get(kind); return s ? new Model(kind, s, this, q, tier, hero) : null; }
+  gearNode(name: string): Object3D | null { return this.gear?.getObjectByName(name) ?? null; }
+}
+
+/** One animated character in the scene. */
+export class Model {
+  readonly root: Object3D; readonly anim: Animator; readonly human: HumanAnimator | null = null; readonly fur: Fur[] = []; readonly flash = { value: 0 }; readonly dissolve = { value: 0 }; readonly glow = { value: 1 }; readonly view: ActorView; readonly kind: string; lantern: Object3D | null = null; opacityFade = 0;
+  constructor(kind: string, src: Object3D, lib: CharacterLibrary, q: Quality, tier: number, hero: boolean) {
+    this.kind = kind; this.view = restView(kind); this.root = new Group(); const body = cloneSkinned(src); body.name = kind; this.root.name = `actor:${kind}`; const style = HUMANS[kind], gear = new Set<Object3D>();
+    // instances glow, flash and dissolve on their own, so each owns its materials
+    const mats = new Map<Material, Material>(); const own = (o: Object3D): void => o.traverse((n) => { const m = n as Mesh; if (!m.isMesh || (n as unknown as { isInstancedMesh?: boolean }).isInstancedMesh) return; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; const f = (x: Material) => { let c = mats.get(x); if (!c) { c = x.clone(); mats.set(x, c); } return c; }; m.material = Array.isArray(m.material) ? m.material.map(f) : f(m.material); });
+    own(body); this.root.add(body);
+    if (style) {
+      const a = createHumanAnimator(body, style, lib.clips!); this.human = a; this.anim = a; if (lib.gear && style !== 'npc') { const g = lib.gear.clone(true); g.traverse((n) => gear.add(n)); own(g); a.equip(g, tier); }
+    } else this.anim = BEASTS[kind](body);
+    const seen = new Set<Material>(); const patch = (o: Object3D): void => o.traverse((n) => { const m = n as Mesh; if (!m.isMesh) return; for (const x of Array.isArray(m.material) ? m.material : [m.material]) { if (seen.has(x) || !(x as MeshStandardMaterial).isMeshStandardMaterial) continue; seen.add(x); lit(x, { rim: hero ? 0.55 : 0.4, flash: this.flash, dissolve: this.dissolve, nearFade: hero }); } });
+    const preset = FUR_PRESETS[kind as keyof typeof FUR_PRESETS]; if (preset) { const ms: SkinnedMesh[] = []; body.traverse((n) => { const s = n as SkinnedMesh; if (s.isSkinnedMesh && s.geometry.getAttribute('_fur')) ms.push(s); }); for (const s of ms) this.fur.push(createFur(s, { ...preset, shells: q.fur })); }
+    patch(body); for (const m of mats.values()) if (!seen.has(m) && (m as MeshStandardMaterial).isMeshStandardMaterial) lit(m, { rim: 0.35, flash: this.flash, dissolve: this.dissolve, nearFade: hero });
+  }
+  update(dt: number): void { const v = this.view; this.root.position.set(v.x, v.y, v.z); this.root.rotation.set(0, v.yaw, 0); if (this.kind === 'rune') { /* the raven animator owns pitch and roll */ } this.flash.value = Math.max(0, 1 - v.hurt / 0.16); this.anim.update(dt, v); }
+  private shade = true;
+  /** The lantern hangs at the adventurer's side; underground they would mostly shadow their own light. */
+  shadows(on: boolean): void { if (on === this.shade) return; this.shade = on; this.root.traverse((n) => { const m = n as Mesh; if (m.isMesh && m.userData.cast !== false) { m.userData.cast ??= m.castShadow; m.castShadow = on && !!m.userData.cast; } }); }
+  bone(name: string): Object3D | null { return this.root.getObjectByName(name) ?? null; }
+  dispose(): void { this.root.removeFromParent(); for (const f of this.fur) f.dispose(); this.root.traverse((n) => { const m = n as Mesh; if (m.isMesh) for (const x of Array.isArray(m.material) ? m.material : [m.material]) x.dispose(); const s = n as SkinnedMesh; if (s.isSkinnedMesh) s.skeleton.dispose(); }); }
+}
+
+const Q = new Quaternion(), UP = new Vector3(0, 1, 0), P = new Vector3(), S = new Vector3(), N = new Vector3();
+/** Mirrors simulated actors into the scene, interpolated between ticks. */
+export class ActorsView {
+  readonly group = new Group(); private readonly lib: CharacterLibrary; private q: Quality; private readonly models = new Map<number | string, Model>(); private readonly blobs: InstancedMesh; private tier = 0;
+  constructor(lib: CharacterLibrary, q: Quality) {
+    this.lib = lib; this.q = q; this.group.name = 'actors'; const g = new PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2);
+    const m = new MeshBasicMaterial({ color: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vB; varying float vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vB = position.xz * 2.0; vO = instanceMatrix[3][3];').replace('#include <project_vertex>', 'mat4 im = instanceMatrix; im[3][3] = 1.0; vec4 mvPosition = modelViewMatrix * im * vec4(transformed, 1.0); gl_Position = projectionMatrix * mvPosition;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vB; varying float vO;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\n float r = length(vB); gl_FragColor = vec4(0.0, 0.0, 0.0, pow(max(1.0 - r, 0.0), 1.5) * vO);'); };
+    this.blobs = new InstancedMesh(g, m, 24); this.blobs.count = 0; this.blobs.frustumCulled = false; this.blobs.renderOrder = 1; this.group.add(this.blobs);
+  }
+  model(a: Actor): Model | undefined { return this.models.get(a.uid); }
+  setQuality(q: Quality): void { this.q = q; for (const m of this.models.values()) for (const f of m.fur) f.setQuality(q.fur); }
+  private ensure(key: number | string, kind: string, tier: number, hero: boolean): Model | null { let m = this.models.get(key); if (!m) { const n = this.lib.make(kind, this.q, tier, hero); if (!n) return null; m = n; this.models.set(key, m); this.group.add(m.root); } return m; }
+  /** Fills the animator's view of an actor. */
+  private fill(v: ActorView, a: Actor, k: number, sim: Sim): void {
+    const p = a.p, q = a.prev, far = Math.abs(p.x - q.x) + Math.abs(p.z - q.z) > 2.5, t = far ? 1 : k; v.x = q.x + (p.x - q.x) * t; v.y = q.y + (p.y - q.y) * t; v.z = q.z + (p.z - q.z) * t; v.yaw = a.prevYaw + angDiff(a.yaw, a.prevYaw) * k; v.pitch = a.pitch; v.roll = a.roll;
+    v.vx = a.vel.x; v.vy = a.mode === 'ground' ? 0 : a.vel.y; v.vz = a.vel.z; v.speed = Math.hypot(v.vx, v.vz); v.turnRate = a.yawRate; if (v.speed > 0.05) { const s = Math.sin(a.yaw), c = Math.cos(a.yaw); v.localMoveZ = (v.vx * s + v.vz * c) / v.speed; v.localMoveX = (-v.vx * c + v.vz * s) / v.speed; } else v.localMoveX = v.localMoveZ = 0;
+    v.mode = a.mode; v.crouch = a.crouch; v.action = a.action?.name ?? ''; v.phase = a.phase; v.hurt = a.hurt; v.guard = a.guarding; v.alert = a.alert; v.look = a.look; v.nx = a.groundN.x; v.ny = a.groundN.y; v.nz = a.groundN.z; v.hp = a.hp / a.maxHp; Object.assign(v.extra, a.extra);
+    const h = Math.hypot(a.push.x, a.push.z); if (h > 0.2) { v.extra.hitX = a.push.x / h; v.extra.hitZ = a.push.z / h; } const out = sim.region.level === 0; v.extra.windX = out ? 0.9 : 0.12; v.extra.windZ = out ? 0.6 : 0.06;
+  }
+  update(sim: Sim, alpha: number, dt: number, input: { camPitch: number }, show: { npcs: boolean }): void {
+    const live = new Set<number | string>(), tier = sim.items.weapon_t2 ? 2 : 1, near = sim.actor.p; let nb = 0;
+    if (tier !== this.tier) { this.tier = tier; const m = this.models.get(sim.hero.uid); if (m) { m.dispose(); this.models.delete(sim.hero.uid); } }
+    const blob = (x: number, y: number, z: number, r: number, o: number, n: { x: number; y: number; z: number }): void => { if (nb >= 24 || o < 0.02) return; const M = new Matrix4().compose(P.set(x, y + 0.025, z), Q.setFromUnitVectors(UP, N.set(n.x, n.y, n.z)), S.set(r * 2, 1, r * 2)); M.elements[15] = o; this.blobs.setMatrixAt(nb++, M); };
+    for (const a of [sim.hero, sim.comp, ...sim.foes] as Actor[]) {
+      const pal = a instanceof Hero || a instanceof Companion, d = Math.hypot(a.p.x - near.x, a.p.z - near.z); if (!pal && (d > 62 || (a instanceof Enemy && a.state === 'dead' && a.deadT > 5.9))) continue;
+      const m = this.ensure(a.uid, a.kind, tier, pal); if (!m) continue; live.add(a.uid); const v = m.view; this.fill(v, a, alpha, sim);
+      if (a instanceof Hero) m.shadows(sim.region.level === 0); if (a instanceof Hero) { v.extra.lantern = sim.lantern ? 1 : 0; v.extra.aimPitch = sim.control === 'human' ? input.camPitch : 0; m.dissolve.value = a.veil * 0.62; }
+      if (a instanceof Companion) v.extra.carry = a.carrying ? 1 : 0;
+      if (a instanceof Enemy) m.dissolve.value = a.state === 'dead' ? Math.max(0, (a.deadT - 3.2) / 2.6) : 0;
+      m.root.visible = true; m.update(d > 34 && !pal ? dt : dt);
+      const g = a.body.grounded ? v.y : sim.phys.ground(v.x, v.y, v.z, 0.3, 6), hgt = Number.isFinite(g) ? v.y - g : 9, w = a.kind === 'warden' ? 2.4 : a.kind === 'crawler' ? 1.3 : a.kind === 'stalker' ? 0.95 : a instanceof Hero ? 0.52 : a.kind === 'rune' ? 0.3 : 0.62; if (hgt < 5) blob(v.x, Number.isFinite(g) ? g : v.y, v.z, w * (1 + hgt * 0.15), 0.62 * Math.max(0, 1 - hgt / 5) * (1 - m.dissolve.value), a.groundN);
+    }
+    if (show.npcs) for (const n of sim.npcs()) { const d = Math.hypot(n.p.x - near.x, n.p.z - near.z); if (d > 60) continue; const m = this.ensure('npc:' + n.id, n.kind, 1, false); if (!m) continue; live.add('npc:' + n.id); this.npc(m, n, sim); m.update(dt); blob(n.p.x, n.p.y, n.p.z, 0.5, 0.55, { x: 0, y: 1, z: 0 }); }
+    this.blobs.count = nb; this.blobs.instanceMatrix.needsUpdate = true; for (const [k, m] of this.models) if (!live.has(k)) { m.dispose(); this.models.delete(k); }
+  }
+  private npc(m: Model, n: NpcView, sim: Sim): void {
+    const v = m.view; v.x = n.p.x; v.y = n.p.y; v.z = n.p.z; const a = sim.hero, d = Math.hypot(a.p.x - n.p.x, a.p.z - n.p.z), seated = n.anim === 'sit' || n.anim === 'hurt', want = d < 4.5 && !seated ? Math.atan2(a.p.x - n.p.x, a.p.z - n.p.z) : n.yaw, off = angDiff(want, v.yaw);
+    v.turnRate = Math.abs(off) > 0.5 || v.speed ? Math.max(-2, Math.min(2, off * 3)) : 0; v.yaw += v.turnRate / 60; if (v.phase === 0 && v.action === '') v.yaw = n.yaw; const act = n.anim === 'idle' ? '' : n.anim; if (act !== v.action) { v.action = act; v.phase = 0; } v.phase += 1 / 60; v.look = d < 7 ? a.chest() : null; v.extra.windX = sim.region.level === 0 ? 0.9 : 0;
+  }
+  reset(): void { for (const m of this.models.values()) m.human?.reset(); }
+  clear(): void { for (const m of this.models.values()) m.dispose(); this.models.clear(); this.blobs.count = 0; }
+  /** World position of a named node of an actor, or null. */
+  node(a: Actor, name: string, out: Vector3): Vector3 | null { const o = this.models.get(a.uid)?.bone(name); if (!o) return null; o.updateWorldMatrix(true, false); return out.setFromMatrixPosition(o.matrixWorld); }
+}
+void Bone; void BufferGeometry; void Float32BufferAttribute;

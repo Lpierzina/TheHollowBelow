@@ -9,10 +9,12 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "world:bake": "tsx tools/world/bakeMesh.ts"
+    "world:bake": "tsx tools/world/bakeMesh.ts && tsx tools/world/bakePlace.ts && tsx tools/world/bakeNav.ts human && tsx tools/world/bakeNav.ts small && tsx tools/world/bakeLight.ts && tsx tools/world/bakeMap.ts"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
+    "@fontsource/alegreya-sans": "^6.0.0",
+    "@fontsource/im-fell-dw-pica": "^6.0.0",
     "@recast-navigation/core": "^0.44.0",
     "@recast-navigation/generators": "^0.44.0",
     "@recast-navigation/wasm": "^0.44.0",

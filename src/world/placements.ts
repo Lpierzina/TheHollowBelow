@@ -177,7 +177,7 @@ region = 'grotto';
   for (const [x, z, s] of [[44, -89, 1.1], [49.4, -101.6, 0.8], [36, -102, 0.9], [59, -95, 1.2], [30.6, -88.6, 1], [40, -108, 1.2]]) put(['boulder_a', 'boulder_b', 'boulder_c', 'boulder_d'][Math.floor(r() * 4)], x, -19, z, r() * 360, { s, sink: 0.25 });
   for (const [x, z, s] of [[33, -86, 1.2], [48, -95.6, 0.9], [57, -106, 1], [27.6, -104.6, 1.1]]) put(['stalagmite_a', 'stalagmite_b', 'stalagmite_c'][Math.floor(r() * 3)], x, -19, z, r() * 360, { s });
   for (let i = 0; i < 16; i++) hang(['stalactite_a', 'stalactite_b', 'stalactite_c'][i % 3], 30 + r() * 32, -4.6, -107 + r() * 22, r() * 360, { s: 1 + r() * 0.9, id: 'ceil' });
-  put('column_rock', 44.6, -19, -103.6, 0, { s: 1.6 }); hang('root_curtain', 30.6, -15.6, -88.9, 65, { solid: false }); hang('root_curtain', 47.6, -14.6, -84, 10, { solid: false, s: 1.2 });
+  put('column_rock', 44.6, -19, -103.6, 0, { s: 1.6 }); hang('root_curtain', 30.6, -15.6, -88.9, 65, { solid: false, id: 'ceil' }); hang('root_curtain', 47.6, -14.6, -84, 10, { solid: false, id: 'ceil', s: 1.2 });
   put('root_a', 41.8, -18.6, -83, 30, { solid: false }); put('climb_timbers', 30.6, -19, -83.05, 180, { solid: false, sv: [1, 1.9, 1] }); put('crawl_frame', 36.8, -19, -82.3, 180, { solid: false }); put('crawl_frame', 18.4, -20.5, -100.5, 0, { solid: false });
   for (const [x, y, z] of [[43.2, -13.4, -63], [43, -16.4, -72], [44.4, -18.4, -80], [21, -20.4, -102], [13, -22, -103.4]]) { put('shroom_b', x + 1.5, y, z, r() * 360, { solid: false }); put('crystal_small_a', x - 1.5, y, z, r() * 360, { solid: false }); }
 }
@@ -196,7 +196,7 @@ put('climb_timbers', -14.2, -26, -117.05, 0, { solid: false, sv: [1, 1.7, 1] });
 hang('vent_frame', 1.4, -16.6, -117.1, 0, { solid: false, sv: [1.5, 1.6, 1] });
 for (const [x, z, a] of [[-17.75, -116.55, 0], [9.6, -116.55, 0], [-18.75, -98.45, 90], [-18.75, -113.05, 90]]) put('crawl_frame', x, -26, z, a, { solid: false });
 put('brazier_ancient', 5, -23, -100.2, 0); put('brazier_ancient', -15.6, -26, -103.6, 0, { s: 0.9 }); put('brazier_ancient', -1.4, -20, -122.6, 0, { s: 0.7 }); put('brazier_ancient', -20.4, -21.4, -108.4, 0, { s: 0.6 });
-put('root_a', 8.4, -26, -106, 80, { solid: false }); hang('root_curtain', 10.6, -14, -100, -90, { solid: false }); hang('vine_hanging', -18.6, -14, -93, 90, { solid: false }); put('shroom_b', 9.6, -26, -91.8, 0, { solid: false }); put('shroom_a', -18, -26, -95.8, 0, { solid: false }); put('fern_cave', 1.6, -26, -91.6, 0, { solid: false });
+put('root_a', 8.4, -26, -106, 80, { solid: false }); hang('root_curtain', 10.6, -14, -100, -90, { solid: false, id: 'ceil' }); hang('vine_hanging', -18.6, -14, -93, 90, { solid: false }); put('shroom_b', 9.6, -26, -91.8, 0, { solid: false }); put('shroom_a', -18, -26, -95.8, 0, { solid: false }); put('fern_cave', 1.6, -26, -91.6, 0, { solid: false });
 put('arch', -18.6, -26, -94, 74, { s: 0.72, solid: false });
 
 // ---- Lift station -------------------------------------------------------------------------------------------
@@ -241,7 +241,7 @@ put('workbench_ancient', 6.6, -33, -156.6, -90); put('workbench_ancient', -8.6, 
 hang('wall_panel_glyph', 2.4, -31.4, -168.8, 0); hang('wall_panel_glyph', -10.4, -31.4, -168.8, 0); hang('wall_panel_glyph', 8.8, -31.4, -153.4, -90); hang('wall_panel_glyph', -4, -31.2, -147.3, 180);
 put('brazier_ancient', 1.6, -33, -149.6, 0); put('brazier_ancient', -15.2, -33, -163, 0); put('brazier_ancient', 4.8, -33, -167, 0, { s: 0.8 }); put('brazier_ancient', -1.6, -28, -173, 0, { s: 0.6 });
 for (const [x, z, a] of [[7.85, -168.25, 0], [-15.85, -168.25, 0]]) put('crawl_frame', x, -33, z, a, { solid: false });
-put('block_a', 3.2, -33, -166.6, 10); put('block_b', -11.6, -33, -167, 60); put('statue_broken', 8.2, -33, -153.6, -130); put('pump_column', -15.6, -33, -160.6, 0, { solid: true }); hang('root_curtain', -10, -21.6, -147.6, 180, { solid: false }); put('shroom_b', 0.4, -33, -168, 0, { solid: false }); put('arch', -17.2, -33, -157.6, 88, { s: 0.86, solid: false });
+put('block_a', 3.2, -33, -166.6, 10); put('block_b', -11.6, -33, -167, 60); put('statue_broken', 8.2, -33, -153.6, -130); put('pump_column', -15.6, -33, -160.6, 0, { solid: true }); hang('root_curtain', -10, -21.6, -147.6, 180, { solid: false, id: 'ceil' }); put('shroom_b', 0.4, -33, -168, 0, { solid: false }); put('arch', -17.2, -33, -157.6, 88, { s: 0.86, solid: false });
 
 // ---- Warden's Gate ------------------------------------------------------------------------------------------
 region = 'warden';
@@ -261,4 +261,4 @@ for (let i = 0; i < 6; i++) { const a = ((i + 0.5) / 6) * Math.PI * 2; put('pill
 for (const [x, z, s] of [[-64, -232, 1.1], [-40, -232, 1], [-63, -246, 1.3], [-41, -246.4, 1.2]]) put('shroom_giant', x, -33, z, x, { s });
 for (const [x, z] of [[-60, -229], [-44, -229], [-58.6, -249.6], [-45.4, -249.6]]) put('brazier_ancient', x, -33, z, 0);
 { const r = rng(77); for (let i = 0; i < 26; i++) { const a = r() * 6.28, d = 9.5 + r() * 6; put(['shroom_a', 'shroom_b', 'shroom_c', 'tulip_glow', 'glow_moss', 'fern_cave'][i % 6], -52 + Math.sin(a) * d, -33, -238 + Math.cos(a) * d * 0.9, r() * 360, { s: 0.8 + r() * 0.8, solid: false }); } }
-hang('root_curtain', -60, -17, -250, 20, { solid: false, s: 2 }); hang('root_curtain', -44, -17, -250, -20, { solid: false, s: 2 });
+hang('root_curtain', -60, -17, -250, 20, { solid: false, id: 'ceil', s: 2 }); hang('root_curtain', -44, -17, -250, -20, { solid: false, id: 'ceil', s: 2 });

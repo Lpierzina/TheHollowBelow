@@ -268,14 +268,14 @@ def markings(t, k, ctx):
     f = mix(f, SLATE, 0.75 * crown * smoothstep(0.125, 0.06, lz + 0.015 * w2) * smoothstep(0.0, 0.5, 0.75 + w2))
     # greyed bridge fades into the brow
     br = smoothstep(0.026, 0.006, ax + 0.005 * w2 - 0.05 * np.maximum(0.13 - lz, 0)) * smoothstep(0.0, 0.016, ly)
-    f = mix(f, mix(OCHRE, GREY, 0.45) * 0.80, 0.80 * br * smoothstep(0.08, 0.13, lz))
+    f = mix(f, mix(OCHRE, GREY, 0.55) * 0.70, 0.85 * br * smoothstep(0.08, 0.13, lz))
     f = mix(f, SLATE * 0.95, 0.45 * smoothstep(0.012, 0.002, ax + 0.004 * w2) * smoothstep(0.0, 0.012, ly) * smoothstep(0.05, 0.10, lz) * smoothstep(0.20, 0.12, lz))
     # cheek shadow band behind the eye
     ck = np.exp(-(((ax - 0.055) / 0.016) ** 2 + ((ly - 0.018) / 0.013) ** 2)) * smoothstep(0.11, 0.07, lz)
     f = mix(f, GREY * 0.75, np.clip(ck * 0.8 + 0.2 * ck * w2, 0, 1))
     # pale brow spots
     e = np.linalg.norm(np.stack([ax - 0.027, ly - 0.052, lz - 0.106], 1), axis=1)
-    f = mix(f, CREAM * 1.05, 0.95 * smoothstep(0.0145, 0.008, e + 0.002 * w2))
+    f = mix(f, CREAM * 1.05, 0.62 * smoothstep(0.0150, 0.0050, e + 0.0060 * w2))
     # kohl hugs the lid opening and trails to the inner corner
     lid = ctx['sc'].tag_dist(P, 'lid', 'cut')
     f = mix(f, GREY * 0.62, 0.8 * smoothstep(0.0085, 0.0025, lid + 0.0014 * w2))
@@ -296,7 +296,7 @@ def markings(t, k, ctx):
     fb = np.ones(n, F)
     nose = smoothstep(0.0012, -0.0002, ctx['sc'].tag_dist(P, 'nose'))
     pad = smoothstep(0.002, 0.0, ctx['sc'].tag_dist(P, 'pad'))
-    lip = smoothstep(0.0045, 0.0008, ctx['sc'].tag_dist(P, 'mouth', 'cut') + 0.0010 * w2)
+    lip = smoothstep(0.0068, 0.0022, ctx['sc'].tag_dist(P, 'mouth', 'cut') + 0.0010 * w2)
     mouth = smoothstep(0.0012, 0.0002, ctx['sc'].tag_dist(P, 'mouth', 'cut'))
     c = mix(c, hexc('#1d1a1b'), np.maximum(nose, np.maximum(pad * 0.9, lip)))
     gum = mix(np.tile(hexc('#7b3b39'), (n, 1)), hexc('#2a1214'), smoothstep(0.15, 0.06, lz) * 0.9)
@@ -414,7 +414,8 @@ def _collar_tool(S, V, w):
     return smoothstep(0.14, 0.04, np.abs(a + b - 0.86)) + smoothstep(0.24, 0.12, a + b)
 
 
-PAINT = dict(lid=flat('#3a3838', 0.8, 0.10, 0.0002), coat=coat, claw=horn('#2b2624', '#4b433c'), tooth=tooth, tongue=flat('#a4514e', 0.38, 0.10, 0.0002),
+WHISKERS = dict(x=0.040, y=-0.010, dy=0.0080, z=0.212, dz=0.0110, length=0.062, r=0.00045)
+PAINT = dict(whisker=flat('#1d1a18', 0.45, 0.1), lid=eyelid('#6d6a68'), coat=coat, claw=horn('#2b2624', '#4b433c'), tooth=tooth, tongue=flat('#a4514e', 0.38, 0.10, 0.0002),
              collar=leather('#5b3820', '#96683c', width=0.024, tool=_collar_tool), token=metal('#b58a4a', '#4a3318', 0.40, _token), bronze=metal('#b0854a', '#4d3519', 0.36))
 
 

@@ -1,0 +1,31 @@
+/**
+ * Everything the game asks of the machine it runs on. The browser version lives here; a desktop shell supplies its own by
+ * exposing `window.hollowboundHost` before the game starts (see docs/STEAM_ROADMAP.md). Gameplay code never touches either.
+ */
+export interface SaveStorage { read(key: string): Promise<string | null>; write(key: string, text: string): Promise<void>; remove(key: string): Promise<void> }
+export interface Achievements { unlock(id: string): void; unlocked(): string[] }
+export interface CloudSaves { readonly available: boolean; sync(): Promise<void> }
+export interface Display { readonly fullscreen: boolean; setFullscreen(on: boolean): Promise<void>; readonly canQuit: boolean; quit(): void }
+export interface Platform { readonly name: 'browser' | 'desktop'; readonly storage: SaveStorage; readonly achievements: Achievements; readonly cloud: CloudSaves; readonly display: Display; /** False when saves will not outlive the page. */ persistent: boolean }
+
+/** What a desktop shell may provide. Every part is optional; missing parts fall back to the browser. */
+export interface DesktopHost { storage?: SaveStorage; achievements?: { unlock(id: string): void }; cloud?: CloudSaves; quit?(): void; setFullscreen?(on: boolean): void }
+declare global { interface Window { hollowboundHost?: DesktopHost } }
+
+const PREFIX = 'hollowbound/';
+class LocalStore implements SaveStorage {
+  private readonly mem = new Map<string, string>(); readonly ok: boolean;
+  constructor() { let ok = false; try { const k = PREFIX + 'probe'; localStorage.setItem(k, '1'); ok = localStorage.getItem(k) === '1'; localStorage.removeItem(k); } catch { /* blocked storage: play on without it */ } this.ok = ok; }
+  async read(k: string): Promise<string | null> { if (!this.ok) return this.mem.get(k) ?? null; try { return localStorage.getItem(PREFIX + k); } catch { return null; } }
+  async write(k: string, t: string): Promise<void> { if (!this.ok) { this.mem.set(k, t); return; } localStorage.setItem(PREFIX + k, t); }
+  async remove(k: string): Promise<void> { if (!this.ok) { this.mem.delete(k); return; } localStorage.removeItem(PREFIX + k); }
+}
+export function createPlatform(): Platform {
+  const host = window.hollowboundHost, local = new LocalStore(), storage = host?.storage ?? local; let got: string[] = []; void storage.read('achievements').then((t) => { try { const v: unknown = JSON.parse(t ?? '[]'); if (Array.isArray(v)) got = v.filter((s): s is string => typeof s === 'string'); } catch { got = []; } });
+  return {
+    name: host ? 'desktop' : 'browser', storage, persistent: !!host?.storage || local.ok,
+    achievements: { unlock(id) { if (got.includes(id)) return; got.push(id); void storage.write('achievements', JSON.stringify(got)).catch(() => {}); host?.achievements?.unlock(id); }, unlocked: () => [...got] },
+    cloud: host?.cloud ?? { available: false, sync: async () => {} },
+    display: { get fullscreen() { return !!document.fullscreenElement; }, async setFullscreen(on) { if (host?.setFullscreen) { host.setFullscreen(on); return; } try { if (on && !document.fullscreenElement) await document.documentElement.requestFullscreen(); else if (!on && document.fullscreenElement) await document.exitFullscreen(); } catch { /* denied by the page that embeds us */ } }, canQuit: !!host?.quit, quit: () => host?.quit?.() },
+  };
+}

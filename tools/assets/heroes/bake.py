@@ -22,8 +22,9 @@ class Part:
 
 class Build:
     def __init__(s, name, budget=1.0): s.name, s.parts, s.extra, s.budget = name, [], [], budget
-    def add(s, name, hi, mat, tris=None, mirror=False, **kw):
+    def add(s, name, hi, mat, tris=None, mirror=False, auto=False, **kw):
         """Add a part; mirror adds the X-mirrored copy with left/right bone swapped."""
+        if auto: kw['lo'] = geo.autouv(geo.decimate(hi, int(tris * s.budget)))
         p = Part(name, hi, mat, int(tris * s.budget) if tris else tris, **kw); s.parts.append(p)
         if mirror:
             q = Part.__new__(Part); q.__dict__.update(p.__dict__); q.name = name + '_r'; q.hi, q.lo = p.hi.mir(), p.lo.mir(); q.tone = (p.tone + .37) % 1
@@ -35,24 +36,20 @@ class Build:
 
 def _maxrects(sizes, W, H):
     """Best-short-side-fit rectangle packing; returns [(x, y, rotated)] or None when something does not fit."""
-    free = [(0., 0., W, H)]; out = [None] * len(sizes)
+    F = np.array([[0., 0., W, H]]); out = [None] * len(sizes); e = 1e-9
     for i in np.argsort(-np.max(sizes, 1) - np.min(sizes, 1) * .3):
         w, h = sizes[i]; best = None
-        for fx, fy, fw, fh in free:
-            for r, (a, b) in enumerate(((w, h), (h, w))):
-                if a <= fw + 1e-9 and b <= fh + 1e-9: sc = (min(fw - a, fh - b), max(fw - a, fh - b)); best = min(best, (sc, fx, fy, a, b, r)) if best else (sc, fx, fy, a, b, r)
+        for r, (a, b) in enumerate(((w, h), (h, w))):
+            dx, dy = F[:, 2] - a, F[:, 3] - b; ok = (dx >= -e) & (dy >= -e)
+            if ok.any(): sc = np.where(ok, np.minimum(dx, dy) * 1e3 + np.maximum(dx, dy), np.inf); k = int(np.argmin(sc)); best = (sc[k], k, a, b, r) if best is None or sc[k] < best[0] else best
         if best is None: return None
-        _, x, y, a, b, r = best; out[i] = (x, y, bool(r)); nf = []
-        for fx, fy, fw, fh in free:
-            if x >= fx + fw or x + a <= fx or y >= fy + fh or y + b <= fy: nf.append((fx, fy, fw, fh)); continue
-            if x > fx: nf.append((fx, fy, x - fx, fh))
-            if x + a < fx + fw: nf.append((x + a, fy, fx + fw - x - a, fh))
-            if y > fy: nf.append((fx, fy, fw, y - fy))
-            if y + b < fy + fh: nf.append((fx, y + b, fw, fy + fh - y - b))
-        nf = [q for q in nf if q[2] > 1e-4 and q[3] > 1e-4]; nf.sort(key=lambda q: -q[2] * q[3]); keep = []
-        for q in nf:
-            if not any(k[0] <= q[0] + 1e-9 and k[1] <= q[1] + 1e-9 and k[0] + k[2] >= q[0] + q[2] - 1e-9 and k[1] + k[3] >= q[1] + q[3] - 1e-9 for k in keep): keep.append(q)
-        free = keep[:400]
+        _, k, a, b, r = best; x, y = F[k, :2]; out[i] = (x, y, bool(r)); X2, Y2 = F[:, 0] + F[:, 2], F[:, 1] + F[:, 3]; hit = ~((x >= X2) | (x + a <= F[:, 0]) | (y >= Y2) | (y + b <= F[:, 1])); q = F[hit]; x2, y2 = X2[hit], Y2[hit]
+        N = np.concatenate([np.c_[q[:, 0], q[:, 1], x - q[:, 0], q[:, 3]], np.c_[np.full(len(q), x + a), q[:, 1], x2 - x - a, q[:, 3]], np.c_[q[:, 0], q[:, 1], q[:, 2], y - q[:, 1]], np.c_[q[:, 0], np.full(len(q), y + b), q[:, 2], y2 - y - b]]); N = N[(N[:, 2] > 1e-4) & (N[:, 3] > 1e-4)]
+        if len(N): N = np.unique(N.round(9), axis=0)
+        K = F[~hit]; A = np.r_[K, N]
+        if len(N):  # drop new rectangles contained in any other
+            c = (A[None, :, 0] <= N[:, None, 0] + e) & (A[None, :, 1] <= N[:, None, 1] + e) & (A[None, :, 0] + A[None, :, 2] >= N[:, None, 0] + N[:, None, 2] - e) & (A[None, :, 1] + A[None, :, 3] >= N[:, None, 1] + N[:, None, 3] - e); c[np.arange(len(N)), len(K) + np.arange(len(N))] = False; A = np.r_[K, N[~c.any(1)]]
+        F = A[np.argsort(-A[:, 2] * A[:, 3])[:500]] if len(A) > 500 else A
     return out
 
 
@@ -164,14 +161,14 @@ def bake_set(parts, size, samples=4, ao_samples=48, others=(), ao_dist=.35, name
     for o in obs: o.select_set(True)
     ex.select_set(True); bpy.context.view_layer.objects.active = ex; has_emit = any(isinstance(mats.PASS[p.mat.name]['emit'], mats.S) or any(mats.PASS[p.mat.name]['emit']) for p in parts)
     for ps in ['color', 'rm'] + (['emit'] if has_emit else []) + ['normal']:
-        im = _img(f'{name}_{ps}', size); _target(ex, im); mats.route('shaded' if ps == 'normal' else ps); bpy.ops.object.bake(type='NORMAL' if ps == 'normal' else 'EMIT'); out[ps] = _get(im)[..., :3].copy(); bpy.data.images.remove(im); log('baked', ps)
+        im = _img(f'{name}_{ps}', size); _target(ex, im); mats.route('shaded' if ps == 'normal' else ps); bpy.ops.object.bake(type='NORMAL' if ps == 'normal' else 'EMIT'); a = _get(im); out[ps] = a[..., :3].copy(); out['hit'] = a[..., 3] > .5; bpy.data.images.remove(im); log('baked', ps)
     for o in obs + [ex, cage]: geo.drop(o)
     # --- in-place AO and position on the lows
     inn.hide_render = False; oth = [geo.to_object(p.lo, 'oth', attrs=False) for p in others]; sc = cycles(ao_samples); world_ao(sc, ao_dist); b.use_selected_to_active = False; b.use_cage = False; b.cage_object = None
-    im = _img('ao', size); _target(inn, im); bpy.ops.object.select_all(action='DESELECT'); inn.select_set(True); bpy.context.view_layer.objects.active = inn; bpy.ops.object.bake(type='AO'); ao = _get(im)[..., 0].copy(); bpy.data.images.remove(im)
+    im = _img('ao', size // 2); _target(inn, im); bpy.ops.object.select_all(action='DESELECT'); inn.select_set(True); bpy.context.view_layer.objects.active = inn; bpy.ops.object.bake(type='AO'); ao = ndi.zoom(_get(im)[..., 0], 2, order=1, mode='nearest', grid_mode=True).copy(); bpy.data.images.remove(im)
     m = _target(inn, _img('pos', size)); t = m.node_tree; [t.nodes.remove(x) for x in list(t.nodes) if x.name != 'T']; g = t.nodes.new('ShaderNodeNewGeometry'); e = t.nodes.new('ShaderNodeEmission'); oo = t.nodes.new('ShaderNodeOutputMaterial'); t.links.new(g.outputs['Position'], e.inputs[0]); t.links.new(e.outputs[0], oo.inputs[0])
     sc.cycles.samples = 1; sc.render.bake.margin = 0; bpy.ops.object.bake(type='EMIT'); a = _get(t.nodes['T'].image); out['pos'] = np.stack([a[..., 0], a[..., 2], -a[..., 1]], -1); out['mask'] = a[..., 3] > .5; bpy.data.images.remove(t.nodes['T'].image); bpy.data.materials.remove(m)
-    ao = ndi.gaussian_filter(ao, .8); out['ao'] = ao; geo.drop(inn); [geo.drop(o) for o in oth]
+    ao = ndi.gaussian_filter(ao, 1.0); out['ao'] = ao; geo.drop(inn); [geo.drop(o) for o in oth]
     for o in los: o.hide_render = False
     log('baked AO/pos'); return out
 
@@ -236,7 +233,7 @@ def finish(build, path, bones, sets, W, focus, height, hair=(), quality=dict(col
                     mt.use_backface_culling = True
                 o.data.materials.append(mt); blk.skin(o, arm, part_weights(p, W, names), names); objs.append(o)
             continue
-        b = bake_set(ps, size, others=others, name=f'{build.name}_{sn}', samples=kw.get('samples', 4), ao_samples=kw.get('ao', 40)); c = composite(b, np.asarray(focus), height, **kw.get('grade', {}))
+        b = bake_set(ps, size, others=others, name=f'{build.name}_{sn}', samples=kw.get('samples', 4), ao_samples=kw.get('ao', 32)); c = composite(b, np.asarray(focus), height, **kw.get('grade', {}))
         d = f'{WORK}/tex'; os.makedirs(d, exist_ok=True); tex = {}; msk = b['mask']
         for k in ('color', 'normal', 'orm', 'emit'):
             if c.get(k) is None: continue

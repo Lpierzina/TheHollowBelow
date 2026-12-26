@@ -439,3 +439,14 @@ def drape(m, colliders=(), pin=None, frames=35, shrink=-.10, shrink_mask=None, s
         if o.type == 'MESH': drop(o)
         else: bpy.data.objects.remove(o)
     sc.frame_set(1); return out
+
+
+def fuse(ms, voxel=.0035, it=3):
+    """Voxel union of overlapping closed shapes: one continuous skin with soft creases instead of intersections. UVs are zero (use autouv on the low)."""
+    ob = to_object(join([M(m.v, m.f, np.zeros((len(m.v), 2))).tri() for m in ms]), 'fuse', uv=False, attrs=False); d = ob.modifiers.new('r', 'REMESH'); d.mode = 'VOXEL'; d.voxel_size = voxel; r = from_object(ob, True); drop(ob); r.a = {}; r.uv = np.zeros((len(r.v), 2)); r = r.tri(); return smooth(r, it, .5, -.45) if it else r
+
+
+def autouv(m, angle=60, margin=0.):
+    """Angle-based automatic charts for organic closed shapes."""
+    import bpy
+    ob = to_object(m, 'uv', attrs=False); bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.context.view_layer.objects.active = ob; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=np.radians(angle), island_margin=margin); bpy.ops.object.mode_set(mode='OBJECT'); r = from_object(ob, False, True); drop(ob); return r
