@@ -41,7 +41,7 @@ export class InputManager {
   private key(e: KeyboardEvent, on: boolean): void {
     const tag = (e.target as HTMLElement | null)?.tagName; if (tag === 'INPUT' && (e.target as HTMLInputElement).type === 'text') return;
     if (this.capture) { e.preventDefault(); if (on && !e.repeat) this.finish(e.code, false); return; } if (e.metaKey || (e.ctrlKey && !this.playing)) return;
-    if (this.playing) { if (!/^F\d+$/.test(e.code)) e.preventDefault(); if (e.repeat) return; this.use('keyboard'); this.press(e.code, on); return; }
+    if (this.playing) { if (!/^F\d+$/.test(e.code)) e.preventDefault(); if (e.repeat) return; this.use('keyboard'); if (on && !this.locked && e.code !== 'Escape') this.lock(); this.press(e.code, on); return; }
     if (!on) { if (e.code === 'AltLeft') e.preventDefault(); return; } const n = ({ ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right', Enter: 'confirm', Space: 'confirm', Escape: 'back', Backspace: 'back', PageUp: 'prev', PageDown: 'next', KeyQ: 'prev', KeyE: 'next', KeyX: 'alt', Tab: e.shiftKey ? 'up' : 'down' } as Record<string, NavEvent>)[e.code];
     if (n) { e.preventDefault(); this.use('keyboard'); this.onNav(n); return; }
     for (const a of ['map', 'journal', 'inventory'] as const) if (this.settings.keys[a].includes(e.code) && !e.repeat) { e.preventDefault(); this.onMenu(a); }

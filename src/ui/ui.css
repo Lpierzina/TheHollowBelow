@@ -167,3 +167,7 @@
 .tiny .sel-l { width: 32rem; } .tiny .sel-r { width: 31rem; padding-left: 2.4rem; } .tiny .sel-c, .tiny .sel-drag { left: 32rem; right: 31rem; } .tiny .sel-list { gap: .6rem; } .tiny .prow p { display: none; } .tiny .prow { gap: 1.4rem; } .tiny .chip { padding: .5rem .6rem .6rem; } .tiny .begin { font-size: var(--f2); white-space: nowrap; padding: 1rem 1.6rem 1.2rem; }
 .cut, .cut * { transition: none !important; animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .hb *, .hb *::before, .hb *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } .low.in { animation: none; } }
+
+/* shown while the browser has not handed over the mouse */
+.hud::after { content: 'Click to look around'; position: absolute; left: 50%; top: 9.6rem; transform: translateX(-50%); padding: .5rem 1.6rem .6rem; background: rgba(16, 12, 9, .72); color: var(--text); font-size: calc(1.7rem * var(--ts)); opacity: 0; transition: opacity .3s; }
+html[data-free='1'] .hud::after { opacity: 1; }

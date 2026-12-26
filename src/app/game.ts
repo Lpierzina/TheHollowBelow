@@ -31,7 +31,7 @@ export class Game implements UIHost {
   readonly platform: Platform = createPlatform(); settings: Settings = defaults(); sim: Sim | null = null; readonly dev = new URLSearchParams(location.search).has('dev'); readonly input: InputManager; ui!: GameUI; stage!: Stage; readonly saves: SaveSlots; readonly sound: Soundscape['ui']; readonly audio: Soundscape;
   private world!: SimWorld; private readonly canvas: HTMLCanvasElement; private mode: 'boot' | 'title' | 'hall' | 'play' = 'boot'; private slot = 0; private acc = 0; private last = 0; private due = 0; private errors = 0; private perf: PerfOverlay | null = null; private busy = false; private stop = 0; private pending: Screen | null = null; private readonly heroes: HeroId[] = ['kael', 'nyra', 'bram', 'elara'];
   /** Development and test hook: simulated seconds per real second. */
-  speed = 1; paused = false; /** Test hook: draw only every nth frame, for machines without a graphics card. */ drawEvery = 1; drawn = 0;
+  speed = 1; paused = false; /** Test hook: draw only every nth frame, for machines without a graphics card. */ drawEvery = 1; drawn = 0; private free = 0;
   constructor(canvas: HTMLCanvasElement) { this.canvas = canvas; this.saves = new SaveSlots(this.platform); this.input = new InputManager(canvas, this.settings.input); this.audio = new Soundscape(asset('audio/')); this.sound = (id) => this.audio.ui(id); }
 
   async boot(root: HTMLElement): Promise<void> {
@@ -57,6 +57,8 @@ export class Game implements UIHost {
   };
   private step(dt: number, raw: number): void {
     this.input.poll(dt); const ui = this.ui, scr = ui.screen; this.route(scr); const t0 = performance.now(), sim = this.sim, live = this.mode === 'play' && scr === 'play'; let t1 = t0;
+    // browsers sometimes refuse to capture the mouse, for instance right after Escape; say how to get it back
+    this.free = live && this.input.device === 'keyboard' && !this.input.locked && !sim?.cine && !sim?.dialogue ? this.free + dt : 0; if (this.free > 1.2 !== !!document.documentElement.dataset.free) { if (this.free > 1.2) document.documentElement.dataset.free = '1'; else delete document.documentElement.dataset.free; }
     if (this.stage && this.dev) this.stage.skip = ++this.drawn % this.drawEvery !== 0;
     if (this.mode === 'hall') { const turn = this.input.turn; if (turn) this.stage.hall.turn(turn * dt * 2.6); this.stage.renderHall(dt); }
     else if (sim) {

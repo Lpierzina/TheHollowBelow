@@ -42,6 +42,12 @@ If you set a Content-Security-Policy, this one is enough:
     default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:;
     media-src 'self' blob:; connect-src 'self' blob: data:; worker-src 'self' blob:; font-src 'self'
 
+## Download size
+
+The whole build is about 80 MB. The title screen appears after about 45 MB (code, world, textures, the first pair); the other
+characters, enemies and music follow in the background while the player is in the menus. Nothing else is fetched during play. A host
+close to the players, HTTP/2 and caching matter more here than anything else.
+
 ## Saves
 
 Saves live in the player's browser (`localStorage`, keys starting with `hollowbound/`), tied to the site's address. Moving the game to a
