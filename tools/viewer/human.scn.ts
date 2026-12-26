@@ -7,7 +7,7 @@ export interface Ctl { vx: number; vz: number; yaw: number; turn: number; guard:
 export interface Scenario { dur: number; step(t: number, c: Ctl, at: (time: number) => boolean): void }
 
 /** Phase durations of timed actions in seconds (wind-up, active, recovery) or [total] or [] for loops. */
-const DUR: Record<string, number[]> = { light1: [.16, .12, .26], light2: [.14, .12, .26], light3: [.2, .14, .36], heavy: [.42, .18, .5], shoot: [.34, .08, .34], cast: [.5, .2, .5], bash: [.2, .12, .34], dodge: [.5], hit: [.35], stagger: [.9], downed: [1.2], revive: [1.3], interact: [.8], lever: [1.2], drink: [1.4], command: [1.1], jump: [.26], mantle: [.55], land: [.4], cheer: [1.7], crank: [], kneel_aid: [], talk: [], sit: [], aim: [] };
+const DUR: Record<string, number[]> = { light1: [.16, .12, .26], light2: [.14, .12, .26], light3: [.2, .14, .36], heavy: [.42, .18, .5], shoot: [.34, .08, .34], cast: [.5, .2, .5], bash: [.2, .12, .34], dodge: [.76], hit: [.35], stagger: [.9], downed: [1.2], revive: [1.3], interact: [.8], lever: [1.2], drink: [1.4], command: [1.1], jump: [.26], mantle: [.55], land: [.4], cheer: [1.7], crank: [], kneel_aid: [], talk: [], sit: [], aim: [] };
 const run = (c: Ctl, x: number, z: number, face = true) => { c.vx = x; c.vz = z; if (face && Math.hypot(x, z) > .1) c.yaw = Math.atan2(x, z); };
 
 export const SCENARIOS: Record<string, Scenario> = {
@@ -21,7 +21,7 @@ export const SCENARIOS: Record<string, Scenario> = {
   cast: { dur: 2.6, step(_t, c, at) { c.alert = 1; if (at(.4)) c.act = 'cast'; } },
   shoot: { dur: 2.4, step(t, c, at) { c.alert = 1; c.yaw = 0; c.extra.aimPitch = .3; c.vx = t > 1.2 ? -1.8 : 0; if (t < .8) c.act = 'aim'; if (at(.8) || at(1.6)) c.act = 'shoot'; } },
   bash: { dur: 2, step(t, c, at) { c.guard = t < 1.6; if (at(.6)) c.act = 'bash'; } },
-  dodge: { dur: 5.2, step(t, c, at) { c.alert = 1; c.yaw = 0; const k = Math.floor(t / 1.3), u = t - k * 1.3; if (at(k * 1.3 + .3)) c.act = 'dodge'; const m = u > .3 && u < .7 ? 6.5 : 0; c.vx = k === 1 ? -m : k === 3 ? m : 0; c.vz = k === 0 ? m : k === 2 ? -m : 0; } },
+  dodge: { dur: 5.2, step(t, c, at) { c.alert = 1; const k = Math.floor(t / 1.3), u = t - k * 1.3; c.yaw = k * Math.PI / 2; if (at(k * 1.3 + .3)) c.act = 'dodge'; const m = u > .3 && u < .95 ? 6.5 : 0; c.vx = Math.sin(c.yaw) * m; c.vz = Math.cos(c.yaw) * m; } },
   hit: { dur: 2.4, step(t, c, at) { c.alert = 1; if (at(.4)) { c.hurt = true; c.act = 'hit'; } if (at(1.1)) { c.hurt = true; c.extra.hitZ = 1; } if (at(1.6)) c.act = 'stagger'; if (t > 1.5) c.extra.hitZ = 0; } },
   lantern: { dur: 6, step(t, c, at) { c.extra.lantern = 1; run(c, 0, t < .8 ? 0 : t < 2.6 ? 1.6 : t < 4 ? 4.2 : 0); if (at(4.6)) c.act = 'light1'; } },
   slope: { dur: 4, step(t, c) { c.tilt = [.0, .42]; c.yaw = t < 1 ? 0 : t < 2 ? 1.5 : 0; run(c, 0, t > 2.4 ? 1.7 : 0, false); if (t > 2.4) c.yaw = 0; } },

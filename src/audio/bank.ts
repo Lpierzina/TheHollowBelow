@@ -44,7 +44,7 @@ export class Bank {
     const raw = this.raw.get(k), f = this.man?.files[k]; if (!raw || !f || this.busy.has(k) || this.pcm.has(k)) return; this.busy.add(k);
     try {
       // Decoding outside the live context needs no user gesture, and the soft material keeps its own lower rate to save memory.
-      const crisp = f.kind === 'sfx' && /foley|combat|ui/.test(k), c = new OfflineAudioContext(1, 1, crisp ? 44100 : 32000), b = await c.decodeAudioData(raw.slice(0)); if (this.dead) return;
+      const crisp = f.kind === 'sfx' && /foley|combat|moves|ui/.test(k), c = new OfflineAudioContext(1, 1, crisp ? 44100 : 32000), b = await c.decodeAudioData(raw.slice(0)); if (this.dead) return;
       if (f.mark) { const d = b.getChannelData(0), n = Math.min(d.length, Math.round(b.sampleRate * 0.15)); let p = 0; for (let i = 0; i < n; i++) if (Math.abs(d[i]) > Math.abs(d[p])) p = i; this.off.set(k, Math.abs(d[p]) > 0.2 ? p / b.sampleRate - this.man!.mark : 0); }
       this.pcm.set(k, b); if (f.kind !== 'music') this.raw.delete(k);
     } catch { this.failed.add(k); this.raw.delete(k); } finally { this.busy.delete(k); }

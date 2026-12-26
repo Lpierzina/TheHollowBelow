@@ -1,9 +1,17 @@
 """Bram: warhammer and shield. Everything starts in the hips, the hammer always arrives last."""
-from dsl import clip
+import numpy as np
+import quat as Q
+from dsl import clip, vec
+from moves_shared import TUCK
 
 READY = dict(h=(.0, -.13, -.03), hr=(6, -20, 0), c=(12, -20, 2), hd=(4, 0, 0), fl=(.20, .22, 14, 0, 0), fr=(-.25, -.24, -48, 0, 0), kl=14, kr=12,
              lw=(.06, 1.14, .43), lb=(-20, 80), ls=4, gl=1, rw=(-.36, 1.22, .10), rb=(-150, 52), gr=1, rs=6)
 SH = dict(lw=(.30, 1.10, .30), lb=(-10, 74))  # shield carried aside while the hammer works
+
+
+def tipped(pitch, d):
+    """A weapon direction given for the upright body, carried over by a somersault of `pitch` degrees."""
+    return Q.rot(Q.rx(np.radians(pitch)), vec(d))
 
 
 def build():
@@ -82,4 +90,17 @@ def build():
         (2.55, dict(h=(.0, -.40, .06), c=(24, -4, 0), rw=(-.20, .94, .50), rb=(-30, -70), lw=(.44, 1.02, .24), lb=(20, 66), fr=(-.21, -.38, -20, 46, 0), fl=(.22, .38, 10, 0, 0), look=1)),
         (2.8, dict(fl=(.21, .28, 12, 5, .03), h=(0, -.22, .0), fr=(-.24, -.28, -38, 18, 0), r=(40, -36, .76), rb=(-120, 10))), (3, READY)],
         marks=(.60, .16, .80)))
+    # evasion: two driving steps behind the shield shoulder, then the weight goes on over it into a heavy roll
+    HAM, SHD = (-168, 30), (24, 78)
+    out.append(clip('bram_ram', [
+        (0, dict(READY, h=(0, -.22, -.04), hr=(16, -40, 0), c=(26, -52, -4), hd=(8, -8, 0), fl=(.18, .22, -4, 0, 0), fr=(-.22, -.30, -48, 20, 0), lw=(.10, 1.16, .30), lb=SHD, rw=(-.40, 1.00, -.16), rb=HAM, rs=8, tl=(80, 6, 80, 10), tr=(50, 8, 80, 30), wl=0, wr=0, ground=0, look=.4)),
+        (.10, dict(h=(.02, -.27, .10), hr=(24, -54, -4), c=(38, -72, -12), hd=(12, -6, -4), fl=(.12, -.18, -10, 40, .02), fr=(-.12, .34, -30, 0, .06), lw=(.12, 1.04, .36))),
+        (.22, dict(h=(.03, -.26, .16), hr=(28, -60, -6), c=(42, -80, -16), hd=(14, -6, -6), fl=(.12, .44, -14, -4, .05), fr=(-.12, -.22, -40, 44, 0), lw=(.12, 1.00, .40), rw=(-.38, .92, -.22))),
+        (.33, dict(h=(.03, -.25, .24), hr=(34, -62, -8), c=(48, -84, -18), hd=(18, -6, -8), fl=(.12, .14, -14, 10, 0), fr=(-.12, -.52, -44, 62, .04), lw=(.10, 1.00, .52), rw=(-.36, .88, -.18))),
+        (.43, dict(h=(.02, -.38, .20), hr=(62, -48, -4), c=(92, -56, -14), hd=(86, -20, -12), fl=(.13, -.04, -8, 44, 0), fr=(-.12, -.50, -36, 66, .10), wr=.7, wl=.2, lc=(14, -24, .60), lb=tipped(60, SHD), rc=(60, -30, .74), rb=tipped(60, HAM), look=0)),
+        (.54, dict(h=(0, -.44, .08), hr=(142, -16, -4), c=(192, -20, -12), hd=(228, -8, -12), wl=1, wr=1, tl=(100, 12, 108, 4), tr=(78, 12, 96, 14), lc=(0, -20, .58), lb=tipped(170, SHD), rc=(44, -30, .70), rb=tipped(170, HAM), ground=1)),
+        (.65, dict(hr=(224, -4, -2), c=(268, -4, -4), hd=(304, 0, -4), tl=TUCK, tr=(122, 14, 132, -12), lb=tipped(262, SHD), rb=tipped(262, HAM))),
+        (.76, dict(h=(0, -.70, -.02), hr=(300, 0, 0), c=(336, 0, 0), hd=(350, 0, 0), wl=.7, wr=1, tl=(102, 12, 118, -6), tr=(98, 14, 128, -8), fl=(.20, .22, 14, 0, 0), fr=(-.22, -.08, -30, 40, 0), lc=(6, -26, .68), lb=tipped(336, SHD), rc=(40, -34, .76), rb=tipped(336, HAM), ground=.8)),
+        (.87, dict(h=(0, -.52, .04), hr=(356, -10, 0), c=(392, -12, 0), hd=(370, 0, 0), wl=0, wr=0, fr=(-.24, -.18, -40, 40, 0), lw=(.16, .92, .44), lb=(-6, 78), rw=(-.42, .84, .06), rb=(-160, 40), ground=0, look=.5)),
+        (1, dict(READY, h=(0, -.16, -.01), hr=(368, -20, 0), c=(374, -20, 2), hd=(364, 0, 0), look=1))], dur=1.1))
     return out

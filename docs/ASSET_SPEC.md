@@ -65,7 +65,8 @@ only pose bones. Attack `phase`: 0..1 wind-up, 1..2 active, 2..3 recovery, so po
 timings are tuned. Other timed actions use 0..1; looping actions receive seconds.
 
 Human actions: `light1 light2 light3 heavy shoot cast bash dodge hit stagger downed revive interact lever crank kneel_aid
-drink command jump land mantle talk cheer sit`. Hold states: `guard`, `aim`.
+drink command jump land mantle talk cheer sit`. Hold states: `guard`, `aim`. `dodge` is a different clip for each adventurer
+(`kael_roll nyra_dive bram_ram elara_blink`), always keyed straight ahead: the simulation turns the body into the direction of travel.
 Quadruped actions: `bite claw pounce slam howl dig sniff interact dodge hit downed revive shake sit rest brace nuzzle climb land`.
 Raven actions: `peck dive caw grab drop interact hit downed revive preen perch takeoff land`.
 Enemy actions: `attack1 attack2 special taunt hit stagger death emerge`. Warden: see `src/render/anim/warden.ts`.

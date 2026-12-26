@@ -97,7 +97,7 @@ class Impl implements HumanAnimator {
   private first = true;
   private sm = 0; private slow = 0; private dx = 0; private dz = 1; private cyc = 0.1; private moveW = 0; private wl = 1; private psi = 0; private crouchW = 0; private readyW = 0; private armedW = 0; private lanternW = 0; private aimW = 0;
   private combat = 0; private drawT = -1; private drawTo = false;
-  private dodgeYaw = 0; private dodgeSet = false; private ledge = 1; private ledgeY = 0; private time = 0; private idleT = 0;
+  private ledge = 1; private ledgeY = 0; private time = 0; private idleT = 0;
   private idleA = 0; private idleB = 0; private idleMix = 0; private idleNext = 9; private seed: number;
   private lvx = 0; private lvz = 0; private leanP = 0; private leanR = 0;
   private hipG = 0; private imp = 0; private impV = 0; private fall = 0; private shiftX = 0; private shiftZ = 0;
@@ -247,17 +247,10 @@ class Impl implements HumanAnimator {
     if (speed > 0.12) { const k = damp(13, dt); this.dx += (mx / speed - this.dx) * k; this.dz += (mz / speed - this.dz) * k; const l = len2(this.dx, this.dz); if (l > 0.05) { this.dx /= l; this.dz /= l; } else { this.dx = mx / speed; this.dz = mz / speed; } }
 
     // ---- which action
-    let def: ActionDef | null = null, phase = v.phase; const act = v.action, mantle = act === 'mantle', base = mantle ? 0 : v.mode === 'air' ? 1 : v.mode === 'climb' ? 2 : 0;
+    let def: ActionDef | null = null, phase = v.phase; const act = v.action, mantle = act === 'mantle', base = mantle || act === 'dodge' ? 0 : v.mode === 'air' ? 1 : v.mode === 'climb' ? 2 : 0;
     if (v.mode === 'dead') { def = this.actions.dead; this.deadT = this.def === def ? this.deadT + dt : 0; phase = this.deadT; }
     else if (v.mode === 'downed' && act !== 'revive') { def = this.actions.get('downed')!; if (act !== 'downed') phase = 1; }
-    else if (act === 'dodge') {
-      const lx = -v.localMoveX, lz = v.localMoveZ, has = lx * lx + lz * lz > 0.05, cur = this.def, running = !!cur && cur.name === 'dodge' && phase >= this.phase - 0.25;
-      if (running && (this.dodgeSet || !has || phase > 0.3)) def = cur;
-      else { // latch the direction; when the actor has not started to move yet, wait for it during the first moments
-        const a = has ? Math.atan2(lx, lz) : speed > 0.5 ? Math.atan2(mx, mz) : PI, back = Math.abs(a) > 2.1; this.dodgeSet = has;
-        def = back ? this.actions.back : this.style === 'elara' ? this.actions.glide : this.actions.roll; this.dodgeYaw = back ? wrapPi(a - PI) : a;
-      }
-    } else if (act) def = this.actions.get(act) ?? null;
+    else if (act) def = this.actions.get(act) ?? null;
     if (def && base === 1 && def.name === 'jump') { if (phase > 0.97) def = null; else phase = 0.45 + phase * 0.55; }
     if (def && base === 1 && def.name === 'land') def = null;
     if (!def && v.guard && base === 0 && v.mode === 'ground') def = this.actions.get('guard') ?? null;
@@ -275,7 +268,6 @@ class Impl implements HumanAnimator {
 
     // ---- sample action, base, compose
     if (def) sample(this.A, def.clip, def.loop ? phase + (def.name === 'talk' ? this.seed * 7 : 0) : def.hold ? 0 : phaseTime(def.clip, phase));
-    if (def && def.name === 'dodge') this.applyDodgeYaw(phase);
     if (mantle && def) { // the ledge height shows in how far the root has come along its known path; blend the low and the high climb by it
       if (this.def !== def) { this.ledge = 1; this.ledgeY = v.y; } const u = smooth01(phase / 0.68); if (u > 0.04) this.ledge += (clamp((v.y - this.ledgeY) / u, 0.5, 1.6) - this.ledge) * damp(30, dt);
       const w = clamp01((1.4 - this.ledge) / 0.8), X = this.X; sample(X, this.actions.mantleLow, phaseTime(def.clip, phase)); for (let j = 0; j < HIPS; j += 4) qnlerp(this.A, j, this.A, j, X, j, w); for (let j = HIPS; j < STRIDE; j++) this.A[j] = mix(this.A[j], X[j], w); this.fall = 0;
@@ -366,11 +358,6 @@ class Impl implements HumanAnimator {
   private updateIdles(dt: number, v: ActorView): void {
     if (this.idles.length < 2) return;
     if (this.idleB !== this.idleA) { this.idleMix += dt / 0.9; if (this.idleMix >= 1) { this.idleA = this.idleB; this.idleMix = 0; } } else if (v.speed < 0.05 && !v.action) { this.idleNext -= dt; if (this.idleNext < 0) { this.idleNext = 7 + ((this.time * 7.13 + this.seed * 31) % 9); this.idleB = (this.idleA + 1) % this.idles.length; this.idleMix = 0; } }
-  }
-
-  private applyDodgeYaw(phase: number): void {
-    const a = this.dodgeYaw * smooth01(phase / 0.16) * (1 - smooth01((phase - 0.7) / 0.3)), A = this.A; if (Math.abs(a) < 1e-3) return;
-    const s = Math.sin(a), co = Math.cos(a), x = A[HIPS], z = A[HIPS + 2]; A[HIPS] = x * co + z * s; A[HIPS + 2] = -x * s + z * co; qypr(this.q, 0, a, 0, 0); qmul(A, 0, this.q, 0, A, 0);
   }
 
   /** Weapon carry on the arms while no action owns them. */

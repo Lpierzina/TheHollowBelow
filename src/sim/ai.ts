@@ -81,6 +81,11 @@ export class PartnerAI {
     for (const a of [0.7, -0.7, 1.4, -1.4]) { const x = nx * Math.cos(a) - nz * Math.sin(a), z = nx * Math.sin(a) + nz * Math.cos(a); if (probe(x * 0.75, z * 0.75)) { it.mx = x * l; it.mz = z * l; return; } }
     it.mx = it.mz = 0; it.dodge = false;
   }
+  /** A direction near the wanted one with floor for the whole length of a roll, or null. */
+  private wayOut(sim: Sim, me: Actor, want: number): number | null {
+    for (const o of [0, 0.7, -0.7, 1.4, -1.4]) { const s = Math.sin(want + o), c = Math.cos(want + o); let y = me.p.y, ok = true; for (let d = 0.8; d < 5.7 && ok; d += 0.8) { const g = sim.phys.ground(me.p.x + s * d, y, me.p.z + c * d, 1, 1.6); if (Number.isFinite(g)) y = g; else ok = sim.phys.cast(me.p.x, me.p.y + 1, me.p.z, s, 0, c, d) >= 0; } if (ok) return want + o; }
+    return null;
+  }
   private pickFoe(sim: Sim, me: Actor, lead: Actor): Foe | null {
     let best: Foe | null = null, bs = 1e9; const leash = sim.order === 'stay' ? 6 : 13;
     for (const f of sim.foes) { if (!f.alive || !f.engaged) continue; const d = dist(f.p, me.p), dl = dist(f.p, lead.p); if (d > leash && !(f instanceof Warden)) continue; if (dl > 20 && d > 6) continue; const s = d + (f.target === lead ? -2 : 0) + (f.uid === sim.lockId ? -4 : 0); if (s < bs) { bs = s; best = f; } }
@@ -94,7 +99,8 @@ export class PartnerAI {
     if (a?.atk && a !== this.reacted && a.t > a.atk.windup * 0.45 && (f.target === me || boss)) { this.reacted = a; this.react = Math.random() < (boss ? 0.86 : 0.7) ? Math.max(0.05, a.atk.windup - a.t - 0.12) : -1; }
     if (this.react > 0 && this.reacted === a) {
       this.react -= dt; const reach = boss ? (a!.name === 'charge' ? 14 : a!.name === 'beam' ? 18 : 6.2) : ((a!.atk as { max?: number }).max ?? 3) + 0.8;
-      if (this.react <= 0 && gap < reach && this.dodgeCd <= 0) { const s = boss && a!.name !== 'charge' ? 0 : this.strafe * 1.35, y = yaw + Math.PI + (a!.name === 'charge' || a!.name === 'beam' ? this.strafe * (Math.PI / 2) : s * 0.6); it.mx = Math.sin(y); it.mz = Math.cos(y); it.dodge = true; this.dodgeCd = 1.1; if (hero && (me as Hero).stamina < 22) { it.dodge = false; it.guard = true; } return; }
+      if (this.react <= 0 && gap < reach && this.dodgeCd <= 0) { const s = boss && a!.name !== 'charge' ? 0 : this.strafe * 1.35, y = yaw + Math.PI + (a!.name === 'charge' || a!.name === 'beam' ? this.strafe * (Math.PI / 2) : s * 0.6); this.dodgeCd = 1.1;
+        const r = hero ? (me as Hero).def.roll : null, out = r ? this.wayOut(sim, me, r.kind === 'ram' && !boss ? yaw : y) : y; if (out === null || (r && (me as Hero).stamina < r.cost + 2)) { it.guard = true; return; } it.mx = Math.sin(out); it.mz = Math.cos(out); it.dodge = true; return; }
     }
     if (hero && a?.atk && a.t < a.atk.windup + a.atk.active && gap < 4 && f.target === me && this.dodgeCd > 0.4) it.guard = true;
     // ---- the boss is the player's fight: harass, keep moving, stay out of its reach while the player works the conduit

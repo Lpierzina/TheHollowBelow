@@ -3,6 +3,7 @@ Rebuilds public/assets/audio from nothing but these scripts.
 
     python tools/audio/build.py render [sfx|air|music] [ids...]   # to a cache of float arrays (default: everything)
     python tools/audio/build.py pack                              # encode, write manifest.json
+    python tools/audio/build.py sheet moves                       # one sheet of effects only, everything else stays as it is
     python tools/audio/build.py all
 
 Cache: $AUDIO_WORK or <tmp>/hollowbound_audio. Needs numpy, scipy and an ffmpeg with libmp3lame on PATH (or $FFMPEG).
@@ -16,7 +17,7 @@ from score import TRACKS, STINGS, render_track
 
 WORK = Path(os.environ.get('AUDIO_WORK', Path(tempfile.gettempdir()) / 'hollowbound_audio')); OUT = Path(__file__).resolve().parents[2] / 'public/assets/audio'; FF = os.environ.get('FFMPEG', 'ffmpeg')
 GAP, HEAD, MARK, WRAP = 0.09, 0.2, 0.05, 0.12  # seconds: silence between sprites, first sprite, sync pulse, wrapped padding either side of a loop
-SHEETS = ['foley', 'combat', 'life', 'warden', 'world', 'ui', 'air']
+SHEETS = ['foley', 'combat', 'life', 'warden', 'world', 'ui', 'air', 'moves']
 # rate, libmp3lame options and low-pass per kind; soft or low material needs neither 44.1 kHz nor many bits
 Q = dict(crisp=(44100, '-q:a 7', 15500), sheet=(32000, '-abr 1 -b:a 36k', 14200), loops=(32000, '-abr 1 -b:a 36k', 13500), bed=(32000, '-abr 1 -b:a 36k', 10000), music=(32000, '-q:a 7.5', 13800), dense=(32000, '-q:a 7.5', 12500), sting=(32000, '-q:a 7', 14500))
 
@@ -65,10 +66,8 @@ def pulse(n):
 r5 = lambda v: round(float(v), 5)
 
 
-def pack():
-    if OUT.exists(): shutil.rmtree(OUT)
-    OUT.mkdir(parents=True); M = dict(version=1, rate=SR, mark=MARK, files={}, sfx={}, loops={}, beds={}, music={}, stingers={})
-    for sh in SHEETS:
+def pack_sheets(M, sheets):
+    for sh in sheets:
         parts, at = [pulse(ns(HEAD))], ns(HEAD)
         for id, d in SFX.items():
             if d['sheet'] != sh: continue
@@ -79,7 +78,16 @@ def pack():
             if d['send'] != 1: e['send'] = d['send']
             if d['flat']: e['flat'] = True
             M['sfx'][id] = e
-        M['files'][sh] = dict(url=f'sfx_{sh}.mp3', bytes=encode(np.concatenate(parts), f'sfx_{sh}.mp3', 'crisp' if sh in ('foley', 'combat', 'ui') else 'sheet'), kind='sfx', mark=True)
+        M['files'][sh] = dict(url=f'sfx_{sh}.mp3', bytes=encode(np.concatenate(parts), f'sfx_{sh}.mp3', 'crisp' if sh in ('foley', 'combat', 'moves', 'ui') else 'sheet'), kind='sfx', mark=True)
+
+
+def pack_sheet(sh):
+    M = json.loads((OUT / 'manifest.json').read_text()); render_all('sfx', [k for k, d in SFX.items() if d['sheet'] == sh]); pack_sheets(M, [sh]); (OUT / 'manifest.json').write_text(json.dumps(M, separators=(',', ':'))); print(sh, M['files'][sh])
+
+
+def pack():
+    if OUT.exists(): shutil.rmtree(OUT)
+    OUT.mkdir(parents=True); M = dict(version=1, rate=SR, mark=MARK, files={}, sfx={}, loops={}, beds={}, music={}, stingers={}); pack_sheets(M, SHEETS)
     parts, at = [pulse(ns(HEAD))], ns(HEAD); w = ns(WRAP)
     for id, d in LOOPS.items():
         x = load('loop', id); n = len(x); parts += [np.resize(np.roll(x, w), n + 2 * w), np.zeros(ns(GAP))]; M['loops'][id] = dict(f='loops', s=r5((at + w) / SR), e=r5((at + w + n) / SR), g=r5(db(d['mix'] + 7)), ref=d['ref'], far=d['far']); at += n + 2 * w + ns(GAP)
@@ -101,6 +109,7 @@ def pack():
 if __name__ == '__main__':
     a = sys.argv[1:] or ['all']
     if a[0] == 'pack': pack()
+    elif a[0] == 'sheet': pack_sheet(a[1])
     elif a[0] == 'render': render_all(a[1] if len(a) > 1 else 'all', a[2:])
     elif a[0] == 'all': render_all('all', []); pack()
     else: sys.exit(__doc__)

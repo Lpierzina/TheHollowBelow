@@ -90,10 +90,10 @@ export class ActorsView {
     for (const a of [sim.hero, sim.comp, ...sim.foes] as Actor[]) {
       const pal = a instanceof Hero || a instanceof Companion, d = Math.hypot(a.p.x - near.x, a.p.z - near.z); if (!pal && (d > 62 || (a instanceof Enemy && a.state === 'dead' && a.deadT > 5.9))) continue;
       const m = this.ensure(a.uid, a.kind, tier, pal); if (!m) continue; live.add(a.uid); const v = m.view; this.fill(v, a, alpha, sim);
-      if (a instanceof Hero) m.shadows(sim.region.level === 0); if (a instanceof Hero) { v.extra.lantern = sim.lantern ? 1 : 0; v.extra.aimPitch = sim.control === 'human' ? input.camPitch : 0; m.dissolve.value = a.veil * 0.62; }
+      if (a instanceof Hero) m.shadows(sim.region.level === 0); if (a instanceof Hero) { v.extra.lantern = sim.lantern ? 1 : 0; v.extra.aimPitch = sim.control === 'human' ? input.camPitch : 0; m.dissolve.value = Math.max(a.veil * 0.62, 1 - a.solid); }
       if (a instanceof Companion) v.extra.carry = a.carrying ? 1 : 0;
       if (a instanceof Enemy) m.dissolve.value = a.state === 'dead' ? Math.max(0, (a.deadT - 3.2) / 2.6) : 0;
-      m.root.visible = true; m.update(d > 34 && !pal ? dt : dt);
+      m.root.visible = !(a instanceof Hero) || a.solid > 0.01; m.update(d > 34 && !pal ? dt : dt);
       const g = a.body.grounded ? v.y : sim.phys.ground(v.x, v.y, v.z, 0.3, 6), hgt = Number.isFinite(g) ? v.y - g : 9, w = a.kind === 'warden' ? 2.4 : a.kind === 'crawler' ? 1.3 : a.kind === 'stalker' ? 0.95 : a instanceof Hero ? 0.52 : a.kind === 'rune' ? 0.3 : 0.62; if (hgt < 5) blob(v.x, Number.isFinite(g) ? g : v.y, v.z, w * (1 + hgt * 0.15), 0.62 * Math.max(0, 1 - hgt / 5) * (1 - m.dissolve.value), a.groundN);
     }
     if (show.npcs) for (const n of sim.npcs()) { const d = Math.hypot(n.p.x - near.x, n.p.z - near.z); if (d > 60) continue; const m = this.ensure('npc:' + n.id, n.kind, 1, false); if (!m) continue; live.add('npc:' + n.id); this.npc(m, n, sim); m.update(dt); blob(n.p.x, n.p.y, n.p.z, 0.5, 0.55, { x: 0, y: 1, z: 0 }); }

@@ -30,7 +30,7 @@ Acknowledgement to include in the credits:
 
 ## Hand-keyed clips
 
-Every other clip (hero attacks, guards, aims, dodges, reactions, interactions, jump, mantle, climb, sit, cheer, lantern and carry poses) is
+Every other clip (hero attacks, guards, aims, rolls, reactions, interactions, jump, mantle, climb, sit, cheer, lantern and carry poses) is
 original work for this project, keyed in the pose language of `tools/assets/anim/dsl.py`. No third-party animation, footage or painting was
 traced or copied.
 

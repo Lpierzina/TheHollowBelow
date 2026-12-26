@@ -57,7 +57,7 @@ Each pair gets through the mine by its own routes and opens the Warden's core in
 | --- | --- | --- |
 | Move, camera | WASD, mouse | Left stick, right stick |
 | Jump / fly up | Space | A |
-| Dodge / fly down | Left Alt | B |
+| Roll / fly down | V or Left Alt | B |
 | Interact, dig | E | X |
 | **Switch character** | Tab | Y |
 | Light, heavy attack | Left button, R | RB, RT |
@@ -69,6 +69,10 @@ Each pair gets through the mine by its own routes and opens the Warden's core in
 | Lock on, heal, lantern | Q, H, F | R3, D-pad up, D-pad down |
 | Map, journal, inventory | M, J, I | View for the map; all three from the pause menu |
 | Pause | Esc | Menu |
+
+Everyone rolls in their own way. Kael tumbles low and is up again at once. Nyra dives flat and rolls out of the landing. Bram rams with his
+shield shoulder, which hurts and staggers whoever is in the way, and rolls on. Elara blinks a few strides ahead, through creatures but never
+through walls or over an edge.
 
 Everything can be rebound in Settings, along with sensitivity, dead zone, vibration, text size, volumes and picture quality.
 PlayStation controllers show their own symbols.

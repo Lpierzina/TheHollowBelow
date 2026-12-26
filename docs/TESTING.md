@@ -1,17 +1,16 @@
 # What was tested, and what was not
 
 Last full run: 26 December 2026. The browser suites ran against the committed build in `site/`, the one Shadw.cloud serves.
-`npm run test:play` last ran on commit `f1e609a`; the game rules have not changed since.
 Machine: a 4-core Linux container **without a graphics card**. Chromium drew everything in software.
 
 ## Results
 
 | Suite | What it covers | Result |
 | --- | --- | --- |
-| `npm test` | 76 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut | 76 passed |
-| `npm run test:play` | A scripted player finishes the chapter without a browser. It saves and reloads at 17 points and finds the secrets | 4 of 4 pairs, 0 defeats, 6.5 to 9.2 minutes of direct play |
-| `npm run test:browser`, `pairs` | Every pair from title to play in the production build with real key and mouse events: previews, opening scene, walk, sprint, jump, lantern, switch, companion movement, Rune's flight, pause, leave | passed |
-| ... `gamepad` | A simulated Xbox controller: menus, both sticks, dead zone, jump, switch, button symbols, map, pause, unplugging and reconnecting | passed |
+| `npm test` | 98 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, the four rolls | 98 passed |
+| `npm run test:play` | A scripted player finishes the chapter without a browser. It saves and reloads at 17 points and finds the secrets | 4 of 4 pairs, 0 defeats, 6.1 to 7.9 minutes of direct play |
+| `npm run test:browser`, `pairs` | Every pair from title to play in the production build with real key and mouse events: previews, opening scene, walk, sprint, jump, roll, lantern, switch, companion movement, Rune's flight, pause, leave | passed |
+| ... `gamepad` | A simulated Xbox controller: menus, both sticks, dead zone, jump, roll, switch, button symbols, map, pause, unplugging and reconnecting | passed |
 | ... `saves` | Four stages of the story: load, save from the pause menu, reload the page, Continue; damaged save falls back to its backup; garbage is reported; deletion | passed |
 | ... `menus` | Mouse capture refused by the browser, settings, credits, map and marks, journal, inventory, world paused behind menus, rebinding, settings kept across a reload, four window sizes, lost focus | passed |
 | ... `hosting` | A stand-in for Shadw.cloud's limits (100 requests in 10 seconds, its file types, headers and caching): a first visit, five quick reloads, and a host that refuses or cuts off every asset download once | passed: 23 requests for a visit, 40 for five quick reloads, none refused |
@@ -22,6 +21,10 @@ to another site. They serve the build from `/games/hollow below/v1/` to prove th
 
 In `test:chapter` a script inside the page plays by sending the game its player input directly. Real key and mouse events are covered
 by `pairs` and `menus`, and controller events by `gamepad`, over shorter stretches.
+
+The roll checks cover distance, direction, breath and safety from blows for all four, Bram's ram throwing a creature out of his path once, and
+Elara's blink from several hundred places all over the mountain: she never ends up anywhere she could not have walked to, and never falls.
+The look of each roll was checked in still frames of the running game, from behind and from the side.
 
 The unusual sequences in `npm test` include rapid switching, saving at each stage and saving again, defeat and return to the last waylight, a
 downed companion, recall, falling into the chasm, landing on a ledge with no way out, approaching the seal alone, collecting an item twice, forging twice, leaving and

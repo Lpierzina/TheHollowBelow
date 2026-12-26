@@ -16,6 +16,14 @@ export interface AttackDef {
   armorBreak?: number;
   sfx: string; shake?: number;
 }
+/** Getting out of the way: one button, four temperaments. */
+export interface RollDef {
+  kind: 'roll' | 'dive' | 'ram' | 'blink'; name: string; text: string;
+  /** Seconds from start to finish, top speed (m/s; for a blink the reach in metres), seconds during which nothing can touch them, stamina. */
+  time: number; speed: number; iframes: number; cost: number;
+  /** What the charge does to whoever stands in the way. `windup` and `active` say when. */
+  ram?: AttackDef;
+}
 export interface HeroDef {
   id: HeroId; name: string; title: string; companion: CompanionId; gender: 'male' | 'female';
   hp: number; stamina: number; staminaRegen: number; armor: number; poise: number;
@@ -25,7 +33,7 @@ export interface HeroDef {
   lights: AttackDef[]; heavy: AttackDef; signature: AttackDef;
   signatureName: string; signatureText: string;
   guard: { kind: 'parry' | 'veil' | 'shield' | 'barrier'; block: number; drain: number; arc: number; name: string; text: string };
-  dodge: { time: number; speed: number; iframes: number; cost: number };
+  roll: RollDef;
   weapon: string; weaponName: string; weaponT2: string;
   style: string; blurb: string; traits: string[];
   scale: number;
@@ -44,7 +52,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     signature: A({ anim: 'shoot', windup: 0.46, active: 0.08, recover: 0.36, dmg: 34, poise: 18, proj: 'arrow', speed: 34, focus: 1, armorBreak: 0.2, sfx: 'bow' }),
     signatureName: 'Longshot', signatureText: 'Draw and loose an arrow at the target. Piercing at close range.',
     guard: { kind: 'parry', block: 0.65, drain: 15, arc: 150, name: 'Sword guard', text: 'Turn blades aside. A guard raised at the last moment staggers the attacker.' },
-    dodge: { time: 0.52, speed: 7.2, iframes: 0.32, cost: 20 },
+    roll: { kind: 'roll', name: 'Quick roll', text: 'Tumbles low and is back up at once, ready to roll or strike again.', time: 0.42, speed: 9.4, iframes: 0.3, cost: 14 },
     weapon: 'kael_sword', weaponName: 'Wayfinder blade', weaponT2: 'Thornsong blade',
     style: 'Balanced sword and bow', blurb: 'A tracker who has never lost a trail, and has never walked one without Fen.',
     traits: ['Balanced sword strings', 'Bow for distant threats', 'Tracks and trails glow brighter'],
@@ -61,7 +69,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     signature: A({ anim: 'shoot', windup: 0.24, active: 0.08, recover: 0.3, dmg: 13, poise: 9, proj: 'knife', count: 3, spread: 0.12, speed: 27, focus: 1, armorBreak: 0.08, sfx: 'knives' }),
     signatureName: 'Fan of knives', signatureText: 'Throw three knives in a tight fan.',
     guard: { kind: 'veil', block: 0.35, drain: 26, arc: 360, name: 'Shadow veil', text: 'Fade from sight while stamina lasts. Strikes from the veil hit for triple damage.' },
-    dodge: { time: 0.44, speed: 8.6, iframes: 0.34, cost: 15 },
+    roll: { kind: 'dive', name: 'Diving roll', text: 'Throws herself flat through the air and rolls out of the landing. The longest of the leaps aside.', time: 0.76, speed: 9.2, iframes: 0.5, cost: 18 },
     weapon: 'nyra_blade', weaponName: 'Twin duskfangs', weaponT2: 'Twin nightglass fangs',
     style: 'Fast twin blades and ambush', blurb: 'She learned silence from a panther. The panther learned patience from her.',
     traits: ['Quick twin-blade chains', 'Triple damage from hiding', 'Quiet footsteps'],
@@ -78,7 +86,8 @@ export const HEROES: Record<HeroId, HeroDef> = {
     signature: A({ anim: 'cast', windup: 0.5, active: 0.12, recover: 0.55, dmg: 26, poise: 80, focus: 1, blast: 5, push: 9, armorBreak: 0.5, sfx: 'quake', shake: 0.8 }),
     signatureName: 'Deepquake', signatureText: 'Strike the ground. Everything nearby is thrown back and staggered.',
     guard: { kind: 'shield', block: 0.92, drain: 9, arc: 170, name: 'Shield wall', text: 'Brace behind the shield. Almost nothing gets through from the front.' },
-    dodge: { time: 0.5, speed: 5.6, iframes: 0.26, cost: 24 },
+    roll: { kind: 'ram', name: 'Ram and roll', text: 'Drives his shield shoulder through whatever is in the way, then rolls on over it.', time: 0.9, speed: 8.4, iframes: 0.6, cost: 26,
+      ram: A({ anim: 'dodge', windup: 0.07, active: 0.32, recover: 0.51, dmg: 16, poise: 42, range: 1.05, arc: 150, push: 7.5, armorBreak: 0.2, sfx: 'ram', shake: 0.3 }) },
     weapon: 'bram_hammer', weaponName: 'Lodebreaker', weaponT2: 'Lodebreaker, rune-bound',
     style: 'Shield and warhammer', blurb: 'He held a collapsing tunnel open for nine hours. Bristle dug the last man out.',
     traits: ['Crushing, armour-breaking blows', 'The strongest guard', 'Hard to stagger'],
@@ -95,7 +104,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     signature: A({ anim: 'cast', windup: 0.52, active: 0.1, recover: 0.42, dmg: 38, poise: 44, proj: 'ember', speed: 20, blast: 2.8, focus: 1, armorBreak: 0.45, sfx: 'ember', shake: 0.4 }),
     signatureName: 'Ember lance', signatureText: 'Hurl a lance of old fire that bursts on impact.',
     guard: { kind: 'barrier', block: 0.85, drain: 13, arc: 360, name: 'Moonveil barrier', text: 'A shell of light that absorbs blows from every side.' },
-    dodge: { time: 0.46, speed: 7.4, iframes: 0.32, cost: 20 },
+    roll: { kind: 'blink', name: 'Blink', text: 'Is not there any more, and is a few strides on. Passes through creatures, never through stone.', time: 0.52, speed: 5.4, iframes: 0.42, cost: 22 },
     weapon: 'elara_staff', weaponName: 'Wayfarer staff', weaponT2: 'Staff of the first moon',
     style: 'Ranged elemental magic', blurb: 'She reads what the old people left behind. Rune finds where they hid it.',
     traits: ['Attacks from range', 'Frost cone and ember lance', 'Reads ancient runes'],

@@ -56,6 +56,21 @@ def _(r, i):
     return mix((unit(whoosh(r, .34, [(0, 260), (.12, 900), (.34, 300)], .8, [(0, 0), (.1, 1), (.34, 0)])), .6), (cloth(r, .32, flut=30), .5), (scuff(r, .12, 800, 3800), .3, .01), (grit(r, .2, 12), .2, .14), (thump(90, 55, .12), .5, .2))
 
 
+# ================================================================ rolls that are more than a tumble
+@sfx('blink', 3, -9, **{**W, 'sheet': 'moves', 'far': 30, 'prio': 1, 'cd': .2, 'poly': 3})
+def _(r, i):
+    # drawn in, a hollow tenth of a second, and out again a little higher
+    n = [hz(q) for q in ('D5', 'A5', 'E6')]; up = 2 ** ((0, 2, -1)[i] / 12); a = whoosh(r, .16, [(0, 500), (.16, 3800)], .7, [(0, 0), (.13, 1), (.16, 0)]); b = whoosh(r, .5, [(0, 2900), (.5, 480)], .8, [(0, 0), (.015, 1), (.14, .4), (.5, 0)])
+    return mix((unit(a), .8), (unit(b), .75, .2), (shimmer(r, .7, [q * up for q in n], [(0, 0), (.03, 1), (.7, 0)]), .5, .19), (strike('crystal', r, .9, .7, .5, .5), .22, .2), (thump(170, 60, .16, .03), .75, .2), (cloth(r, .3), .2, .2))
+
+
+@sfx('ram', 2, -7, **{**W, 'sheet': 'moves', 'far': 34, 'prio': 1, 'cd': .2, 'poly': 3})
+def _(r, i):
+    # mail and shield gathering way: two hard steps, leather, a low rush of air
+    step = lambda: mix((thump(96, 46, .16, .025), 1), (strike('stone', r, 1.7, hard=.4), .3), (strike('iron', r, .8, .22, .4, .35), .14, .01))
+    return mix((step(), .8, .05), (step(), 1, .21), (unit(whoosh(r, .55, [(0, 160), (.22, 620), (.55, 190)], .9, [(0, 0), (.2, 1), (.55, 0)])), .8), (leather(r, .4, 48), .3), (strike('iron', r, 1.1, .3, .35, .4), .16, .12), (cloth(r, .4, lo=400, hi=2600), .35))
+
+
 @sfx('rustle', 2, -17, **{**W, 'cd': .3})
 def _(r, i): return mix((cloth(r, .7, [(0, 0), (.12, 1), (.3, .3), (.45, .8), (.7, 0)], flut=9), .7), (leather(r, .4, 45), .3, .15), (strike('iron', r, .4, .12, .4, .2), .06, .4))
 

@@ -19,5 +19,7 @@ export function parseSettings(text: string | null): Settings {
   for (const g of ['video', 'audio', 'game', 'input'] as const) { const src = (r as Record<string, unknown>)[g] as Record<string, unknown> | undefined, dst = d[g] as unknown as Record<string, unknown>; if (!src || typeof src !== 'object') continue; for (const k of Object.keys(dst)) { const v = src[k], c = dst[k]; if (k === 'keys' || k === 'pad' || typeof v !== typeof c) continue; if (typeof v === 'number') { const [a, b] = RANGE[k] ?? [0, 1000]; if (Number.isFinite(v)) dst[k] = Math.min(b, Math.max(a, v)); } else dst[k] = v; } }
   if (!['low', 'medium', 'high', 'ultra'].includes(d.video.quality)) d.video.quality = 'medium'; if (!['story', 'standard', 'hard'].includes(d.game.difficulty)) d.game.difficulty = 'standard'; if (![0, 30, 60, 120].includes(d.video.fpsCap)) d.video.fpsCap = 0;
   const inp = (r as { input?: { keys?: Record<string, unknown>; pad?: Record<string, unknown> } }).input; for (const a of ACTIONS) { const k = inp?.keys?.[a], p = inp?.pad?.[a]; if (Array.isArray(k) && k.every((c) => typeof c === 'string' && c.length < 24)) d.input.keys[a] = k.slice(0, 2) as string[]; if (typeof p === 'number' && Number.isInteger(p) && p >= -1 && p < 32) d.input.pad[a] = p; }
+  // rolling used to sit on Left Alt alone: whoever never changed that gets the new key as well
+  const K = d.input.keys; if (K.dodge.join() === 'AltLeft' && !ACTIONS.some((a) => K[a].includes('KeyV'))) K.dodge = ['KeyV', 'AltLeft'];
   return d;
 }

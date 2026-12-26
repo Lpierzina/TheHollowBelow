@@ -1,6 +1,6 @@
 import type { HeroDef } from '../data/heroes.ts';
-import { Actor, type Intent } from './actor.ts';
-import { angDiff, clamp, lerp, yawTo, type Vec3 } from './math.ts';
+import { Actor, type Action, type Intent } from './actor.ts';
+import { angDiff, clamp, copy, dist, lerp, yawTo, type Vec3 } from './math.ts';
 import type { Physics } from './physics.ts';
 import type { Sim } from './sim.ts';
 
@@ -15,7 +15,11 @@ export class Hero extends Actor {
   combo = 0; comboT = 0; private queued: 'light' | 'heavy' | 'signature' | null = null; private queueT = 0;
   /** 0 visible .. 1 veiled (Nyra). */
   veil = 0; private ambush = 0;
-  private coyote = 0; private jumpBuf = 0; private stepD = 0;
+  private coyote = 0; private jumpBuf = 0; private rollBuf = 0; private stepD = 0;
+  /** How much of Elara is there while she blinks: 1 whole, 0 gone. */
+  solid = 1;
+  /** The last place on her way with firm ground under it. She comes back there and nowhere else. */
+  private readonly foot = { x: 0, y: 0, z: 0 };
   /** Pulling up onto a ledge: start, end and progress. */
   private mantle: { a: Vec3; b: Vec3; t: number } | null = null; private mantleCd = 0;
   constructor(def: HeroDef, phys: Physics) {
@@ -26,9 +30,10 @@ export class Hero extends Actor {
 
   update(sim: Sim, it: Intent, dt: number): void {
     const d = this.def, regen = d.staminaRegen * (1 + sim.bonus('stamina'));
-    this.iframes = Math.max(0, this.iframes - dt); this.comboT -= dt; this.queueT -= dt; this.jumpBuf -= dt; this.staminaWait -= dt; this.ambush -= dt;
+    this.iframes = Math.max(0, this.iframes - dt); this.comboT -= dt; this.queueT -= dt; this.jumpBuf -= dt; this.rollBuf -= dt; this.staminaWait -= dt; this.ambush -= dt;
     this.coyote = this.body.grounded ? 0.12 : this.coyote - dt;
     this.mantleCd -= dt; if (this.mantle) { this.pull(sim, dt); return; }
+    if (this.action?.name !== 'dodge') this.solid = 1;
     if (this.mode === 'downed' || this.mode === 'dead') { this.guarding = false; this.walkMove(0, 0, 30, dt); return; }
     if (this.stagger > 0) { this.stagger -= dt; this.guarding = false; this.walkMove(0, 0, 22, dt); this.recover(regen * 0.5, dt); return; }
 
@@ -36,11 +41,12 @@ export class Hero extends Actor {
     if (it.light) { this.queued = 'light'; this.queueT = 0.35; }
     if (it.heavy) { this.queued = 'heavy'; this.queueT = 0.35; }
     if (it.signature) { this.queued = 'signature'; this.queueT = 0.35; }
-    if (it.jump) this.jumpBuf = 0.14;
+    if (it.jump) this.jumpBuf = 0.14; if (it.dodge) this.rollBuf = 0.2;
     const a = this.action, wish = Math.hypot(it.mx, it.mz);
     const cancel = !a || a.soft || (a.atk && a.t > a.atk.windup + a.atk.active + a.atk.recover * 0.35);
-    if (it.dodge && cancel && this.body.grounded && this.stamina > 4) this.dodge(sim, it, wish);
+    if (this.rollBuf > 0 && cancel && this.body.grounded && this.stamina > 4) this.evade(sim, it, wish);
     else if (this.queued && this.queueT > 0 && cancel && (this.body.grounded || this.queued === 'light')) this.swing(sim, it);
+    if (d.roll.kind === 'blink' && this.action?.name === 'dodge') { this.blink(sim, it, dt); this.recover(regen, dt); return; }
     // ---- guard
     const wantGuard = it.guard && !this.busy && this.body.grounded && !this.exhausted;
     if (wantGuard && !this.guarding) { this.guardT = 0; sim.sfx('guard_' + d.guard.kind, this.p); }
@@ -60,7 +66,7 @@ export class Hero extends Actor {
     let wx = 0, wz = 0, accel = d.accel;
     if (wish > 0.05) { wx = (it.mx / wish) * speed; wz = (it.mz / wish) * speed; }
     if (cur && !cur.soft) {
-      if (cur.name === 'dodge') { const k = cur.t / cur.dur, s = d.dodge.speed * (k < 0.7 ? 1 : 1 - (k - 0.7) * 2.4); wx = cur.dirX * s; wz = cur.dirZ * s; accel = 90; }
+      if (cur.name === 'dodge') { const s = this.pace(cur.t / cur.dur); wx = cur.dirX * s; wz = cur.dirZ * s; accel = 90; }
       else if (cur.atk) {
         const t = cur.t, k = cur.atk, drive = t > k.windup * 0.55 && t < k.windup + k.active ? (k.lunge ?? 0) : 0;
         const tgt = sim.foeById(sim.assistId);
@@ -83,8 +89,9 @@ export class Hero extends Actor {
       if (it.face !== null) this.face(it.face, 12, dt);
       else if (wish > 0.08) this.face(Math.atan2(it.mx, it.mz), this.body.grounded ? 13 : 5, dt);
     }
+    else if (cur?.name === 'dodge') this.turnInto(cur, it, dt);
     // ---- action clock
-    if (cur && this.action === cur) this.tick(sim, dt);
+    if (cur && this.action === cur) { if (cur.name === 'dodge') this.tumble(sim, cur); this.tick(sim, dt); }
     this.recover(regen, dt);
     // ---- footsteps
     if (this.body.grounded) { this.stepD += this.speed * dt; const stride = this.crouch ? 1.1 : sprint ? 2.1 : 1.45; if (this.stepD > stride) { this.stepD = 0; sim.step_(this, (this.crouch ? 0.25 : sprint ? 1 : 0.6)); sim.noise(this.p, (this.crouch ? 1.2 : sprint ? 11 : it.walk ? 3 : 6.5) * d.noise, this); } }
@@ -123,13 +130,53 @@ export class Hero extends Actor {
     }
     return false;
   }
-  private dodge(sim: Sim, it: Intent, wish: number): void {
-    const d = this.def.dodge;
-    this.spend(d.cost); this.queued = null; this.combo = 0;
-    const yaw = wish > 0.1 ? Math.atan2(it.mx, it.mz) : this.yaw + Math.PI;
-    this.begin('dodge', d.time, { dirX: Math.sin(yaw), dirZ: Math.cos(yaw) });
-    if (wish > 0.1 && it.face === null) this.yaw = yaw;
-    this.iframes = d.iframes; sim.sfx('dodge', this.p, 0.7); sim.noise(this.p, 4 * this.def.noise, this);
+  // ---- rolls
+  private evade(sim: Sim, it: Intent, wish: number): void {
+    const d = this.def.roll; this.spend(d.cost); this.queued = null; this.combo = 0; this.rollBuf = 0; this.guarding = false;
+    // with no direction held they go where they look; facing an enemy they back away from it, except for Bram, who does not
+    const yaw = wish > 0.1 ? Math.atan2(it.mx, it.mz) : it.face === null ? this.yaw : it.face + (d.kind === 'ram' ? 0 : Math.PI);
+    this.begin('dodge', d.time, { dirX: Math.sin(yaw), dirZ: Math.cos(yaw) }); this.iframes = d.iframes;
+    sim.sfx(d.ram?.sfx ?? 'dodge', this.p, d.kind === 'blink' ? 0.35 : 0.7); sim.noise(this.p, (d.kind === 'ram' ? 9 : d.kind === 'blink' ? 2 : 4) * this.def.noise, this); if (d.kind !== 'blink') sim.fx('dust', this.p, 0.7);
+  }
+  /** Speed over the course of a roll. */
+  private pace(k: number): number {
+    const d = this.def.roll, v = d.speed;
+    if (d.kind === 'dive') return k < 0.08 ? v * 0.7 : k < 0.5 ? v : v * (0.72 - (k - 0.5) * 0.5);
+    if (d.kind === 'ram') return k < 0.43 ? v : v * (0.7 - (k - 0.43) * 0.5);
+    return k < 0.7 ? v : v * (1 - (k - 0.7) * 1.5);
+  }
+  /** The body swings round into the direction of travel, and back to the enemy on the way out. */
+  private turnInto(a: Action, it: Intent, dt: number): void { if (a.t < a.dur * 0.8) this.face(Math.atan2(a.dirX, a.dirZ), 32, dt); else if (it.face !== null) this.face(it.face, 14, dt); }
+  /** What happens on the way: dust, the landing, and Bram's shoulder. */
+  private tumble(sim: Sim, a: Action): void {
+    const d = this.def.roll, land = a.dur * (d.kind === 'roll' ? 0.3 : d.kind === 'dive' ? 0.5 : 0.52), k = d.ram;
+    if (!a.fired && a.t >= land) { a.fired = true; sim.fx('dust', this.p, d.kind === 'ram' ? 1.3 : 0.9); if (d.kind !== 'roll') sim.sfx('dodge', this.p, 0.5); if (d.kind === 'ram') sim.sfx('land', this.p, 0.8); }
+    if (!k || a.t < k.windup || a.t > k.windup + k.active) return;
+    const had = new Set(a.hits); sim.combat.melee(this, k, a); if (!had.size && a.hits.size) sim.sfx('block_shield', this.p, 0.9);
+    // the shoulder turns them out of his path, to whichever side they already stand on; the big ones only give a little
+    for (const t of a.hits) if (!had.has(t) && t.kind !== 'warden') { const off = (t.p.x - this.p.x) * a.dirZ - (t.p.z - this.p.z) * a.dirX, P = (off < -0.05 ? -1 : 1) * (t.radius > 0.6 ? 5 : 12); t.push.x += a.dirZ * P; t.push.z -= a.dirX * P; }
+    if ((a.t * 60) % 4 < 1) sim.fx('step_dust', this.p, 1.2);
+    // stone does not give way: he stops dead against it
+    if (a.t > k.windup + 0.08 && this.body.wallX * a.dirX + this.body.wallZ * a.dirZ < -0.75 && this.speed < 3) { sim.sfx('block_shield', this.p, 0.7); sim.fx('dust', { x: this.p.x + a.dirX * 0.4, y: this.p.y + 0.9, z: this.p.z + a.dirZ * 0.4 }, 0.9); if (sim.actor === this) sim.emit({ t: 'shake', amt: 0.3 }); this.iframes = Math.min(this.iframes, 0.1); this.begin('land', 0.35, { soft: true }); }
+  }
+  /** Elara folds away, crosses the ground unseen in a tenth of a second, and is back. Stops at walls and at the edge of a drop. */
+  private blink(sim: Sim, it: Intent, dt: number): void {
+    const a = this.action!, b = this.body, fade = 0.06, go = 0.14, on = 0.24, was = a.t; a.t += dt; this.mode = 'ground'; this.crouch = this.setCrouch(false, sim);
+    this.solid = clamp(a.t < go ? 1 - (a.t - 0.04) / (go - 0.05) : a.t < on ? 0 : (a.t - on) / 0.14, 0, 1);
+    if (was < fade && a.t >= fade) { sim.fx('blink_out', this.p, 1); sim.sfx('blink', this.p, 0.9); if (sim.actor === this) sim.emit({ t: 'rumble', strong: 0.1, weak: 0.4, time: 0.12 }); }
+    if (was < go && a.t >= go) copy(this.foot, this.p);
+    if (a.t >= go && a.t < on && !a.fired) {
+      this.vel.x = this.vel.z = 0; const far = (this.def.roll.speed * dt) / (on - go), n = Math.ceil(far / 0.25), step = far / n; b.setSnap(true);
+      for (let i = 0; i < n && !a.fired; i++) {
+        const x = this.p.x, z = this.p.z; b.move(a.dirX * step, -0.02, a.dirZ * step);
+        const g = sim.phys.ground(this.p.x, this.p.y, this.p.z, 0.4, 0.6), firm = sim.phys.normal.y > 0.74; if (Number.isFinite(g) && !b.grounded) b.move(0, g - this.p.y - 0.02, 0);
+        if (!Number.isFinite(g) || Math.hypot(this.p.x - x, this.p.z - z) < step * 0.35) a.fired = true; // a drop or a wall
+        else if (firm && Number.isFinite(sim.phys.ground(this.p.x + a.dirX * 0.4, this.p.y, this.p.z + a.dirZ * 0.4, 0.8, 0.9))) copy(this.foot, this.p);
+      }
+    } else this.walkMove(0, 0, 60, dt);
+    if (was < on && a.t >= on) { if (dist(this.p, this.foot) > 0.3) b.teleport(this.foot.x, this.foot.y, this.foot.z); sim.fx('blink_in', this.p, 1); sim.noise(this.p, 3 * this.def.noise, this); }
+    if (a.t < go) this.face(Math.atan2(a.dirX, a.dirZ), 22, dt); else if (it.face !== null) this.face(it.face, 26, dt);
+    if (a.t >= a.dur) { this.action = null; this.solid = 1; }
   }
   private swing(sim: Sim, it: Intent): void {
     const q = this.queued!; this.queued = null;

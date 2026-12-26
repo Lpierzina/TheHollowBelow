@@ -2,7 +2,7 @@
 export const ACTIONS = ['forward', 'back', 'left', 'right', 'jump', 'dodge', 'interact', 'switch', 'light', 'heavy', 'guard', 'command', 'ability', 'sprint', 'crouch', 'lock', 'heal', 'lantern', 'map', 'journal', 'inventory', 'pause'] as const;
 export type Action = (typeof ACTIONS)[number];
 export const ACTION_LABEL: Record<Action, string> = {
-  forward: 'Move forward', back: 'Move back', left: 'Move left', right: 'Move right', jump: 'Jump / fly up', dodge: 'Dodge / fly down', interact: 'Interact / dig', switch: 'Switch character', light: 'Light attack', heavy: 'Heavy attack', guard: 'Guard / companion senses',
+  forward: 'Move forward', back: 'Move back', left: 'Move left', right: 'Move right', jump: 'Jump / fly up', dodge: 'Roll / fly down', interact: 'Interact / dig', switch: 'Switch character', light: 'Light attack', heavy: 'Heavy attack', guard: 'Guard / companion senses',
   command: 'Companion: tap stay or follow, hold recall', ability: "Companion's call", sprint: 'Sprint', crouch: 'Crouch', lock: 'Lock on', heal: 'Drink a draught', lantern: 'Lantern', map: 'World map', journal: 'Quest journal', inventory: 'Inventory', pause: 'Pause',
 };
 /** KeyboardEvent.code values, or Mouse0..4, WheelUp, WheelDown. */
@@ -10,7 +10,7 @@ export type KeyMap = Record<Action, string[]>;
 /** Standard gamepad button index, or -1 for unbound. */
 export type PadMap = Record<Action, number>;
 export const DEFAULT_KEYS: KeyMap = {
-  forward: ['KeyW'], back: ['KeyS'], left: ['KeyA'], right: ['KeyD'], jump: ['Space'], dodge: ['AltLeft'], interact: ['KeyE'], switch: ['Tab'], light: ['Mouse0'], heavy: ['KeyR'], guard: ['Mouse2'], command: ['KeyC'], ability: ['KeyG'],
+  forward: ['KeyW'], back: ['KeyS'], left: ['KeyA'], right: ['KeyD'], jump: ['Space'], dodge: ['KeyV', 'AltLeft'], interact: ['KeyE'], switch: ['Tab'], light: ['Mouse0'], heavy: ['KeyR'], guard: ['Mouse2'], command: ['KeyC'], ability: ['KeyG'],
   sprint: ['ShiftLeft'], crouch: ['KeyX'], lock: ['KeyQ', 'Mouse1'], heal: ['KeyH'], lantern: ['KeyF'], map: ['KeyM'], journal: ['KeyJ'], inventory: ['KeyI'], pause: ['Escape'],
 };
 /** Xbox layout: 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 View, 9 Menu, 10 L3, 11 R3, 12 up, 13 down, 14 left, 15 right. */

@@ -55,18 +55,22 @@ const SHARED: Record<string, Row> = {
 };
 const OWN: Record<HumanStyle, Record<string, Row>> = {
   kael: {
+    dodge: ['kael_roll', 'own', 'auto', 1, 0, 36],
     light1: ['kael_light1', 'auto', 'weapon', 0, 0.35, 30], light2: ['kael_light2', 'auto', 'weapon', 0, 0.35, 30], light3: ['kael_light3', 'auto', 'weapon', 0, 0.35, 28], heavy: ['kael_heavy', 'own', 'weapon', 1, 0.2, 22],
     shoot: ['kael_shoot', 'auto', 'bow', 1, 1, 20], aim: ['kael_aim', 'auto', 'bow', 1, 1, 18, 'hold'], guard: ['kael_guard', 'auto', 'weapon', 0, 0.2, 24, 'hold'], cast: ['kael_light3', 'auto', 'weapon', 0, 0.35, 28], bash: ['kael_light2', 'auto', 'weapon', 0, 0.2, 28],
   },
   nyra: {
+    dodge: ['nyra_dive', 'own', 'auto', 1, 0, 34],
     light1: ['nyra_light1', 'auto', 'weapon', 1, 0.3, 36], light2: ['nyra_light2', 'auto', 'weapon', 1, 0.3, 36], light3: ['nyra_light3', 'own', 'weapon', 1, 0, 32], heavy: ['nyra_heavy', 'own', 'weapon', 1, 0, 24],
     shoot: ['nyra_shoot', 'auto', 'knives', 1, 0.8, 26], aim: ['nyra_aim', 'auto', 'knives', 1, 0.8, 22, 'hold'], guard: ['nyra_guard', 'auto', 'weapon', 1, 0, 24, 'hold'], cast: ['nyra_shoot', 'auto', 'knives', 1, 0.8, 26], bash: ['nyra_light2', 'auto', 'weapon', 1, 0.3, 32],
   },
   bram: {
+    dodge: ['bram_ram', 'own', 'weapon', 1, 0, 30],
     light1: ['bram_light1', 'auto', 'weapon', 1, 0.2, 18], light2: ['bram_light2', 'auto', 'weapon', 1, 0.2, 20], light3: ['bram_light3', 'own', 'weapon', 1, 0.2, 20], heavy: ['bram_heavy', 'own', 'weapon', 1, 0, 16], bash: ['bram_bash', 'auto', 'weapon', 1, 0.2, 24],
     guard: ['bram_guard', 'auto', 'weapon', 1, 0.3, 20, 'hold'], aim: ['bram_guard', 'auto', 'weapon', 1, 0.3, 20, 'hold'], cast: ['bram_cast', 'own', 'weapon', 1, 0, 18], shoot: ['bram_cast', 'own', 'weapon', 1, 0, 18],
   },
   elara: {
+    dodge: ['elara_blink', 'own', 'weapon', 1, 0, 32],
     light1: ['elara_light1', 'auto', 'weapon', 1, 0.8, 26], light2: ['elara_light2', 'auto', 'weapon', 1, 0.8, 26], light3: ['elara_light3', 'auto', 'weapon', 1, 0.7, 24], heavy: ['elara_heavy', 'auto', 'weapon', 1, 0.4, 20], cast: ['elara_cast', 'auto', 'weapon', 1, 0, 18],
     guard: ['elara_guard', 'auto', 'weapon', 1, 0.4, 20, 'hold'], aim: ['elara_aim', 'auto', 'weapon', 1, 0.8, 18, 'hold'], shoot: ['elara_light1', 'auto', 'weapon', 1, 0.8, 26], bash: ['elara_light3', 'auto', 'weapon', 1, 0.5, 24],
   },
@@ -74,7 +78,7 @@ const OWN: Record<HumanStyle, Record<string, Row>> = {
 };
 OWN.npc = OWN.kael;
 
-export interface ActionTable { get(action: string): ActionDef | undefined; mantleLow: HumanClip; roll: ActionDef; back: ActionDef; glide: ActionDef; dead: ActionDef; air: HumanClip; climb: HumanClip }
+export interface ActionTable { get(action: string): ActionDef | undefined; mantleLow: HumanClip; dead: ActionDef; air: HumanClip; climb: HumanClip }
 
 export function buildActions(style: HumanStyle, lib: HumanClipLibrary): ActionTable {
   const map = new Map<string, ActionDef>();
@@ -84,7 +88,7 @@ export function buildActions(style: HumanStyle, lib: HumanClipLibrary): ActionTa
   };
   for (const t of [SHARED, OWN[style]]) for (const k in t) map.set(k, def(k, t[k]));
   return {
-    get: (a) => map.get(a), mantleLow: lib.clips.mantle_low, roll: def('dodge', ['dodge_roll', 'own', 'auto', 1, 0, 34]), back: def('dodge', ['dodge_back', 'own', 'auto', 1, 0, 32]), glide: def('dodge', ['dodge_glide', 'own', 'auto', 1, 0, 32]),
+    get: (a) => map.get(a), mantleLow: lib.clips.mantle_low,
     dead: def('dead', ['dead', 'own', 'auto', 1, 0, 12]), air: lib.clips.air, climb: lib.clips.climb,
   };
 }

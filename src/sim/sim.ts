@@ -58,7 +58,7 @@ export class Sim {
   // ---- lifecycle ---------------------------------------------------------------------------------------------
   newGame(): void {
     this.placeParty(fromA(SPAWN_POINT), Math.PI); this.items = { draught: 1, ore: 0, glowquartz: 0 }; this.recalc(true); this.syncWorld(true);
-    this.story.reset(); this.story.play('intro', () => { this.hint('move'); this.timers.push({ t: 7, f: () => this.hint('sprint') }); }); this.flags.add('kindled_wl_village');
+    this.story.reset(); this.story.play('intro', () => { this.hint('move'); this.timers.push({ t: 7, f: () => this.hint('sprint') }, { t: 15, f: () => this.hint('roll') }); }); this.flags.add('kindled_wl_village');
   }
   load(d: SaveData): void {
     this.flags.clear(); for (const f of d.flags) this.flags.add(f); this.items = { ...d.items }; this.charms = [...d.charms]; this.xp = d.xp; this.wind = d.wind; this.waylight = d.waylight; this.order = d.order; this.stats = { ...d.stats }; this.markers = d.markers.map((m) => ({ ...m })); for (const h of d.hints) this.hints.add(h); this.lantern = d.lantern; this.playSeconds = d.time; this.time = d.time;
