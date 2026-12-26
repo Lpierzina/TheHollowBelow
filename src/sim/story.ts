@@ -1,0 +1,147 @@
+import { cineTime } from '../data/cinematics.ts';
+import { BARKS, DIALOGUE, DOCS, HINTS, QUEST, WATER_STAGES, type Line, type QuestStep } from '../data/quest.ts';
+import { RECIPES } from '../data/items.ts';
+import { ARENA, DIGS, INTERACTS, LIFT, PICKUPS, ROUTES, TRIGGERS, WAYLIGHTS, type InteractDef } from '../world/entities.ts';
+import type { Actor } from './actor.ts';
+import { dist, distXZ, fromA, inBox, type Vec3 } from './math.ts';
+import type { Sim } from './sim.ts';
+
+export interface Prompt { id: string; kind: 'interact' | 'dig' | 'rest' | 'revive' | 'info'; label: string; p: Vec3; def?: InteractDef }
+export interface Objective { id: string; title: string; text: string; hint: string; at: Vec3; who: 'human' | 'companion' | 'any' }
+export interface NpcView { id: string; kind: string; p: Vec3; yaw: number; anim: 'idle' | 'talk' | 'sit' | 'hurt' | 'work' }
+const D = Math.PI / 180;
+
+/** Quest logic: interactions, triggers, dialogue and objectives. All progress is stored as named flags. */
+export class Story {
+  private readonly sim: Sim; private stepId = ''; private readonly inside = new Set<string>(); private hintQ: { id: string; t: number }[] = [];
+  constructor(sim: Sim) { this.sim = sim; }
+  fill(t: string): string { const s = this.sim; return t.replaceAll('{h}', s.hero.def.name.split(' ')[0]).replaceAll('{c}', s.comp.def.name); }
+  get step(): QuestStep { const s = this.sim; return QUEST.find((q) => !q.done.every((f) => s.flags.has(f))) ?? QUEST[QUEST.length - 1]; }
+  get finished(): boolean { return this.sim.flags.has('quest_complete'); }
+  objective(): Objective {
+    const s = this.sim, q = this.step, c = s.comp.def.id;
+    if (this.finished) return { id: 'done', title: 'Echoes Beneath Stonehaven', text: 'The chapter is complete. Stonehaven and the mines remain open.', hint: '', at: fromA(q.at), who: 'any' };
+    if (q.id === 'water') { const w = WATER_STAGES.find((x) => !s.flags.has(x.until)) ?? WATER_STAGES[3]; const far = s.hero.p.z > -88 && s.hero.p.x > 0; return { id: w.until, title: q.title, text: this.fill(far ? 'Go down through the grotto to the Ancient Waterworks' : w.text), hint: far ? '' : this.fill(w.hint?.[c] ?? ''), at: far ? { x: 8, y: -23, z: -101 } : fromA(w.at), who: far ? 'any' : w.who }; }
+    if (q.id === 'upper') { const at = !s.flags.has('clue_claws') ? q.at : [-27.4, -6, -34.6] as const; const n = +s.flags.has('clue_claws') + +s.flags.has('clue_note'); return { id: q.id, title: q.title, text: `${q.text} (${n}/2)`, hint: s.flags.has('clue_claws') ? 'The foreman kept a ledger in the west store' : 'Something scored the timbers at the back of the hall', at: fromA(at), who: 'any' }; }
+    if (q.id === 'warden' && !s.temp.has('boss_on')) return { id: q.id, title: q.title, text: s.hero.p.z < -160 ? 'Enter the Warden\'s hall' : 'Go north through the open gate', hint: '', at: { x: -52, y: -32, z: -184 }, who: 'any' };
+    if (q.id === 'warden') { const w = s.warden; return { id: q.id, title: q.title, text: w && w.phase_ >= 2 ? (w.exposed > 0 ? 'The core is open. Strike!' : 'The core is sealed. Trigger a conduit as ' + s.comp.def.name) : q.text, hint: w && w.phase_ >= 2 && w.exposed <= 0 ? this.fill(q.hint?.[c] ?? '') : '', at: w ? w.p : fromA(q.at), who: 'any' }; }
+    if (q.id === 'secure') return { id: q.id, title: q.title, text: q.text, hint: '', at: fromA(q.at), who: 'any' };
+    return { id: q.id, title: q.title, text: this.fill(q.text), hint: this.fill(q.hint?.[c] ?? ''), at: fromA(q.at), who: q.route ? 'companion' : 'any' };
+  }
+  /** Points the scent trail follows from the companion to the current goal. */
+  trail(): Vec3[] {
+    const s = this.sim, q = this.step, c = s.comp, o = this.objective(); let route = q.route;
+    if (q.id === 'water') route = WATER_STAGES.find((x) => !s.flags.has(x.until))?.route;
+    if (route) { const r = ROUTES[route][c.def.id].map(fromA); let bi = 0, bd = 1e9; r.forEach((p, i) => { const d = dist(p, c.p); if (d < bd) { bd = d; bi = i; } }); const lead = bd > 4 && bi === 0 ? s.nav.path('small', c.p, r[0]).pts : [{ ...c.p }]; return [...lead, ...r.slice(Math.min(bi + (bd < 1.5 ? 1 : 0), r.length - 1))]; }
+    return s.nav.path('small', c.p, o.at).pts;
+  }
+
+  // ---- interaction prompts -----------------------------------------------------------------------------------
+  private avail(i: InteractDef): boolean { const s = this.sim; return (i.need ?? []).every((f) => s.has(f)) && !(i.not ?? []).some((f) => s.has(f)); }
+  prompt(a: Actor): Prompt | null {
+    const s = this.sim, human = a === s.hero, other = human ? s.comp : s.hero; if (!a.alive || a.mode === 'climb' || a.action?.atk || s.combatT > 5.5 && !s.temp.has('boss_on')) return null;
+    let best: Prompt | null = null, bd = 1e9; const put = (p: Prompt, d: number) => { if (d < bd) { bd = d; best = p; } };
+    if (other.mode === 'downed' && dist(a.p, other.p) < 2.2) put({ id: 'revive', kind: 'revive', label: human ? `Help ${s.comp.def.name} up` : `Rouse ${s.hero.def.name.split(' ')[0]}`, p: other.chest() }, 0);
+    for (const i of INTERACTS) {
+      const dy = Math.abs(i.p[1] - a.p.y); if (dy > (a.mode === 'fly' ? 2.6 : 1.7)) continue; const d = Math.hypot(i.p[0] - a.p.x, i.p[2] - a.p.z); if (d > i.r || !this.avail(i)) continue;
+      if (i.only && !i.only.includes(s.comp.def.id)) continue; const p = { x: i.p[0], y: i.p[1] + 1.1, z: i.p[2] };
+      if (i.id.startsWith('lift') && s.liftMoving) continue; if (i.id === 'lift_ride' && !s.liftAt('bottom')) continue; if (i.id === 'lift_call_bottom' && s.liftAt('bottom')) continue; if (i.id === 'lift_call_top' && s.liftAt('top')) continue;
+      if (i.who !== 'any' && (i.who === 'human') !== human) { if (i.wrong) put({ id: i.id, kind: 'info', label: this.fill(i.wrong), p }, d + 2); continue; }
+      if (i.script === 'conduit') { const w = s.warden; if (!w || w.asleep || !w.alive) continue; if (w.phase_ < 2) { put({ id: i.id, kind: 'info', label: 'The conduit is cold. The core is not yet sealed', p }, d); continue; } if (w.exposed > 0 || w.conduitCd > 0) { put({ id: i.id, kind: 'info', label: w.exposed > 0 ? 'The core is open. Strike now!' : 'The conduit is gathering charge', p }, d); continue; } }
+      put({ id: i.id, kind: 'interact', label: this.fill(i.label), p, def: i }, d);
+    }
+    if (s.liftAt('top') && !s.liftMoving && s.has('lift_on') && s.onLift(a)) put({ id: 'lift_down', kind: 'interact', label: 'Ride the lift', p: { x: LIFT.x, y: LIFT.top + 1.1, z: LIFT.z } }, 0.5);
+    if (!human) for (const g of DIGS) { if (g.who !== s.comp.def.id || s.has(g.id) || Math.abs(g.p[1] - a.p.y) > 1.6) continue; const d = Math.hypot(g.p[0] - a.p.x, g.p[2] - a.p.z); if (d < 1.9) put({ id: g.id, kind: 'dig', label: g.label, p: { x: g.p[0], y: g.p[1] + 0.7, z: g.p[2] } }, d); }
+    if (human) for (const g of DIGS) { if (g.who !== s.comp.def.id || s.has(g.id)) continue; const d = Math.hypot(g.p[0] - a.p.x, g.p[2] - a.p.z); if (d < 2 && Math.abs(g.p[1] - a.p.y) < 1.6) put({ id: g.id, kind: 'info', label: `${s.comp.def.name} could get through here`, p: { x: g.p[0], y: g.p[1] + 0.9, z: g.p[2] } }, d + 3); }
+    for (const w of WAYLIGHTS) { if (w.need && !s.has(w.need)) continue; const d = Math.hypot(w.p[0] - a.p.x, w.p[2] - a.p.z); if (d < 2 && Math.abs(w.p[1] - a.p.y) < 1.6) put({ id: w.id, kind: 'rest', label: 'Rest at the waylight', p: { x: w.p[0], y: w.p[1] + 1.4, z: w.p[2] } }, d + 0.4); }
+    return best;
+  }
+  use(a: Actor, q: Prompt): void {
+    const s = this.sim, human = a === s.hero; if (q.kind === 'info') { s.sfx('denied', a.p, 0.4); return; }
+    if (a.mode === 'fly' && !['relic', 'conduit_rune'].includes(q.id) && s.phys.ground(a.p.x, a.p.y, a.p.z, 0.2, 2) > -1e9) { /* the bird works mechanisms on the wing */ }
+    a.yaw = Math.atan2(q.p.x - a.p.x, q.p.z - a.p.z); a.vel.x = a.vel.z = 0;
+    if (q.kind === 'revive') { a.begin(human ? 'kneel_aid' : 'nuzzle', 1.6, { loop: human, done: () => s.revive(a === s.hero ? s.comp : s.hero, 0.5) }); return; }
+    if (q.kind === 'rest') { s.rest(q.id); return; }
+    if (q.kind === 'dig') {
+      const g = DIGS.find((d) => d.id === q.id)!, time = g.prop === 'mineral_wall' ? 2 : 2.4; s.sfx('dig', a.p, 0.9); s.digging = { id: g.id, t: 0, dur: time };
+      a.begin(g.prop === 'mineral_wall' ? 'claw' : 'dig', time, { loop: g.prop !== 'mineral_wall', done: () => { s.digging = null; this.set(g.id); s.sfx(g.prop === 'mineral_wall' ? 'crystal_break' : 'dig_done', q.p, 1); s.fx(g.prop === 'mineral_wall' ? 'crystal' : 'dig_burst', q.p, 1.6); s.hintDone('dig'); s.addXp(4); if (g.id === 'dug_arena_b') s.sfx('conduit_hum', q.p, 0.8); } });
+      return;
+    }
+    if (q.id === 'lift_down') { s.rideLift('bottom'); return; }
+    const i = q.def!; const go = () => { for (const f of i.set ?? []) this.set(f); if (i.script) this.run(i.script, i); };
+    if (i.prop && i.motion) s.mech.set(i.id, { t: 0, dur: i.time ?? 1.4, done: false });
+    if (i.time) { const loop = i.anim === 'crank' || i.anim === 'kneel_aid'; s.sfx(i.motion === 'spin' ? 'winch' : i.motion === 'pull' ? 'lever' : 'rustle', a.p, 0.8); a.begin(i.anim ?? 'interact', i.time, { loop, done: go }); } else go();
+  }
+  set(f: string): void { const s = this.sim; if (s.flags.has(f)) return; s.flags.add(f); s.flagsChanged(f); }
+
+  // ---- scripts -----------------------------------------------------------------------------------------------
+  say(id: string, then?: () => void): void { const s = this.sim; s.dialogue = { id, lines: (DIALOGUE[id] as Line[]).map((l) => ({ who: this.fill(l.who), text: this.fill(l.text) })), i: 0, t: 0, then }; s.emit({ t: 'sfx', id: 'dialogue', vol: 0.3 }); }
+  bark(id: string): void { const b = BARKS[id]; if (b) this.sim.emit({ t: 'bark', who: this.fill(b.who), text: this.fill(b.text) }); }
+  play(id: string, then?: () => void): void { const s = this.sim; s.cine = { id, t: 0, dur: cineTime(id), then }; s.emit({ t: 'cinematic', id, time: s.cine.dur }); }
+  run(id: string, i?: InteractDef): void {
+    const s = this.sim, has = (f: string) => s.flags.has(f);
+    if (id.startsWith('read:')) { const d = id.slice(5); if (DOCS[d]) { s.emit({ t: 'doc', id: d }); s.readDocs.add(d); this.set('read_' + d); s.sfx('paper', s.actor.p, 0.6); } if (d.startsWith('tablet') || d === 'machine') s.sfx('runes', s.actor.p, 0.5); return; }
+    switch (id) {
+      case 'talk_elder':
+        if (!has('quest_started')) this.say('elder_start', () => { this.set('quest_started'); });
+        else if (has('seal_seen') && !has('quest_complete')) this.say('elder_end', () => { s.give('mantle', 1); this.set('quest_complete'); s.addXp(120); s.emit({ t: 'achievement', id: 'ACH_CHAPTER_ONE' }); s.emit({ t: 'complete' }); });
+        else this.say(has('quest_complete') ? 'elder_after' : has('joss_home') ? 'elder_joss' : 'elder_wait'); break;
+      case 'talk_merchant':
+        if (has('quest_started') && !has('supplies')) this.say('merchant_first', () => { this.set('supplies'); s.give('draught', 2); s.lantern = true; });
+        else this.say('merchant', () => s.emit({ t: 'shop', id: 'merchant' })); break;
+      case 'talk_smith': this.say(s.items.weapon_t2 ? 'smith_done' : has('met_smith') ? 'smith' : 'smith_first', () => { this.set('met_smith'); if (!s.items.weapon_t2) s.emit({ t: 'shop', id: 'smith' }); }); break;
+      case 'talk_joss_home': this.say('joss_home'); break;
+      case 'rest': s.rest('wl_village'); break;
+      case 'find_miner': this.say('joss_found', () => { this.set('miner_found'); s.addXp(25); }); break;
+      case 'aid_miner': this.say('joss_aid', () => { this.set('miner_rescued'); s.addXp(30); this.set('ambush'); s.sfx('stalker_alert', { x: 52, y: -10, z: -50 }, 1); s.emit({ t: 'shake', amt: 0.25 }); s.hint('combat'); s.emit({ t: 'achievement', id: 'ACH_FIRST_RESCUE' }); }); break;
+      case 'ww_crank': if (!has('ww_pin')) { s.sfx('stuck', s.actor.p); s.mech.delete('ww_crank'); s.emit({ t: 'bark', who: this.fill('{h}'), text: 'It will not budge. Something is pinning it from the far side of that wall.' }); break; } this.set('ww_flow'); this.play('water_flow'); break;
+      case 'ww_lever': if (!has('ww_flow') || !has('ww_brake')) { s.sfx('stuck', s.actor.p); s.mech.delete('ww_lever'); s.emit({ t: 'bark', who: this.fill('{h}'), text: has('ww_flow') ? 'The wheel wants to turn. There is a brake holding it, up in that loft.' : 'No water, no wheel. The sluice comes first.' }); break; } this.set('ww_power'); s.addXp(40); this.play('gears'); break;
+      case 'lift_ride': s.rideLift('top'); break;
+      case 'lift_call_top': s.callLift('top'); break;
+      case 'lift_call_bottom': s.callLift('bottom'); break;
+      case 'take_relic': s.give('heartstone', 1); break;
+      case 'install_relic': s.items.heartstone = 0; this.play('origin', () => { this.set('warden_gate'); }); this.say('origin'); s.sfx('machine_start', s.actor.p, 1); s.addXp(40); break;
+      case 'conduit': if (i && s.warden) { s.warden.expose(s, 11.5); s.sfx('conduit_fire', fromA(i.p), 1); s.beamFx = { from: fromA(i.p), t: 1.6 }; s.emit({ t: 'rumble', strong: 0.6, weak: 0.8, time: 0.5 }); } break;
+      // ---- volumes
+      case 'enter_mines': this.bark(id); s.hint('lantern'); break;
+      case 'seen_hall': s.hint('switch'); break;
+      case 'seen_grotto': case 'seen_water': case 'seen_lift': case 'seen_camp': case 'seen_workshop': case 'seen_upper': case 'seen_collapse': case 'chasm_crossed': this.bark(id); break;
+      case 'seen_chasm': this.play('chasm', () => this.bark('seen_chasm')); s.emit({ t: 'achievement', id: 'ACH_THE_DEEP' }); break;
+      case 'start_boss': if (!s.temp.has('boss_on')) s.startBoss(); break;
+      case 'seal_awakens': this.play('seal', () => s.emit({ t: 'achievement', id: 'ACH_FIRST_SEAL' })); this.say('seal'); s.sfx('seal_open', { x: -52, y: -30, z: -248 }, 1); break;
+      case 'returned': s.emit({ t: 'bark', who: this.fill('{h}'), text: 'Daylight. I had started to doubt it.' }); break;
+    }
+  }
+  update(dt: number): void {
+    const s = this.sim;
+    for (const t of TRIGGERS) {
+      if (!(t.need ?? []).every((f) => s.has(f)) || (t.not ?? []).some((f) => s.has(f))) continue;
+      const h = inBox(s.hero.p, t.box), c = inBox(s.comp.p, t.box); if (!(t.who === 'human' ? h : t.who === 'companion' ? c : t.who === 'both' ? h && c : h || c)) { this.inside.delete(t.id); continue; }
+      if (this.inside.has(t.id) && !t.set) continue; if (s.cine || s.dialogue) continue; this.inside.add(t.id); for (const f of t.set ?? []) this.set(f); if (t.script) this.run(t.script);
+    }
+    if (s.has('seal_seen') === false && s.has('warden_dead') && distXZ(s.hero.p, { x: -52, y: 0, z: -238 }) < 5 && s.actor === s.hero && distXZ(s.comp.p, s.hero.p) > 9) s.bringPartner(true);
+    // pickups are collected by touch, by either partner
+    for (const k of PICKUPS) { if (s.flags.has(k.id)) continue; for (const a of s.party) if (a.alive && Math.hypot(a.p.x - k.p[0], a.p.z - k.p[2]) < 1.15 + (a === s.actor ? 0 : -0.5) && Math.abs(a.p.y - k.p[1]) < (a.mode === 'fly' ? 2 : 1.5)) { this.set(k.id); s.give(k.item, k.n); if (k.secret) { s.stats.secrets++; s.sfx('secret', a.p, 0.9); s.addXp(20); } break; } }
+    // the survivor walks home once nobody is watching
+    if (s.has('return_open') && !s.has('joss_home') && dist(s.actor.p, { x: 62, y: -10, z: -48 }) > 30) this.set('joss_home');
+    if (s.has('ambush') && !s.has('camp_secured') && s.ambushCleared()) { this.set('camp_secured'); s.addXp(20); setTimeoutSim(s, 1.4, () => this.say('joss_safe')); }
+    const q = this.step; if (q.id !== this.stepId) { const first = this.stepId === ''; this.stepId = q.id; s.emit({ t: 'quest', step: q.id, title: q.title }); if (!first) { s.requestSave(true); s.refreshTrail(); } }
+    for (const h of this.hintQ) h.t -= dt;
+  }
+  npcs(): NpcView[] {
+    const s = this.sim, busy = s.dialogue?.lines[s.dialogue.i]?.who ?? '';
+    const n: NpcView[] = [
+      { id: 'elder', kind: 'elder', p: { x: 3.2, y: 0, z: 57.5 }, yaw: 200 * D, anim: busy === 'Elder Maren' ? 'talk' : 'idle' },
+      { id: 'merchant', kind: 'merchant', p: { x: 16.2, y: 0, z: 67 }, yaw: 250 * D, anim: busy === 'Tobin' ? 'talk' : 'idle' },
+      { id: 'smith', kind: 'smith', p: { x: 18.5, y: 0, z: 50 }, yaw: 250 * D, anim: busy === 'Hesta' ? 'talk' : 'work' },
+    ];
+    if (s.has('joss_home')) n.push({ id: 'miner', kind: 'miner', p: { x: -9.5, y: 0, z: 71 }, yaw: 120 * D, anim: busy === 'Joss' ? 'talk' : 'idle' });
+    else n.push({ id: 'miner', kind: 'miner', p: { x: 70.2, y: -10, z: -63.6 }, yaw: (s.has('camp_secured') ? 340 : 160) * D, anim: s.has('camp_secured') ? (busy === 'Joss' ? 'talk' : 'idle') : 'hurt' });
+    return n;
+  }
+  reset(): void { this.stepId = this.step.id; this.inside.clear(); this.hintQ = []; }
+}
+export function setTimeoutSim(s: Sim, t: number, f: () => void): void { s.timers.push({ t, f }); }
+export const HINT_TEXT = HINTS;
+export const RECIPE_LIST = RECIPES;
+export const BOSS_CENTRE = ARENA.c;

@@ -1,0 +1,264 @@
+import type { RegionId, V3 } from './layout.ts';
+import { CLIMBS } from './entities.ts';
+import { rng } from './noise.ts';
+
+/** Static set dressing. y is a guess that the bake snaps to the ground below unless `fix` is set. */
+export interface Placement {
+  prop: string; p: V3; yaw: number; s: number; region: RegionId;
+  fix?: boolean;
+  /** Pitch / roll in degrees for toppled things. */
+  tx?: number; tz?: number;
+  /** Non-uniform scale multiplier. */
+  sv?: V3;
+  /** Visible only while flag is set / unset. */
+  on?: string; off?: string;
+  solid?: boolean;
+  /** Sink into the ground. */
+  sink?: number;
+  id?: string;
+}
+
+/** Lights carried by props: offset, linear colour, intensity (candela-like), range. */
+export interface PropLight { o: V3; c: V3; i: number; r: number; flicker?: number }
+const AMBER: V3 = [1, 0.56, 0.22], TEAL: V3 = [0.16, 0.92, 0.9], GREEN: V3 = [0.28, 1, 0.62], BLUE: V3 = [0.32, 0.66, 1];
+export const PROP_LIGHTS: Record<string, PropLight> = {
+  hanging_lamp: { o: [0, -1.35, 0], c: AMBER, i: 15, r: 13, flicker: 0.12 },
+  wall_lamp: { o: [0, 0, 0.45], c: AMBER, i: 9, r: 10, flicker: 0.12 },
+  lamp_post: { o: [0, 3, 0], c: AMBER, i: 9, r: 10, flicker: 0.08 },
+  campfire: { o: [0, 0.6, 0], c: [1, 0.45, 0.14], i: 14, r: 12, flicker: 0.3 },
+  brazier_ancient: { o: [0, 1.6, 0], c: GREEN, i: 13, r: 13, flicker: 0.2 },
+  crystal_a: { o: [0, 1.4, 0], c: TEAL, i: 9, r: 11 }, crystal_b: { o: [0, 1.6, 0], c: TEAL, i: 12, r: 12 }, crystal_c: { o: [0, 1.2, 0], c: BLUE, i: 8, r: 10 },
+  crystal_small_a: { o: [0, 0.6, 0], c: TEAL, i: 2.6, r: 5 }, crystal_small_b: { o: [0, 0.6, 0], c: BLUE, i: 2.6, r: 5 },
+  crystal_giant: { o: [0, 3.4, 0], c: TEAL, i: 46, r: 24 },
+  shroom_giant: { o: [0, 3.9, 0], c: [0.2, 0.96, 0.8], i: 30, r: 17 },
+  shroom_a: { o: [0, 0.7, 0], c: GREEN, i: 2.2, r: 5 }, shroom_b: { o: [0, 1, 0], c: TEAL, i: 3.6, r: 6 }, shroom_c: { o: [0, 1.3, 0], c: TEAL, i: 4, r: 7 },
+  shroom_shelf: { o: [0, 0.2, 0.5], c: GREEN, i: 2, r: 4.5 },
+  tulip_glow: { o: [0, 1.5, 0], c: BLUE, i: 4.4, r: 7 },
+  glow_moss: { o: [0, 0.3, 0], c: GREEN, i: 1.2, r: 3.6 },
+  machine_core: { o: [0, 2.6, 0], c: TEAL, i: 20, r: 15 },
+  first_seal: { o: [0, 6, 1.5], c: [0.2, 1, 0.72], i: 34, r: 24 },
+  pillar: { o: [0, 3.2, 1.1], c: [0.18, 0.9, 0.66], i: 1.6, r: 5 },
+  warden_gate: { o: [0, 7.6, 1.8], c: [0.2, 1, 0.68], i: 20, r: 18 },
+  smithy: { o: [0, 1.4, 0], c: [1, 0.42, 0.12], i: 18, r: 11, flicker: 0.25 },
+  lodge: { o: [0, 2.6, 6.4], c: AMBER, i: 16, r: 13 },
+};
+/** Extra lights that belong to no prop (shafts of daylight, distant city). */
+export const LOOSE_LIGHTS: { p: V3; c: V3; i: number; r: number }[] = [
+  { p: [0, 2.6, 17], c: [1, 0.80, 0.58], i: 34, r: 22 },
+  { p: [-52, -6, -130], c: [0.42, 0.72, 1], i: 380, r: 60 },
+  { p: [-56, -24, -146], c: [0.3, 0.7, 0.9], i: 60, r: 30 },
+  { p: [-112, -30, -128], c: [0.16, 0.86, 0.8], i: 520, r: 62 }, { p: [-134, -36, -136], c: [0.2, 0.9, 0.72], i: 420, r: 56 },
+  { p: [-92, -44, -140], c: [0.14, 0.7, 0.75], i: 260, r: 48 },
+  { p: [-52, -18, -196], c: [0.24, 0.78, 0.74], i: 70, r: 30 },
+  { p: [-9, -15, -104], c: [0.36, 0.7, 0.85], i: 46, r: 22 },
+  { p: [46, -8, -98], c: [0.18, 0.74, 0.78], i: 60, r: 28 },
+  { p: [-4, -24, -158], c: [0.2, 0.72, 0.66], i: 26, r: 18 },
+  { p: [-38, -20, -67], c: [0.4, 0.62, 0.72], i: 16, r: 15 },
+];
+
+export const PLACEMENTS: Placement[] = [];
+let region: RegionId = 'stonehaven';
+function put(prop: string, x: number, y: number, z: number, yaw = 0, o: Partial<Placement> = {}): Placement {
+  const q: Placement = { prop, p: [x, y, z], yaw, s: 1, region, ...o };
+  PLACEMENTS.push(q);
+  return q;
+}
+const hang = (prop: string, x: number, y: number, z: number, yaw = 0, o: Partial<Placement> = {}) => put(prop, x, y, z, yaw, { fix: true, ...o });
+
+/** Props spaced along a floor polyline. */
+function along(pts: V3[], step: number, fn: (p: V3, yawDeg: number, i: number) => void, offset = 0): void {
+  let carry = offset, n = 0;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[2] - a[2]), yaw = (Math.atan2(b[0] - a[0], b[2] - a[2]) * 180) / Math.PI;
+    for (; carry < L; carry += step) { const t = carry / L; fn([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], yaw, n++); }
+    carry -= L;
+  }
+}
+function rails(pts: V3[], end = false): void {
+  along(pts, 2, (p, yaw) => put('rail_straight', p[0], p[1], p[2], yaw, { solid: false }));
+  if (end) { const b = pts[pts.length - 1], a = pts[pts.length - 2]; put('rail_end', b[0], b[1], b[2], (Math.atan2(b[0] - a[0], b[2] - a[2]) * 180) / Math.PI); }
+}
+function frames(pts: V3[], step: number, lampEvery = 0, lampY = 3.05, off = 1): void {
+  along(pts, step, (p, yaw, i) => {
+    put(i % 3 === 1 ? 'timber_frame_b' : 'timber_frame_a', p[0], p[1], p[2], yaw);
+    if (lampEvery && i % lampEvery === 0) hang('hanging_lamp', p[0] + 0.5, p[1] + lampY, p[2], yaw, { s: 0.8 });
+  }, off);
+}
+
+// ---- Stonehaven ---------------------------------------------------------------------------------------------
+region = 'stonehaven';
+put('mine_portal', 0, 0, 27.2, 0);
+put('lodge', -26, 0, 81, 62); put('elder_house', -25, 0, 53, 82); put('smithy', 21, 0, 47.6, -72); put('shop', 19, 0, 67.4, -100);
+put('quarters', 25, 0, 84, -118); put('rest_shelter', -14.6, 0, 88.6, 170);
+put('house_a', -29, 0, 67, 96); put('house_b', 28, 0, 58, -84); put('house_c', 9, 0, 93, 184); put('house_a', -3, 0, 95.5, 172, { s: 0.95 }); put('house_b', -28, 0, 39.5, 118, { s: 0.92 }); put('house_c', 29, 0, 72, -95, { s: 0.94 });
+put('well', 5.6, 0, 61.5, 15); put('banner', -4.2, 0, 30.6, 0); put('banner', 4.2, 0, 30.6, 0);
+for (const [x, z, a] of [[-3.4, 44, 90], [3.6, 52, -90], [-5.2, 65, 90], [4.2, 73, -90], [12.6, 60.4, 200], [-15, 56, 20], [13.4, 78, 200], [-10.4, 80, 30]]) put('lamp_post', x, 0, z, a);
+put('hand_cart', 8.4, 0, 46.8, 32); put('hay_pile', -17.6, 0, 90.6, 0); put('hay_pile', 20.6, 0, 91, 40, { s: 0.8 }); put('firewood', -31, 0, 60.4, 85); put('firewood', 24.4, 0, 52.6, -80); put('firewood', -15.2, 0, 74.6, 60);
+put('bench', 2.2, 0, 63.6, 190); put('bench', -13.2, 0, 72, 60); put('trough', -9.6, 0, 88.6, 80); put('cookpot', 9.4, 0, 82, 0);
+for (const [p, x, z, a] of [['barrel', 14.6, 70.6, 0], ['barrel', 15.6, 71.4, 40], ['crate_a', 14.4, 63.6, 20], ['crate_b', 15.2, 62.4, 65], ['sack_pile', 16.4, 72.6, 90], ['crate_a', -14.6, 80.4, 10], ['barrel', 16.2, 44.6, 0], ['ore_pile', 18.8, 43.6, 0], ['crate_b', -4.6, 33.4, 12], ['minecart', 4.4, 36, 15], ['wheelbarrow', -5.4, 37, 130], ['tool_rack', -4.2, 40.6, 90], ['plank_pile', 5.6, 41, 80], ['hand_cart', -20, 62.4, 200]] as [string, number, number, number][]) put(p, x, 0, z, a);
+along([[-37, 0, 34], [-37.6, 0, 46], [-37, 0, 64], [-36, 0, 80], [-30, 0, 93]], 2.02, (p, yaw) => put('fence_wood', p[0], 0, p[2], yaw + 90));
+along([[34.6, 0, 33], [35.4, 0, 48], [35.8, 0, 64], [35, 0, 80], [31, 0, 92], [20, 0, 98.4], [4, 0, 100.4], [-14, 0, 99.6], [-28, 0, 95.4]], 2.02, (p, yaw, i) => put(i % 9 < 6 ? 'stone_wall' : 'fence_wood', p[0], 0, p[2], yaw + 90));
+{
+  const r = rng(11);
+  for (let i = 0; i < 74; i++) {
+    const a = r() * Math.PI * 2, d = 42 + r() * 26, x = Math.sin(a) * d * 1.02, z = 64 + Math.cos(a) * d * 0.86;
+    if (z < 22 || z > 120 || (Math.abs(x) < 12 && z < 46) || x > 66) continue;
+    put(['pine_a', 'pine_b', 'pine_small'][i % 3], x, 0, z, r() * 360, { s: 0.8 + r() * 0.5, sink: 0.25, solid: false });
+  }
+  for (const [x, z] of [[-12, 34], [12, 33], [-20, 31], [22, 34], [-32, 47], [31, 41], [-33, 74], [14, 97], [-18, 97]]) put(r() > 0.5 ? 'pine_a' : 'pine_b', x, 0, z, r() * 360, { s: 0.75 + r() * 0.3, sink: 0.2 });
+  for (let i = 0; i < 30; i++) { const x = -34 + r() * 68, z = 30 + r() * 68; if (Math.abs(x) < 4 || Math.hypot(x, z - 58) < 9) continue; put(r() > 0.4 ? 'bush' : 'fern', x, 0, z, r() * 360, { s: 0.7 + r() * 0.7, solid: false }); }
+  for (const [x, z, s] of [[-9, 26.4, 1.5], [9.6, 26, 1.7], [-14, 29, 1.1], [16, 28.6, 1.3], [-26, 30, 1.6], [28, 30.6, 1.5], [33, 50, 1.1]]) put(['boulder_a', 'boulder_b', 'boulder_c', 'boulder_d'][Math.floor(r() * 4)], x, 0, z, r() * 360, { s, sink: 0.3 });
+}
+rails([[0, 0, 34], [0, -0.1, 22], [0, -1.05, 14.4]]);
+
+// ---- Entrance -----------------------------------------------------------------------------------------------
+region = 'entrance';
+frames([[0, -0.3, 21], [0, -1.6, 7.4]], 4.4, 1, 3.05, 1.2);
+// fallen beams across the tunnel: the first jump
+put('timber_beam', 0, -1.18, 12, 0, { s: 1.32, fix: true, sv: [1, 1.15, 1.5], id: 'hop_beam' });
+put('timber_post', -1.9, -1.2, 11.2, 20, { tx: 0, tz: 24, solid: false }); put('rubble_small', 2, -1.2, 11.4, 40, { solid: false });
+rails([[0, -1.6, 9.4], [0, -2, 6], [0, -2, -7.6]]);
+put('minecart', -2.6, -2, 3.4, 70); put('crate_a', 5.4, -2, 4, 15); put('crate_b', 6.3, -2, 3, 50); put('barrel', 5.9, -2, 1.7, 0); put('barrel_broken', -5.9, -2, 4.2, 30); put('sack_pile', -4.6, -2, 5.2, 200);
+put('climb_timbers', CLIMBS[0].p[0], -2, -7.35, 0, { solid: false, sv: [1, 0.86, 1] });
+hang('vent_frame', 4.6, 1.95, -6.95, 0, { solid: false, sv: [1.5, 1.5, 1] });
+put('crawl_frame', -7.85, -2, -2.75, 70, { solid: false }); put('crawl_frame', 7.85, -2, -2.75, -70, { solid: false });
+put('timber_frame_large', 0, -2, 1.6, 0, { solid: false }); hang('hanging_lamp', 2.6, 3.4, 1.4, 0); hang('hanging_lamp', -4.4, 2.4, -3.6, 0, { s: 0.85 });
+put('sign_board', 3.1, -2, -5.4, 200); put('boulder_b', -7, -2, 5.2, 80, { s: 0.7 }); put('stalactite_a', -3, 0, 2, 0, { fix: true, off: '_never' }).p = [-3.4, 3.8, 3];
+put('timber_frame_a', 0, -3, -18.4, 0); put('crate_a', -4, -3, -12.4, 24); put('rope_coil', 3.8, -3, -16.6, 0, { solid: false }); put('shovel', 4.3, -3, -17.2, 200, { solid: false }); hang('hanging_lamp', 0, 1.3, -15.4, 0, { s: 0.9 });
+put('counterweight', 1.9, 0.3, -12.1, 0, { fix: true, s: 0.7, solid: false });
+
+// ---- Upper Works --------------------------------------------------------------------------------------------
+region = 'upper_works';
+frames([[0, -3.3, -19.6], [0, -5.8, -27.4]], 3.8, 2, 3.05, 0.4);
+rails([[0, -3, -9.4], [0, -3, -18], [0, -6, -28], [2, -6, -34], [7, -6, -39.5], [13, -6, -42.3], [25, -6.4, -44], [32, -6.9, -44]]);
+rails([[-15.6, -6, -36.5], [-6, -6, -36.5], [1.6, -6, -33.4]], false);
+for (const [x, z, a] of [[-8, -31, 0], [8, -31, 0], [-8, -41, 0], [9.6, -45, 0]]) put('timber_frame_large', x, -6, z, a);
+for (const [x, y, z] of [[-6, 1.6, -31], [6.4, 1.6, -34.6], [-9, 1.8, -40.4], [11.6, 1.2, -43], [-1, 2.6, -47], [-14, 1.2, -36]]) hang('hanging_lamp', x, y, z, 0, { s: 1.1 });
+put('minecart_full', 3.6, -6, -36.6, 42); put('minecart', -9.6, -6, -36.5, 90); put('minecart', 12.6, -5.5, -37, 10, { tz: 82, solid: false });
+for (const [p, x, z, a] of [['ore_pile', 14.4, -36, 0], ['ore_pile', -15.6, -40, 80], ['plank_pile', -14, -29.6, 100], ['crate_a', -4.4, -27.6, 10], ['crate_b', -5.6, -28.4, 60], ['barrel', 5.2, -27.4, 0], ['barrel', 6.2, -27.9, 0], ['tool_rack', 15.8, -30.2, -70], ['workbench', 12.4, -27.6, 180], ['wheelbarrow', 2.6, -43.6, 130], ['rubble_small', -17, -46, 0], ['boulder_a', 16.6, -47, 30], ['boulder_c', -16.8, -28.2, 0], ['ladder', -9.6, -45.9, 0], ['winch', 10.8, -30.6, 200], ['barrel_broken', -2, -45, 0], ['stool', 11, -28.8, 30]] as [string, number, number, number][]) put(p, x, -6, z, a);
+put('crate_a', -14.2, -2.9, -49.6, 30); put('barrel', -8.6, -2.9, -49.4, 0); put('rope_coil', -12, -2.9, -47.2, 0, { solid: false });
+// storage (west) and tool room (east)
+put('timber_frame_a', -20.4, -6, -33.8, 90); put('timber_frame_a', 20.4, -6, -31.9, 78);
+for (const [p, x, z, a] of [['shelf', -30.6, -33, 90], ['shelf', -26.4, -28.9, 180], ['crate_a', -23, -29.6, 0], ['crate_b', -29.4, -36.6, 40], ['barrel', -24, -37, 0], ['barrel', -25, -37.3, 0], ['workbench', -27.8, -35.4, 0], ['stool', -26.6, -33.6, 0], ['shelf', 25.6, -26.4, 180], ['tool_rack', 29.6, -29.4, -90], ['workbench', 24.2, -33.4, 0], ['crate_broken', 28.6, -33, 0], ['bucket', 22.8, -28, 0]] as [string, number, number, number][]) put(p, x, -6, z, a);
+hang('hanging_lamp', -26, -2.1, -33, 0, { s: 0.8 }); hang('hanging_lamp', 25.4, -2.3, -30, 0, { s: 0.8 });
+frames([[-18.4, -6, -43.9], [-32, -6, -50.8]], 4.6, 2, 3.05, 1.5);
+
+// ---- Collapsed Tunnel ---------------------------------------------------------------------------------------
+region = 'collapsed';
+frames([[19.4, -6.15, -43.2], [26, -6.5, -44]], 3.4, 2, 3.05, 0.4);
+put('rubble_large', 36.3, -7, -43.9, -90, { s: 0.82, solid: true }); put('rubble_large', 38.9, -8, -44.4, 90, { s: 0.78 });
+put('timber_frame_broken', 33.4, -6.9, -44, 88, { solid: false }); put('timber_beam', 32.6, -6.7, -42.4, 40, { tz: 16, solid: false }); put('timber_post', 34.8, -6.9, -44.8, 0, { tz: 28, solid: false });
+put('climb_timbers', 35.85, -6.95, -45.9, -90, { solid: false, sv: [0.9, 1.12, 1] });
+hang('vent_frame', 35.6, -1.85, -43.2, -90, { solid: false, sv: [1.4, 1.4, 1] });
+put('crawl_frame', 28.85, -6.9, -46.8, 180, { solid: false }); put('crawl_frame', 35, -6.95, -41.65, -60, { solid: false });
+put('minecart_full', 30.4, -6.8, -44.2, 84, { tz: 12 }); hang('hanging_lamp', 29, -1.4, -43.4, 0, { s: 0.9 }); hang('hanging_lamp', 45.6, -3.2, -45, 0, { s: 0.9 });
+put('boulder_a', 42, -8, -47, 40, { s: 0.7 }); put('crate_broken', 48, -8.2, -46.6, 20); put('miner_helmet', 33.6, -6.9, -43.2, 30, { solid: false });
+frames([[29.2, -7, -36.2], [36, -7.6, -33.6], [43.5, -8.2, -36.5]], 4.8, 2, 2.9, 3.2);
+put('timber_frame_a', 50.4, -9.2, -45.7, 74);
+
+// ---- Lost Camp ----------------------------------------------------------------------------------------------
+region = 'camp';
+put('campfire', 59.4, -10, -49.6); put('cookpot', 60.6, -10, -50.4, 0, { solid: false }); put('tent_a', 64.6, -10, -51.6, -60); put('tent_torn', 55.8, -10, -49.8, 70); put('tent_torn', 65.8, -10, -44.2, -120);
+for (const [p, x, z, a] of [['bedroll', 61.8, -47.4, 40], ['bedroll_bloody_none', 58, -51.4, 110], ['bedroll', 57.2, -46.2, 170], ['camp_table', 58.8, -46.6, 15], ['stool', 60.2, -46.4, 0], ['stool', 57.6, -45.4, 0], ['map_crate', 62.6, -42.4, 30], ['crate_a', 66.8, -42.6, 0], ['crate_broken', 53.4, -46, 50], ['barrel_broken', 68.6, -46.4, 0], ['backpack', 61, -52.6, 70], ['backpack', 56, -43, 210], ['lantern_broken', 60.6, -44.4, 0], ['miner_helmet', 63.6, -49, 10], ['bandage_box', 57.4, -47.2, 0], ['pickaxe', 64.2, -47, 100], ['tool_rack', 69.4, -43.8, -100], ['claw_marks', 52.2, -54.2, 60], ['boulder_b', 70, -53.6, 0], ['plank_pile', 68.2, -52.4, 30]] as [string, number, number, number][]) put(p, x, -10, z, a, { solid: ['bedroll', 'backpack', 'lantern', 'miner_h', 'bandage', 'pickaxe'].some((k) => p.startsWith(k)) ? false : undefined });
+put('climb_timbers', 62.6, -10, -56.95, 0, { solid: false, sv: [1, 1.12, 1] }); hang('vent_frame', 69.5, -4.85, -56.6, 0, { solid: false, sv: [1.4, 1.4, 1] });
+put('crawl_frame', 57.2, -10, -56.7, 0, { solid: false }); put('crawl_frame', 72, -10, -50.8, -60, { solid: false });
+hang('hanging_lamp', 65.6, -4.2, -47.4, 0, { s: 0.9 });
+put('barrel', 67.6, -10, -60.6, 0); put('barrel', 67.4, -10, -61.8, 0); put('crate_b', 72.6, -10, -64.2, 20); put('bedroll', 71, -10, -64.6, 95, { solid: false }); put('lantern_broken', 69, -10, -64.6, 0, { solid: false }); hang('wall_lamp', 73.4, -7.6, -62, -90);
+frames([[57.9, -9.55, -33], [45, -8.2, -22.5], [28, -7, -19], [14.5, -6, -22.5]], 6.2, 2, 2.95, 1);
+
+// ---- Crystal Grotto -----------------------------------------------------------------------------------------
+region = 'grotto';
+{
+  const r = rng(5);
+  put('shroom_giant', 41, -19, -92.4, 20, { s: 1.1 }); put('shroom_giant', 54, -19, -98.4, 160, { s: 1.35 }); put('shroom_giant', 34.6, -19, -98.8, 70, { s: 0.8 }); put('shroom_giant', 62.6, -19, -99.4, 0, { s: 0.9 });
+  put('crystal_giant', 64.6, -14.6, -84.6, 200, { s: 0.7 }); put('crystal_giant', 31.6, -19, -107.4, 40, { s: 0.8 });
+  for (const [p, x, y, z, s] of [['crystal_a', 50.6, -19, -84.4, 1], ['crystal_b', 28.6, -19, -94.4, 1.1], ['crystal_c', 45.4, -19, -107.6, 1.2], ['crystal_a', 65, -19, -107, 1.1], ['crystal_b', 56.8, -14.6, -85.6, 0.8], ['crystal_c', 38.4, -19, -85.4, 0.9], ['crystal_a', 52.6, -19, -109, 0.8]] as [string, number, number, number, number][]) put(p, x, y, z, r() * 360, { s });
+  for (let i = 0; i < 40; i++) { const x = 28 + r() * 38, z = -109 + r() * 26; put(['shroom_a', 'shroom_b', 'shroom_c', 'tulip_glow', 'glow_moss', 'crystal_small_a', 'crystal_small_b', 'fern_cave'][i % 8], x, -19, z, r() * 360, { s: 0.7 + r() * 0.7, solid: false }); }
+  for (const [x, z, s] of [[44, -89, 1.1], [49.4, -101.6, 0.8], [36, -102, 0.9], [59, -95, 1.2], [30.6, -88.6, 1], [40, -108, 1.2]]) put(['boulder_a', 'boulder_b', 'boulder_c', 'boulder_d'][Math.floor(r() * 4)], x, -19, z, r() * 360, { s, sink: 0.25 });
+  for (const [x, z, s] of [[33, -86, 1.2], [48, -95.6, 0.9], [57, -106, 1], [27.6, -104.6, 1.1]]) put(['stalagmite_a', 'stalagmite_b', 'stalagmite_c'][Math.floor(r() * 3)], x, -19, z, r() * 360, { s });
+  for (let i = 0; i < 16; i++) hang(['stalactite_a', 'stalactite_b', 'stalactite_c'][i % 3], 30 + r() * 32, -4.6, -107 + r() * 22, r() * 360, { s: 1 + r() * 0.9, id: 'ceil' });
+  put('column_rock', 44.6, -19, -103.6, 0, { s: 1.6 }); hang('root_curtain', 30.6, -15.6, -88.9, 65, { solid: false }); hang('root_curtain', 47.6, -14.6, -84, 10, { solid: false, s: 1.2 });
+  put('root_a', 41.8, -18.6, -83, 30, { solid: false }); put('climb_timbers', 30.6, -19, -83.05, 180, { solid: false, sv: [1, 1.9, 1] }); put('crawl_frame', 36.8, -19, -82.3, 180, { solid: false }); put('crawl_frame', 18.4, -20.5, -100.5, 0, { solid: false });
+  for (const [x, y, z] of [[43.2, -13.4, -63], [43, -16.4, -72], [44.4, -18.4, -80], [21, -20.4, -102], [13, -22, -103.4]]) { put('shroom_b', x + 1.5, y, z, r() * 360, { solid: false }); put('crystal_small_a', x - 1.5, y, z, r() * 360, { solid: false }); }
+}
+region = 'den';
+put('shroom_c', 24.6, -17, -76.6, 0, { solid: false }); put('shroom_a', 31.4, -17, -76.4, 0, { solid: false }); put('tulip_glow', 25, -17, -72.6, 60, { solid: false }); put('crystal_small_b', 32, -17, -73.6, 0, { solid: false }); put('bones_small', 28.4, -17, -72, 30, { solid: false }); put('glow_moss', 27, -17, -76, 0, { solid: false }); put('root_b', 29, -17, -72, 80, { solid: false }); put('hay_pile', 26, -17, -73.4, 0, { s: 0.7, solid: false }); put('climb_timbers', 29.4, -17, -79.3, 0, { solid: false, sv: [0.9, 1.05, 1] });
+
+// ---- Waterworks ---------------------------------------------------------------------------------------------
+region = 'waterworks';
+put('water_wheel', -9, -28.2, -104, 0, { id: 'wheel', sv: [1, 1, 1] });
+for (const [x, z] of [[-14.4, -98], [-14.4, -110], [2.6, -98.6], [2.6, -110.6], [-14.4, -92.6], [2.6, -92.6], [-2.6, -115.4]]) put('pillar', x, -26, z, 0, { s: 1.35 });
+hang('gear_wall', -18.9, -20.4, -98.6, 90, { id: 'gears' }); put('gear_large', -18.4, -26, -110, 90, { tz: 14, solid: false }); put('gear_small', -5.6, -26, -93.4, 0, { tx: 80, solid: false });
+for (const z of [-93, -100.8, -107, -114.4]) { put('channel_edge', -7.1, -26, z, 90, { solid: false }); put('channel_edge', -10.9, -26, z, 90, { solid: false }); }
+put('pump_column', 8.6, -26, -94, 0); put('valve', 0.6, -26, -116.4, 0); hang('pipe_straight', -16.8, -18, -116.8, 0); hang('pipe_straight', -12.6, -18, -116.8, 0); hang('counterweight_ancient', -5.4, -21.4, -115.8, 0, { id: 'cw' });
+put('statue_pair', 9.4, -26, -108.6, -70, { s: 0.9 }); put('statue_broken', 9, -26, -97.4, -110); put('block_a', 4.6, -26, -101.6, 30); put('block_b', -17, -26, -92.2, 70); put('block_c', 6, -26, -112, 10);
+put('climb_timbers', -14.2, -26, -117.05, 0, { solid: false, sv: [1, 1.7, 1] }); put('climb_timbers', -19.05, -26, -106, 90, { solid: false, sv: [1, 1.15, 1] });
+hang('vent_frame', 1.4, -16.6, -117.1, 0, { solid: false, sv: [1.5, 1.6, 1] });
+for (const [x, z, a] of [[-17.75, -116.55, 0], [9.6, -116.55, 0], [-18.75, -98.45, 90], [-18.75, -113.05, 90]]) put('crawl_frame', x, -26, z, a, { solid: false });
+put('brazier_ancient', 5, -23, -100.2, 0); put('brazier_ancient', -15.6, -26, -103.6, 0, { s: 0.9 }); put('brazier_ancient', -1.4, -20, -122.6, 0, { s: 0.7 }); put('brazier_ancient', -20.4, -21.4, -108.4, 0, { s: 0.6 });
+put('root_a', 8.4, -26, -106, 80, { solid: false }); hang('root_curtain', 10.6, -14, -100, -90, { solid: false }); hang('vine_hanging', -18.6, -14, -93, 90, { solid: false }); put('shroom_b', 9.6, -26, -91.8, 0, { solid: false }); put('shroom_a', -18, -26, -95.8, 0, { solid: false }); put('fern_cave', 1.6, -26, -91.6, 0, { solid: false });
+put('arch', -18.6, -26, -94, 74, { s: 0.72, solid: false });
+
+// ---- Lift station -------------------------------------------------------------------------------------------
+region = 'lift';
+put('lift_headframe', -38, -6, -62, 0, { solid: false, fix: true });
+for (const y of [-28, -24, -20, -16, -12, -8]) for (const sx of [-1, 1]) hang('lift_rail', -38 + sx * 2.5, y, -62, 90, { solid: false });
+for (const [x, z, a] of [[-44, -67, 90], [-31.6, -67, 90]]) put('timber_frame_large', x, -28, z, a, { solid: false });
+for (const [p, x, y, z, a] of [['crate_a', -30.8, -28, -71.4, 0], ['crate_b', -31.8, -28, -72.4, 40], ['barrel', -45.4, -28, -60.6, 0], ['plank_pile', -45.4, -28, -68.4, 90], ['winch', -33.4, -28, -60.4, 200], ['ore_pile', -30.6, -28, -60, 0], ['workbench', -42.6, -6, -51.6, 40], ['tool_rack', -44, -6, -55, 90], ['crate_a', -33.2, -6, -57.6, 0], ['barrel', -43, -6, -57.8, 0]] as [string, number, number, number, number][]) put(p, x, y, z, a);
+hang('hanging_lamp', -38, -20.3, -69.6, 0, { s: 1.1 }); hang('hanging_lamp', -45, -21.6, -65, 0); hang('hanging_lamp', -31.4, -21.6, -65, 0); hang('hanging_lamp', -41.6, -0.6, -54, 0); hang('hanging_lamp', -35, -0.6, -54, 0);
+rails([[-31, -6, -50.8], [-38, -6, -53.6], [-38, -6, -58.6]]);
+frames([[-38.6, -28, -75], [-44, -28.4, -84], [-50, -29, -94]], 5, 2, 3.05, 4);
+along([[-41, -28.2, -79], [-50, -29, -94]], 5, (p, _y, i) => put(i % 2 ? 'shroom_a' : 'crystal_small_a', p[0] + (i % 2 ? 1.6 : -1.6), p[1], p[2], i * 77, { solid: false }));
+
+// ---- Chasm --------------------------------------------------------------------------------------------------
+region = 'chasm';
+put('bridge_deck_broken', -52, -29.1, -111.5, 180, { fix: true, id: 'bridge' }); put('bridge_deck_broken', -52, -29.1, -120.8, 0, { fix: true, id: 'bridge' }); put('bridge_deck', -52, -29.13, -124.7, 0, { fix: true, id: 'bridge' });
+put('bridge_deck', -52, -29.32, -138.2, 0, { fix: true, id: 'bridge' }); put('bridge_deck_broken', -52, -29.36, -142.2, 180, { fix: true, id: 'bridge' }); put('bridge_deck_broken', -52, -29.95, -145.4, 0, { fix: true, id: 'bridge' }); put('bridge_deck', -52, -30.2, -149.3, 0, { fix: true, id: 'bridge' }); put('bridge_deck', -52, -30.55, -152.4, 0, { fix: true, id: 'bridge' });
+for (const [z, y] of [[-111, -29.7], [-121.6, -29.7], [-139.6, -29.9], [-149, -30.8]]) hang('bridge_pier', -52, y + 0.6, z, 0, { sv: [0.92, 4.6, 0.8], id: 'bridge' });
+for (const [x, y, z] of [[-55.6, -29, -108.6], [-48.4, -29, -108.6], [-55.4, -30.6, -152.6], [-48.6, -30.6, -152.6]]) put('pillar_broken', x, y, z, x * 7);
+put('pillar', -58, -29.2, -128, 40, { s: 0.9 }); put('pillar_broken', -46.6, -29.2, -126.4, 0); put('statue_broken', -57, -29.2, -124.6, 60); put('block_a', -47, -29.2, -133.4, 20); put('block_c', -46.2, -29.2, -131.6, 70);
+put('arch', -52, -29, -98.6, 0, { s: 0.92, solid: false }); put('brazier_ancient', -44.6, -29, -99, 0); put('brazier_ancient', -59.6, -29, -100.6, 0); put('crystal_b', -40, -29, -101, 60); put('crystal_a', -65.4, -29, -104.6, 120, { s: 0.8 }); put('tulip_glow', -41.6, -29, -105.8, 0, { solid: false }); put('shroom_b', -61, -29, -107.6, 0, { solid: false });
+put('arch', -52, -30.6, -161.2, 0, { s: 1.05, solid: false }); put('arch', -39.4, -30.6, -156, 85, { s: 0.9, solid: false }); put('brazier_ancient', -57, -30.6, -159.6, 0); put('brazier_ancient', -40.4, -30.6, -159, 0); put('statue_pair', -62.4, -30.6, -154, 60); put('crystal_b', -66, -30.6, -157, 0); put('shroom_giant', -64.8, -30.6, -161.4, 0, { s: 0.7 });
+put('crystal_giant', -76.6, -33, -120.4, 30, { s: 0.7 }); put('shroom_b', -71, -33, -121, 0, { solid: false }); put('tulip_glow', -76, -33, -127, 0, { solid: false });
+put('crystal_c', -37.4, -35.5, -138.8, 0); put('shroom_c', -43, -35.5, -139, 0, { solid: false }); put('shroom_giant', -41.6, -35.5, -144, 0, { s: 0.6 });
+put('statue_pair', -30.4, -22, -131.6, -90, { s: 0.9 }); put('brazier_ancient', -34.6, -22, -120, 0); put('bench', -33.4, -22, -126, 90, { solid: false, off: '_never' });
+// the far city: colossal facades across the void, seen only from a distance
+for (const [x, y, z, s, a] of [[-140, -58, -140, 4.4, 80], [-141, -58, -124, 5, 92], [-134, -58, -149, 3.8, 50], [-132, -58, -114, 4, 118]]) hang('warden_gate', x, y, z, a, { s, solid: false, id: 'far' });
+for (let i = 0; i < 9; i++) hang('pillar', -118 - (i % 3) * 7, -62, -116 - i * 3.6, 0, { s: 4.4 + (i % 2) * 1.4, solid: false, id: 'far' });
+for (const [x, y, z, s] of [[-112, -61, -122, 3], [-122, -61, -142, 3.6], [-96, -60, -133, 2.6]]) hang('shroom_giant', x, y, z, 0, { s, solid: false, id: 'far' });
+for (const [x, y, z, s] of [[-104, -61, -146, 2.6], [-128, -61, -119, 3.2], [-88, -59, -130, 2]]) hang('crystal_giant', x, y, z, 0, { s, solid: false, id: 'far' });
+{
+  const r = rng(31);
+  for (let i = 0; i < 26; i++) hang(['stalactite_a', 'stalactite_b', 'stalactite_c'][i % 3], -78 + r() * 48, 3.4, -156 + r() * 54, r() * 360, { s: 1.6 + r() * 2.2, id: 'ceil', solid: false });
+  for (let i = 0; i < 26; i++) hang('shroom_shelf', 0, 0, 0, 0, { s: 1.2 + r() * 1.8, id: `wall:${(r() * 360).toFixed(0)}:${(-50 + r() * 34).toFixed(1)}`, solid: false });
+}
+
+// ---- Workshop -----------------------------------------------------------------------------------------------
+region = 'workshop';
+put('machine_core', -4, -33, -159.6, 0, { id: 'machine' });
+for (const [x, z] of [[-13, -152], [5, -152], [-13, -165], [5, -165]]) put('pillar', x, -33, z, 0, { s: 1.45 });
+put('workbench_ancient', 6.6, -33, -156.6, -90); put('workbench_ancient', -8.6, -33, -149, 0); hang('gear_wall', 8.7, -26.6, -160, -90); put('gear_large', -16, -33, -155, 90, { tz: -12, solid: false }); put('pedestal', -4, -28, -175, 0, { solid: false }); put('climb_timbers', -4, -33, -168.85, 0, { solid: false, sv: [1.1, 1.3, 1] });
+hang('wall_panel_glyph', 2.4, -31.4, -168.8, 0); hang('wall_panel_glyph', -10.4, -31.4, -168.8, 0); hang('wall_panel_glyph', 8.8, -31.4, -153.4, -90); hang('wall_panel_glyph', -4, -31.2, -147.3, 180);
+put('brazier_ancient', 1.6, -33, -149.6, 0); put('brazier_ancient', -15.2, -33, -163, 0); put('brazier_ancient', 4.8, -33, -167, 0, { s: 0.8 }); put('brazier_ancient', -1.6, -28, -173, 0, { s: 0.6 });
+for (const [x, z, a] of [[7.85, -168.25, 0], [-15.85, -168.25, 0]]) put('crawl_frame', x, -33, z, a, { solid: false });
+put('block_a', 3.2, -33, -166.6, 10); put('block_b', -11.6, -33, -167, 60); put('statue_broken', 8.2, -33, -153.6, -130); put('pump_column', -15.6, -33, -160.6, 0, { solid: true }); hang('root_curtain', -10, -21.6, -147.6, 180, { solid: false }); put('shroom_b', 0.4, -33, -168, 0, { solid: false }); put('arch', -17.2, -33, -157.6, 88, { s: 0.86, solid: false });
+
+// ---- Warden's Gate ------------------------------------------------------------------------------------------
+region = 'warden';
+put('warden_gate', -52, -32, -214.4, 0, { id: 'warden_gate', fix: true, solid: false }); put('floor_ring', -52, -32, -196, 0, { fix: true, solid: false, s: 1.5, id: 'ring' });
+for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8; put('pillar', -52 + Math.sin(a) * 17, -32, -196 + Math.cos(a) * 16, (a * 180) / Math.PI + 180, { s: 1.7 }); }
+for (const [x, z] of [[-60, -180.6], [-44, -180.6], [-67.6, -188], [-67.6, -204.6], [-40.4, -186.4]]) put('brazier_ancient', x, -32, z, 0);
+put('statue_pair', -60.4, -32, -211.6, 20, { s: 1.4 }); put('statue_pair', -43.6, -32, -211.6, -20, { s: 1.4 });
+put('climb_timbers', -38.1, -32, -196, -90, { solid: false, sv: [1.1, 1.6, 1] }); put('crawl_frame', -70.9, -32, -203.05, 90, { solid: false }); put('brazier_ancient', -73.8, -32, -193.8, 0, { s: 0.6 });
+put('pillar_fallen', -63, -32, -201, 40); put('block_a', -45.6, -32, -184.6, 0); put('block_b', -58.6, -32, -206.4, 45); put('block_c', -65.4, -32, -192.6, 10); put('arch', -52, -31.4, -176.6, 0, { s: 1.15, solid: false });
+put('brazier_ancient', -50, -30.8, -164, 0, { s: 0.8 }); put('wall_panel_glyph', -49.6, -31.4, -168, -90, { s: 0.8, solid: false }); put('wall_panel_glyph', -54.4, -31.4, -168, 90, { s: 0.8, solid: false });
+hang('gear_wall', -52, -15.4, -196, 0, { id: 'overhead', tx: 90, solid: false, s: 1.1 }); hang('perch_lever', -52, -19.4, -196, 0, { id: 'overhead', s: 1.4, solid: false }); hang('counterweight_ancient', -52, -16.6, -196, 0, { id: 'overhead', solid: false });
+
+// ---- First Seal ---------------------------------------------------------------------------------------------
+region = 'seal';
+put('first_seal', -52, -33, -245.5, 0, { id: 'seal', s: 1.0, fix: true }); put('floor_ring', -52, -33, -236, 0, { solid: false, id: 'ring' });
+for (let i = 0; i < 6; i++) { const a = ((i + 0.5) / 6) * Math.PI * 2; put('pillar', -52 + Math.sin(a) * 14.4, -33, -238 + Math.cos(a) * 13, (a * 180) / Math.PI + 180, { s: 1.9 }); }
+for (const [x, z, s] of [[-64, -232, 1.1], [-40, -232, 1], [-63, -246, 1.3], [-41, -246.4, 1.2]]) put('shroom_giant', x, -33, z, x, { s });
+for (const [x, z] of [[-60, -229], [-44, -229], [-58.6, -249.6], [-45.4, -249.6]]) put('brazier_ancient', x, -33, z, 0);
+{ const r = rng(77); for (let i = 0; i < 26; i++) { const a = r() * 6.28, d = 9.5 + r() * 6; put(['shroom_a', 'shroom_b', 'shroom_c', 'tulip_glow', 'glow_moss', 'fern_cave'][i % 6], -52 + Math.sin(a) * d, -33, -238 + Math.cos(a) * d * 0.9, r() * 360, { s: 0.8 + r() * 0.8, solid: false }); } }
+hang('root_curtain', -60, -17, -250, 20, { solid: false, s: 2 }); hang('root_curtain', -44, -17, -250, -20, { solid: false, s: 2 });

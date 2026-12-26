@@ -1,0 +1,18 @@
+"""Build one character:  python run.py kael [--flat out.glb] [--size 1024]   (flat = untextured shape preview)."""
+import sys, os, importlib
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import blk, bake
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../public/assets/chars')
+
+
+def main():
+    n = sys.argv[1]; flat = '--flat' in sys.argv; blk.reset(); d = importlib.import_module(n).build(flat); out = sys.argv[sys.argv.index('--flat') + 1] if flat else (sys.argv[sys.argv.index('--out') + 1] if '--out' in sys.argv else f'{OUT}/{n}.glb')
+    if '--size' in sys.argv:
+        k = int(sys.argv[sys.argv.index('--size') + 1])
+        for s in d['sets'].values(): s['size'] = s['size'] * k // 2048
+    for p in d['build'].parts: print(f'  {p.name:18s} hi {len(p.hi.f):7d}  lo {len(p.lo.f):6d}')
+    print('  total lo', sum(len(p.lo.f) for p in d['build'].parts), '+ hair', sum(h[0].ntri() for h in d['hair']))
+    bake.finish(d['build'], out, d['bones'], d['sets'], d['W'], d['focus'], d['height'], d['hair'], flat=flat, **d.get('kw', {}))
+
+
+main()

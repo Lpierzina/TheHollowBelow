@@ -1,0 +1,54 @@
+import type { CompanionId, HeroId } from '../world/entities.ts';
+import type { AttackDef } from './heroes.ts';
+
+export interface CompanionDef {
+  id: CompanionId; name: string; species: string; hero: HeroId;
+  hp: number; walk: number; run: number; sprint: number; accel: number; jump: number; leapSpeed: number;
+  radius: number; height: number; noise: number;
+  flies?: boolean; climbs?: boolean;
+  light: AttackDef; heavy: AttackDef;
+  /** Taunt or stun used on command or with the ability button. */
+  distract: { anim: string; time: number; radius: number; stun: number; cooldown: number; name: string; sfx: string };
+  sense: { name: string; text: string };
+  abilities: { name: string; text: string }[];
+  blurb: string;
+  cam: { dist: number; height: number; fov: number };
+}
+export const COMPANIONS: Record<CompanionId, CompanionDef> = {
+  fen: {
+    id: 'fen', name: 'Fen', species: 'Gray wolf', hero: 'kael', hp: 80, walk: 1.7, run: 5.2, sprint: 9, accel: 30, jump: 5.8, leapSpeed: 8.4, radius: 0.33, height: 0.84, noise: 0.6,
+    light: { anim: 'bite', windup: 0.18, active: 0.12, recover: 0.26, dmg: 11, poise: 9, range: 1.75, arc: 110, lunge: 4, push: 1.6, sfx: 'bite' },
+    heavy: { anim: 'pounce', windup: 0.32, active: 0.24, recover: 0.42, dmg: 22, poise: 34, range: 2, arc: 120, lunge: 11, push: 4, stamina: 24, sfx: 'pounce' },
+    distract: { anim: 'howl', time: 1.1, radius: 11, stun: 1.6, cooldown: 9, name: 'Rallying howl', sfx: 'howl' },
+    sense: { name: 'Scent', text: 'The world dims and every trail lights up: people, prey, and things left behind.' },
+    abilities: [{ name: 'Scent trails', text: 'Follow the living and the missing.' }, { name: 'Debris digging', text: 'Clear loose rubble and slip through low passages.' }, { name: 'Rallying howl', text: 'Stagger and distract enemies.' }],
+    blurb: 'Patient, watchful, and never quite off duty.', cam: { dist: 3.3, height: 0.95, fov: 68 },
+  },
+  onyx: {
+    id: 'onyx', name: 'Onyx', species: 'Black panther', hero: 'nyra', hp: 85, walk: 1.5, run: 5, sprint: 9.4, accel: 32, jump: 7.4, leapSpeed: 10.6, radius: 0.33, height: 0.82, noise: 0.25, climbs: true,
+    light: { anim: 'claw', windup: 0.16, active: 0.12, recover: 0.24, dmg: 13, poise: 9, range: 1.8, arc: 130, lunge: 4, push: 1.6, sfx: 'claw' },
+    heavy: { anim: 'pounce', windup: 0.36, active: 0.26, recover: 0.44, dmg: 30, poise: 42, range: 2.1, arc: 120, lunge: 13, push: 5, stamina: 26, sfx: 'pounce' },
+    distract: { anim: 'howl', time: 0.9, radius: 8, stun: 1.8, cooldown: 9, name: 'Panther roar', sfx: 'roar_cat' },
+    sense: { name: 'Night eyes', text: 'Darkness opens. Climbable faces and high paths stand out in silver.' },
+    abilities: [{ name: 'Climbing', text: 'Scale rough timber and clawed rock.' }, { name: 'Great leap', text: 'Sprint and jump to clear chasms no one else can.' }, { name: 'Stalk', text: 'Move unseen, then pounce for heavy damage.' }],
+    blurb: 'Chooses her company carefully. She chose Nyra.', cam: { dist: 3.4, height: 0.9, fov: 68 },
+  },
+  bristle: {
+    id: 'bristle', name: 'Bristle', species: 'Stoneback badger', hero: 'bram', hp: 110, walk: 1.4, run: 4.3, sprint: 7, accel: 24, jump: 4.6, leapSpeed: 6.2, radius: 0.26, height: 0.54, noise: 0.8,
+    light: { anim: 'claw', windup: 0.2, active: 0.12, recover: 0.26, dmg: 13, poise: 13, range: 1.55, arc: 120, lunge: 3, push: 1.8, armorBreak: 0.14, sfx: 'claw' },
+    heavy: { anim: 'slam', windup: 0.38, active: 0.16, recover: 0.46, dmg: 24, poise: 46, range: 1.9, arc: 160, lunge: 6, push: 5, stamina: 24, armorBreak: 0.45, blast: 1.8, sfx: 'slam_small' },
+    distract: { anim: 'brace', time: 1.4, radius: 8, stun: 1.4, cooldown: 9, name: 'Stoneback stand', sfx: 'growl' },
+    sense: { name: 'Tremor sense', text: 'Listen through the ground. Hollow spaces and buried things ring like bells.' },
+    abilities: [{ name: 'Excavation', text: 'Tunnel through soft earth and break mineral crusts.' }, { name: 'Burrow paths', text: 'Squeeze through the narrowest passages.' }, { name: 'Stoneback stand', text: 'Brace, draw attention, shrug off blows.' }],
+    blurb: 'Stubborn as bedrock, and about as easy to move.', cam: { dist: 2.8, height: 0.72, fov: 68 },
+  },
+  rune: {
+    id: 'rune', name: 'Rune', species: 'Raven', hero: 'elara', hp: 60, walk: 1.1, run: 2.4, sprint: 3, accel: 20, jump: 4, leapSpeed: 3, radius: 0.2, height: 0.42, noise: 0.15, flies: true,
+    light: { anim: 'peck', windup: 0.14, active: 0.12, recover: 0.22, dmg: 9, poise: 8, range: 1.5, arc: 140, lunge: 4, push: 1, sfx: 'peck' },
+    heavy: { anim: 'dive', windup: 0.24, active: 0.32, recover: 0.36, dmg: 20, poise: 30, range: 1.7, arc: 160, lunge: 13, push: 3, stamina: 24, sfx: 'dive' },
+    distract: { anim: 'caw', time: 0.8, radius: 12, stun: 1.7, cooldown: 8, name: 'Mocking call', sfx: 'caw' },
+    sense: { name: 'Raven sight', text: 'From above, mechanisms, glyphs and anything that glitters shine through the gloom.' },
+    abilities: [{ name: 'Flight', text: 'Cross any gap and slip through high openings.' }, { name: 'Light-fingered', text: 'Carry small objects and work delicate switches.' }, { name: 'Mocking call', text: 'Turn every head in the room.' }],
+    blurb: 'Remembers everything. Repeats some of it.', cam: { dist: 3.2, height: 0.5, fov: 70 },
+  },
+};

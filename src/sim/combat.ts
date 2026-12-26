@@ -1,0 +1,111 @@
+import type { AttackDef } from '../data/heroes.ts';
+import type { Action, Actor } from './actor.ts';
+import { Companion } from './companion.ts';
+import { Foe } from './enemy.ts';
+import { Hero } from './hero.ts';
+import { angDiff, clamp, copy, dist, distXZ, yawTo, type Vec3 } from './math.ts';
+import type { Sim } from './sim.ts';
+import { Warden } from './warden.ts';
+
+export interface Projectile { id: number; kind: string; p: Vec3; prev: Vec3; v: Vec3; owner: Actor; k: AttackDef; mult: number; life: number; g: number; home: Actor | null; hits: Set<Actor>; dead: number }
+export interface HitOpts { poise?: number; push?: number; env?: boolean; from?: Vec3; armorBreak?: number; kind?: string; light?: boolean }
+
+/** Hit detection, damage rules and projectiles. */
+export class Combat {
+  projectiles: Projectile[] = []; private pid = 1; private readonly sim: Sim;
+  constructor(sim: Sim) { this.sim = sim; }
+  private targets(src: Actor): Actor[] { return src.foe ? this.sim.party : this.sim.foes; }
+
+  /** Player or partner damage after gear and level bonuses. */
+  private scale(src: Actor, k: AttackDef, a: Action | null): number {
+    const s = this.sim; let d = k.dmg * (a?.mult ?? 1); if (src.foe) return d;
+    d *= 1 + (s.level - 1) * 0.05; if (src instanceof Hero) d *= 1 + s.bonus('damage'); else d *= 1 + s.bonus('companion');
+    return s.actor === src ? d : d * 0.65;
+  }
+  melee(src: Actor, k: AttackDef, a: Action): void {
+    const s = this.sim;
+    for (const t of this.targets(src)) {
+      if (a.hits.has(t) || !t.alive || t === src) continue;
+      const dx = t.p.x - src.p.x, dz = t.p.z - src.p.z, d = Math.hypot(dx, dz) - t.radius; if (d > k.range! + src.radius * 0.4) continue;
+      const dy = t.p.y - src.p.y, up = k.reachY ?? 1.9; if (dy > up || dy + t.height < -0.7) continue;
+      if (d > 0.35 && Math.abs(angDiff(Math.atan2(dx, dz), Math.atan2(a.dirX, a.dirZ))) * 57.3 > (k.arc ?? 100) / 2 + 8) continue;
+      if (!s.phys.sees(src.chest(), t instanceof Warden ? { x: t.p.x, y: t.p.y + 1.4, z: t.p.z } : t.chest())) continue;
+      a.hits.add(t); this.apply(src, t, k, this.scale(src, k, a), a);
+    }
+    if (!src.foe && !a.hits.size && a.t > k.windup + k.active * 0.5 && !(a as { rang?: boolean }).rang) { // blade meets stone
+      const h = src.p.y + src.height * 0.6, w = s.phys.cast(src.p.x, h, src.p.z, a.dirX, 0, a.dirZ, k.range! * 0.72); if (w > 0) { (a as { rang?: boolean }).rang = true; s.fx('spark', { x: src.p.x + a.dirX * w, y: h, z: src.p.z + a.dirZ * w }, 0.5); s.sfx('clang', src.p, 0.35); }
+    }
+  }
+  private apply(src: Actor, t: Actor, k: AttackDef, dmg: number, a: Action | null, from: Vec3 = src.p): void {
+    const s = this.sim;
+    if (t instanceof Foe) {
+      const r = t.take(s, dmg, (k.poise ?? 8) * (a?.mult && a.mult > 1.5 ? 2 : 1), k.armorBreak ?? 0, src, from); const at = this.contact(src, t, k);
+      t.hp -= r.dmg; t.hurt = 0; if (r.dmg > 0.5) s.stats.damage += r.dmg;
+      const yaw = yawTo(from, t.p), P = (k.push ?? 2) * (t instanceof Warden ? 0 : t.radius > 0.6 ? 0.35 : 1); t.push.x += Math.sin(yaw) * P; t.push.z += Math.cos(yaw) * P;
+      s.fx(r.blocked ? 'spark' : r.crit ? 'hit_crit' : 'hit', at, clamp(dmg / 22, 0.5, 1.8), t.kind); s.sfx(r.blocked ? 'hit_stone' : r.crit ? 'hit_crit' : 'hit_flesh', at, 0.9); s.damageText(at, r.dmg, r.crit, r.blocked);
+      if (src === s.actor) { s.emit({ t: 'hitstop', time: clamp(dmg / 700, 0.025, 0.085) }); s.emit({ t: 'rumble', strong: clamp(dmg / 60, 0.1, 0.7), weak: 0.3, time: 0.12 }); if (k.shake) s.emit({ t: 'shake', amt: k.shake }); }
+      if (src instanceof Hero) src.onHit(s);
+      if (t.hp <= 0 && t.mode !== 'dead') { t.hp = 0; s.slay(t); }
+    } else this.hurt(t, dmg, src, { poise: k.poise, push: k.push, from });
+  }
+  private contact(src: Actor, t: Actor, k: AttackDef): Vec3 { const y = yawTo(t.p, src.p), r = t.radius * 0.8; return { x: t.p.x + Math.sin(y) * r, y: t instanceof Warden ? (k.proj ? t.p.y + 2.6 : src.p.y + 1.2) : t.p.y + t.height * 0.6, z: t.p.z + Math.cos(y) * r }; }
+
+  /** Damage to the player's party, with guards, dodges and downed states. */
+  hurt(t: Actor, dmg: number, src: Actor | null, o: HitOpts = {}): void {
+    const s = this.sim; if (!t.alive || s.cine || s.god) return;
+    if (t.iframes > 0 && !o.env) { if (t === s.actor) s.fx('dodge', t.chest(), 0.6); return; }
+    const from = o.from ?? src?.p ?? t.p, yaw = yawTo(t.p, from); let poise = o.poise ?? 10;
+    dmg *= s.difficulty; if (t !== s.actor && !o.env) dmg *= 0.42;
+    if (t instanceof Hero) {
+      const g = t.def.guard;
+      if (t.guarding && g.kind !== 'veil' && !o.env && Math.abs(angDiff(yaw, t.yaw)) * 57.3 < g.arc / 2) {
+        if (g.kind === 'parry' && t.guardT < 0.22 && src && !(src instanceof Warden)) { s.sfx('parry', t.p, 1); s.fx('parry', { x: t.p.x + Math.sin(yaw) * 0.6, y: t.p.y + 1.3, z: t.p.z + Math.cos(yaw) * 0.6 }, 1.2); s.emit({ t: 'hitstop', time: 0.09 }); if (src instanceof Foe && dist(src.p, t.p) < 4) (src as Foe & { reel?: (n: number) => void }).reel?.(1.9); t.focusMeter += 2; return; }
+        t.spend(dmg * (g.kind === 'shield' ? 0.45 : 0.75), 0.6); s.sfx('block_' + g.kind, t.p, 0.9); s.fx('block', { x: t.p.x + Math.sin(yaw) * 0.6, y: t.p.y + 1.2, z: t.p.z + Math.cos(yaw) * 0.6 }, 1, g.kind);
+        t.push.x -= Math.sin(yaw) * (o.push ?? 2) * 0.4; t.push.z -= Math.cos(yaw) * (o.push ?? 2) * 0.4;
+        if (t.exhausted) { t.stagger = 0.9; t.guarding = false; t.begin('stagger', 0.9); s.sfx('guard_break', t.p, 1); } dmg *= 1 - g.block; poise = 0;
+      }
+      dmg *= 1 - t.def.armor - s.bonus('armor');
+    } else if (t instanceof Companion && t.action?.name === 'brace') { dmg *= 0.25; poise = 0; }
+    if (dmg < 0.5) return;
+    t.hp -= dmg; t.hurt = 0; s.fx('hurt', { x: t.p.x, y: t.p.y + t.height * 0.6, z: t.p.z }, 1); s.sfx(t instanceof Hero ? 'hero_hurt' : 'companion_hurt', t.p, 0.8);
+    if (t === s.actor) { s.emit({ t: 'rumble', strong: 0.6, weak: 0.5, time: 0.2 }); s.emit({ t: 'shake', amt: clamp(dmg / 45, 0.15, 0.6) }); s.stats.hurt += dmg; }
+    if (!o.env) { t.push.x -= Math.sin(yaw) * (o.push ?? 2); t.push.z -= Math.cos(yaw) * (o.push ?? 2); }
+    if (t.hp <= 0) { t.hp = 0; s.downed(t); return; }
+    const lim = t instanceof Hero ? t.def.poise : 14; if (poise > lim && !(t.action?.atk && t.phase >= 1 && t.phase < 2)) { const big = poise > lim * 1.8; t.stagger = big ? 0.75 : 0.34; t.begin(big ? 'stagger' : 'hit', t.stagger); }
+    s.enterCombat();
+  }
+  blast(src: Actor, at: Vec3, k: AttackDef, a: Action | null): void {
+    const s = this.sim; s.fx(src.foe ? 'slam' : k.anim === 'cast' && !k.proj ? 'quake' : 'slam', at, (k.blast ?? 2) / 2.4); if (k.shake) s.emit({ t: 'shake', amt: k.shake * 0.7, x: at.x, y: at.y, z: at.z });
+    for (const t of this.targets(src)) { if (!t.alive || a?.hits.has(t)) continue; if (distXZ(t.p, at) - t.radius > k.blast! || Math.abs(t.p.y - at.y) > 2.6) continue; if (!s.phys.sees({ x: at.x, y: at.y + 0.9, z: at.z }, t.chest())) continue; a?.hits.add(t); this.apply(src, t, k, this.scale(src, k, a), a, at); }
+  }
+  shoot(src: Actor, k: AttackDef, a: Action): void {
+    const s = this.sim, n = k.count ?? 1, tgt = src.foe ? (src as Foe).target : s.foeById(s.assistId);
+    const o = { x: src.p.x + a.dirX * 0.55, y: src.p.y + src.height * 0.74, z: src.p.z + a.dirZ * 0.55 };
+    // keep the muzzle out of walls
+    if (!s.phys.sees(src.chest(), o)) { o.x = src.p.x; o.z = src.p.z; }
+    let yaw = Math.atan2(a.dirX, a.dirZ), pitch = src.foe ? 0 : a.aimY; const sp = k.speed ?? 20, g = k.proj === 'arrow' ? 3 : k.proj === 'knife' ? 4 : k.proj === 'shard' ? 5 : 0;
+    if (tgt?.alive) { const c = tgt instanceof Warden ? { x: tgt.p.x, y: tgt.p.y + 3, z: tgt.p.z } : tgt.chest(), d = Math.hypot(c.x - o.x, c.z - o.z), t = d / sp, lead = src.foe ? 0.35 : 0.75; const X = c.x + tgt.vel.x * t * lead, Z = c.z + tgt.vel.z * t * lead; if (!src.foe || d < 14) { if (!src.foe) yaw = Math.atan2(X - o.x, Z - o.z); pitch = Math.atan2(c.y - o.y + 0.5 * g * t * t, Math.max(d, 0.5)); } }
+    for (let i = 0; i < n; i++) {
+      const y = yaw + (n > 1 ? (i - (n - 1) / 2) * (k.spread ?? 0.1) : 0), c = Math.cos(pitch);
+      this.projectiles.push({ id: this.pid++, kind: k.proj!, p: { ...o }, prev: { ...o }, v: { x: Math.sin(y) * c * sp, y: Math.sin(pitch) * sp, z: Math.cos(y) * c * sp }, owner: src, k, mult: a.mult ?? 1, life: 2.4, g, home: k.proj === 'bolt' || k.proj === 'ember' ? tgt ?? null : null, hits: new Set(), dead: 0 });
+    }
+  }
+  update(dt: number): void {
+    const s = this.sim;
+    for (const q of this.projectiles) {
+      copy(q.prev, q.p); if (q.dead > 0) { q.dead += dt; continue; } q.life -= dt; if (q.life <= 0) { q.dead = 0.01; continue; }
+      if (q.home?.alive) { const c = q.home instanceof Warden ? { x: q.home.p.x, y: q.home.p.y + 3, z: q.home.p.z } : q.home.chest(), sp = Math.hypot(q.v.x, q.v.y, q.v.z), dx = c.x - q.p.x, dy = c.y - q.p.y, dz = c.z - q.p.z, l = Math.hypot(dx, dy, dz) || 1, r = Math.min(1, dt * 5); q.v.x += ((dx / l) * sp - q.v.x) * r; q.v.y += ((dy / l) * sp - q.v.y) * r; q.v.z += ((dz / l) * sp - q.v.z) * r; }
+      q.v.y -= q.g * dt; const sp = Math.hypot(q.v.x, q.v.y, q.v.z), step = sp * dt, dx = q.v.x / sp, dy = q.v.y / sp, dz = q.v.z / sp, wall = s.phys.cast(q.p.x, q.p.y, q.p.z, dx, dy, dz, step + 0.05); const reach = wall >= 0 ? wall : step;
+      let hit: Actor | null = null, hd = reach;
+      for (const t of this.targets(q.owner)) { if (!t.alive || q.hits.has(t)) continue; const R = t.radius + (q.kind === 'ember' ? 0.3 : 0.16), cx = t.p.x - q.p.x, cz = t.p.z - q.p.z, along = clamp(cx * dx + cz * dz, 0, reach); const ex = q.p.x + dx * along - t.p.x, ez = q.p.z + dz * along - t.p.z, ey = q.p.y + dy * along; if (ex * ex + ez * ez < R * R && ey > t.p.y - 0.1 && ey < t.p.y + t.height + 0.15 && along <= hd) { hit = t; hd = along; } }
+      q.p.x += dx * (hit ? hd : reach); q.p.y += dy * (hit ? hd : reach); q.p.z += dz * (hit ? hd : reach);
+      if (hit || wall >= 0) {
+        const src = q.owner, fake = { mult: q.mult, hits: q.hits } as unknown as Action;
+        if (q.k.blast) { s.sfx('ember_burst', q.p, 1); s.fx('ember_burst', q.p, 1.4); this.blast(src, { x: q.p.x, y: q.p.y - 0.8, z: q.p.z }, q.k, fake); q.dead = 0.01; }
+        else if (hit) { q.hits.add(hit); this.apply(src, hit, q.k, this.scale(src, q.k, fake), fake, src.p); q.dead = 0.01; q.kind === 'bolt' && s.fx('bolt_hit', q.p, 0.7); }
+        else { q.dead = 0.01; s.fx(q.kind === 'bolt' ? 'bolt_hit' : 'spark', q.p, 0.5); s.sfx(q.kind + '_wall', q.p, 0.5); s.noise(q.p, 6, src); if (q.kind === 'arrow' || q.kind === 'knife') s.emit({ t: 'fx', id: 'stuck_' + q.kind, x: q.p.x, y: q.p.y, z: q.p.z, dx, dy, dz }); }
+      }
+    }
+    this.projectiles = this.projectiles.filter((q) => q.dead < 0.12);
+  }
+}

@@ -1,0 +1,164 @@
+import type { CompanionDef } from '../data/companions.ts';
+import { CLIMBS, type ClimbDef } from '../world/entities.ts';
+import { Actor, type Intent } from './actor.ts';
+import { angDiff, clamp, damp, yawTo } from './math.ts';
+import type { Physics } from './physics.ts';
+import type { Sim } from './sim.ts';
+
+/** The animal partner. Four species share this body; flight and climbing are extra modes. */
+export class Companion extends Actor {
+  readonly foe = false;
+  readonly def: CompanionDef;
+  stamina = 100; maxStamina = 100; private wait = 0;
+  distractCd = 0; downT = 0; carrying = '';
+  sensing = false; senseAmt = 0;
+  climb: ClimbDef | null = null; private climbCd = 0;
+  private jumpBuf = 0; private stepD = 0; private coyote = 0; private landT = 0; private flapT = 0;
+  idleT = 0;
+  constructor(def: CompanionDef, phys: Physics) { super(def.id, phys, def.radius, def.height, 0.4); this.def = def; this.hp = this.maxHp = def.hp; }
+  get busy(): boolean { return !!this.action && !this.action.soft; }
+  get flying(): boolean { return this.mode === 'fly'; }
+
+  update(sim: Sim, it: Intent, dt: number): void {
+    const d = this.def;
+    this.iframes = Math.max(0, this.iframes - dt); this.distractCd -= dt; this.jumpBuf -= dt; this.wait -= dt; this.climbCd -= dt; this.landT -= dt;
+    this.coyote = this.body.grounded ? 0.12 : this.coyote - dt;
+    if (this.wait <= 0) this.stamina = Math.min(this.maxStamina, this.stamina + 24 * dt);
+    this.sensing = it.guard && this.alive; this.senseAmt = damp(this.senseAmt, this.sensing ? 1 : 0, 7, dt);
+    if (this.mode === 'downed') {
+      this.downT -= dt * (sim.has('den_token') ? 2 : 1); this.walkMove(0, 0, 30, dt); this.mode = 'downed';
+      if (this.downT <= 0) this.rise(sim, 0.5);
+      return;
+    }
+    if (this.stagger > 0) { this.stagger -= dt; if (this.mode === 'fly') this.fly(sim, it, dt, true); else this.walkMove(0, 0, 24, dt); return; }
+    if (it.jump) this.jumpBuf = 0.15;
+    const wish = Math.hypot(it.mx, it.mz), a = this.action;
+    const free = !a || a.soft || (a.atk && a.t > a.atk.windup + a.atk.active + a.atk.recover * 0.4);
+    if (free && this.mode !== 'climb') {
+      if (it.dodge && !d.flies && this.body.grounded && this.stamina > 6) this.dodge(sim, it, wish);
+      else if (it.ability && this.distractCd <= 0) this.distract(sim);
+      else if (it.light || it.heavy) this.strike(sim, it, it.heavy);
+    }
+    if (this.mode === 'climb') { this.climbMove(sim, it, dt); this.clock(sim, dt); return; }
+    if (this.mode === 'fly') { this.fly(sim, it, dt, false); this.clock(sim, dt); return; }
+
+    this.crouch = (d.id === 'onyx' && (it.crouch || (it.guard && wish > 0))) || it.crouch || sim.phys.cast(this.p.x, this.p.y + this.height * 0.5, this.p.z, 0, 1, 0, 1.05) >= 0;
+    const sprint = it.sprint && wish > 0.4 && !this.sensing && !it.crouch && this.stamina > 1;
+    if (sprint) { this.stamina -= dt * 6; this.wait = 0.4; }
+    let speed = (it.walk || this.sensing || it.crouch ? d.walk * 1.35 : sprint ? d.sprint : d.run) * Math.min(1, wish), accel = d.accel, wx = 0, wz = 0;
+    if (wish > 0.05) { wx = (it.mx / wish) * speed; wz = (it.mz / wish) * speed; }
+    const cur = this.action;
+    if (cur && !cur.soft) {
+      if (cur.name === 'dodge') { const s = 8.4 * (1 - Math.max(0, cur.t / cur.dur - 0.6)); wx = cur.dirX * s; wz = cur.dirZ * s; accel = 90; }
+      else if (cur.atk) { const k = cur.atk, s = cur.t > k.windup * 0.7 && cur.t < k.windup + k.active ? k.lunge ?? 0 : 0; const tg = sim.foeById(cur.aimY), n = tg ? Math.hypot(tg.p.x - this.p.x, tg.p.z - this.p.z) - tg.radius - this.radius : 9; wx = cur.dirX * (n < 0.4 ? 0 : s); wz = cur.dirZ * (n < 0.4 ? 0 : s); accel = 80; }
+      else speed = 0, wx = wz = 0;
+    } else if (cur?.soft && wish > 0.2) this.action = null;
+    // ---- jump, leap, take-off, climb
+    if (this.jumpBuf > 0 && !this.busy) {
+      if (d.flies) { this.takeOff(sim); return; }
+      if (this.coyote > 0) {
+        this.jumpBuf = 0; this.coyote = 0; this.body.grounded = false; this.airT = 0.06;
+        const leap = sprint && this.speed > d.run * 0.9;
+        this.vel.y = leap ? Math.min(d.jump, 6.9) : d.jump;
+        if (leap) { const l = this.speed || 1; this.vel.x = (this.vel.x / l) * d.leapSpeed; this.vel.z = (this.vel.z / l) * d.leapSpeed; sim.sfx('leap', this.p, 0.7); } else sim.sfx('jump_paw', this.p, 0.5);
+      }
+    }
+    if (d.climbs && this.climbCd <= 0 && wish > 0.3 && !this.busy) for (const c of CLIMBS) {
+      const dx = this.p.x - c.p[0], dz = this.p.z - c.p[2], off = dx * c.n[0] + dz * c.n[1], lat = Math.abs(dx * c.n[1] - dz * c.n[0]);
+      if (off > -0.4 && off < 0.95 && lat < c.hw && this.p.y > c.p[1] - 0.8 && this.p.y < c.top - 0.3 && (it.mx * c.n[0] + it.mz * c.n[1]) / wish < -0.45) { this.mode = 'climb'; this.climb = c; this.vel.x = this.vel.y = this.vel.z = 0; sim.sfx('climb', this.p, 0.7); sim.hintDone('climb'); return; }
+    }
+    if (!this.body.grounded && !cur?.atk) { const s = this.speed; if (s > speed && wish > 0.1) { wx = this.vel.x * 0.995 + (it.mx / wish) * 0.3; wz = this.vel.z * 0.995 + (it.mz / wish) * 0.3; const l = Math.hypot(wx, wz); if (l > s) { wx *= s / l; wz *= s / l; } } }
+    const wasAir = this.airT, vy = this.vel.y;
+    this.walkMove(wx, wz, accel, dt);
+    if (this.body.grounded && wasAir > 0.25) { sim.sfx('land_paw', this.p, clamp(-vy / 9, 0.3, 1)); if (!this.action) this.begin('land', 0.26, { soft: true }); }
+    const still = this.speed < 0.2 && this.body.grounded; this.idleT = still ? this.idleT + dt : 0;
+    this.mode = this.body.grounded || this.airT < 0.12 ? (d.flies && this.idleT > 0.4 ? 'perch' : 'ground') : 'air';
+    if (d.flies && this.airT > 0.35) this.takeOff(sim);
+    if (!this.busy) { if (it.face !== null && wish < 0.1) this.face(it.face, 9, dt); else if (wish > 0.08) this.face(Math.atan2(it.mx, it.mz), this.body.grounded ? 11 : 3.5, dt); }
+    this.pitch = damp(this.pitch, 0, 10, dt); this.roll = damp(this.roll, 0, 10, dt);
+    this.clock(sim, dt);
+    if (this.body.grounded) { this.stepD += this.speed * dt; const s = d.id === 'rune' ? 0.5 : sprint ? 1.9 : 0.95; if (this.stepD > s) { this.stepD = 0; sim.step_(this, (this.crouch ? 0.2 : 0.5) * d.noise * 1.4); sim.noise(this.p, (this.crouch ? 0.6 : sprint ? 7 : 4) * d.noise, this); } }
+  }
+
+  // ---- raven flight ------------------------------------------------------------------------------------------
+  takeOff(sim: Sim): void {
+    this.mode = 'fly'; this.jumpBuf = 0; this.body.setSnap(false); this.body.grounded = false; this.vel.y = 3.4; this.airT = 0; this.landT = 0.45; this.idleT = 0;
+    this.begin('takeoff', 0.35, { soft: true }); sim.sfx('wing', this.p, 0.8);
+  }
+  private fly(sim: Sim, it: Intent, dt: number, limp: boolean): void {
+    const wish = limp ? 0 : Math.min(1, Math.hypot(it.mx, it.mz)), cur = this.action;
+    let sp = (it.sprint ? 12.5 : it.walk || it.guard ? 4 : 8) * wish, climb = 0;
+    // look direction steers pitch while moving; explicit rise and descend always work
+    const fwd = wish > 0.1 ? Math.max(0, Math.cos(angDiff(Math.atan2(it.mx, it.mz), it.aimYaw))) : 0;
+    climb = Math.sin(clamp(it.aimPitch, -1.1, 1.1)) * sp * 0.75 * fwd;
+    if (it.jumpHeld) climb += 5.2; if (it.dodgeHeld || it.crouch) climb -= 5.6;
+    let wx = 0, wz = 0;
+    if (wish > 0.05) { const l = Math.hypot(it.mx, it.mz); wx = (it.mx / l) * sp; wz = (it.mz / l) * sp; }
+    if (cur?.atk) { const k = cur.atk, on = cur.t > k.windup * 0.6 && cur.t < k.windup + k.active, tg = sim.foeById(cur.aimY); if (on) { wx = cur.dirX * (k.lunge ?? 0); wz = cur.dirZ * (k.lunge ?? 0); climb = tg ? clamp((tg.p.y + tg.height * 0.7 - this.p.y) * 5, -11, 6) : -3; } }
+    if (limp) climb = -3;
+    if (wish < 0.05 && !it.jumpHeld && !it.dodgeHeld) climb += Math.sin((this.flapT += dt * 6)) * 0.25;
+    const r = 1 - Math.exp(-(cur?.atk ? 14 : 3.6) * dt), ry = 1 - Math.exp(-5 * dt);
+    this.vel.x += (wx - this.vel.x) * r; this.vel.z += (wz - this.vel.z) * r; this.vel.y += (climb - this.vel.y) * ry;
+    if (this.p.y > sim.ceilingFor(this.p) && this.vel.y > 0) this.vel.y = 0;
+    this.body.setSnap(false);
+    this.body.move((this.vel.x + this.push.x) * dt, this.vel.y * dt, (this.vel.z + this.push.z) * dt);
+    const k = Math.exp(-7 * dt); this.push.x *= k; this.push.z *= k;
+    if (this.body.wallX || this.body.wallZ) { const n = this.vel.x * this.body.wallX + this.vel.z * this.body.wallZ; if (n < 0) { this.vel.x -= n * this.body.wallX; this.vel.z -= n * this.body.wallZ; } }
+    if (this.body.headHit && this.vel.y > 0) this.vel.y = 0;
+    const was = this.yaw;
+    if (this.speed > 0.6) this.face(Math.atan2(this.vel.x, this.vel.z), 4.6, dt); else if (it.face !== null) this.face(it.face, 4, dt);
+    const turn = angDiff(this.yaw, was) / dt;
+    this.roll = damp(this.roll, clamp(-turn * 0.32, -0.95, 0.95), 6, dt);
+    this.pitch = damp(this.pitch, clamp(Math.atan2(this.vel.y, Math.max(this.speed, 2.5)), -1, 0.8), 6, dt);
+    if (this.body.grounded && this.landT <= 0 && !it.jumpHeld && this.vel.y <= 0.5) {
+      this.mode = 'ground'; this.vel.x *= 0.3; this.vel.z *= 0.3; this.vel.y = 0; this.airT = 0; this.body.setSnap(true); if (!cur?.atk) this.begin('land', 0.4, { soft: true }); sim.sfx('perch', this.p, 0.6);
+    }
+  }
+  // ---- panther climbing --------------------------------------------------------------------------------------
+  private climbMove(sim: Sim, it: Intent, dt: number): void {
+    const c = this.climb!, up = -(it.mx * c.n[0] + it.mz * c.n[1]), side = it.mx * c.n[1] - it.mz * c.n[0];
+    this.yaw = Math.atan2(-c.n[0], -c.n[1]);
+    const vy = up * (it.sprint ? 4.6 : 3.2), vs = side * 1.8;
+    const dx = this.p.x - c.p[0], dz = this.p.z - c.p[2], lat = dx * c.n[1] - dz * c.n[0], off = dx * c.n[0] + dz * c.n[1], hold = this.radius + 0.06;
+    const lx = clamp(lat + vs * dt, -c.hw, c.hw) - lat;
+    this.vel.x = c.n[1] * vs; this.vel.z = -c.n[0] * vs; this.vel.y = vy;
+    this.body.teleport(this.p.x + c.n[1] * lx + c.n[0] * (hold - off) * Math.min(1, dt * 12), this.p.y + vy * dt, this.p.z - c.n[0] * lx + c.n[1] * (hold - off) * Math.min(1, dt * 12));
+    if (Math.abs(vy) > 0.5) { this.stepD += Math.abs(vy) * dt; if (this.stepD > 0.55) { this.stepD = 0; sim.sfx('claw_climb', this.p, 0.5); } }
+    if (this.p.y >= c.top - 0.12) { // mantle over the lip
+      this.mode = 'ground'; this.climb = null; this.climbCd = 0.4;
+      const X = c.p[0] + c.n[1] * lat - c.n[0] * 0.75, Z = c.p[2] - c.n[0] * lat - c.n[1] * 0.75, n = sim.nav.nearest('small', { x: X, y: c.top, z: Z }, 1.1), ok = n && Math.abs(n.y - c.top) < 0.9;
+      this.body.teleport(ok ? n.x : X, (ok ? n.y : c.top) + 0.06, ok ? n.z : Z);
+      this.vel.x = -c.n[0] * 2.4; this.vel.z = -c.n[1] * 2.4; this.vel.y = 0; this.begin('climb', 0.4, { soft: true }); sim.sfx('land_paw', this.p, 0.5);
+    } else if (this.jumpBuf > 0 || it.dodge) { this.mode = 'air'; this.climb = null; this.climbCd = 0.6; this.jumpBuf = 0; this.vel.x = c.n[0] * 4; this.vel.z = c.n[1] * 4; this.vel.y = 3.4; this.airT = 0.2; this.yaw = Math.atan2(c.n[0], c.n[1]); }
+    else if (this.p.y <= c.p[1] + 0.02 && up < 0) { this.mode = 'ground'; this.climb = null; this.climbCd = 0.5; }
+  }
+  // ---- actions -----------------------------------------------------------------------------------------------
+  private dodge(sim: Sim, it: Intent, wish: number): void {
+    const yaw = wish > 0.1 ? Math.atan2(it.mx, it.mz) : this.yaw + Math.PI;
+    this.stamina -= 16; this.wait = 0.6; this.iframes = 0.34; this.begin('dodge', 0.42, { dirX: Math.sin(yaw), dirZ: Math.cos(yaw) }); if (wish > 0.1) this.yaw = yaw; sim.sfx('dodge', this.p, 0.5);
+  }
+  strike(sim: Sim, it: Intent, heavy: boolean): void {
+    const k = heavy ? this.def.heavy : this.def.light;
+    if (heavy) { if (this.stamina < 8) return; this.stamina -= k.stamina ?? 20; this.wait = 0.8; }
+    const tgt = sim.pickTarget(this, it.aimYaw, it.mx, it.mz, heavy ? 8 : 4);
+    const yaw = tgt ? yawTo(this.p, tgt.p) : Math.hypot(it.mx, it.mz) > 0.1 ? Math.atan2(it.mx, it.mz) : this.yaw;
+    this.yaw = yaw;
+    const stalk = this.def.id === 'onyx' && this.crouch && !sim.foesAware();
+    this.attack(k, { dirX: Math.sin(yaw), dirZ: Math.cos(yaw), aimY: tgt?.uid ?? 0, mult: stalk ? 2.4 : 1 });
+  }
+  distract(sim: Sim): void {
+    const k = this.def.distract; this.distractCd = k.cooldown;
+    this.begin(k.anim, k.time, { done: undefined }); sim.sfx(k.sfx, this.p, 1); sim.distract(this, k.radius, k.stun);
+  }
+  private clock(sim: Sim, dt: number): void {
+    const a = this.action; if (!a) return;
+    a.t += dt; const k = a.atk;
+    if (k) {
+      if (!a.fired && a.t >= k.windup) { a.fired = true; sim.sfx(k.sfx, this.p, 0.7); sim.noise(this.p, 6, this); if (k.blast) sim.blast(this, { x: this.p.x + a.dirX * 0.5, y: this.p.y + 0.2, z: this.p.z + a.dirZ * 0.5 }, k, a); }
+      if (k.range && a.t >= k.windup && a.t < k.windup + k.active) sim.melee(this, k, a);
+    }
+    if (a.t >= a.dur) { if (this.action === a) this.action = null; a.done?.(); }
+  }
+  down(sim: Sim): void { this.mode = 'downed'; this.hp = 0; this.downT = 14; this.action = null; this.climb = null; this.carrying = this.carrying; sim.sfx('companion_down', this.p); }
+  rise(sim: Sim, frac: number): void { this.hp = Math.round(this.maxHp * frac); this.mode = 'ground'; this.iframes = 1.5; this.begin('revive', 0.9); sim.sfx('companion_up', this.p); }
+}

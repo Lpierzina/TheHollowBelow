@@ -1,0 +1,130 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import type { TerrainChunk } from '../world/terrain.ts';
+import { placedBoxes, type Placed, type PropTable, type WorldBox } from '../world/props.ts';
+import { DIGS, DOORS, LIFT, WAYLIGHTS, INTERACTS } from '../world/entities.ts';
+import { PLAYFIELD } from '../world/layout_play.ts';
+import { clamp, type Vec3 } from './math.ts';
+
+export const G = { TERRAIN: 1, PROP: 2, DOOR: 4, BOUND: 8, ACTOR: 16 } as const;
+export const SOLID = G.TERRAIN | G.PROP | G.DOOR;
+const groups = (member: number, filter: number) => ((member << 16) | filter) >>> 0;
+const query = (mask: number) => groups(0xffff, mask);
+
+let ready: Promise<void> | null = null;
+export const initPhysics = (): Promise<void> => (ready ??= RAPIER.init() as unknown as Promise<void>);
+
+/** Kinematic capsule. `p` is the feet position. */
+export class Body {
+  readonly p: Vec3 = { x: 0, y: 0, z: 0 };
+  grounded = false;
+  /** Horizontal wall contact normal from the last move (0 when free). */
+  wallX = 0; wallZ = 0;
+  headHit = false;
+  private col: RAPIER.Collider;
+  private kcc: RAPIER.KinematicCharacterController;
+  private snap = true;
+  private readonly w: RAPIER.World;
+  r: number; h: number;
+  constructor(w: RAPIER.World, r: number, h: number, step: number) {
+    this.w = w; this.r = r; this.h = h;
+    this.col = w.createCollider(RAPIER.ColliderDesc.capsule(Math.max(0.01, h / 2 - r), r).setCollisionGroups(groups(G.ACTOR, 0)));
+    this.kcc = w.createCharacterController(0.025);
+    this.kcc.setMaxSlopeClimbAngle((50 * Math.PI) / 180);
+    this.kcc.setMinSlopeSlideAngle((54 * Math.PI) / 180);
+    this.kcc.enableAutostep(step, 0.12, false);
+    this.kcc.enableSnapToGround(0.32);
+    this.kcc.setApplyImpulsesToDynamicBodies(false);
+  }
+  setHeight(h: number): void { if (Math.abs(h - this.h) < 1e-3) return; this.h = h; this.col.setHalfHeight(Math.max(0.01, h / 2 - this.r)); this.sync(); }
+  setSnap(on: boolean): void { if (on === this.snap) return; this.snap = on; if (on) this.kcc.enableSnapToGround(0.32); else this.kcc.disableSnapToGround(); }
+  private sync(): void { this.col.setTranslation({ x: this.p.x, y: this.p.y + this.h / 2, z: this.p.z }); }
+  teleport(x: number, y: number, z: number): void { this.p.x = x; this.p.y = y; this.p.z = z; this.grounded = false; this.sync(); }
+  move(dx: number, dy: number, dz: number, mask = SOLID | G.BOUND): void {
+    this.sync();
+    this.kcc.computeColliderMovement(this.col, { x: dx, y: dy, z: dz }, undefined, query(mask));
+    const m = this.kcc.computedMovement();
+    this.grounded = this.kcc.computedGrounded();
+    this.wallX = 0; this.wallZ = 0; this.headHit = false;
+    for (let i = 0; i < this.kcc.numComputedCollisions(); i++) {
+      const n = this.kcc.computedCollision(i)?.normal1;
+      if (!n) continue;
+      if (Math.abs(n.y) < 0.5) { this.wallX += n.x; this.wallZ += n.z; } else if (n.y < -0.5) this.headHit = true;
+    }
+    const l = Math.hypot(this.wallX, this.wallZ); if (l > 1) { this.wallX /= l; this.wallZ /= l; }
+    if (Number.isFinite(m.x + m.y + m.z)) { this.p.x += m.x; this.p.y += m.y; this.p.z += m.z; }
+    this.sync();
+  }
+  dispose(): void { this.w.removeCollider(this.col, false); this.w.removeCharacterController(this.kcc); }
+}
+
+interface Dyn { col: RAPIER.Collider; enabled: boolean }
+
+export class Physics {
+  readonly w: RAPIER.World;
+  private flagged: { on?: string; off?: string; col: RAPIER.Collider }[] = [];
+  private dyn = new Map<string, Dyn>();
+  readonly boxes: WorldBox[] = [];
+  private lift!: RAPIER.Collider; private liftRails: RAPIER.Collider[] = [];
+  private ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
+  constructor(terrain: TerrainChunk[], placed: Placed[], table: PropTable) {
+    this.w = new RAPIER.World({ x: 0, y: 0, z: 0 });
+    for (const c of terrain) if (!(c.far && c.max[1] < -58)) this.w.createCollider(RAPIER.ColliderDesc.trimesh(c.positions, c.indices).setCollisionGroups(groups(G.TERRAIN, 0xffff)));
+    for (const q of placed) for (const b of placedBoxes(q, table)) {
+      this.boxes.push(b);
+      const col = this.box(b.c, b.h, b.yaw, G.PROP);
+      if (b.on || b.off) this.flagged.push({ on: b.on, off: b.off, col });
+    }
+    const D = Math.PI / 180;
+    for (const d of DOORS) this.dyn.set(d.id, { col: this.box([d.p[0], d.p[1] + d.lift, d.p[2]], d.half, d.yaw * D, G.DOOR), enabled: true });
+    for (const d of DIGS) if (d.id !== 'dug_arena_b') this.dyn.set(d.id, { col: this.box([d.p[0], d.p[1] + 0.6, d.p[2]], [0.95, 0.75, 0.45], d.yaw * D, G.DOOR), enabled: true });
+    for (const l of WAYLIGHTS) this.box([l.p[0], l.p[1] + 0.6, l.p[2]], [0.34, 0.7, 0.34], 0, G.PROP);
+    for (const i of INTERACTS) if (i.prop && table[i.prop] && !['claw_marks', 'pressure_drum'].includes(i.prop)) for (const b of placedBoxes({ prop: i.prop, p: i.p, r: [0, (i.yaw ?? 0) * D, 0], s: [1, 1, 1], region: i.region, solid: true }, table)) this.box(b.c, b.h, b.yaw, G.PROP);
+    // lift platform with railings on the shaft sides
+    this.lift = this.box([LIFT.x, LIFT.bottom - 0.15, LIFT.z], [LIFT.half, 0.15, LIFT.half], 0, G.DOOR);
+    for (const s of [-1, 1]) this.liftRails.push(this.box([LIFT.x + s * LIFT.half, LIFT.bottom + 0.6, LIFT.z], [0.08, 0.6, LIFT.half], 0, G.DOOR));
+    // closes the shaft at the upper landing while the platform is elsewhere
+    this.dyn.set('lift_gate', { col: this.box([LIFT.x, LIFT.top + 1.1, LIFT.z + 2.85], [2.4, 1.6, 0.12], 0, G.DOOR), enabled: true });
+    const [x0, z0, x1, z1] = PLAYFIELD, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    for (const [c, h] of [[[x0 - 0.5, 4, cz], [0.5, 30, 40]], [[x1 + 0.5, 4, cz], [0.5, 30, 40]], [[cx, 4, z1 + 0.5], [44, 30, 0.5]], [[-24, 14, z0 - 1.5], [18.5, 30, 0.5]], [[24, 14, z0 - 1.5], [18.5, 30, 0.5]]] as [[number, number, number], [number, number, number]][]) this.box(c, h, 0, G.BOUND);
+    this.w.step();
+  }
+  private box(c: readonly number[], h: readonly number[], yaw: number, g: number): RAPIER.Collider {
+    return this.w.createCollider(RAPIER.ColliderDesc.cuboid(Math.max(h[0], 0.02), Math.max(h[1], 0.02), Math.max(h[2], 0.02)).setTranslation(c[0], c[1], c[2]).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }).setCollisionGroups(groups(g, 0xffff)));
+  }
+  setFlags(has: (f: string) => boolean): void {
+    for (const f of this.flagged) f.col.setEnabled((!f.on || has(f.on)) && (!f.off || !has(f.off)));
+  }
+  setBlocked(id: string, on: boolean): void { const d = this.dyn.get(id); if (d && d.enabled !== on) { d.enabled = on; d.col.setEnabled(on); } }
+  setLift(y: number): void {
+    this.lift.setTranslation({ x: LIFT.x, y: y - 0.15, z: LIFT.z });
+    this.liftRails.forEach((r, i) => r.setTranslation({ x: LIFT.x + (i ? 1 : -1) * LIFT.half, y: y + 0.6, z: LIFT.z }));
+  }
+  step(): void { this.w.step(); }
+  body(r: number, h: number, step: number): Body { return new Body(this.w, r, h, step); }
+  /** Distance to the first hit, or -1. */
+  cast(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number, mask: number = SOLID): number {
+    this.ray.origin.x = ox; this.ray.origin.y = oy; this.ray.origin.z = oz; this.ray.dir.x = dx; this.ray.dir.y = dy; this.ray.dir.z = dz;
+    const h = this.w.castRay(this.ray, max, true, undefined, query(mask));
+    return h ? h.timeOfImpact : -1;
+  }
+  readonly normal: Vec3 = { x: 0, y: 1, z: 0 };
+  /** Ground height below a point, or NaN. Leaves the surface normal in `normal`. */
+  ground(x: number, y: number, z: number, up = 1, down = 6, mask: number = SOLID): number {
+    this.ray.origin.x = x; this.ray.origin.y = y + up; this.ray.origin.z = z; this.ray.dir.x = 0; this.ray.dir.y = -1; this.ray.dir.z = 0;
+    const h = this.w.castRayAndGetNormal(this.ray, up + down, true, undefined, query(mask));
+    if (!h) return NaN;
+    this.normal.x = h.normal.x; this.normal.y = h.normal.y; this.normal.z = h.normal.z;
+    return y + up - h.timeOfImpact;
+  }
+  sees(a: Vec3, b: Vec3, mask: number = SOLID): boolean {
+    const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = Math.hypot(dx, dy, dz);
+    if (l < 0.3) return true;
+    const t = this.cast(a.x, a.y, a.z, dx / l, dy / l, dz / l, l - 0.2, mask);
+    return t < 0;
+  }
+  /** Swept sphere for the camera boom and thick projectiles. Returns travel distance up to max. */
+  sweep(o: Vec3, dx: number, dy: number, dz: number, r: number, max: number, mask: number = SOLID): number {
+    const s = this.w.castShape({ x: o.x, y: o.y, z: o.z }, { x: 0, y: 0, z: 0, w: 1 }, { x: dx, y: dy, z: dz }, new RAPIER.Ball(r), 0, max, true, undefined, query(mask));
+    return s ? clamp(s.time_of_impact, 0, max) : max;
+  }
+}

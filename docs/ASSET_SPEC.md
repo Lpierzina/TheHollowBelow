@@ -1,0 +1,76 @@
+# HOLLOWBOUND asset specification
+
+Everything the game loads is built from scripts in `tools/assets/**` so it can be regenerated and audited.
+
+## Art direction
+
+Premium stylised fantasy, painterly rather than photoreal or cartoon. Believable anatomy, strong readable silhouettes,
+layered leather/metal/cloth. World palette: warm amber lantern light against teal, blue-green and slate shadow.
+Costumes are dark and desaturated so they catch amber rims; magic and crystal are teal/green, used sparingly.
+Reference paintings supplied by the client guide mood only. They are never copied into the repository or traced.
+
+## Conventions
+
+- glTF binary (`.glb`), metres, **Y up, model faces +Z**, origin on the ground between the feet (props: base centre).
+- Characters rest in a relaxed A-pose (arms ~40 degrees below horizontal), identical bone directions between humans.
+- Textures: WebP, power of two, max 2048 for characters / 1024 for tiling sets. Base colour sRGB; normal OpenGL (+Y).
+- ORM packing: R = ambient occlusion, G = roughness, B = metalness.
+- Budgets (LOD0): hero 35-50k tris, NPC 15-25k, companion 12-20k (fur shells multiply this), enemy 5-14k, Warden 40-60k,
+  large prop <= 4k, small prop <= 1k. File budget: hero <= 5 MB, companion <= 3 MB, enemy <= 2 MB, all props <= 12 MB.
+- No bones named with dots. Left/right suffix `_l` / `_r`, from the character's point of view (left = +X when facing +Z).
+- Blender: `pip install bpy==5.3.1`; Cycles CPU baking is fine (use <= 2 threads per job, low samples + denoise).
+
+### Human skeleton (shared by all heroes and NPCs)
+
+`root > hips > spine1 > spine2 > chest > neck > head > (jaw, eye_l, eye_r)`;
+`chest > clavicle_x > upperarm_x > forearm_x > hand_x > (thumb1_x > thumb2_x, index1_x > index2_x, grip1_x > grip2_x)`
+(`grip` drives middle+ring+little); `hips > thigh_x > calf_x > foot_x > toe_x`.
+Cloth chains, present only when worn: `cloak_c1..c4, cloak_l1..l4, cloak_r1..r4` (parent `chest`), `coat_f_l1..2, coat_f_r1..2,
+coat_b_l1..2, coat_b_r1..2` (parent `hips`), `hair1..3`. Simulated at runtime with springs.
+Sockets (bones with no weights): `sock_hand_r, sock_hand_l` (grip: weapon handle along local +Y, palm centre),
+`sock_back` (between shoulder blades), `sock_hip_l, sock_hip_r, sock_lantern` (belt, left hip).
+
+### Quadruped skeleton (fen, onyx, bristle)
+
+`root > hips > spine1 > spine2 > chest > neck1 > neck2 > head > (jaw, ear_l, ear_r, eye_l, eye_r)`; `hips > tail1..tail6`;
+front: `chest > scapula_x > humerus_x > radius_x > carpus_x > paw_f_x`; hind: `hips > femur_x > tibia_x > tarsus_x > paw_h_x`.
+Fur length 0..1 per vertex in custom attribute `_FUR` (arrives as `_fur` in three.js).
+
+### Files
+
+| File | Content |
+|---|---|
+| `public/assets/chars/{kael,nyra,bram,elara}.glb` | Playable heroes, unique baked PBR set |
+| `public/assets/chars/{elder,smith,merchant,miner}.glb` | Townsfolk. `miner` is the injured survivor, also used for quarters crew |
+| `public/assets/chars/gear.glb` | Named nodes, handle/grip at origin along +Y: `kael_sword kael_bow kael_arrow nyra_blade nyra_knife bram_hammer bram_shield elara_staff lantern lantern_compact` plus upgraded `*_t2` weapon variants |
+| `public/assets/chars/{fen,onyx,bristle,rune}.glb` | Companions |
+| `public/assets/chars/{skitterer,stalker,crawler,warden}.glb` | Enemies |
+| `public/assets/anim/human.glb` or `.json` | Human clip library |
+| `public/assets/props/*.glb` | Prop kits; every prop is a named top-level node |
+| `public/assets/tex/{name}_{albedo,nrm,orm}.webp` | Tiling material sets |
+
+### Prop kits: material library
+
+Props do not embed textures. Each primitive uses a material **named** from the shared library, UVs in metres (1 UV = 1 m,
+grain along +V), and `COLOR_0` = tint x baked AO x edge wear (linear, white = untinted). Runtime binds the tiling sets by name.
+Library: `wood_aged wood_planks iron_worn canvas roof_shingle plaster straw rope leaf bark` (kit A), `rock masonry stone_carved
+moss crystal shroom_cap shroom_stem glow bronze water_plain` (kit B), ground/wall sets for terrain: `rock_cave rock_cliff gravel dirt_path
+grass cobble masonry paving`. `glow` is unlit emissive tinted by `COLOR_0`; `crystal` and `shroom_cap` are lit + emissive by `COLOR_0`.
+Moving parts are child nodes with their origin on the pivot (e.g. `lever/lever_handle`, `winch/winch_wheel`).
+
+## Animation contract
+
+`src/render/anim/types.ts` defines `ActorView` and `Animator`. The simulation owns position, heading and action timing; animators
+only pose bones. Attack `phase`: 0..1 wind-up, 1..2 active, 2..3 recovery, so poses always line up with damage frames even when
+timings are tuned. Other timed actions use 0..1; looping actions receive seconds.
+
+Human actions: `light1 light2 light3 heavy shoot cast bash dodge hit stagger downed revive interact lever crank kneel_aid
+drink command jump land mantle talk cheer sit`. Hold states: `guard`, `aim`.
+Quadruped actions: `bite claw pounce slam howl dig sniff interact dodge hit downed revive shake sit rest brace nuzzle climb land`.
+Raven actions: `peck dive caw grab drop interact hit downed revive preen perch takeoff land`.
+Enemy actions: `attack1 attack2 special taunt hit stagger death emerge`. Warden: see `src/render/anim/warden.ts`.
+Runtime materials are patched through `addPatch` in `src/render/shaderPatch.ts`; never assign `onBeforeCompile` directly.
+
+## Provenance
+
+Every source is recorded in `docs/ASSET_LICENSES.md`. Allowed: original work, CC0, and licences that permit commercial games.

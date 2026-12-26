@@ -1,0 +1,48 @@
+// Takes for the companion film strips: each mutates the view the way the simulation would.
+import type { ActorView } from '../../src/render/anim/types';
+
+export type Scene = (t: number, v: ActorView, dt: number) => void;
+
+const go = (v: ActorView, s: number, side = 0) => {
+  v.vx = Math.sin(v.yaw) * s + Math.cos(v.yaw) * side; v.vz = Math.cos(v.yaw) * s - Math.sin(v.yaw) * side;
+  const l = Math.hypot(s, side); v.localMoveX = l ? side / l : 0; v.localMoveZ = l ? s / l : 0;
+};
+const ramp = (t: number, a: number, b: number, x: number, y: number) => x + (y - x) * Math.min(1, Math.max(0, (t - a) / (b - a)));
+const run = (s: number, turn = 0): Scene => (t, v) => { go(v, ramp(t, 0, 0.5, 0, s)); v.turnRate = turn * Math.min(1, t); };
+/** Three-part attack timing starting at 0.5 s. */
+const attack = (a: string, w = 0.35, act = 0.22, rec = 0.45, speed = 0): Scene => (t, v) => {
+  const u = t - 0.5; go(v, speed);
+  if (u < 0 || u > w + act + rec) { v.action = ''; v.phase = 0; return; }
+  v.action = a; v.phase = u < w ? u / w : u < w + act ? 1 + (u - w) / act : 2 + (u - w - act) / rec;
+};
+const timed = (a: string, d = 1): Scene => (t, v) => { const u = (t - 0.5) / d; go(v, 0); if (u < 0 || u > 1) { v.action = ''; v.phase = 0; } else { v.action = a; v.phase = u; } };
+const loop = (a: string): Scene => (t, v) => { go(v, 0); if (t < 0.5) { v.action = ''; v.phase = 0; } else { v.action = a; v.phase = t - 0.5; } };
+
+export const SCENES: Record<string, Scene> = {
+  idle: (_t, v) => { go(v, 0); },
+  look: (t, v) => { go(v, 0); v.look = { x: Math.sin(t * 1.2) * 3, y: 1.2, z: 2.2 }; v.alert = 0.8; },
+  alert: (_t, v) => { go(v, 0); v.alert = 1; },
+  creep: run(0.5), walk: run(1.2), fastwalk: run(1.8), trot: run(3), run: run(5.5), gallop: run(8), sprint: run(9.5),
+  walkturn: run(1.2, 1.2), runturn: run(6, 1.6), spin: (t, v) => { go(v, 0); v.turnRate = t < 2.5 ? 1.8 : 0; },
+  back: run(-0.9), strafe: (t, v) => go(v, 0, ramp(t, 0, 0.4, 0, 1)),
+  stop: (t, v) => go(v, t < 1.2 ? ramp(t, 0, 0.4, 0, 3) : ramp(t, 1.2, 1.55, 3, 0)),
+  accel: (t, v) => go(v, ramp(t, 0.3, 3.3, 0, 8)),
+  stalk: (t, v) => { go(v, ramp(t, 0.3, 0.8, 0, 0.8)); v.crouch = true; }, crouch: (t, v) => { go(v, 0); v.crouch = t > 0.4; },
+  slope: (t, v) => { go(v, ramp(t, 0, 0.5, 0, 1.4)); v.nx = 0; v.ny = Math.cos(0.4); v.nz = -Math.sin(0.4); },
+  bite: attack('bite'), claw: attack('claw'), pounce: attack('pounce', 0.45, 0.4, 0.5), slam: attack('slam', 0.5, 0.25, 0.6), bite_run: attack('bite', 0.35, 0.22, 0.45, 4),
+  howl: timed('howl', 2.6), shake: timed('shake', 1.3), interact: timed('interact', 0.9), nuzzle: timed('nuzzle', 1.6), dodge: timed('dodge', 0.45), hit: timed('hit', 0.4), revive: (t, v) => {
+    go(v, 0); if (t < 1.2) { v.mode = 'downed'; v.action = 'downed'; v.phase = Math.min(1, t); } else if (t < 3) { v.mode = 'ground'; v.action = 'revive'; v.phase = (t - 1.2) / 1.8; } else { v.action = ''; v.phase = 0; } },
+  climbup: timed('climb', 0.8), brace: timed('brace', 0.8), land: timed('land', 0.35),
+  dig: loop('dig'), sniff: loop('sniff'), sit: loop('sit'), rest: loop('rest'),
+  guard: (t, v) => { go(v, 0); v.guard = t > 0.5; },
+  downed: (t, v) => { go(v, 0); if (t > 0.5) { v.mode = 'downed'; v.action = 'downed'; v.phase = t - 0.5; } },
+  climb: (t, v) => { v.mode = 'climb'; v.vx = v.vz = 0; v.vy = t < 0.5 ? 0 : 1.1; },
+  jump: (t, v) => {
+    go(v, 5); const u = t - 0.8;
+    if (u < 0) { v.mode = 'ground'; v.vy = 0; v.y = 0; } else { v.vy = 4.6 - 14 * u; v.mode = v.y <= 0 && u > 0.2 ? 'ground' : 'air'; if (v.mode === 'ground') { v.vy = 0; v.y = 0; } }
+  },
+  tour: (t, v) => {
+    const s = t % 24; v.crouch = false; v.guard = false; v.action = ''; v.phase = 0; v.turnRate = 0.4;
+    if (s < 3) go(v, 0); else if (s < 7) go(v, 1.2); else if (s < 11) go(v, 3); else if (s < 15) go(v, 8); else if (s < 18) { go(v, 0.7); v.crouch = true; } else { go(v, 0); v.turnRate = 0; v.action = 'sniff'; v.phase = s - 18; }
+  },
+};

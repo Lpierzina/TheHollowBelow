@@ -1,0 +1,104 @@
+import type { CompanionId, HeroId } from '../world/entities.ts';
+
+/** One swing, shot or cast. Times in seconds; phases drive both damage and animation. */
+export interface AttackDef {
+  anim: string; windup: number; active: number; recover: number;
+  dmg: number; poise: number;
+  /** Melee arc. */
+  range?: number; arc?: number; reachY?: number;
+  /** Forward drive during the swing (m/s) and hit push. */
+  lunge?: number; push?: number;
+  stamina?: number; focus?: number;
+  proj?: 'arrow' | 'knife' | 'bolt' | 'ember' | 'shard';
+  count?: number; spread?: number; speed?: number;
+  /** Radial blast at the feet or impact. */
+  blast?: number;
+  armorBreak?: number;
+  sfx: string; shake?: number;
+}
+export interface HeroDef {
+  id: HeroId; name: string; title: string; companion: CompanionId; gender: 'male' | 'female';
+  hp: number; stamina: number; staminaRegen: number; armor: number; poise: number;
+  walk: number; run: number; sprint: number; accel: number; jump: number;
+  /** Footstep loudness multiplier. */
+  noise: number;
+  lights: AttackDef[]; heavy: AttackDef; signature: AttackDef;
+  signatureName: string; signatureText: string;
+  guard: { kind: 'parry' | 'veil' | 'shield' | 'barrier'; block: number; drain: number; arc: number; name: string; text: string };
+  dodge: { time: number; speed: number; iframes: number; cost: number };
+  weapon: string; weaponName: string; weaponT2: string;
+  style: string; blurb: string; traits: string[];
+  scale: number;
+}
+const A = (a: AttackDef): AttackDef => a;
+export const HEROES: Record<HeroId, HeroDef> = {
+  kael: {
+    id: 'kael', name: 'Kael Thornwood', title: 'The Ranger', companion: 'fen', gender: 'male', scale: 1,
+    hp: 110, stamina: 100, staminaRegen: 26, armor: 0.08, poise: 24, walk: 1.8, run: 4.5, sprint: 6.7, accel: 26, jump: 5.7, noise: 0.85,
+    lights: [
+      A({ anim: 'light1', windup: 0.2, active: 0.13, recover: 0.27, dmg: 14, poise: 11, range: 2.25, arc: 120, lunge: 2.6, push: 2.2, sfx: 'swing_sword' }),
+      A({ anim: 'light2', windup: 0.17, active: 0.13, recover: 0.28, dmg: 14, poise: 11, range: 2.25, arc: 130, lunge: 2.4, push: 2.2, sfx: 'swing_sword' }),
+      A({ anim: 'light3', windup: 0.27, active: 0.14, recover: 0.42, dmg: 22, poise: 20, range: 2.55, arc: 100, lunge: 3.6, push: 4, sfx: 'swing_sword' }),
+    ],
+    heavy: A({ anim: 'heavy', windup: 0.52, active: 0.16, recover: 0.5, dmg: 38, poise: 40, range: 2.8, arc: 90, lunge: 4.6, push: 5, stamina: 22, armorBreak: 0.35, sfx: 'swing_heavy', shake: 0.3 }),
+    signature: A({ anim: 'shoot', windup: 0.46, active: 0.08, recover: 0.36, dmg: 34, poise: 18, proj: 'arrow', speed: 34, focus: 1, armorBreak: 0.2, sfx: 'bow' }),
+    signatureName: 'Longshot', signatureText: 'Draw and loose an arrow at the target. Piercing at close range.',
+    guard: { kind: 'parry', block: 0.65, drain: 15, arc: 150, name: 'Sword guard', text: 'Turn blades aside. A guard raised at the last moment staggers the attacker.' },
+    dodge: { time: 0.52, speed: 7.2, iframes: 0.32, cost: 20 },
+    weapon: 'kael_sword', weaponName: 'Wayfinder blade', weaponT2: 'Thornsong blade',
+    style: 'Balanced sword and bow', blurb: 'A tracker who has never lost a trail, and has never walked one without Fen.',
+    traits: ['Balanced sword strings', 'Bow for distant threats', 'Tracks and trails glow brighter'],
+  },
+  nyra: {
+    id: 'nyra', name: 'Nyra Voss', title: 'The Shadowblade', companion: 'onyx', gender: 'female', scale: 0.96,
+    hp: 90, stamina: 115, staminaRegen: 32, armor: 0.02, poise: 16, walk: 2, run: 5, sprint: 7.4, accel: 34, jump: 6, noise: 0.45,
+    lights: [
+      A({ anim: 'light1', windup: 0.13, active: 0.1, recover: 0.19, dmg: 10, poise: 7, range: 2, arc: 130, lunge: 3, push: 1.4, sfx: 'swing_dagger' }),
+      A({ anim: 'light2', windup: 0.12, active: 0.1, recover: 0.19, dmg: 10, poise: 7, range: 2, arc: 130, lunge: 3, push: 1.4, sfx: 'swing_dagger' }),
+      A({ anim: 'light3', windup: 0.18, active: 0.2, recover: 0.32, dmg: 19, poise: 14, range: 2.2, arc: 260, lunge: 3.4, push: 2.6, sfx: 'swing_dagger' }),
+    ],
+    heavy: A({ anim: 'heavy', windup: 0.36, active: 0.16, recover: 0.42, dmg: 32, poise: 26, range: 2.5, arc: 100, lunge: 8, push: 3.4, stamina: 20, armorBreak: 0.25, sfx: 'swing_heavy', shake: 0.2 }),
+    signature: A({ anim: 'shoot', windup: 0.24, active: 0.08, recover: 0.3, dmg: 13, poise: 9, proj: 'knife', count: 3, spread: 0.12, speed: 27, focus: 1, armorBreak: 0.08, sfx: 'knives' }),
+    signatureName: 'Fan of knives', signatureText: 'Throw three knives in a tight fan.',
+    guard: { kind: 'veil', block: 0.35, drain: 26, arc: 360, name: 'Shadow veil', text: 'Fade from sight while stamina lasts. Strikes from the veil hit for triple damage.' },
+    dodge: { time: 0.44, speed: 8.6, iframes: 0.34, cost: 15 },
+    weapon: 'nyra_blade', weaponName: 'Twin duskfangs', weaponT2: 'Twin nightglass fangs',
+    style: 'Fast twin blades and ambush', blurb: 'She learned silence from a panther. The panther learned patience from her.',
+    traits: ['Quick twin-blade chains', 'Triple damage from hiding', 'Quiet footsteps'],
+  },
+  bram: {
+    id: 'bram', name: 'Bram Stoneheart', title: 'The Guardian', companion: 'bristle', gender: 'male', scale: 1.05,
+    hp: 145, stamina: 105, staminaRegen: 24, armor: 0.2, poise: 60, walk: 1.6, run: 4, sprint: 5.9, accel: 19, jump: 5.4, noise: 1.2,
+    lights: [
+      A({ anim: 'light1', windup: 0.3, active: 0.15, recover: 0.33, dmg: 21, poise: 22, range: 2.4, arc: 130, lunge: 2, push: 4, armorBreak: 0.12, sfx: 'swing_hammer' }),
+      A({ anim: 'light2', windup: 0.28, active: 0.15, recover: 0.36, dmg: 21, poise: 22, range: 2.4, arc: 140, lunge: 2, push: 4, armorBreak: 0.12, sfx: 'swing_hammer' }),
+      A({ anim: 'light3', windup: 0.38, active: 0.15, recover: 0.5, dmg: 31, poise: 36, range: 2.6, arc: 110, lunge: 2.6, push: 6, armorBreak: 0.2, sfx: 'swing_hammer', shake: 0.25 }),
+    ],
+    heavy: A({ anim: 'heavy', windup: 0.66, active: 0.14, recover: 0.62, dmg: 52, poise: 70, range: 2.6, arc: 120, lunge: 2.4, push: 7, stamina: 26, blast: 2.6, armorBreak: 0.6, sfx: 'slam', shake: 0.6 }),
+    signature: A({ anim: 'cast', windup: 0.5, active: 0.12, recover: 0.55, dmg: 26, poise: 80, focus: 1, blast: 5, push: 9, armorBreak: 0.5, sfx: 'quake', shake: 0.8 }),
+    signatureName: 'Deepquake', signatureText: 'Strike the ground. Everything nearby is thrown back and staggered.',
+    guard: { kind: 'shield', block: 0.92, drain: 9, arc: 170, name: 'Shield wall', text: 'Brace behind the shield. Almost nothing gets through from the front.' },
+    dodge: { time: 0.5, speed: 5.6, iframes: 0.26, cost: 24 },
+    weapon: 'bram_hammer', weaponName: 'Lodebreaker', weaponT2: 'Lodebreaker, rune-bound',
+    style: 'Shield and warhammer', blurb: 'He held a collapsing tunnel open for nine hours. Bristle dug the last man out.',
+    traits: ['Crushing, armour-breaking blows', 'The strongest guard', 'Hard to stagger'],
+  },
+  elara: {
+    id: 'elara', name: 'Elara Moonveil', title: 'The Arcanist', companion: 'rune', gender: 'female', scale: 0.97,
+    hp: 85, stamina: 100, staminaRegen: 28, armor: 0, poise: 14, walk: 1.8, run: 4.4, sprint: 6.4, accel: 26, jump: 5.7, noise: 0.8,
+    lights: [
+      A({ anim: 'light1', windup: 0.22, active: 0.06, recover: 0.24, dmg: 12, poise: 8, proj: 'bolt', speed: 24, sfx: 'bolt' }),
+      A({ anim: 'light2', windup: 0.2, active: 0.06, recover: 0.24, dmg: 12, poise: 8, proj: 'bolt', speed: 24, sfx: 'bolt' }),
+      A({ anim: 'light3', windup: 0.3, active: 0.08, recover: 0.38, dmg: 11, poise: 12, proj: 'bolt', count: 2, spread: 0.09, speed: 26, sfx: 'bolt' }),
+    ],
+    heavy: A({ anim: 'heavy', windup: 0.46, active: 0.18, recover: 0.46, dmg: 30, poise: 34, range: 4.6, arc: 86, push: 6, stamina: 22, armorBreak: 0.3, sfx: 'frost', shake: 0.2 }),
+    signature: A({ anim: 'cast', windup: 0.52, active: 0.1, recover: 0.42, dmg: 38, poise: 44, proj: 'ember', speed: 20, blast: 2.8, focus: 1, armorBreak: 0.45, sfx: 'ember', shake: 0.4 }),
+    signatureName: 'Ember lance', signatureText: 'Hurl a lance of old fire that bursts on impact.',
+    guard: { kind: 'barrier', block: 0.85, drain: 13, arc: 360, name: 'Moonveil barrier', text: 'A shell of light that absorbs blows from every side.' },
+    dodge: { time: 0.46, speed: 7.4, iframes: 0.32, cost: 20 },
+    weapon: 'elara_staff', weaponName: 'Wayfarer staff', weaponT2: 'Staff of the first moon',
+    style: 'Ranged elemental magic', blurb: 'She reads what the old people left behind. Rune finds where they hid it.',
+    traits: ['Attacks from range', 'Frost cone and ember lance', 'Reads ancient runes'],
+  },
+};
+export const HERO_IDS: HeroId[] = ['kael', 'nyra', 'bram', 'elara'];
