@@ -61,7 +61,7 @@ def build(flat=False):
         for i in range(n):
             a = (i + phase) * 2 * PI / n; a = (a + PI) % (2 * PI) - PI
             if any(lo < a < hi_ for lo, hi_ in skip): continue
-            h = PI / n * wd; g = plate(se, (a - h, a + h), (y0, y1), off + .002 * (i % 2), .005, lambda u, v: np.minimum(1.0 - np.abs(u) - .02, 1 - v - .16 * np.abs(u) ** 2.4), lambda u, v: .007 * (1 - u * u) * v + .006 * v * v, n=(16, 26), inner=.05); b.add(f'tasset{row}_{i}', g, mat, tris, w=wear.skirt_w(B, .04, .035, .55, .12), uv=1.0)
+            h = PI / n * wd; g = plate(se, (a - h, a + h), (y0, y1), off + .002 * (i % 2), .005, lambda u, v: np.minimum(1.0 - np.abs(u) - .02, 1 - v - .16 * np.abs(u) ** 2.4), lambda u, v: .007 * (1 - u * u) * v + .006 * v * v, n=(16, 26), inner=.05); b.add(f'tasset{row}_{i}', g, mat, tris, w=wear.skirt_w(B, .04, .035, .72, .10, .40), uv=1.0)
     lam(0, 11, .07, .93, .006, 1.22, m['dark'], 170); lam(1, 11, .04, .56, .016, 1.16, m['vest'], 170, .5)
     # --- arms: gloves, segmented vambraces, spaulders
     vt = geo.bvh(body_cut); skins = []

@@ -1,0 +1,112 @@
+# HOLLOWBOUND
+
+**Phase 1: Echoes Beneath Stonehaven.** A third-person fantasy adventure for the browser about an adventurer and an animal who can
+only get through the dark together. You play both, and change between them whenever you like.
+
+This repository holds one complete chapter: the village of Stonehaven, a connected mine and older places below it, a boss, and the
+way home. The browser build is for playtesting. It is not a finished Steam product; see [the roadmap](docs/STEAM_ROADMAP.md).
+
+## Run it
+
+Node 22.12 or later.
+
+```bash
+npm ci
+npm run dev          # http://localhost:5173
+```
+
+```bash
+npm run build        # type check and static build in dist/
+npm run preview      # serves dist/ at http://localhost:4173
+```
+
+`dist/` is self-contained, uses relative paths only and needs no server code. [docs/DEPLOY.md](docs/DEPLOY.md) covers hosting on
+Shadw.cloud or any static host.
+
+It needs WebGL 2 and a real graphics card. Chrome, Edge and Firefox on a desktop computer are the targets.
+
+## The four pairs
+
+| Adventurer | Fights with | Companion | Only the companion can |
+| --- | --- | --- | --- |
+| Kael Thornwood, ranger | Sword and bow | Fen, gray wolf | Follow scents, dig through rubble, slip through low passages |
+| Nyra Voss, shadowblade | Twin blades | Onyx, black panther | See in the dark, climb, leap across chasms, stalk |
+| Bram Stoneheart, guardian | Warhammer and shield | Bristle, stoneback badger | Tunnel through soft earth, break mineral crust, feel tremors |
+| Elara Moonveil, arcanist | Elemental magic | Rune, raven | Fly over any gap, carry small things, work delicate switches |
+
+Each pair gets through the mine by its own routes and opens the Warden's core in its own way.
+
+## Controls
+
+| | Keyboard and mouse | Xbox controller |
+| --- | --- | --- |
+| Move, camera | WASD, mouse | Left stick, right stick |
+| Jump / fly up | Space | A |
+| Dodge / fly down | Left Alt | B |
+| Interact, dig | E | X |
+| **Switch character** | Tab | Y |
+| Light, heavy attack | Left button, R | RB, RT |
+| Guard; companion senses | Right button (hold) | LT |
+| Signature move | Guard + heavy | LT + RT |
+| Companion: tap to stay or follow, hold to recall | C | LB |
+| Companion's call | G | D-pad left |
+| Sprint, crouch | Left Shift, X | L3, D-pad right |
+| Lock on, heal, lantern | Q, H, F | R3, D-pad up, D-pad down |
+| Map, journal, inventory | M, J, I | View for the map; all three from the pause menu |
+| Pause | Esc | Menu |
+
+Everything can be rebound in Settings, along with sensitivity, dead zone, vibration, text size, volumes and picture quality.
+PlayStation controllers show their own symbols.
+
+## Saving
+
+There are four slots. The game saves by itself at waylights (the checkpoint lanterns), after every step of the story, and when you
+choose Save in the pause menu. It cannot save while creatures are hunting you or during the Warden fight. Saves are versioned, checked when they are read,
+and kept with a backup copy in the browser's storage for that site.
+
+What a save holds: both characters' positions and health, the last waylight, quest steps, doors, bridges, the lift and the
+waterworks, opened chests and found pages, items, upgrades, experience, the explored map and your marks on it, rescued people, and
+the Warden.
+
+**Creatures.** A defeated creature stays gone for 15 minutes of play and never comes back while you are near its home. Resting at a
+waylight brings all of them back. The ambush at the lost camp and the Warden happen once and never return.
+
+## How it is built
+
+TypeScript, Vite, Three.js (WebGL 2), Rapier for physics, Recast for navigation. The interface is plain HTML and CSS over the canvas.
+
+| Folder | Holds |
+| --- | --- |
+| `src/world/` | The level as data: rooms, passages, props, doors, creatures, the shape function everything is baked from |
+| `src/sim/` | The game itself, 60 fixed steps a second, with no rendering or browser code: movement, companion AI, combat, quests, boss, saves |
+| `src/data/` | Heroes, companions, enemies, items, dialogue text |
+| `src/render/` | Scene, light volume, characters and their animation, cameras, effects, post-processing |
+| `src/audio/`, `src/input/`, `src/ui/` | Sound, devices and bindings, screens and HUD |
+| `src/app/`, `src/platform/` | The loop that ties them together; storage, achievements and window control behind one interface |
+| `tools/` | Generators for every asset, the world baker, viewers used during development |
+| `public/assets/` | Generated assets, committed so that a build needs none of the generators |
+
+The simulation runs without a browser, which is how the tests play the whole chapter in seconds.
+
+`npm run world:bake` rebuilds terrain, lighting, navigation and the map after changing `src/world/`. Asset generators need Python; each
+one is described in [docs/licenses](docs/licenses).
+
+Add `?dev` to the address for the performance overlay, and `&quality=low|medium|high|ultra` to force a preset. Neither is
+mentioned or shown in the game itself.
+
+## Tests
+
+```bash
+npm test                 # unit and sequence tests
+npm run test:play        # a scripted player finishes the chapter with all four pairs, without a browser
+npm run build && npm run test:browser    # the production build in Chromium: keyboard, controller, saves, menus
+npm run test:chapter     # the whole chapter in the real page, once per pair
+```
+
+The browser tests need Playwright with Chromium. It is not a dependency; install it with
+`npm i --no-save playwright && npx playwright install chromium`. Results of the last run are in [docs/TESTING.md](docs/TESTING.md).
+
+## Assets and licences
+
+Everything was made for this game or comes from sources that allow commercial use: MakeHuman's base mesh (CC0), CMU motion capture
+and two OFL typefaces. The full list is in [docs/ASSET_LICENSES.md](docs/ASSET_LICENSES.md).

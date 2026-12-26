@@ -458,7 +458,8 @@ export class Quadruped implements Animator {
         if (L.u >= 0.999) { L.swing = false; L.done = true; L.wx = wx; L.wz = wz; L.wyaw = ang; h = 0; m = 0; p = 0; }
       } else {
         // push-off: heel rises over the planted toes in late stance
-        const q = moving ? sat(L.phase / duty) : 0;
+        // (a foot that landed a frame or two before its stance begins must not push off again)
+        const q = moving && (st || !L.done) ? sat(L.phase / duty) : 0;
         m = L.m0 = (L.front ? 0.30 : 0.36) * smooth(0.55, 1, q) * amt * (0.6 + 0.5 * w[2]);
         L.load = Math.min(1, L.load + dt * 14);
       }
@@ -783,8 +784,9 @@ export class Quadruped implements Animator {
     let d = Math.hypot(_a.x + _t.x - _v.x, _a.y + _t.y - _v.y, _a.z + _t.z - _v.z);
     if (d > max) { // open the paw's hinge just enough to close the gap
       const want = Math.acos(clamp((R * R + L.l3 * L.l3 - max * max) / (2 * R * L.l3), -1, 1)), have = Math.acos(clamp(_e.dot(_t) / (R * L.l3), -1, 1));
-      const side = _v2.crossVectors(_t, _e).dot(_v3.set(1, 0, 0).applyQuaternion(_q)) >= 0 ? 1 : -1;
-      m += side * Math.min(have - want, 1.25);
+      // only the part of the angle that lies in the hinge plane can be closed; using all of it flips the paw on sideways reaches
+      const s = _v2.crossVectors(_t, _e).dot(_v3.set(1, 0, 0).applyQuaternion(_q)), plane = Math.atan2(s, _t.dot(_e) - _t.dot(_v3) * _e.dot(_v3));
+      m += Math.sign(plane) * Math.min(Math.abs(plane), have - want, 1.25);
       _t.copy(L.meta).applyQuaternion(_q2.copy(_q).multiply(_q3.setFromAxisAngle(X, m))).negate();
     }
     else if (!L.front) { // deep crouch: the hock drops back towards the ground instead of the stifle rising over the back
@@ -796,9 +798,10 @@ export class Quadruped implements Animator {
       }
     }
     _t.add(_a);
-    if (L.front && O[Ch.HANG] < 0.5) { // a wrist lifted to shoulder height would throw the elbow over: hold it below the chest line
-      _d.set(0, -1, 0).applyQuaternion(mq[B.chest]);
-      const k = 0.24 * (L.l1 + L.l2), depth = _e2.copy(_t).sub(_v).dot(_d), q = Math.max(depth / k, 0);
+    const lifted = L.front ? 1 : 1 - L.load;
+    if (lifted > 0.01) { // a wrist or hock passing close to the shoulder or hip would whip the elbow or stifle over: keep it on the belly side
+      _d.set(0, -1, 0).applyQuaternion(mq[base]);
+      const k = (L.front ? 0.24 + 0.08 * O[Ch.HANG] : 0.36 * lifted) * (L.l1 + L.l2), depth = _e2.copy(_t).sub(_v).dot(_d), q = Math.max(depth / k, 0);
       if (q < 2) _t.addScaledVector(_d, k * (1 + (q * q) / 4) - depth);
     }
     d = _t.distanceTo(_v);

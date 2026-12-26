@@ -6,6 +6,9 @@ import { addPatch } from './shaderPatch.ts';
 /** The stock light loop with the directional light scaled by baked sun visibility. */
 const PATCHED_LIGHTS = ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= litSun;');
 if (PATCHED_LIGHTS === ShaderChunk.lights_fragment_begin) throw new Error('three: directional light chunk changed');
+// A flame is not a point: soften the falloff inside arm's length so a carried lantern does not burn out faces and nearby walls.
+const NEAR = 'pow( lightDistance, decayExponent )'; if (!ShaderChunk.lights_pars_begin.includes(NEAR)) throw new Error('three: light falloff chunk changed');
+ShaderChunk.lights_pars_begin = ShaderChunk.lights_pars_begin.replace(NEAR, 'pow( sqrt( lightDistance * lightDistance + 1.1 ), decayExponent )');
 
 /** Uniforms shared by every lit material and the fog pass. One object, so updating a value here updates the whole scene. */
 export const U = {

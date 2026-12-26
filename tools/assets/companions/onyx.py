@@ -23,7 +23,7 @@ J = {n: np.array(q, float) for n, p, q in SKEL}
 HEAD = Frame((0, 0.680, 0.520), pitch=10)
 JAW_LOCAL = (0, -0.0220, 0.046)
 JAW_OPEN = 12.0
-JAW_PRESS = 2.4
+JAW_PRESS = 4.4
 HEAD_BOX = ((0, 0.000, 0.075), np.array([0.13, 0.15, 0.155]))
 EYE = ((0.0395, 0.0290, 0.1215), 0.0150)
 COAT = dict(bump_max=0.50, lock_shade=0.30, lock_amp=0.30, paint_ao=0.55)
@@ -199,7 +199,7 @@ def density(v):
 
 
 SPECULAR = (0.22, (1.0, 1.0, 1.06))
-INK, SOOT, UMBER, ROS = (hexc(c) for c in ('#25262d', '#2d2d34', '#312927', '#101013'))
+INK, SOOT, UMBER, ROS = (hexc(c) for c in ('#1c1d23', '#232329', '#241f1f', '#0c0c0f'))
 
 
 def _rosettes(P, scale):
@@ -236,7 +236,7 @@ def markings(t, k, ctx):
     hw = smoothstep(-0.05, 0.02, lz) * smoothstep(-0.12, -0.08, ly)
     r = _rosettes(P, 0.082) * (1 - hw) * smoothstep(0.24, 0.40, P[:, 1])
     small = _rosettes(P, 0.040) * np.maximum(hw * 0.6, smoothstep(0.42, 0.25, P[:, 1]))
-    c = mix(c, ROS, np.clip(r * 0.80 + small * 0.50, 0, 1))
+    c = mix(c, ROS, np.clip(r * 0.62 + small * 0.36, 0, 1))
     c = c * (1 + 0.13 * k['s2'] + 0.10 * k['s'])[:, None]
     # face modelling
     f = mix(c, SOOT * 1.35, 0.7 * smoothstep(0.02, -0.02, ly) * smoothstep(0.11, 0.16, lz))
@@ -269,7 +269,7 @@ def markings(t, k, ctx):
 
 
 def eye_images():
-    return iris_image(192, '#e0b23a', '#6f8f22', '#0a1006', pupil=0.32, slit=0.85, iris_r=0.84, glow=0.80, seed=8)
+    return iris_image(192, '#e0b23a', '#6f8f22', '#0a1006', pupil=0.32, slit=0.85, iris_r=0.84, glow=0.62, seed=8)
 
 
 def eye_frame():

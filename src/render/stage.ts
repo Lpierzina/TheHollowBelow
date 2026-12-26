@@ -40,6 +40,8 @@ export class Stage {
   async warm(): Promise<void> { const g = this.gl; g.setRenderTarget(this.pipe.target); this.world.sun.visible = true; try { await g.compileAsync(this.world.scene, this.rig.cam); } catch { /* compiled on demand instead */ } g.setRenderTarget(null); }
   /** Extra factor on the render scale, driven by measured frame time. */
   dynamic = 1; setDynamic(k: number): void { if (Math.abs(k - this.dynamic) < 0.01) return; this.dynamic = k; this.resize(this.w, this.h); }
+  /** Test hook: keep everything moving but draw nothing. */
+  skip = false;
   events(list: SimEvent[]): void { for (const e of list) this.fx.event(e, this.rig.cam.position); }
   /** World point to CSS pixels, or null when behind the camera. */
   project(x: number, y: number, z: number, out: { x: number; y: number; d: number }): boolean { this.v.set(x, y, z); const d = this.v.distanceTo(this.rig.cam.position); this.v.project(this.rig.cam); out.x = (this.v.x * 0.5 + 0.5) * this.w; out.y = (0.5 - this.v.y * 0.5) * this.h; out.d = d; return this.v.z < 1; }
@@ -54,11 +56,11 @@ export class Stage {
     const sense = sim.control === 'companion' ? sim.comp.senseAmt : 0; L.sense = sense; U.uSense.value = sense; U.uSenseTint.value.setRGB(...({ fen: [1.05, 0.92, 0.72], onyx: [0.8, 0.95, 1.2], bristle: [1.1, 0.86, 0.7], rune: [0.78, 0.9, 1.22] } as Record<string, [number, number, number]>)[sim.comp.def.id]);
     const low = a.alive ? Math.max(0, 0.32 - a.hp / a.maxHp) * 2.2 : 0.8; this.hurt = damp(this.hurt, a.hurt < 0.35 ? 0.85 : low * (0.75 + 0.25 * Math.sin(this.t * 4.4)), a.hurt < 0.35 ? 20 : 3, dt); L.hurt = this.hurt;
     L.exposure = world.exposure * (1 + sense * (sim.comp.def.id === 'onyx' ? 1.5 : 0.7)) * (sim.control === 'companion' ? 1.14 : 1); L.bloom = 0.1 + sense * 0.05; const out = sim.region.level === 0 && cam.position.z > 14; L.grade.setRGB(out ? 0.95 : 0.93, out ? 1 : 0.99, out ? 1.06 : 1.08); L.sat = out ? 1.05 : 1.08;
-    this.gl.info.reset(); this.vista.render(this.gl, cam, world.isVisible('seal') ? this.dyn.eye : 0, this.t, L.exposure); pipe.render(world.scene, cam); this.count();
+    if (this.skip) return; this.gl.info.reset(); this.vista.render(this.gl, cam, world.isVisible('seal') ? this.dyn.eye : 0, this.t, L.exposure); pipe.render(world.scene, cam); this.count();
   }
   /** The character select hall, using the same pipeline as the world. */
   renderHall(dt: number): void {
-    this.t += dt; U.uTime.value = this.t; U.uSense.value = 0; const h = this.hall, L = this.pipe.look; h.enter(); h.update(dt, this.w / this.h); this.pipe.lights.length = 0; L.exposure = 1.15; L.bloom = 0.12; L.sense = L.hurt = 0; L.sat = 1.04; L.grade.setRGB(1.02, 1, 0.97); this.gl.info.reset(); this.pipe.render(h.scene, h.cam); this.count(); h.leave();
+    this.t += dt; U.uTime.value = this.t; U.uSense.value = 0; const h = this.hall, L = this.pipe.look; h.enter(); h.update(dt, this.w / this.h); this.pipe.lights.length = 0; L.exposure = 1.15; L.bloom = 0.12; L.sense = L.hurt = 0; L.sat = 1.04; L.grade.setRGB(1.02, 1, 0.97); if (!this.skip) { this.gl.info.reset(); this.pipe.render(h.scene, h.cam); this.count(); } h.leave();
   }
   private count(): void { const i = this.gl.info; this.stats.calls = i.render.calls; this.stats.tris = i.render.triangles; this.stats.programs = i.programs?.length ?? 0; this.stats.textures = i.memory.textures; this.stats.geometries = i.memory.geometries; this.stats.particles = this.fx.parts.count; }
   private light(sim: Sim, alpha: number, dt: number): void {

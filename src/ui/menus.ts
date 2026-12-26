@@ -73,7 +73,7 @@ export function selectView(ui: UI, slot: number): View {
   const plays = $(el, '.sel-plays'); for (const [a, l] of [['attack', 'Strike'], ['guard', 'Guard'], ['signature', 'Signature'], ['companion', 'Companion'], ['sense', 'Call']] as const) plays.append(ui.act(make('chip', esc(l)), 'play-' + a, { on: () => host.hall.play(a) }));
   $(el, '.sel-go').append(ui.act(make('begin', '<span>Begin the descent</span>'), 'begin', { on: () => { host.sound('begin'); host.newGame(slot, HERO_IDS[chosen]); } }));
   const drag = $(el, '.sel-drag'); let x = 0, held = false; drag.addEventListener('pointerdown', (e) => { held = true; x = e.clientX; drag.setPointerCapture(e.pointerId); }); drag.addEventListener('pointermove', (e) => { if (held) { host.hall.turn((e.clientX - x) * 0.008); x = e.clientX; } }); drag.addEventListener('pointerup', () => { held = false; }); drag.addEventListener('pointercancel', () => { held = false; });
-  let spin = 0; show(chosen); requestAnimationFrame(() => fitIn(right)); return { el, first: 'pair' + chosen, nav: (n) => { if (n === 'prev' || n === 'next') { spin += n === 'next' ? 0.5 : -0.5; return true; } return false; }, update: (dt) => { if (Math.abs(spin) > 0.001) { const d = spin * Math.min(1, dt * 10); spin -= d; host.hall.turn(d); } } };
+  let spin = 0; show(chosen); return { el, first: 'pair' + chosen, ready: () => fitIn(right), changed: () => fitIn(right), nav: (n) => { if (n === 'prev' || n === 'next') { spin += n === 'next' ? 0.5 : -0.5; return true; } return false; }, update: (dt) => { if (Math.abs(spin) > 0.001) { const d = spin * Math.min(1, dt * 10); spin -= d; host.hall.turn(d); } } };
 }
 
 // ---- pause ---------------------------------------------------------------------------------------------------------
@@ -114,7 +114,8 @@ export function summaryView(ui: UI): View {
     const t = s.stats, charms = ['relic_moon', 'relic_sun', 'relic_star'], got = charms.filter((c) => (s.items[c] ?? 0) > 0), fig = (ic: string, k: string, v: string): string => `<div>${icon(ic)}<b>${v}</b><span>${k}</span></div>`;
     $(el, '.sm-figs').innerHTML = `<div class="sm-pair">${twoMarks(s.hero.def.id)}<b>${esc(pair(s.hero.def.id))}</b></div><div class="figrow">${fig('clock', 'Time below', clock(s.playSeconds))}${fig('level', 'Bond level', String(s.level))}${fig('secret', 'Secrets found', `${t.secrets}<i> of ${s.secretsTotal()}</i>`)}${fig('skull', 'Creatures felled', String(t.kills))}${fig('fall', 'Falls and defeats', String(t.falls + t.deaths))}${fig('person', 'Brought home', s.has('miner_rescued') ? 'Joss' : 'No one')}</div><div class="sm-ch"><span>Relic charms</span>${charms.map((c) => `<i class="${got.includes(c) ? 'got' : ''}" title="${esc(got.includes(c) ? ITEMS[c].name : 'Not found')}">${icon(ITEMS[c].icon)}</i>`).join('')}<span>${got.length ? esc(got.map((c) => ITEMS[c].name).join(', ')) : 'None found. They are still down there.'}</span></div>`;
   }
-  m.append(ui.act(item('Keep exploring'), 'stay', { on: () => { host.sound('close'); ui.back(true); } }), ui.act(item('Leave to title'), 'title', { on: () => { host.sound('confirm'); host.toTitle(); } })); return { el, first: 'stay' };
+  m.append(ui.act(item('Keep exploring'), 'stay', { on: () => { host.sound('close'); ui.back(true); } }), ui.act(item('Leave to title'), 'title', { on: () => { host.sound('confirm'); host.toTitle(); } })); const box = $(el, '.sm-in'), fit = (): void => { for (let z = 1; z > 0.46; z -= 0.06) { box.style.setProperty('zoom', z.toFixed(2)); if (box.getBoundingClientRect().height <= innerHeight * 0.93) return; } };
+  return { el, first: 'stay', ready: fit, changed: fit };
 }
 export function creditsView(ui: UI): View {
   const row = (a: string, b: string): string => `<div><dt>${a}</dt><dd>${b}</dd></div>`;

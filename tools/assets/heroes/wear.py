@@ -405,10 +405,10 @@ CAPEW = {'cloak_c': 4, 'cloak_l': 4, 'cloak_r': 4}
 COATW = {'coat_f_l': 2, 'coat_f_r': 2, 'coat_b_l': 2, 'coat_b_r': 2}
 
 
-def skirt_w(B, fade=.05, spread=.05, thigh=.4, drop=.16):
+def skirt_w(B, fade=.05, spread=.05, thigh=.4, drop=.16, back=None):
     """Skirts and hanging plates: coat chains plus a share of the thigh of that side, so that raised knees push the cloth."""
     def fn(p):
-        W = B.chain_w(p, COATW, 'hips', fade, spread); y0 = B.J['hips'][1] + .03; k = thigh * sstep(0, drop, y0 - p[:, 1]) * sstep(.015, .10, np.abs(p[:, 0])); W = W * (1 - k)[:, None]
+        W = B.chain_w(p, COATW, 'hips', fade, spread); y0 = B.J['hips'][1] + .03; bk = thigh if back is None else back; k = (bk + (thigh - bk) * sstep(-.04, .06, p[:, 2])) * sstep(0, drop, y0 - p[:, 1]) * sstep(.015, .10, np.abs(p[:, 0])); W = W * (1 - k)[:, None]
         for s, g in (('l', 1), ('r', -1)): W[:, B.ix('thigh_' + s)] += k * (p[:, 0] * g > 0)
         return W
     return fn

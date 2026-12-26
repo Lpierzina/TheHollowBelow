@@ -9,7 +9,10 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "world:bake": "tsx tools/world/bakeMesh.ts && tsx tools/world/bakePlace.ts && tsx tools/world/bakeNav.ts human && tsx tools/world/bakeNav.ts small && tsx tools/world/bakeLight.ts && tsx tools/world/bakeMap.ts"
+    "world:bake": "tsx tools/world/bakeMesh.ts && tsx tools/world/bakePlace.ts && tsx tools/world/bakeNav.ts human && tsx tools/world/bakeNav.ts small && tsx tools/world/bakeLight.ts && tsx tools/world/bakeMap.ts",
+    "test:play": "tsx tests/play.ts all",
+    "test:browser": "node tests/browser/run.mjs",
+    "test:chapter": "node tests/browser/run.mjs chapter:kael chapter:nyra chapter:bram chapter:elara"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

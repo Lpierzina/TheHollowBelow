@@ -31,7 +31,7 @@ export class Game implements UIHost {
   readonly platform: Platform = createPlatform(); settings: Settings = defaults(); sim: Sim | null = null; readonly dev = new URLSearchParams(location.search).has('dev'); readonly input: InputManager; ui!: GameUI; stage!: Stage; readonly saves: SaveSlots; readonly sound: Soundscape['ui']; readonly audio: Soundscape;
   private world!: SimWorld; private readonly canvas: HTMLCanvasElement; private mode: 'boot' | 'title' | 'hall' | 'play' = 'boot'; private slot = 0; private acc = 0; private last = 0; private due = 0; private errors = 0; private perf: PerfOverlay | null = null; private busy = false; private stop = 0; private pending: Screen | null = null; private readonly heroes: HeroId[] = ['kael', 'nyra', 'bram', 'elara'];
   /** Development and test hook: simulated seconds per real second. */
-  speed = 1; paused = false; /** Test hook: draw only every nth frame, for machines without a graphics card. */ drawEvery = 1; private drawn = 0;
+  speed = 1; paused = false; /** Test hook: draw only every nth frame, for machines without a graphics card. */ drawEvery = 1; drawn = 0;
   constructor(canvas: HTMLCanvasElement) { this.canvas = canvas; this.saves = new SaveSlots(this.platform); this.input = new InputManager(canvas, this.settings.input); this.audio = new Soundscape(asset('audio/')); this.sound = (id) => this.audio.ui(id); }
 
   async boot(root: HTMLElement): Promise<void> {
@@ -57,12 +57,13 @@ export class Game implements UIHost {
   };
   private step(dt: number, raw: number): void {
     this.input.poll(dt); const ui = this.ui, scr = ui.screen; this.route(scr); const t0 = performance.now(), sim = this.sim, live = this.mode === 'play' && scr === 'play'; let t1 = t0;
+    if (this.stage && this.dev) this.stage.skip = ++this.drawn % this.drawEvery !== 0;
     if (this.mode === 'hall') { const turn = this.input.turn; if (turn) this.stage.hall.turn(turn * dt * 2.6); this.stage.renderHall(dt); }
     else if (sim) {
       const running = live || this.mode === 'title'; if (this.input.playing !== live) this.input.setPlaying(live); this.stop = Math.max(0, this.stop - dt); const rig = this.stage.rig, look = live ? this.input.look(dt) : IDLE;
       if (running) { this.acc += Math.min(0.1, dt) * (this.stop > 0 ? 0.06 : 1) * this.speed; let n = 0; while (this.acc >= DT && n < 6 * Math.max(1, this.speed)) { this.acc -= DT; n++; sim.tick(live ? this.input.sample(rig.yaw, rig.pitch) : IDLE_INPUT); this.pump(sim, live); if (this.sim !== sim || this.ui.screen !== scr) { this.acc = 0; break; } } if (this.acc > DT) this.acc = 0; }
       if (live && !sim.cine) this.govern(raw);
-      t1 = performance.now(); if (this.sim === sim && ++this.drawn % this.drawEvery === 0) this.stage.render(sim, running ? this.acc / DT : 1, dt, look, !running);
+      t1 = performance.now(); if (this.sim === sim) this.stage.render(sim, running ? this.acc / DT : 1, dt, look, !running);
     }
     ui.update(dt); if (this.stage) this.audio.update(dt, this.mode, scr, this.sim, this.stage); if (this.perf) { this.perf.add(raw, t1 - t0, performance.now() - t1); this.perf.show(dt, this.stage.stats, this.sim ? `${this.sim.region.id}  foes ${this.sim.foes.length}  ${this.settings.video.quality}` : ''); }
   }
@@ -71,7 +72,7 @@ export class Game implements UIHost {
   /** Test hook: advances play by one tick with the given input while the loop is paused, and draws a frame when asked. */
   pilot(i: Partial<PlayerInput>, frame = 0): void {
     const sim = this.sim; if (!sim || this.mode !== 'play') return; if (this.ui.screen === 'play') { sim.tick({ ...IDLE_INPUT, camYaw: this.stage.rig.yaw, ...i }); this.pump(sim, true); this.route(this.ui.screen); }
-    if (frame) { if (this.sim === sim) this.stage.render(sim, 1, frame, IDLE); this.ui.update(frame); this.audio.update(frame, this.mode, this.ui.screen, this.sim, this.stage); }
+    if (frame) { this.stage.skip = false; if (this.sim === sim) this.stage.render(sim, 1, frame, IDLE); this.ui.update(frame); this.audio.update(frame, this.mode, this.ui.screen, this.sim, this.stage); }
   }
   /** Handles everything the simulation reported this tick. */
   private pump(sim: Sim, live: boolean): void {

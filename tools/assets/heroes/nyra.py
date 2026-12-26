@@ -40,7 +40,7 @@ def build(flat=False):
     for nm, s in (('harL', 1), ('harR', -1)): sp, p_, n_ = wear.hull_strap([o.core, fr_], [0, ch[1] + .045, 0], [.84 * s, .54, 0], .026, .0045, .004); b.add(nm, sp, m['strap'], 400); i = wear.at_angle(p_, n_, [.42 * s, -.2, 1]); f = wear.frame_at(p_, n_, i); b.add(nm + '_bk', wear.place(wear.buckle(.032, .034, .0028), f[0] + f[2] * .0035, *f[1:]), m['plain'], 170)
     for th, y_ in ((0, ch[1] + .045), (PI, ch[1] + .045)): p, n_, u = env.frame(th, ty(y_), .018); b.add(f'ring{th:.0f}', wear.ring(.021, .0036).xf(wear.frame_m(u, n_), p), m['plain'], 220)
     # hip flaps: split leather skirts left/right
-    se = o.skirt_env([o.core], hp[1] + .055, .34, .10); sw = wear.skirt_w(B, .04, .035, .55, .12)
+    se = o.skirt_env([o.core], hp[1] + .055, .34, .10); sw = wear.skirt_w(B, .04, .035, .72, .10, .40)
     for i, (a, h_, y1) in enumerate(((1.02, .46, .80), (-1.02, .46, .80), (1.95, .50, .95), (-1.95, .50, .95), (PI, .42, .72))): g = plate(se, (a - h_, a + h_), (.02, y1), .006 + .003 * (i % 2), .0042, lambda u, v, a=a: np.minimum(1 - np.abs(u) - .01, 1 - v - .22 * np.abs(u - np.sign(a) * .35 * (i < 4)) ** 1.6), lambda u, v: .006 * (1 - u * u) * v + .010 * v * v, n=(22, 30), inner=None); b.add(f'flap{i}', g, m['vest'] if i < 4 else m['soft'], 340, w=sw)
     # --- arms: bracers with bronze plates, asymmetric pauldrons
     for sd in 'lr':

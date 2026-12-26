@@ -18,7 +18,7 @@ SKEL = [
 HEAD = Frame((0, 0.868, 0.455), pitch=13)
 JAW_LOCAL = (0, -0.0185, 0.046)
 JAW_OPEN = 11.0
-JAW_PRESS = 2.6  # the deepened muzzle needs a firmer bite to seal the lips
+JAW_PRESS = 5.2  # the deepened muzzle needs a firmer bite to seal the lips
 J = {}
 for n, p, q in SKEL:
     J[n] = np.array(q, float)
@@ -128,8 +128,8 @@ def head(s):
         (0.070, 0.0315, -0.0010, -0.0170, -0.0390, 4, 2.2),
         (0.105, 0.0260, -0.0010, -0.0150, -0.0340, 4, 2.2),
         (0.135, 0.0220, -0.0020, -0.0140, -0.0300, 4, 2.2),
-        (0.155, 0.0170, -0.0035, -0.0125, -0.0235, 3, 2.2),
-        (0.166, 0.0060, -0.0070, -0.0115, -0.0160),
+        (0.161, 0.0178, -0.0035, -0.0125, -0.0240, 3, 2.2),
+        (0.173, 0.0065, -0.0070, -0.0115, -0.0160),
     ]), 0.007, [('head', -0.1), ('jaw', 0.30), ('jaw', 1)], 0.10, back)
     # mouth cavity
     h.cut(Loft([(0.060, 0.008, -0.020, -0.023, -0.026), (0.085, 0.0225, -0.015, -0.022, -0.0280), (0.13, 0.0245, -0.0140, -0.025, -0.036, 2.5, 3), (0.18, 0.0220, -0.0155, -0.0265, -0.044, 2.5, 3),
@@ -229,7 +229,7 @@ def density(v):
     return np.clip(w, 0.02, 1)
 
 
-CREAM, PALE, GREY, SLATE, COALC, OCHRE = (hexc(c) for c in ('#a9a8a8', '#84858a', '#5f6269', '#3a3d45', '#1b1c21', '#746555'))
+CREAM, PALE, GREY, SLATE, COALC, OCHRE = (hexc(c) for c in ('#aaa69f', '#868480', '#626266', '#3b3c42', '#1b1c20', '#7a6750'))
 
 
 def markings(t, k, ctx):
@@ -300,6 +300,8 @@ def markings(t, k, ctx):
     pad = smoothstep(0.002, 0.0, ctx['sc'].tag_dist(P, 'pad'))
     lip = smoothstep(0.0068, 0.0022, ctx['sc'].tag_dist(P, 'mouth', 'cut') + 0.0010 * w2)
     mouth = smoothstep(0.0012, 0.0002, ctx['sc'].tag_dist(P, 'mouth', 'cut'))
+    jx, jy, jz = HEAD.child(JAW_LOCAL, pitch=JAW_OPEN).local(*P.T)  # dark lower lip closes the front of the bite
+    lip = np.maximum(lip, smoothstep(-0.0125, -0.0085, jy + 0.0012 * w2) * smoothstep(0.004, 0.0, jy) * smoothstep(0.120, 0.140, jz) * hw)
     c = mix(c, hexc('#1d1a1b'), np.maximum(nose, np.maximum(pad * 0.9, lip)))
     gum = mix(np.tile(hexc('#7b3b39'), (n, 1)), hexc('#2a1214'), smoothstep(0.15, 0.06, lz) * 0.9)
     c = mix(c, gum, mouth)
@@ -330,9 +332,9 @@ def gear(ctx, sk, body, claws):
     out = quad.claw_parts(claws, sk, 0.0165, 0.0040)
     jf = HEAD.child(JAW_LOCAL, pitch=JAW_OPEN)
     up, dn = (0, 1, 0), (0, -1, 0)
-    out += quad.tooth_parts([(0.0172, -0.0185, 0.203, dn, 0.0150, 0.0036)] + [(0.0045 + 0.0055 * i, -0.0185, 0.2165 - 0.0022 * i * i, dn, 0.0062, 0.0024) for i in range(3)] +
+    out += quad.tooth_parts([(0.0165, -0.0185, 0.197, dn, 0.0100, 0.0034)] + [(0.0045 + 0.0050 * i, -0.0185, 0.2075 - 0.0022 * i * i, dn, 0.0040, 0.0022) for i in range(3)] +
                             [(0.0190 + 0.0013 * i, -0.0185, 0.185 - 0.0155 * i, dn, 0.0062 + 0.0012 * i, 0.0036) for i in range(4)], HEAD, 'head', sk)
-    out += quad.tooth_parts([(0.0135, -0.0085, 0.1470, up, 0.0150, 0.0032)] + [(0.0036 + 0.0040 * i, -0.0085, 0.1550 - 0.0015 * i * i, up, 0.0052, 0.0021) for i in range(3)] +
+    out += quad.tooth_parts([(0.0135, -0.0085, 0.1470, up, 0.0115, 0.0030)] + [(0.0036 + 0.0040 * i, -0.0095, 0.1530 - 0.0015 * i * i, up, 0.0036, 0.0020) for i in range(3)] +
                             [(0.0175 + 0.0018 * i, -0.0085, 0.126 - 0.0150 * i, up, 0.0062 + 0.0012 * i, 0.0034) for i in range(4)], jf, 'jaw', sk)
     # tongue
     v, f, pc = tube(jf.to_world(np.array([(0, -0.018, 0.030), (0, -0.0105, 0.060), (0, -0.0085, 0.095), (0, -0.0095, 0.125), (0, -0.0115, 0.146)])),

@@ -25,7 +25,7 @@ def build(flat=False):
     # mail: sleeves to the elbow and a skirt below the belt, over a gambeson
     sl = geo.clip(st, np.minimum.reduce([o.apx + .035, o.ta + .25, .42 - o.fa])); b.add('gambeson', geo.hem(sl), m['gamb'], 1500)
     ms = geo.offset(geo.clip(st, np.minimum.reduce([o.apx + .030, o.ta + .25, .90 - o.ta - .05 * np.sin(np.arctan2(st.v[:, 2], st.v[:, 1]) * 3)])), .008); b.add('mail_sleeve', geo.shell(geo.hem(ms), .004, .02), m['mail'], 1500)
-    se = o.skirt_env([core], hp[1] + .075, .46, .26, rmax=.5); sw = wear.skirt_w(B, .05, .04, .60, .11)
+    se = o.skirt_env([core], hp[1] + .075, .46, .26, rmax=.5); sw = wear.skirt_w(B, .05, .04, .75, .10, .40)
     sk = plate(se, (-PI, PI), (.0, .80), .010, .004, lambda u, v: 1 - v - .045 * (1 + np.sin(u * 26)) * .5 * 0 - .012 * np.sin(u * PI * 9) ** 2, lambda u, v: .010 * v * np.sin(u * PI * 7 + np.sin(u * 5)) + .012 * v * v, n=(150, 46), close=True, inner=None); b.add('mail_skirt', sk, m['mail'], 2100, w=sw)
     # --- cuirass: breast and back plate, plackart lames, gorget
     t = o.t; v = t.v; f = np.minimum.reduce([-.022 - o.ap, o.neck_r - .092, v[:, 1] - (hp[1] + .045), nk[1] + .03 - v[:, 1]]); cu = geo.hem(geo.clip(geo.smooth(t, 14, .5, 0), f)); d = cu.v; keel = .012 * np.exp(-(d[:, 0] / .022) ** 2) * sstep(hp[1] + .05, ch[1] + .02, d[:, 1]) * sstep(nk[1] - .02, ch[1] + .12, d[:, 1]) * (d[:, 2] > 0); cu = geo.offset(cu, .010 + keel); b.add('cuirass', geo.shell(cu, .007, .02), m['steel'], 2600); cb = geo.bvh(cu); e2 = Env([cb, geo.bvh(core)], env.A, env.B, [0, 0, 1.], smooth=(1, 1))
