@@ -92,6 +92,8 @@ export class Game implements UIHost {
   private drop(): void { this.sim?.dispose(); this.sim = null; this.stage.actors.clear(); this.stage.fx.clear(); this.stage.dyn.reset(); this.acc = 0; this.stop = 0; this.pending = null; }
   toTitle(): void {
     if (this.mode === 'play' && this.sim) this.saveNow(true); this.drop(); this.input.setPlaying(false); const last = this.saves.latest()?.data?.hero ?? 'kael', hero = this.stage.chars.has(last) && this.stage.chars.has(HEROES[last].companion) ? last : 'kael'; const s = new Sim(this.world, hero); s.newGame(); s.cine = null; s.hints.add('move').add('sprint'); s.drain(); this.sim = s; this.mode = 'title';
+    // both of them look up at the mountain, side by side
+    { const h = s.hero, c = s.comp; c.body.teleport(h.p.x + 1.15, h.p.y + 0.06, h.p.z - 0.25); c.p.x = c.prev.x = h.p.x + 1.15; c.p.z = c.prev.z = h.p.z - 0.25; c.yaw = c.prevYaw = h.yaw + 0.12; s.order = 'stay'; }
     this.stage.rig.fixed = (t, p, at) => { const h = s.hero.p; p.set(h.x + 1.9 + Math.sin(t * 0.11) * 0.35, h.y + 1.62 + Math.sin(t * 0.17) * 0.06, h.z + 4.4); at.set(h.x - 0.2 + Math.sin(t * 0.11) * 0.2, h.y + 2.5, h.z - 14); return 46; }; this.ui.show('title');
   }
   private async enter(make: () => Sim, title: string): Promise<void> {

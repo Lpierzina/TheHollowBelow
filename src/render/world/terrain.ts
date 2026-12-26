@@ -50,9 +50,12 @@ export function terrainMaterial(arr: { col: DataArrayTexture; nrm: DataArrayText
       ${rich ? `// close-up grain for the big rock faces
       { float d = length(vViewPosition), f = (w.x + w.z * 0.4) * smoothstep(9.0, 2.0, d); if (f > 0.01) { vec2 u = (an.x > an.z ? P.zy : P.xy) * 1.35; if (an.y > 0.6) u = P.xz * 1.35; vec4 g = texture(tNrm, vec3(u, uBaseL)); nn += vec3(g.x - 0.5, g.y - 0.5, g.x - 0.5) * f * 0.7; alb *= mix(1.0, 0.55 + 0.75 * g.z, f * 0.6); } }` : ''}
       // seen from afar, cliffs read by their strata and gullies rather than by the texture repeat
-      if (uGrass > 0.5 && w.x > 0.05) { float d = length(vViewPosition), f = smoothstep(14.0, 46.0, d) * w.x; vec2 u = (an.x > an.z ? P.zy : P.xy) * vec2(1.0, -1.0) / 23.0 + warp * 0.6; vec4 a = textureLod(tCol, vec3(u, 4.0), 1.0), b = textureLod(tNrm, vec3(u, 4.0), 1.0);
+      if (uGrass > 0.5 && w.x > 0.05) { float d = length(vViewPosition), f = smoothstep(14.0, 46.0, d) * w.x; vec2 u = (an.x > an.z ? P.zy : P.xy) * vec2(1.0, -1.0) / 23.0 + (mac.rb - 0.5) * 0.05; vec4 a = textureLod(tCol, vec3(u, 4.0), 1.0), b = textureLod(tNrm, vec3(u, 4.0), 1.0);
         float st = texture(uNoise, vec3(P.x * 0.006, P.y * 0.075 + (mac.g - 0.5) * 0.7, P.z * 0.006)).r, st2 = texture(uNoise, vec3(P.x * 0.012, P.y * 0.24 + mac.g * 0.5, 0.4)).g, gul = texture(uNoise, vec3((P.x + P.z) * 0.055, P.y * 0.009, 0.8)).r;
-        alb = mix(alb, a.rgb * a.rgb * (0.55 + 0.45 * alb / max(dot(alb, vec3(0.33)), 1e-3)), f * 0.34); nn = mix(nn * mix(1.0, 0.5, f), vec3(b.xy * 2.0 - 1.0, 0.0) * 1.5, f * 0.4);
+        // two larger layers, one turned, take over from the near tile so no single repeat survives the distance
+        vec2 u2 = mat2(0.985, 0.174, -0.174, 0.985) * u * vec2(1.37, 1.83) + 0.37; vec3 avg = textureLod(tCol, vec3(0.5, 0.5, 4.0), 9.0).rgb; avg *= avg; vec4 a2 = textureLod(tCol, vec3(u2, 4.0), 0.5), b2 = textureLod(tNrm, vec3(u2, 4.0), 0.5);
+        vec3 big = avg * clamp(a.rgb * a.rgb / avg, 0.35, 1.9) * clamp(a2.rgb * a2.rgb / avg, 0.4, 1.7) * mix(vec3(1.0), clamp(alb / avg, 0.5, 1.5), 0.3 - 0.2 * f); alb = mix(alb, big, f * 0.94);
+        nn = mix(nn, vec3((b.xy * 2.0 - 1.0) * 1.3 + (b2.xy * 2.0 - 1.0) * 1.5, 0.0) + nn * 0.2, f * 0.9); ao = mix(ao, b.z * (0.4 + 0.6 * b2.z), f * 0.9);
         alb *= mix(vec3(1.0), mix(vec3(0.44, 0.46, 0.50), vec3(0.98, 0.93, 0.88), smoothstep(0.3, 0.7, st)) * (0.78 + 0.44 * smoothstep(0.35, 0.65, st2)) * (0.72 + 0.5 * smoothstep(0.3, 0.62, gul)), w.x); }
       // broad colour variation keeps tiling out of sight
       alb *= mix(0.72, 1.24, mac.r) * mix(0.9, 1.1, mid);

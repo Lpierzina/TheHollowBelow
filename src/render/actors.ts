@@ -103,11 +103,16 @@ export class ActorsView {
     const v = m.view; v.x = n.p.x; v.y = n.p.y; v.z = n.p.z; const a = sim.hero, d = Math.hypot(a.p.x - n.p.x, a.p.z - n.p.z), seated = n.anim === 'sit' || n.anim === 'hurt', want = d < 4.5 && !seated ? Math.atan2(a.p.x - n.p.x, a.p.z - n.p.z) : n.yaw, off = angDiff(want, v.yaw);
     v.turnRate = Math.abs(off) > 0.5 || v.speed ? Math.max(-2, Math.min(2, off * 3)) : 0; v.yaw += v.turnRate / 60; if (v.phase === 0 && v.action === '') v.yaw = n.yaw; const act = n.anim === 'idle' ? '' : n.anim; if (act !== v.action) { v.action = act; v.phase = 0; } v.phase += 1 / 60; v.look = d < 7 ? a.chest() : null; v.extra.windX = sim.region.level === 0 ? 0.9 : 0;
   }
-  /** Fades the partner when they stand between the camera and the character being played. */
+  /** Fades whoever stands between the camera and the character being played: the partner, or a villager. */
   clearView(sim: Sim, cam: Vector3, dt: number): void {
-    const a = sim.actor, b = sim.partner, ma = this.models.get(a.uid), mb = this.models.get(b.uid); if (ma) ma.near.value = a === sim.hero ? 1.15 : 0.8; if (!mb) return; let want = 1.15;
-    if (!sim.cine && !sim.dialogue) { const y = a.p.y + a.height * 0.8, dx = a.p.x - cam.x, dy = y - cam.y, dz = a.p.z - cam.z, l = Math.hypot(dx, dy, dz) || 1, px = b.p.x - cam.x, py = Math.max(-0.1, Math.min(b.height, cam.y - b.p.y)) + b.p.y - cam.y, pz = b.p.z - cam.z, t = (px * dx + py * dy + pz * dz) / l, off = Math.hypot(px - (dx / l) * t, pz - (dz / l) * t); if (t > -0.4 && t < l + 0.1 && off < b.radius + 0.55) want = Math.min(8, (Math.max(0, t) + 0.55) / 0.4); }
-    mb.near.value += (want - mb.near.value) * (1 - Math.exp(-dt * 9));
+    const a = sim.actor, b = sim.partner, free = !sim.cine && !sim.dialogue, k = 1 - Math.exp(-dt * 9), ma = this.models.get(a.uid); if (ma) ma.near.value = a === sim.hero ? 1.15 : 0.8;
+    const dx = a.p.x - cam.x, dy = a.p.y + a.height * 0.8 - cam.y, dz = a.p.z - cam.z, l = Math.hypot(dx, dy, dz) || 1;
+    const fade = (m: Model | undefined, p: { x: number; y: number; z: number }, h: number, r: number): void => {
+      if (!m) return; let want = 1.15;
+      if (free) { const px = p.x - cam.x, py = Math.max(-0.1, Math.min(h, cam.y - p.y)) + p.y - cam.y, pz = p.z - cam.z, t = (px * dx + py * dy + pz * dz) / l, off = Math.hypot(px - (dx / l) * t, pz - (dz / l) * t); if (t > -0.4 && t < l + 0.1 && off < r + 0.55) want = Math.min(8, (Math.max(0, t) + 0.55) / 0.4); }
+      m.near.value += (want - m.near.value) * k;
+    };
+    fade(this.models.get(b.uid), b.p, b.height, b.radius); for (const n of sim.npcs()) fade(this.models.get('npc:' + n.id), n.p, 1.8, 0.35);
   }
   reset(): void { for (const m of this.models.values()) m.human?.reset(); }
   clear(): void { for (const m of this.models.values()) m.dispose(); this.models.clear(); this.blobs.count = 0; }
