@@ -16,7 +16,7 @@ const smooth = (t: number): number => t * t * (3 - 2 * t);
  */
 export class CameraRig {
   readonly cam: PerspectiveCamera; yaw = Math.PI; pitch = -0.08; shakeScale = 1; fov = 62; invertY = false; autoFollow = true;
-  private readonly phys: Physics; private boom = 3; private readonly focus = new Vector3(); private shoulder = 0.42; private blend = 1; private blendT = 0.55; private readonly from: Pose = { p: new Vector3(), q: new Quaternion(), fov: 62 }; private who = 0; private idle = 0; private fovNow = 62; private t = 0; private fresh = true; private zoom = 1; private wasCine = ''; private talk = 0; private heightK = 1; private sideK = 1;
+  private readonly phys: Physics; private boom = 3; private readonly focus = new Vector3(); private shoulder = 0.42; private blend = 1; private blendT = 0.55; private readonly from: Pose = { p: new Vector3(), q: new Quaternion(), fov: 62 }; private who = 0; private idle = 0; private fovNow = 62; private t = 0; private fresh = true; private zoom = 1; private wasCine = ''; private talk = 0; private heightK = 1; private sideK = 1; private nudge = 0;
   private readonly a = new Vector3(); private readonly b = new Vector3(); private readonly d = new Vector3(); private readonly q = new Quaternion(); private readonly e = new Euler(0, 0, 0, 'YXZ'); private readonly look = new PerspectiveCamera();
   /** Camera just jumped, so adaptation and trails should not smear. */
   cut = true; letterbox = 0;
@@ -41,7 +41,7 @@ export class CameraRig {
       else if (this.autoFollow && this.idle > 1.1 && act.speed > 1.2 && act.mode !== 'climb') { const y = Math.atan2(act.vel.x, act.vel.z), o = angDiff(y, this.yaw); if (Math.abs(o) < 2.5) this.yaw += clamp(o, -1, 1) * dt * 0.9 * Math.min(1, this.idle - 1.1); this.pitch = damp(this.pitch, human ? -0.1 : -0.16, 0.7, dt); }
     }
     // ---- switching bodies: glide across when close, cut when far
-    if (this.who !== act.uid) { if (this.who) { const d = cam.position.distanceTo(CameraRig.at(act, k, this.a)); if (d < 26) this.start(0.5); else { this.fresh = true; this.cut = true; } this.yaw = angDiff(act.yaw, this.yaw) > 2.2 || angDiff(act.yaw, this.yaw) < -2.2 || d > 6 ? act.yaw : this.yaw; this.pitch = human ? -0.1 : -0.18; this.idle = 0; } this.who = act.uid; }
+    if (this.who !== act.uid) { if (this.who) { const d = cam.position.distanceTo(CameraRig.at(act, k, this.a)); if (d < 26 && this.phys.sees(cam.position, { x: act.p.x, y: act.p.y + act.height * 0.9, z: act.p.z })) this.start(0.5); else { this.fresh = true; this.cut = true; this.blend = 1; } this.yaw = angDiff(act.yaw, this.yaw) > 2.2 || angDiff(act.yaw, this.yaw) < -2.2 || d > 6 ? act.yaw : this.yaw; this.pitch = human ? -0.1 : -0.18; this.idle = 0; } this.who = act.uid; }
     // ---- pivot and boom by personality
     const boss = !!sim.warden && !sim.warden.asleep && sim.warden.alive, fight = sim.combatT > 0, fly = !human && sim.comp.flying; let h: number, dist: number, side: number, fov = this.fov;
     if (human) { h = act.crouch ? 1.12 : 1.56; dist = boss ? 5.4 : fight ? 4.1 : 3.3; side = boss ? 0.2 : fight ? 0.34 : 0.46; if (sim.hero.action?.name === 'shoot') { dist = 2.5; side = 0.6; fov -= 8; } }
@@ -50,13 +50,19 @@ export class CameraRig {
     fov += clamp(act.speed - (human ? 4.8 : 6), 0, 4) * 1.5; this.heightK = damp(this.heightK, h, 7, dt); this.sideK = damp(this.sideK, side, 5, dt);
     const feet = CameraRig.at(act, k, this.a), f = this.focus; if (this.fresh || Math.hypot(feet.x - f.x, feet.z - f.z) > 5) { f.copy(feet); this.heightK = h; this.sideK = side; } else { f.x = damp(f.x, feet.x, 22, dt); f.z = damp(f.z, feet.z, 22, dt); f.y = damp(f.y, feet.y, act.mode === 'ground' ? 9 : 16, dt); }
     const talk = sim.dialogue && !sim.cine ? this.talker(sim) : null; this.talk = damp(this.talk, talk ? 1 : 0, 5, dt);
-    eyeDir(this.yaw, this.pitch, this.d); const pv = this.b.set(f.x, f.y + this.heightK, f.z), rx = -Math.cos(this.yaw), rz = Math.sin(this.yaw);
+    eyeDir(this.yaw, this.pitch, this.d); // the pivot climbs from the body's middle, so a low ceiling holds it down instead of swallowing it
+    const mid = act.height * 0.5, pv = this.b.set(f.x, f.y + mid, f.z); if (!this.phys.sees({ x: feet.x, y: feet.y + mid, z: feet.z }, pv)) { pv.x = feet.x; pv.z = feet.z; } if (this.heightK > mid) pv.y += this.phys.sweep(pv, 0, 1, 0, 0.2, this.heightK - mid); else pv.y = f.y + this.heightK;
+    const rx = -Math.cos(this.yaw), rz = Math.sin(this.yaw);
     if (this.sideK > 0.01) { const m = this.phys.sweep(pv, rx, 0, rz, 0.2, this.sideK); this.shoulder = damp(this.shoulder, m, 14, dt); if (m < this.shoulder) this.shoulder = m; pv.x += rx * this.shoulder; pv.z += rz * this.shoulder; }
-    const want = dist * this.zoom, hit = this.phys.sweep(pv, -this.d.x, -this.d.y, -this.d.z, 0.24, want); this.boom = this.fresh ? hit : hit < this.boom ? damp(this.boom, hit, 30, dt) : damp(this.boom, hit, 3.4, dt); if (this.boom > hit + 0.12) this.boom = hit + 0.12;
-    const p = this.a.copy(pv).addScaledVector(this.d, -Math.max(0.35, this.boom)); this.e.set(this.pitch, this.yaw + Math.PI, 0); this.q.setFromEuler(this.e);
+    const want = dist * this.zoom, hit = this.phys.sweep(pv, -this.d.x, -this.d.y, -this.d.z, 0.24, want); this.boom = this.fresh ? hit : hit < this.boom ? damp(this.boom, hit, 30, dt) : damp(this.boom, hit, 3.4, dt); if (this.boom > hit) this.boom = hit;
+    // squeezed against a wall: drift toward whichever side has room, unless the player is steering the view
+    if (hit < want * 0.5 && this.idle > 0.45 && !sim.lockId && !sim.dialogue) { let side = 0, rise = 0, room = hit + 0.35; const free = (o: number, dp: number): number => { const y = this.yaw + o, q = this.pitch + dp, c = Math.cos(q); return this.phys.sweep(pv, -Math.sin(y) * c, -Math.sin(q), -Math.cos(y) * c, 0.24, want) - Math.abs(o) * 0.25 - Math.abs(dp) * 0.5; };
+      for (const o of [0.45, -0.45, 1, -1]) { const l = free(o, 0); if (l > room) { room = l; side = Math.sign(o); } } if (!side && this.pitch > -0.85 && free(0, -0.5) > room) rise = 1; this.nudge = damp(this.nudge, side * 1.5, 5, dt); this.pitch -= rise * 0.8 * dt; } else this.nudge = damp(this.nudge, 0, 6, dt); this.yaw += this.nudge * dt;
+    const p = this.a.copy(pv).addScaledVector(this.d, -Math.max(0.3, this.boom)); this.e.set(this.pitch, this.yaw + Math.PI, 0); this.q.setFromEuler(this.e);
     if (this.talk > 0.01) { const T = talk ?? this.lastTalk; if (T) { this.look.position.copy(T.p); this.look.lookAt(T.at); const w = smooth(this.talk); p.lerp(T.p, w); this.q.slerp(this.look.quaternion, w); fov = lerp(fov, 44, w); if (talk) this.lastTalk = talk; } }
     this.fovNow = this.fresh ? fov : damp(this.fovNow, fov, 5, dt); this.fresh = false;
     if (this.blend < 1) { this.blend = Math.min(1, this.blend + dt / this.blendT); const w = smooth(this.blend); p.lerpVectors(this.from.p, p, w); this.q.slerpQuaternions(this.from.q, this.q, w); }
+    if (this.blend < 1 && this.talk < 0.01) { const v = this.d.subVectors(p, pv), l = v.length(); if (l > 0.4) { v.divideScalar(l); const free = this.phys.sweep(pv, v.x, v.y, v.z, 0.18, l); if (free < l) p.copy(pv).addScaledVector(v, free); } }
     this.apply(p, this.q, this.fovNow, shake);
   }
   private lastTalk: { p: Vector3; at: Vector3 } | null = null; private talkKey = '';

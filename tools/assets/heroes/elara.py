@@ -19,7 +19,7 @@ def materials():
 def build(flat=False):
     B = wear.Body(people.make('elara')); J = B.J; b = Build('elara', .75); m = materials(); hp, ch, nk = J['hips'], J['chest'], J['neck']
     B.chains = wear.body_chains(B, None, ([.24, .24], [.34, .34]), None, fx=(.085, .080)); B.setup(R.bone_list(B.h, B.chains)); o = wear.Outfit(B, b, m, shrink=-.10); st = o.st
-    o.trousers('leg', 1700, top=-.02, end=.45); o.shoes('boot', 'sole', top=.60, tris=1500, off=.0045, wrinkle=.8, slim=.7, toe=.7); sk0 = mats.plain('e_skin0', '#caa088'); o.hands('glove', sk0, cut=.36); o.torso(.0095); env, ty, core = o.env, o.ty, o.core; HW = uniform(B, hips=1.)
+    o.trousers('leg', 1700, top=-.02, end=.45, slim=.24, upto=.70); o.shoes('boot', 'sole', top=.60, tris=1500, off=.0045, wrinkle=.8, slim=.7, toe=.7); sk0 = mats.plain('e_skin0', '#caa088'); o.hands('glove', sk0, cut=.36); o.torso(.0095); env, ty, core = o.env, o.ty, o.core; HW = uniform(B, hips=1.)
     # sleeves: fitted upper sleeve, flared lower sleeve with turned cuff
     sl = geo.clip(st, np.minimum.reduce([o.apx + .035, o.ta + .25, .30 - o.fa])); b.add('sleeves', geo.hem(sl), m['robe'], 1700)
     for sd in 'lr':
@@ -37,7 +37,7 @@ def build(flat=False):
     # high collar standing open at the front, with lapel edge and rune trim
     col = Env(geo.bvh(B.mesh), nk + [0, -.052, -.006], nk + [0, .072, .014], [0, 0, 1.], rmax=.18, smooth=(2, 2), gap=.013); cl = plate(col, (.36, 2 * PI - .36), (.0, .98), lambda u, v: .006 + .026 * v ** 1.6, .0045, lambda u, v: np.minimum(1 - np.abs(u) ** 10, 1.0 - v - .26 * np.abs(u) ** 4), n=(80, 24)); b.add('collar', cl, m['coat'], 760, w=lambda p: neckw(B, p, .35)); ic = plate(col, (.10, 2 * PI - .10), (.0, .62), .0015, .003, lambda u, v: np.minimum(1 - np.abs(u) ** 20, 1 - v), n=(70, 14)); b.add('collar_in', ic, m['robe'], 380, w=lambda p: neckw(B, p, .5))
     # --- skirts: robe skirt with folds, long split coat tails
-    lower = geo.clip(o.t, np.minimum(-.004 - o.ap, v[:, 1] - (hp[1] - .12))); se = o.skirt_env([geo.bvh(lower)] if False else [ct, core], hp[1] + .065, .62, .16, rmax=.5); sw = wear.skirt_w(B, .06, .05, .80, .12, .35)
+    lower = geo.clip(o.t, np.minimum(-.004 - o.ap, v[:, 1] - (hp[1] - .12))); se = o.skirt_env([geo.bvh(lower)] if False else [ct, core], hp[1] + .065, .62, .16, rmax=.5); sw = wear.skirt_w(B, .06, .05, .92, .085, .35)
     fold = lambda u, n, a, ph=0.: a * (np.cos(u * n + ph + .6 * np.sin(u * 3)) * .65 + .35 * np.cos(u * n * 1.9 + 1.3 + ph))
     rs = plate(se, (-PI, PI), (.0, .92), .004, .003, lambda u, v: np.minimum(1 - v - .02 * np.sin(u * 9), np.where(np.abs(u) < .5, np.abs(u) - .010 - .10 * sstep(.35, 1, v) ** 1.5, 1.)), lambda u, v: .016 * v + .021 * sstep(.05, .7, v) * np.cos(u * PI * 9 + .8 * np.sin(u * 5)), n=(200, 60), close=True, inner=None); b.add('robe_skirt', rs, m['robe'], 3600, w=sw)
     se2 = o.skirt_env([ct, core], hp[1] + .065, .80, .20, rmax=.62)

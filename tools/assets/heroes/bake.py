@@ -231,7 +231,7 @@ def finish(build, path, bones, sets, W, focus, height, hair=(), quality=dict(col
                 if not mt:
                     mt = bpy.data.materials.new('flat_' + p.mat.name); pr = next(n for n in mt.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); q = FLAT.get(p.mat.name.split('.')[0], ((.35, .3, .25), .6, 0)); pr.inputs['Base Color'].default_value = tuple(q[0]) + (1,); pr.inputs['Roughness'].default_value = q[1]; pr.inputs['Metallic'].default_value = q[2]
                     mt.use_backface_culling = True
-                o.data.materials.append(mt); blk.skin(o, arm, part_weights(p, W, names), names); objs.append(o)
+                o.data.materials.append(mt); blk.skin(o, arm, part_weights(p, W, names)[geo.weld(p.lo.v)[1]], names); objs.append(o)
             continue
         b = bake_set(ps, size, others=others, name=f'{build.name}_{sn}', samples=kw.get('samples', 4), ao_samples=kw.get('ao', 32)); c = composite(b, np.asarray(focus), height, **kw.get('grade', {}))
         d = f'{WORK}/tex'; os.makedirs(d, exist_ok=True); tex = {}; msk = b['mask']

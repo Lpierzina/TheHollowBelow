@@ -50,11 +50,12 @@ export class Model {
     if (style) {
       const a = createHumanAnimator(body, style, lib.clips!); this.human = a; this.anim = a; if (lib.gear && style !== 'npc') { const g = lib.gear.clone(true); g.traverse((n) => gear.add(n)); own(g); a.equip(g, tier); }
     } else this.anim = BEASTS[kind](body);
-    const seen = new Set<Material>(); const patch = (o: Object3D): void => o.traverse((n) => { const m = n as Mesh; if (!m.isMesh) return; for (const x of Array.isArray(m.material) ? m.material : [m.material]) { if (seen.has(x) || !(x as MeshStandardMaterial).isMeshStandardMaterial) continue; seen.add(x); lit(x, { rim: hero ? 0.55 : 0.4, flash: this.flash, dissolve: this.dissolve, nearFade: hero }); } });
+    const near = kind === 'warden' ? 4.2 : 1.15;
+    const seen = new Set<Material>(); const patch = (o: Object3D): void => o.traverse((n) => { const m = n as Mesh; if (!m.isMesh) return; for (const x of Array.isArray(m.material) ? m.material : [m.material]) { if (seen.has(x) || !(x as MeshStandardMaterial).isMeshStandardMaterial) continue; seen.add(x); lit(x, { rim: hero ? 0.55 : 0.4, flash: this.flash, dissolve: this.dissolve, nearFade: near }); } });
     const preset = FUR_PRESETS[kind as keyof typeof FUR_PRESETS]; if (preset) { const ms: SkinnedMesh[] = []; body.traverse((n) => { const s = n as SkinnedMesh; if (s.isSkinnedMesh && s.geometry.getAttribute('_fur')) ms.push(s); }); for (const s of ms) this.fur.push(createFur(s, { ...preset, shells: q.fur })); }
-    patch(body); for (const m of mats.values()) if (!seen.has(m) && (m as MeshStandardMaterial).isMeshStandardMaterial) lit(m, { rim: 0.35, flash: this.flash, dissolve: this.dissolve, nearFade: hero });
+    patch(body); for (const m of mats.values()) if (!seen.has(m) && (m as MeshStandardMaterial).isMeshStandardMaterial) lit(m, { rim: 0.35, flash: this.flash, dissolve: this.dissolve, nearFade: near });
   }
-  update(dt: number): void { const v = this.view; this.root.position.set(v.x, v.y, v.z); this.root.rotation.set(0, v.yaw, 0); if (this.kind === 'rune') { /* the raven animator owns pitch and roll */ } this.flash.value = Math.max(0, 1 - v.hurt / 0.16); this.anim.update(dt, v); }
+  update(dt: number): void { const v = this.view; this.root.position.set(v.x, v.y, v.z); this.root.rotation.set(0, v.yaw, 0); if (this.kind === 'rune') { /* the raven animator owns pitch and roll */ } this.flash.value = Math.max(0, 1 - v.hurt / 0.16) * (this.kind === 'warden' ? 0.22 : 0.8); this.anim.update(dt, v); }
   private shade = true;
   /** The lantern hangs at the adventurer's side; underground they would mostly shadow their own light. */
 shadows(on: boolean): void { if (on === this.shade && (on || this.tick++ % 24)) return; this.shade = on; this.root.traverse((n) => { const m = n as Mesh; if (m.isMesh) { m.userData.cast ??= m.castShadow; m.castShadow = on && !!m.userData.cast; } }); }

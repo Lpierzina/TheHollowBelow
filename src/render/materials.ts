@@ -36,7 +36,7 @@ export class MaterialLibrary {
     if (name === 'glyph') { m.emissive = new Color(0x35ffd0); m.emissiveMap = this.bank.get('glyphs_mask', false, 1); m.emissiveIntensity = 2.0; o = { emissiveByColor: true, ...o }; }
     if (name === 'leaf') { m.roughness = 0.9; o = { wind: 0.3, ...o }; } if (name === 'grass') o = { wind: 1.5, ...o };
     if (name === 'crystal') m.roughness = 0.55;
-    if (FADE.has(src)) o = { nearFade: true, ...o };
+    if (FADE.has(src)) o = { nearFade: 1.15, ...o };
     if (WEATHER[src]) o = { weather: WEATHER[src], ...o };
     return lit(m, o);
   }

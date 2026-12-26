@@ -26,8 +26,8 @@ class Pilot extends Bot {
     this.sim = g.sim!; const p = g.sim!.hero.p, f = [...g.sim!.flags].length; if (f !== flags) throw new Error(`flags changed over reload: ${flags} to ${f}`); this.note(`reload ${tag}: hero moved ${Math.hypot(p.x - at.x, p.y - at.y, p.z - at.z).toFixed(1)} m`); await this.wait(0.3);
   }
 }
-async function run(hero: HeroId, o: { reloads?: boolean; secrets?: boolean; until?: string; every?: number }): Promise<void> {
+async function run(hero: HeroId, o: { reloads?: boolean; secrets?: boolean; until?: string; every?: number; /** Only the last fight, from a save made at the open gate. */ boss?: boolean }): Promise<void> {
   const S = w.__pilot, g = w.__hb, b = new Pilot(hero, o.every ?? 90); S.log = b.log; S.done = ''; g.paused = true;
-  try { const s = g.sim!, keep = s.newGame; s.newGame = () => {}; await b.chapter(o); s.newGame = keep; S.done = `ok ${b.ticks} ticks, ${b.deaths} defeats, screens ${[...b.screens].join(' ')}`; } catch (e) { S.done = 'failed ' + String((e as Error).stack ?? e).slice(0, 900); } finally { g.paused = false; }
+  try { const s = g.sim!, keep = s.newGame; s.newGame = () => {}; if (o.boss) { await b.go({ x: -53, y: -31, z: -164 }, 1.4); await b.boss(); } else await b.chapter(o); s.newGame = keep; S.done = `ok ${b.ticks} ticks, ${b.deaths} defeats, screens ${[...b.screens].join(' ')}`; } catch (e) { S.done = 'failed ' + String((e as Error).stack ?? e).slice(0, 900); } finally { g.paused = false; }
 }
 w.__pilot = { log: [], done: '', run, frames: 0, errors: [] };

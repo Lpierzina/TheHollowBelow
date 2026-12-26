@@ -18,7 +18,7 @@ SKEL = [
 HEAD = Frame((0, 0.868, 0.455), pitch=13)
 JAW_LOCAL = (0, -0.0185, 0.046)
 JAW_OPEN = 11.0
-JAW_PRESS = 5.2  # the deepened muzzle needs a firmer bite to seal the lips
+JAW_PRESS = 6.2  # the deepened muzzle needs a firmer bite to seal the lips
 J = {}
 for n, p, q in SKEL:
     J[n] = np.array(q, float)
@@ -301,7 +301,7 @@ def markings(t, k, ctx):
     lip = smoothstep(0.0068, 0.0022, ctx['sc'].tag_dist(P, 'mouth', 'cut') + 0.0010 * w2)
     mouth = smoothstep(0.0012, 0.0002, ctx['sc'].tag_dist(P, 'mouth', 'cut'))
     jx, jy, jz = HEAD.child(JAW_LOCAL, pitch=JAW_OPEN).local(*P.T)  # dark lower lip closes the front of the bite
-    lip = np.maximum(lip, smoothstep(-0.0125, -0.0085, jy + 0.0012 * w2) * smoothstep(0.004, 0.0, jy) * smoothstep(0.120, 0.140, jz) * hw)
+    lip = np.maximum(lip, smoothstep(-0.0085, -0.0055, jy + 0.0012 * w2) * smoothstep(0.004, 0.0, jy) * smoothstep(0.120, 0.140, jz) * hw)
     c = mix(c, hexc('#1d1a1b'), np.maximum(nose, np.maximum(pad * 0.9, lip)))
     gum = mix(np.tile(hexc('#7b3b39'), (n, 1)), hexc('#2a1214'), smoothstep(0.15, 0.06, lz) * 0.9)
     c = mix(c, gum, mouth)

@@ -408,10 +408,18 @@ COATW = {'coat_f_l': 2, 'coat_f_r': 2, 'coat_b_l': 2, 'coat_b_r': 2}
 def skirt_w(B, fade=.05, spread=.05, thigh=.4, drop=.16, back=None):
     """Skirts and hanging plates: coat chains plus a share of the thigh of that side, so that raised knees push the cloth."""
     def fn(p):
-        W = B.chain_w(p, COATW, 'hips', fade, spread); y0 = B.J['hips'][1] + .03; bk = thigh if back is None else back; k = (bk + (thigh - bk) * sstep(-.04, .06, p[:, 2])) * sstep(0, drop, y0 - p[:, 1]) * sstep(.015, .10, np.abs(p[:, 0])); W = W * (1 - k)[:, None]
+        W = B.chain_w(p, COATW, 'hips', fade, spread); y0 = B.J['hips'][1] + .03; bk = thigh if back is None else back; k = (bk + (thigh - bk) * sstep(-.04, .06, p[:, 2])) * sstep(0, drop, y0 - p[:, 1]) * sstep(.004, .065, np.abs(p[:, 0])); W = W * (1 - k)[:, None]
         for s, g in (('l', 1), ('r', -1)): W[:, B.ix('thigh_' + s)] += k * (p[:, 0] * g > 0)
         return W
     return fn
+
+
+def slim_thighs(J, m, slim=.2, upto=.55):
+    """Draw the upper thighs in towards the bone where a skirt always covers them (keeps raised knees inside the cloth)."""
+    if slim:
+        for sd, g in (('l', 1), ('r', -1)):
+            a, d = J['thigh_' + sd], J['calf_' + sd] - J['thigh_' + sd]; r = m.v - a; t = r @ d / (d @ d); k = slim * sstep(-.20, .02, t) * sstep(upto + .25, upto, t) * sstep(-.005, .02, m.v[:, 0] * g); m.v = m.v - (r - t[:, None] * d) * k[:, None]
+    return m
 
 
 def body_chains(B, cloak=None, coat=None, hair=None, cx=.13, fx=(.10, .09)):
@@ -440,7 +448,7 @@ class Outfit:
         s.B, s.b, s.m = B, b, m; J = s.J = B.J; s.hp, s.ch, s.nk = J['hips'], J['chest'], J['neck']; q = suit(B, cache, off, level, shrink, **kw); s.st = q.tri(); s.ax = np.abs(s.st.v) * [1, 0, 0] + s.st.v * [0, 1, 1]
         s.ta = limb_t(B, s.ax, 'upperarm_l', 'forearm_l'); s.fa = limb_t(B, s.ax, 'forearm_l', 'hand_l'); s.lt = limb_t(B, s.ax, 'calf_l', 'foot_l'); s.tt = limb_t(B, s.ax, 'thigh_l', 'calf_l'); s.apx = (s.ax - J['upperarm_l']) @ nrm([.95, .30, 0]); s.sole = B.h['v'][:13380, 1].min(); s.boots = []
     def sleeves(s, mat, tris=2600, inner=.035, end=.42, **kw): m = geo.clip(s.st, np.minimum.reduce([s.apx + inner, s.ta + .25, end - s.fa])); return s.b.add('sleeves', geo.hem(m), s.m[mat], tris, **kw)
-    def trousers(s, mat, tris=2800, top=-.06, end=.30, **kw): return s.b.add('trousers', geo.hem(geo.clip(s.st, np.minimum(s.hp[1] + top - s.st.v[:, 1], end - s.lt))), s.m[mat], tris, **kw)
+    def trousers(s, mat, tris=2800, top=-.06, end=.30, slim=0., upto=.55, **kw): return s.b.add('trousers', slim_thighs(s.J, geo.hem(geo.clip(s.st, np.minimum(s.hp[1] + top - s.st.v[:, 1], end - s.lt))), slim, upto), s.m[mat], tris, **kw)
     def leg(s, sd): return geo.clip(s.st, np.minimum(s.st.v[:, 0] * (1 if sd == 'l' else -1) - .005, s.hp[1] - .02 - s.st.v[:, 1]))
     def arm(s, sd): return geo.clip(s.st, np.minimum.reduce([s.apx + .035, s.ta + .25, s.st.v[:, 0] * (1 if sd == 'l' else -1)]))
     def shoes(s, mat, sole, top=.74, tris=1500, **kw):

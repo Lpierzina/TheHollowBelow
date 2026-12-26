@@ -60,7 +60,7 @@ export class Stage {
   }
   /** The character select hall, using the same pipeline as the world. */
   renderHall(dt: number): void {
-    this.t += dt; U.uTime.value = this.t; U.uSense.value = 0; const h = this.hall, L = this.pipe.look; h.enter(); h.update(dt, this.w / this.h); this.pipe.lights.length = 0; L.exposure = 1.15; L.bloom = 0.12; L.sense = L.hurt = 0; L.sat = 1.04; L.grade.setRGB(1.02, 1, 0.97); if (!this.skip) { this.gl.info.reset(); this.pipe.render(h.scene, h.cam); this.count(); } h.leave();
+    this.t += dt; U.uTime.value = this.t; U.uSense.value = 0; const h = this.hall, L = this.pipe.look; h.enter(); h.update(dt, this.w / this.h); this.pipe.lights.length = 0; L.exposure = 1.5; L.bloom = 0.12; L.sense = L.hurt = 0; L.sat = 1.04; L.grade.setRGB(1.02, 1, 0.97); if (!this.skip) { this.gl.info.reset(); this.pipe.render(h.scene, h.cam); this.count(); } h.leave();
   }
   private count(): void { const i = this.gl.info; this.stats.calls = i.render.calls; this.stats.tris = i.render.triangles; this.stats.programs = i.programs?.length ?? 0; this.stats.textures = i.memory.textures; this.stats.geometries = i.memory.geometries; this.stats.particles = this.fx.parts.count; }
   private light(sim: Sim, alpha: number, dt: number): void {

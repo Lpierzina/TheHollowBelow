@@ -19,7 +19,7 @@ def materials():
 def build(flat=False):
     B = wear.Body(people.make('bram')); J = B.J; b = Build('bram', .555); m = materials(); hp, ch, nk = J['hips'], J['chest'], J['neck']
     B.chains = wear.body_chains(B, None, ([.24, .24], [.24, .24]), None, fx=(.085, .085)); B.setup(R.bone_list(B.h, B.chains)); o = wear.Outfit(B, b, m, shrink=-.13); st = o.st; ty = o.ty
-    o.trousers('leg', 2400, end=.55); o.torso(.014, 2, 22); env = o.env
+    o.trousers('leg', 2400, end=.55, slim=.14, upto=.35); o.torso(.014, 2, 22); env = o.env
     o.shoes('boot', 'sole', top=.62, tris=1300, off=.010, wrinkle=1.1); sk0 = mats.plain('b_skin0', '#b98a6c'); o.hands('dark', sk0, full=False, cut=.62, gl=700)
     HW = uniform(B, hips=1.); core = o.core
     # mail: sleeves to the elbow and a skirt below the belt, over a gambeson

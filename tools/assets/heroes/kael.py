@@ -29,7 +29,7 @@ def build(flat=False):
     # --- undersuit
     s = wear.suit(B, 'suit', shrink=-.16, level=2); ax = np.abs(s.v) * [1, 0, 0] + s.v * [0, 1, 1]; ta = wear.limb_t(B, ax, 'upperarm_l', 'forearm_l'); fa = wear.limb_t(B, ax, 'forearm_l', 'hand_l')
     st = s.tri(); apx = (ax - J['upperarm_l']) @ nrm([.95, .30, 0]); sleeve = geo.clip(st, np.minimum.reduce([apx + .035, ta + .25, .42 - fa])); b.add('shirt', geo.hem(sleeve), m['shirt'], 2600)
-    lt = wear.limb_t(B, ax, 'calf_l', 'foot_l'); tr = geo.clip(st, np.minimum(np.minimum(hp[1] - .06 - st.v[:, 1], .30 - lt), .2)); b.add('trousers', geo.hem(tr), m['trous'], 2800)
+    lt = wear.limb_t(B, ax, 'calf_l', 'foot_l'); tr = geo.clip(st, np.minimum(np.minimum(hp[1] - .06 - st.v[:, 1], .30 - lt), .2)); b.add('trousers', wear.slim_thighs(J, geo.hem(tr), .12, .25), m['trous'], 2800)
     # --- boots
     sole = B.h['v'][:13380, 1].min(); boots = []
     for sd in 'lr':
@@ -61,7 +61,7 @@ def build(flat=False):
         for i in range(n):
             a = (i + phase) * 2 * PI / n; a = (a + PI) % (2 * PI) - PI
             if any(lo < a < hi_ for lo, hi_ in skip): continue
-            h = PI / n * wd; g = plate(se, (a - h, a + h), (y0, y1), off + .002 * (i % 2), .005, lambda u, v: np.minimum(1.0 - np.abs(u) - .02, 1 - v - .16 * np.abs(u) ** 2.4), lambda u, v: .007 * (1 - u * u) * v + .006 * v * v, n=(16, 26), inner=.05); b.add(f'tasset{row}_{i}', g, mat, tris, w=wear.skirt_w(B, .04, .035, .72, .10, .40), uv=1.0)
+            h = PI / n * wd; g = plate(se, (a - h, a + h), (y0, y1), off + .002 * (i % 2), .005, lambda u, v: np.minimum(1.0 - np.abs(u) - .02, 1 - v - .16 * np.abs(u) ** 2.4), lambda u, v: .007 * (1 - u * u) * v + .006 * v * v, n=(16, 26), inner=.05); b.add(f'tasset{row}_{i}', g, mat, tris, w=wear.skirt_w(B, .04, .035, .92, .065, .40), uv=1.0)
     lam(0, 11, .07, .93, .006, 1.22, m['dark'], 170); lam(1, 11, .04, .56, .016, 1.16, m['vest'], 170, .5)
     # --- arms: gloves, segmented vambraces, spaulders
     vt = geo.bvh(body_cut); skins = []

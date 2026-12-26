@@ -69,8 +69,8 @@ export interface LitOpts {
   wind?: number;
   /** World-space moss and grime on upward faces. */
   weather?: number;
-  /** Fades the object out near the camera instead of clipping through it. */
-  nearFade?: boolean;
+  /** Distance in metres at which the object starts to fade out in front of the camera instead of clipping through it. */
+  nearFade?: number;
   /** Extra emissive multiplier driven per material. */
   glow?: { value: number };
   /** Dissolve amount 0..1. */
@@ -81,7 +81,7 @@ export interface LitOpts {
 
 /** Adds baked volumetric light, reflections of it, and the usual character extras to any built-in lit material. */
 export function lit<T extends Material>(mat: T, o: LitOpts = {}): T {
-  const key = `lit:${o.rim ?? 0}:${o.emissiveByColor ? 1 : 0}:${o.wind ?? 0}:${o.weather ?? 0}:${o.nearFade ? 1 : 0}:${o.glow ? 1 : 0}:${o.dissolve ? 1 : 0}:${o.flash ? 1 : 0}`;
+  const key = `lit:${o.rim ?? 0}:${o.emissiveByColor ? 1 : 0}:${o.wind ?? 0}:${o.weather ?? 0}:${o.nearFade ?? 0}:${o.glow ? 1 : 0}:${o.dissolve ? 1 : 0}:${o.flash ? 1 : 0}`;
   addPatch(mat, key, (s) => {
     Object.assign(s.uniforms, { uVol: U.uVol, uVolMin: U.uVolMin, uVolInv: U.uVolInv, uTime: U.uTime, uBake: U.uBake, uGloss: U.uGloss, uNoise: U.uNoise });
     if (o.glow) s.uniforms.uGlow = o.glow; if (o.dissolve) s.uniforms.uDissolve = o.dissolve; if (o.flash) s.uniforms.uFlash = o.flash;
@@ -110,7 +110,7 @@ export function lit<T extends Material>(mat: T, o: LitOpts = {}): T {
     if (o.dissolve) f = f.replace('#include <map_fragment>', `#include <map_fragment>
       float dn = texture(uNoise, vLitW * 0.35).r * 0.7 + texture(uNoise, vLitW * 1.3).g * 0.3; if (uDissolve > 0.0 && dn < uDissolve * 1.15 - 0.08) discard;`);
     if (o.nearFade) f = f.replace('#include <map_fragment>', `#include <map_fragment>
-      { float d = length(vViewPosition), g = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (d < 1.15 && (d - 0.45) / 0.7 < g) discard; }`);
+      { float d = length(vViewPosition), g = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (d < ${(o.nearFade).toFixed(2)} && (d - ${(o.nearFade * 0.4).toFixed(2)}) / ${(o.nearFade * 0.6).toFixed(2)} < g) discard; }`);
     if (o.weather) f = f.replace('#include <color_fragment>', `#include <color_fragment>
       { vec3 wn = inverseTransformDirection(normalize(vNormal), viewMatrix); float n = texture(uNoise, vLitW * 0.045).r, n2 = texture(uNoise, vLitW * 0.19).g;
         diffuseColor.rgb *= 0.82 + 0.36 * n;

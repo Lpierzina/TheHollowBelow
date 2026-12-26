@@ -154,7 +154,7 @@ const FRAG_RIM = /* glsl */`
   // bellies and groins are self-shadowed; without this, light far behind the animal shines through as a pale patch
   float furO = 1.0 - 0.7 * saturate(-inverseTransformDirection(normal, viewMatrix).y);
   float furF = furMark * (0.25 + 0.75 * vFurT) * furO;
-  reflectedLight.indirectSpecular *= mix(0.35, 1.0, uFurSpec) * furO;
+  reflectedLight.indirectSpecular *= mix(0.5, 1.0, uFurSpec) * furO;
   reflectedLight.directDiffuse += furE * uFurRim * (pow(furV, uFurRimPow) * furF) + uFurRimCol * (uFurLift * (0.15 + 0.85 * furV * furV) * furF);
 }
 `;
@@ -288,6 +288,6 @@ export function createFur(mesh: SkinnedMesh, opts: FurOptions): Fur {
 /** Tuned coats for the companions; the raven has none. */
 export const FUR_PRESETS: Record<'fen' | 'onyx' | 'bristle', Omit<FurOptions, 'shells'>> = {
   fen: { length: 0.050, density: 430, clump: 0.75, lay: 0.85, root: 0.50, tip: 1.14, rim: 0xe8eef6, rimStrength: 0.08, rimPower: 2.6, roughness: 0.88 },
-  onyx: { length: 0.018, density: 520, clump: 0.45, lay: 0.95, root: 0.45, tip: 1.45, rim: 0xc9cfdc, rimStrength: 0.055, rimPower: 1.9, roughness: 0.92, specular: 0.25, mark: 0.0102, lift: 0.010, sway: 0.4 },
+  onyx: { length: 0.018, density: 520, clump: 0.45, lay: 0.95, root: 0.45, tip: 1.45, rim: 0xc9cfdc, rimStrength: 0.11, rimPower: 1.9, roughness: 0.92, specular: 0.25, mark: 0.0102, lift: 0.022, sway: 0.4 },
   bristle: { length: 0.046, density: 300, clump: 0.8, lay: 0.95, root: 0.45, tip: 1.2, rim: 0xe6dfd2, rimStrength: 0.09, rimPower: 2.8, roughness: 0.8 },
 };
