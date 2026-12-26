@@ -17,8 +17,8 @@ const WATER: { id: string; x: number; y: number; z: number }[] = [...FALLS.map((
 /** Turns game state into sound: one-shot events, looping sources near the listener, and the mood the score follows. */
 export class Soundscape {
   private e: AudioEngine | null = null; private loaded: Promise<void> | null = null; private readonly f: AudioFrame = { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: -1, region: 'stonehaven', scene: 'menu', combat: 0, boss: 0, cine: '', sensing: false, lowHp: 0, flying: 0, loops: [] }; private lamp = 0;
-  constructor(private readonly base: string) {}
-  load(): Promise<void> { return (this.loaded ??= (async () => { const m = await import('../audio/engine.ts'); this.e = new m.AudioEngine(this.base); if (this.v) this.volumes(this.v); await this.e.load(); })().catch((e: unknown) => { console.warn('sound is unavailable', e); })); }
+  constructor(private readonly read: (name: string) => Promise<ArrayBuffer>) {}
+  load(): Promise<void> { return (this.loaded ??= (async () => { const m = await import('../audio/engine.ts'); this.e = new m.AudioEngine(this.read); if (this.v) this.volumes(this.v); await this.e.load(); })().catch((e: unknown) => { console.warn('sound is unavailable', e); })); }
   /** Waits for sound only briefly: a slow download should not hold up the game. */
   async ready(): Promise<void> { await Promise.race([this.load(), new Promise<void>((r) => setTimeout(r, 4000))]); }
   unlock(): void { void this.e?.unlock(); }

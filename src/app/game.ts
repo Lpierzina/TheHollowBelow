@@ -1,7 +1,7 @@
 import type { Action, Device, PadStyle } from '../input/actions.ts';
 import { InputManager } from '../input/input.ts';
 import { createPlatform, type Platform } from '../platform/platform.ts';
-import { asset, hbz, json } from '../render/files.ts';
+import { buffer, hbz, json, preload } from '../render/files.ts';
 import { Stage } from '../render/stage.ts';
 import { HEROES } from '../data/heroes.ts';
 import { emptyInput, type PlayerInput } from '../sim/input.ts';
@@ -32,7 +32,7 @@ export class Game implements UIHost {
   private world!: SimWorld; private readonly canvas: HTMLCanvasElement; private mode: 'boot' | 'title' | 'hall' | 'play' = 'boot'; private slot = 0; private acc = 0; private last = 0; private due = 0; private errors = 0; private perf: PerfOverlay | null = null; private busy = false; private stop = 0; private pending: Screen | null = null; private readonly heroes: HeroId[] = ['kael', 'nyra', 'bram', 'elara'];
   /** Development and test hook: simulated seconds per real second. */
   speed = 1; paused = false; /** Test hook: draw only every nth frame, for machines without a graphics card. */ drawEvery = 1; drawn = 0; private free = 0;
-  constructor(canvas: HTMLCanvasElement) { this.canvas = canvas; this.saves = new SaveSlots(this.platform); this.input = new InputManager(canvas, this.settings.input); this.audio = new Soundscape(asset('audio/')); this.sound = (id) => this.audio.ui(id); }
+  constructor(canvas: HTMLCanvasElement) { this.canvas = canvas; this.saves = new SaveSlots(this.platform); this.input = new InputManager(canvas, this.settings.input); this.audio = new Soundscape((name) => buffer('audio/' + name)); this.sound = (id) => this.audio.ui(id); }
 
   async boot(root: HTMLElement): Promise<void> {
     const stored = await this.platform.storage.read('settings').catch(() => null), first = !stored; this.settings = parseSettings(stored); this.input.settings = this.settings.input; const u = new URLSearchParams(location.search), forced = u.get('quality'); if (this.dev && forced) this.settings.video.quality = forced as Settings['video']['quality'];
@@ -43,9 +43,9 @@ export class Game implements UIHost {
     try { this.stage = new Stage(this.canvas, this.stageOptions()); } catch (e) { console.error(e); this.ui.fail('This device cannot draw the Hollow', 'Hollowbound needs WebGL 2. Try a current version of Chrome, Edge, Firefox or Safari with hardware acceleration turned on.'); return; }
     this.stage.resize(innerWidth, innerHeight);
     try {
-      this.ui.progress('Waking the mountain', 0.03); const [, , terrain, placed, cols, nh, ns, map] = await Promise.all([initPhysics(), initNav(), hbz('world/terrain.hbz'), json<Placed[]>('world/placed.json'), json<PropTable>('world/colliders.json'), hbz('world/nav_human.hbz'), hbz('world/nav_small.hbz'), hbz('world/map.hbz'), this.saves.refresh()]);
+      const wake = (f: number): void => this.ui.progress('Waking the mountain', 0.03 + f * 0.62); wake(0); const PHYS = initPhysics(), NAV = initNav(); await preload(wake); const [, , terrain, placed, cols, nh, ns, map] = await Promise.all([PHYS, NAV, hbz('world/terrain.hbz'), json<Placed[]>('world/placed.json'), json<PropTable>('world/colliders.json'), hbz('world/nav_human.hbz'), hbz('world/nav_small.hbz'), hbz('world/map.hbz'), this.saves.refresh()]);
       const chunks = decodeTerrain(terrain); this.world = { phys: new Physics(chunks, placed, cols), nav: new Nav(nh, ns), map: decodeMap(map) };
-      const chars = this.stage.chars.load(['kael', 'fen']); await this.stage.load(chunks, placed, this.world.phys, (l, f) => this.ui.progress(l, 0.08 + f * 0.84)); await chars; this.ui.progress('Calling the others', 0.96); void this.stage.chars.load(['nyra', 'onyx', 'bram', 'bristle', 'elara', 'rune', 'elder', 'smith', 'merchant', 'miner', 'skitterer', 'stalker', 'crawler', 'warden']); void this.audio.load(); this.audio.volumes(this.settings.audio);
+      const chars = this.stage.chars.load(['kael', 'fen']); await this.stage.load(chunks, placed, this.world.phys, (l, f) => this.ui.progress(l, 0.65 + f * 0.3)); await chars; this.ui.progress('Calling the others', 0.96); void this.stage.chars.load(['nyra', 'onyx', 'bram', 'bristle', 'elara', 'rune', 'elder', 'smith', 'merchant', 'miner', 'skitterer', 'stalker', 'crawler', 'warden']); void this.audio.load(); this.audio.volumes(this.settings.audio);
     } catch (e) { console.error(e); this.ui.fail('The way down is blocked', 'Some of the game files did not arrive. Check the connection and reload the page.'); return; }
     if (this.dev) { this.perf = new PerfOverlay(); (window as unknown as { __hb: Game }).__hb = this; } this.toTitle(); this.last = performance.now(); requestAnimationFrame(this.frame);
   }

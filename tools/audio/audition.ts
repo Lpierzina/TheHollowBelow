@@ -3,7 +3,7 @@ import { AudioEngine, type AudioFrame } from '../../src/audio/engine.ts';
 import { Bank } from '../../src/audio/bank.ts';
 import { MOODS } from '../../src/audio/tables.ts';
 
-const BASE = '/assets/audio/', q = <T extends HTMLElement>(s: string): T => document.querySelector<T>(s)!;
+const BASE = '/assets/audio/', from = (base: string) => async (n: string): Promise<ArrayBuffer> => { const r = await fetch(base + n); if (!r.ok) throw new Error(`${n}: ${r.status}`); return r.arrayBuffer(); }, read = from(BASE), q = <T extends HTMLElement>(s: string): T => document.querySelector<T>(s)!;
 const TAP = `registerProcessor('tap',class extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(4096);this.n=0}process(i){const a=i[0]?.[0],c=i[0]?.[1]??a;for(let k=0;k<128;k++){this.b[this.n++]=a?a[k]:0;this.b[this.n++]=c?c[k]:0}if(this.n>=4096){this.port.postMessage(this.b);this.b=new Float32Array(4096);this.n=0}return true}})`;
 interface Seen { rms: number; peak: number; nan: number; n: number; step: number }
 /** Everything that reaches the speakers, interleaved, since the last take. */
@@ -15,12 +15,12 @@ AudioNode.prototype.connect = function (this: AudioNode, ...a: unknown[]): never
 function take(): Seen { let s = 0, p = 0, nan = 0, n = 0, step = 0, l = 0; for (const b of blocks) for (let i = 0; i < b.length; i++) { const v = b[i]; if (!Number.isFinite(v)) nan++; else { s += v * v; p = Math.max(p, Math.abs(v)); if (!(i & 1)) { if (n) step = Math.max(step, Math.abs(v - l)); l = v; } } n++; } blocks = []; return { rms: n ? 10 * Math.log10(s / n + 1e-12) : -120, peak: p, nan, n: n / 2, step }; }
 
 const frame: AudioFrame = { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: -1, region: '', scene: 'play', combat: 0, boss: 0, cine: '', sensing: false, lowHp: 0, flying: 0, loops: [] };
-let e = new AudioEngine(BASE), prev = performance.now(), max = 0; const voices = (): number => { const s = e.stats(); return s.shots + s.loops + s.beds; };
+let e = new AudioEngine(read), prev = performance.now(), max = 0; const voices = (): number => { const s = e.stats(); return s.shots + s.loops + s.beds; };
 const run = (t: number): void => { e.update(Math.min(0.1, (t - prev) / 1000), frame); prev = t; max = Math.max(max, voices()); const s = e.stats(); q('#s').textContent = `${s.state}  voices ${s.shots}+${s.loops}+${s.beds} (most ${max})  music ${s.music.join(', ') || 'none'}  companion ${s.companion || 'unknown'}`; requestAnimationFrame(run); };
 
 /** Renders every loop across its seam exactly as the engine sets it up, and checks every cut of every one-shot, in this browser's own decoder. */
 async function seams(): Promise<{ shift: Record<string, number>; loops: Record<string, [number, number]>; edges: Record<string, number>; frames: number }> {
-  const b = new Bank(BASE); await b.open(); const m = b.man!; await b.fetch(Object.keys(m.files).filter((k) => m.files[k].kind !== 'music' && m.files[k].kind !== 'sting'), true); const loops: Record<string, [number, number]> = {}, edges: Record<string, number> = {}, shift: Record<string, number> = {}; let frames = 0;
+  const b = new Bank(read); await b.open(); const m = b.man!; await b.fetch(Object.keys(m.files).filter((k) => m.files[k].kind !== 'music' && m.files[k].kind !== 'sting'), true); const loops: Record<string, [number, number]> = {}, edges: Record<string, number> = {}, shift: Record<string, number> = {}; let frames = 0;
   const tracks = Object.entries(m.music).filter(([, t]) => t.loop); for (const [id, d] of [...Object.entries(m.loops), ...Object.entries(m.beds), ...tracks]) {
     if (tracks.some(([k]) => k === id)) { await b.fetch([d.f], true); } const buf = b.get(d.f); if (!buf) { loops[id] = [9, 0]; continue; } const s = d.s + b.shift(d.f), len = d.e - d.s, c = new OfflineAudioContext(1, Math.round(48000 * 0.4), 48000), n = c.createBufferSource(); n.buffer = buf; n.loop = true; n.loopStart = s; n.loopEnd = s + len; n.connect(c.destination); n.start(0, s + len - 0.2);
     const y = (await c.startRendering()).getChannelData(0), at = Math.round(0.2 * 48000); let seam = 0, near = 0; for (let i = 1; i < y.length; i++) { const j = Math.abs(y[i] - y[i - 1]); if (Math.abs(i - at) < 4) seam = Math.max(seam, j); else near = Math.max(near, j); } loops[id] = [seam, near];
@@ -29,7 +29,7 @@ async function seams(): Promise<{ shift: Record<string, number>; loops: Record<s
   b.dispose(); return { shift, loops, edges, frames };
 }
 
-const api = { frame, take, seams, voices, most: () => { const m = max; max = 0; return m; }, engine: () => e, stats: () => e.stats(), taps: () => taps, blocks: () => blocks, manifest: async () => (await fetch(BASE + 'manifest.json')).json(), fresh: async (base: string) => { e.dispose(); e = new AudioEngine(base); await e.load(); await e.unlock(); }, Engine: AudioEngine };
+const api = { frame, take, seams, voices, most: () => { const m = max; max = 0; return m; }, engine: () => e, stats: () => e.stats(), taps: () => taps, blocks: () => blocks, manifest: async () => (await fetch(BASE + 'manifest.json')).json(), fresh: async (base: string) => { e.dispose(); e = new AudioEngine(from(base)); await e.load(); await e.unlock(); }, Engine: AudioEngine };
 export type Api = typeof api; (window as unknown as { audition: Api }).audition = api;
 
 await e.load((f) => { q('#s').textContent = `loading ${(f * 100).toFixed(0)}%`; }); addEventListener('pointerdown', () => { void e.unlock(); }, { capture: true }); q('#s').textContent = 'ready: click anything'; requestAnimationFrame(run);

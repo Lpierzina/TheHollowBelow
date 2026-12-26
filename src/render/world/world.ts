@@ -1,11 +1,11 @@
 import { Color, DirectionalLight, Group, InstancedMesh, Matrix4, Mesh, Object3D, PerspectiveCamera, PointLight, Scene, Vector3, type MeshStandardMaterial } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { regionAt, type RegionId } from '../../world/layout.ts';
 import { decodeLight, sampleLight, SUN_DIR, type LightVolume } from '../../world/light.ts';
 import type { Placed } from '../../world/props.ts';
 import type { TerrainChunk } from '../../world/terrain.ts';
-import { asset, hbz } from '../files.ts';
+import { buffer, hbz } from '../files.ts';
 import { initVolumes, U } from '../lit.ts';
 import { MaterialLibrary } from '../materials.ts';
 import type { Quality } from '../quality.ts';
@@ -22,6 +22,7 @@ const SEES: Record<RegionId, RegionId[]> = {
   chasm: ['chasm', 'lift', 'workshop', 'warden'], workshop: ['workshop', 'chasm'], warden: ['warden', 'chasm', 'seal', 'workshop'], seal: ['seal', 'warden'],
 };
 export const gltf = (() => { const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder); return l; })();
+export const glb = async (path: string): Promise<GLTF> => gltf.parseAsync(await buffer(path), '');
 export const KITS = ['mine', 'camp', 'village', 'cave', 'ancient', 'machines'];
 
 /** Everything that never changes: rock, dressing, water, sky, sun, and the rules for what is worth drawing. */
@@ -35,7 +36,7 @@ export class WorldView {
   async load(chunks: TerrainChunk[], placed: Placed[], step: (label: string, f: number) => void): Promise<void> {
     const q = this.q, s = this.scene; this.chunks = chunks; this.bank = new TextureBank(q.texSize, q.aniso); this.lib = new MaterialLibrary(this.bank);
     step('Lighting the lamps', 0.1); this.light = decodeLight(await hbz('world/light.hbz')); initVolumes(this.light);
-    step('Carving the stone', 0.25); const [arr, ...kits] = await Promise.all([this.bank.array(TERRAIN_SETS), ...KITS.map((k) => gltf.loadAsync(asset(`props/${k}.glb`)))]);
+    step('Carving the stone', 0.25); const [arr, ...kits] = await Promise.all([this.bank.array(TERRAIN_SETS), ...KITS.map((k) => glb(`props/${k}.glb`))]);
     this.kit = new PropKit(kits.map((k) => k.scene), this.lib); s.add(buildTerrain(chunks, terrainMaterial(arr, false, q.richTerrain), terrainMaterial(arr, true, q.richTerrain), this.sets));
     step('Shoring the tunnels', 0.55); await tick(); const p = buildProps(placed, this.kit, this.lib, this.sets); s.add(p.group); this.special = p.special;
     step('Filling the channels', 0.75); await tick(); this.water = new WaterWorld(this.sets); s.add(this.water.group);

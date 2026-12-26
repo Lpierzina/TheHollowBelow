@@ -27,8 +27,16 @@ npm run build        # type check and static build in dist/
 npm run preview      # serves dist/ at http://localhost:4173
 ```
 
-`dist/` is self-contained, uses relative paths only and needs no server code. [docs/DEPLOY.md](docs/DEPLOY.md) covers hosting on
-Shadw.cloud or any static host.
+`dist/` is self-contained, uses relative paths only and needs no server code.
+
+The hosted game on Shadw.cloud is the prebuilt copy in `site/`; `fluid.json` points there and no build runs on the host. After changing
+the game, run this and commit `site/`:
+
+```bash
+npm run build:site
+```
+
+[docs/DEPLOY.md](docs/DEPLOY.md) covers Shadw.cloud and other static hosts.
 
 It needs WebGL 2 and a real graphics card. Chrome, Edge and Firefox on a desktop computer are the targets.
 

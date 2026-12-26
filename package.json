@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:site": "tsc --noEmit && vite build --outDir site --emptyOutDir",
     "preview": "vite preview",
     "test": "vitest run",
     "world:bake": "tsx tools/world/bakeMesh.ts && tsx tools/world/bakePlace.ts && tsx tools/world/bakeNav.ts human && tsx tools/world/bakeNav.ts small && tsx tools/world/bakeLight.ts && tsx tools/world/bakeMap.ts",

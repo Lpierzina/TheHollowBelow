@@ -1,19 +1,21 @@
 # What was tested, and what was not
 
-Last full run: 26 December 2026, on commit `f1e609a`, from a fresh clone of the repository built with `npm ci && npm run build`.
+Last full run: 26 December 2026. The browser suites ran against the committed build in `site/`, the one Shadw.cloud serves.
+`npm run test:play` last ran on commit `f1e609a`; the game rules have not changed since.
 Machine: a 4-core Linux container **without a graphics card**. Chromium drew everything in software.
 
 ## Results
 
 | Suite | What it covers | Result |
 | --- | --- | --- |
-| `npm test` | 74 checks: save format and damaged saves, asset files and packing, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut | 74 passed |
+| `npm test` | 76 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut | 76 passed |
 | `npm run test:play` | A scripted player finishes the chapter without a browser. It saves and reloads at 17 points and finds the secrets | 4 of 4 pairs, 0 defeats, 6.5 to 9.2 minutes of direct play |
 | `npm run test:browser`, `pairs` | Every pair from title to play in the production build with real key and mouse events: previews, opening scene, walk, sprint, jump, lantern, switch, companion movement, Rune's flight, pause, leave | passed |
 | ... `gamepad` | A simulated Xbox controller: menus, both sticks, dead zone, jump, switch, button symbols, map, pause, unplugging and reconnecting | passed |
 | ... `saves` | Four stages of the story: load, save from the pause menu, reload the page, Continue; damaged save falls back to its backup; garbage is reported; deletion | passed |
 | ... `menus` | Mouse capture refused by the browser, settings, credits, map and marks, journal, inventory, world paused behind menus, rebinding, settings kept across a reload, four window sizes, lost focus | passed |
-| `npm run test:chapter` | The whole chapter in the page of the production build, once per pair, with save, leave, Continue at every stage and the secrets | 4 of 4 pairs passed, 0 defeats, 6.3 to 8.2 minutes of play |
+| ... `hosting` | A stand-in for Shadw.cloud's limits (100 requests in 10 seconds, its file types, headers and caching): a first visit, five quick reloads, and a host that refuses or cuts off every asset download once | passed: 23 requests for a visit, 40 for five quick reloads, none refused |
+| `npm run test:chapter` | The whole chapter in the page of the production build, once per pair, with save, leave, Continue at every stage and the secrets | 4 of 4 pairs passed, 0 defeats, 6.7 to 8.5 minutes of play |
 
 The browser suites fail on any console error, any warning (except three known graphics driver notices), any missing file and any request
 to another site. They serve the build from `/games/hollow below/v1/` to prove that its paths are relative.
@@ -34,7 +36,7 @@ restarting the boss, creature return, and mashing buttons through dialogue.
 | Deep Chasm, medium / ultra | 435 calls, 1.4 million / 438 calls, 1.6 million |
 | Warden's hall and seal, medium / ultra | 386 calls, 1.6 million / 313 calls, 1.8 million (fewer view angles sampled) |
 | Page memory during play | about 250 MB of buffers and 280 MB of textures before mipmaps; decoded sound is estimated at 170 to 185 MB |
-| Build | 80 MB; title after about 45 MB |
+| Build | 80 MB in 23 requests; title after about 48 MB |
 
 ## Not verified
 
@@ -47,7 +49,8 @@ restarting the boss, creature return, and mashing buttons through dialogue.
 - **Real controllers.** Tested with a simulated standard gamepad only. Vibration and PlayStation controllers were never felt or seen
   on a device.
 - **Firefox and Safari.** Only Chromium was available.
-- **Shadw.cloud.** The build was tested on a plain static server, not on that service.
+- **Shadw.cloud itself.** The limits above were reproduced in a local test server. The deployment and the live address have not been tried
+  from here.
 - **Long sessions.** The longest continuous run in one page was about five minutes of real time, or eight minutes of play.
 
 ## Known imperfections

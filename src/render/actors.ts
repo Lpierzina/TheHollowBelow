@@ -10,18 +10,18 @@ import type { NpcView } from '../sim/story.ts';
 import { createBristleAnimator } from './anim/bristle.ts';
 import { createCrawlerAnimator } from './anim/crawler.ts';
 import { createFenAnimator } from './anim/fen.ts';
-import { createHumanAnimator, loadHumanClips, type HumanAnimator, type HumanClipLibrary, type HumanStyle } from './anim/human.ts';
+import { createHumanAnimator, decodeHumanClips, type HumanAnimator, type HumanClipLibrary, type HumanStyle } from './anim/human.ts';
 import { createOnyxAnimator } from './anim/onyx.ts';
 import { createRavenAnimator } from './anim/raven.ts';
 import { createSkittererAnimator } from './anim/skitterer.ts';
 import { createStalkerAnimator } from './anim/stalker.ts';
 import { restView, type ActorView, type Animator } from './anim/types.ts';
 import { createWardenAnimator } from './anim/warden.ts';
-import { asset } from './files.ts';
+import { buffer } from './files.ts';
 import { createFur, FUR_PRESETS, type Fur } from './fur.ts';
 import { lit } from './lit.ts';
 import type { Quality } from './quality.ts';
-import { gltf } from './world/world.ts';
+import { glb } from './world/world.ts';
 
 const HUMANS: Record<string, HumanStyle> = { kael: 'kael', nyra: 'nyra', bram: 'bram', elara: 'elara', elder: 'npc', smith: 'npc', merchant: 'npc', miner: 'npc' };
 const BEASTS: Record<string, (r: Object3D) => Animator> = {
@@ -31,8 +31,8 @@ const BEASTS: Record<string, (r: Object3D) => Animator> = {
 export class CharacterLibrary {
   private readonly src = new Map<string, Object3D>(); private readonly wait = new Map<string, Promise<void>>(); clips: HumanClipLibrary | null = null; gear: Object3D | null = null;
   async load(kinds: Iterable<string>): Promise<void> {
-    const jobs = [...kinds].map((k) => { let w = this.wait.get(k); if (!w) { w = gltf.loadAsync(asset(`chars/${k}.glb`)).then((g) => { this.src.set(k, g.scene); }, (e) => { console.error(`character ${k} missing`, e); }); this.wait.set(k, w); } return w; });
-    let c = this.wait.get('#clips'); if (!c) { c = Promise.all([loadHumanClips(asset('anim/human.bin')).then((l) => { this.clips = l; }), gltf.loadAsync(asset('chars/gear.glb')).then((g) => { this.gear = g.scene; }, (e) => { console.error('gear missing', e); })]).then(() => undefined); this.wait.set('#clips', c); } await Promise.all([...jobs, c]);
+    const jobs = [...kinds].map((k) => { let w = this.wait.get(k); if (!w) { w = glb(`chars/${k}.glb`).then((g) => { this.src.set(k, g.scene); }, (e) => { console.error(`character ${k} missing`, e); }); this.wait.set(k, w); } return w; });
+    let c = this.wait.get('#clips'); if (!c) { c = Promise.all([buffer('anim/human.bin').then((b) => { this.clips = decodeHumanClips(b); }), glb('chars/gear.glb').then((g) => { this.gear = g.scene; }, (e) => { console.error('gear missing', e); })]).then(() => undefined); this.wait.set('#clips', c); } await Promise.all([...jobs, c]);
   }
   has(k: string): boolean { return this.src.has(k); }
   make(kind: string, q: Quality, tier = 1, hero = false): Model | null { const s = this.src.get(kind); return s ? new Model(kind, s, this, q, tier, hero) : null; }

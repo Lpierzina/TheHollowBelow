@@ -1,5 +1,5 @@
 import { CanvasTexture, DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, LinearSRGBColorSpace, RepeatWrapping, RGBAFormat, SRGBColorSpace, Texture, UnsignedByteType } from 'three';
-import { asset } from './files.ts';
+import { file } from './files.ts';
 
 /** Loads tiling sets on demand, scaled to the quality preset, and hands out shared Texture objects. */
 export class TextureBank {
@@ -10,7 +10,7 @@ export class TextureBank {
     const key = `${name}:${repeat}`; const hit = this.cache.get(key); if (hit) return hit;
     const t = new Texture(); t.colorSpace = srgb ? SRGBColorSpace : LinearSRGBColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.repeat.set(repeat, repeat); t.flipY = false; t.anisotropy = this.aniso; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.name = name;
     this.cache.set(key, t);
-    this.pending.push(bitmap(asset(`tex/${name}.webp`), this.size).then((b) => { t.image = b; t.needsUpdate = true; }).catch((e: unknown) => { console.error('texture', name, e); t.image = blank(); t.needsUpdate = true; }));
+    this.pending.push(bitmap(`tex/${name}.webp`, this.size).then((b) => { t.image = b; t.needsUpdate = true; }).catch((e: unknown) => { console.error('texture', name, e); t.image = blank(); t.needsUpdate = true; }));
     return t;
   }
   async ready(): Promise<void> { while (this.pending.length) await Promise.all(this.pending.splice(0)); }
@@ -21,7 +21,7 @@ export class TextureBank {
   async array(names: string[]): Promise<{ col: DataArrayTexture; nrm: DataArrayTexture }> {
     const n = this.size, A = new Uint8Array(n * n * 4 * names.length), B = new Uint8Array(n * n * 4 * names.length);
     await Promise.all(names.map(async (name, l) => {
-      const [a, r, o] = await Promise.all(['albedo', 'nrm', 'orm'].map(async (k) => pixels(await bitmap(asset(`tex/${name}_${k}.webp`), n), n)));
+      const [a, r, o] = await Promise.all(['albedo', 'nrm', 'orm'].map(async (k) => pixels(await bitmap(`tex/${name}_${k}.webp`, n), n)));
       for (let i = 0, q = l * n * n * 4; i < n * n * 4; i += 4, q += 4) { A[q] = a[i]; A[q + 1] = a[i + 1]; A[q + 2] = a[i + 2]; A[q + 3] = o[i + 1]; B[q] = r[i]; B[q + 1] = r[i + 1]; B[q + 2] = o[i]; B[q + 3] = o[i + 2]; }
     }));
     const mk = (d: Uint8Array) => { const t = new DataArrayTexture(d as Uint8Array<ArrayBuffer>, n, n, names.length); t.format = RGBAFormat; t.type = UnsignedByteType; t.wrapS = t.wrapT = RepeatWrapping; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = true; t.anisotropy = this.aniso; t.needsUpdate = true; return t; };
@@ -29,8 +29,8 @@ export class TextureBank {
   }
   dispose(): void { for (const t of this.cache.values()) t.dispose(); this.cache.clear(); }
 }
-async function bitmap(url: string, size: number): Promise<ImageBitmap> {
-  const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`); const b = await r.blob();
+async function bitmap(path: string, size: number): Promise<ImageBitmap> {
+  const b = await file(path);
   const full = await createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); if (full.width <= size) return full;
   const s = await createImageBitmap(full, { resizeWidth: size, resizeHeight: size, resizeQuality: 'medium' }); full.close(); return s;
 }

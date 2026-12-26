@@ -6,9 +6,10 @@ const KEEP = 7;
 export class Bank {
   man: Manifest | null = null;
   private readonly raw = new Map<string, ArrayBuffer>(); private readonly pcm = new Map<string, AudioBuffer>(); private readonly busy = new Set<string>(); private readonly failed = new Set<string>(); private readonly off = new Map<string, number>(); private readonly used: string[] = []; private readonly pins = new Set<string>(); private dead = false;
-  constructor(private readonly base: string) {}
+  /** `read` hands over a file of the audio folder by name. */
+  constructor(private readonly read: (name: string) => Promise<ArrayBuffer>) {}
 
-  async open(): Promise<void> { const r = await fetch(this.base + 'manifest.json'); if (!r.ok) throw new Error('manifest ' + r.status); this.man = (await r.json()) as Manifest; }
+  async open(): Promise<void> { this.man = JSON.parse(new TextDecoder().decode(await this.read('manifest.json'))) as Manifest; }
 
   /** Downloads files a few at a time; one that fails is simply missing. */
   async fetch(ids: string[], decode: boolean, onProgress?: (f: number) => void): Promise<void> {
@@ -16,7 +17,7 @@ export class Bank {
     const worker = async (): Promise<void> => {
       while (i < list.length && !this.dead) {
         const k = list[i++], f = this.man!.files[k];
-        try { const r = await fetch(this.base + f.url); if (!r.ok) throw new Error(String(r.status)); this.raw.set(k, await r.arrayBuffer()); if (decode) await this.decode(k); } catch { this.failed.add(k); }
+        try { this.raw.set(k, await this.read(f.url)); if (decode) await this.decode(k); } catch { this.failed.add(k); }
         done += f.bytes; onProgress?.(done / total);
       }
     };

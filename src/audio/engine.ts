@@ -37,7 +37,7 @@ export class AudioEngine {
   private readonly shots = new Set<Voice>(); private readonly loops = new Set<Voice>(); private readonly beds = new Map<string, Bed>(); private readonly head = new Map<string, { src: AudioBufferSourceNode; g: GainNode }>(); private readonly lastAt = new Map<string, number>(); private readonly lastVar = new Map<string, number>(); private spots: { id: string; mean: number; at: number }[] = []; private spotFor: Mood | null = null;
   private f: AudioFrame = { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: -1, region: '', scene: 'menu', combat: 0, boss: 0, cine: '', sensing: false, lowHp: 0, flying: 0, loops: [] }; private rx = 1; private rz = 0; private tick = 0; private beat = 0; private now = 0;
 
-  constructor(baseUrl: string) { this.bank = new Bank(baseUrl.endsWith('/') ? baseUrl : baseUrl + '/'); }
+  constructor(read: (name: string) => Promise<ArrayBuffer>) { this.bank = new Bank(read); }
 
   /** Resolves once effects, stingers and the title theme are ready; beds and the rest of the score keep arriving behind it. */
   async load(onProgress?: (f: number) => void): Promise<void> {

@@ -12,14 +12,14 @@
  */
 import type { Object3D } from 'three';
 import { createClothSim, type ClothOpts, type ClothSim } from './cloth.ts';
-import { BONES, C_CONTACT_L, C_FINGERS, C_HANDDIST, C_LOCK, C_LOOK, C_TWOHAND, CH, HIPS, NB, NC, PARENT, STRIDE, addSample, beginBlend, endBlend, loadHumanClips, phaseTime, sample, type HumanClip, type HumanClipLibrary } from './human_clips.ts';
+import { BONES, C_CONTACT_L, C_FINGERS, C_HANDDIST, C_LOCK, C_LOOK, C_TWOHAND, CH, HIPS, NB, NC, PARENT, STRIDE, addSample, beginBlend, decodeHumanClips, endBlend, loadHumanClips, phaseTime, sample, type HumanClip, type HumanClipLibrary } from './human_clips.ts';
 import { HumanGear } from './human_gear.ts';
 import { approach, clamp, clamp01, damp, len2, len3, mix, qbetween, qcopy, qexpmul, qinvmul, qlog, qmul, qmulinv, qnlerp, qrot, qscale, qypr, smooth01, wrapPi, type Arr } from './human_math.ts';
 import { HumanRig } from './human_rig.ts';
 import { TUNING, buildActions, type ActionDef, type ActionTable, type HandUse, type HumanStyle, type StyleTuning } from './human_style.ts';
 import type { ActorView, Animator } from './types.ts';
 
-export { loadHumanClips };
+export { decodeHumanClips, loadHumanClips };
 export type { HumanClipLibrary, HumanStyle };
 
 export interface HumanAnimator extends Animator {
