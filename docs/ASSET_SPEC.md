@@ -44,7 +44,7 @@ Fur length 0..1 per vertex in custom attribute `_FUR` (arrives as `_fur` in thre
 | `public/assets/chars/{elder,smith,merchant,miner}.glb` | Townsfolk. `miner` is the injured survivor, also used for quarters crew |
 | `public/assets/chars/gear.glb` | Named nodes, handle/grip at origin along +Y: `kael_sword kael_bow kael_arrow nyra_blade nyra_knife bram_hammer bram_shield elara_staff lantern lantern_compact` plus upgraded `*_t2` weapon variants |
 | `public/assets/chars/{fen,onyx,bristle,rune}.glb` | Companions |
-| `public/assets/chars/{skitterer,stalker,crawler,warden}.glb` | Enemies |
+| `public/assets/chars/{skitterer,stalker,crawler,goblin,warden}.glb` | Enemies. The goblin carries its bow, string, quiver and a nocked arrow as bones |
 | `public/assets/anim/human.glb` or `.json` | Human clip library |
 | `public/assets/props/*.glb` | Prop kits; every prop is a named top-level node |
 | `public/assets/tex/{name}_{albedo,nrm,orm}.webp` | Tiling material sets |

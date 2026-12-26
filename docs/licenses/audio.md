@@ -8,7 +8,7 @@ calculated in the browser by `src/audio/rooms.ts`.
 | Output in `public/assets/audio/` | Source |
 | --- | --- |
 | `sfx_foley.mp3`, `sfx_combat.mp3`, `sfx_world.mp3`, `sfx_moves.mp3`, `sfx_ui.mp3` | `sfx_world.py` |
-| `sfx_life.mp3`, `sfx_warden.mp3` | `sfx_life.py` |
+| `sfx_life.mp3`, `sfx_goblin.mp3`, `sfx_warden.mp3` | `sfx_life.py` |
 | `sfx_air.mp3`, `loops.mp3`, `bed_*.mp3` | `sfx_air.py` |
 | `mus_*.mp3`, `stg_*.mp3` | `score.py`, played by `instruments.py` |
 | `manifest.json` | written by `build.py` |

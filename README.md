@@ -87,6 +87,9 @@ What a save holds: both characters' positions and health, the last waylight, que
 waterworks, opened chests and found pages, items, upgrades, experience, the explored map and your marks on it, rescued people, and
 the Warden.
 
+**Goblin archers** shoot from a distance, run, hide behind whatever is near and come back for another shot. The arrowhead flares just before the
+string goes: roll, raise a guard or step behind something. Any hit spoils their aim, and one that is chased hard enough runs out of breath.
+
 **Creatures.** A defeated creature stays gone for 15 minutes of play and never comes back while you are near its home. Resting at a
 waylight brings all of them back. The ambush at the lost camp and the Warden happen once and never return.
 

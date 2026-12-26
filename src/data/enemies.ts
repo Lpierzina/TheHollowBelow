@@ -37,6 +37,14 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     ],
     xp: 48, drops: [{ item: 'glowquartz', chance: 1 }, { item: 'ore', chance: 0.6 }], weak: 'Heavy blows crack its crystal shell. Let it charge into stone and it will tip over.',
   },
+  goblin: {
+    kind: 'goblin', name: 'Goblin Archer', hp: 40, poise: 16, staggerTime: 1.7, walk: 1.5, run: 5.2, accel: 30, turn: 9, radius: 0.36, height: 1.2, sight: 16, fov: 150, hearing: 1.2,
+    attacks: [
+      { anim: 'attack1', windup: 0.45, active: 0.12, recover: 0.5, dmg: 8, poise: 8, range: 1.5, arc: 80, lunge: 3, push: 2, sfx: 'goblin_stab', min: 0, max: 1.6, cd: 1.6 },
+      { anim: 'attack2', windup: 1, active: 0.12, recover: 0.4, dmg: 12, poise: 10, push: 2, proj: 'arrow', speed: 21, sfx: 'goblin_shoot', min: 3, max: 14, cd: 1.2 },
+    ],
+    xp: 18, drops: [{ item: 'ore', chance: 0.35 }, { item: 'draught', chance: 0.15 }], weak: 'It shoots, then runs for cover. Roll through the arrow or guard against it, then chase it down before it can hide. Any blow spoils its aim.',
+  },
 };
 /** Ordinary creatures return after resting at a waylight, or this many seconds after the area was last visited. */
 export const RESPAWN_SECONDS = 900;

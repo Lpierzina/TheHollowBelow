@@ -10,6 +10,7 @@ import type { NpcView } from '../sim/story.ts';
 import { createBristleAnimator } from './anim/bristle.ts';
 import { createCrawlerAnimator } from './anim/crawler.ts';
 import { createFenAnimator } from './anim/fen.ts';
+import { createGoblinAnimator } from './anim/goblin.ts';
 import { createHumanAnimator, decodeHumanClips, type HumanAnimator, type HumanClipLibrary, type HumanStyle } from './anim/human.ts';
 import { createOnyxAnimator } from './anim/onyx.ts';
 import { createRavenAnimator } from './anim/raven.ts';
@@ -25,7 +26,7 @@ import { glb } from './world/world.ts';
 
 const HUMANS: Record<string, HumanStyle> = { kael: 'kael', nyra: 'nyra', bram: 'bram', elara: 'elara', elder: 'npc', smith: 'npc', merchant: 'npc', miner: 'npc' };
 const BEASTS: Record<string, (r: Object3D) => Animator> = {
-  fen: createFenAnimator, onyx: createOnyxAnimator, bristle: createBristleAnimator, rune: createRavenAnimator, skitterer: createSkittererAnimator, stalker: createStalkerAnimator, crawler: createCrawlerAnimator, warden: createWardenAnimator,
+  fen: createFenAnimator, onyx: createOnyxAnimator, bristle: createBristleAnimator, rune: createRavenAnimator, skitterer: createSkittererAnimator, stalker: createStalkerAnimator, crawler: createCrawlerAnimator, goblin: createGoblinAnimator, warden: createWardenAnimator,
 };
 /** Loaded character sources, shared by every instance. */
 export class CharacterLibrary {

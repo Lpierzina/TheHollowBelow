@@ -22,6 +22,7 @@ const table = propTable();
 for (const q of placed()) for (const b of placedBoxes(q, table)) box(b.c, b.h, b.yaw);
 for (const d of DOORS) if (d.bridge) box([d.p[0], d.p[1] + d.lift, d.p[2]], d.half, (d.yaw * Math.PI) / 180);
 for (const y of [LIFT.top, LIFT.bottom]) box([LIFT.x, y - 0.15, LIFT.z], [LIFT.half + 0.25, 0.15, LIFT.half + (y === LIFT.top ? 0.75 : 0.25)], 0);
+for (const y of [LIFT.top, LIFT.bottom]) for (const s of [-1, 1]) box([LIFT.x + s * LIFT.half, y + 0.6, LIFT.z], [0.08, 0.6, LIFT.half], 0); // its railings, as in physics.ts
 // smooth ribbons along the animal crawls: the rock there is too rough for the voxeliser but not for paws
 const humanTris = I.length;
 for (const o of OPS) if (o.k === 'tunnel' && o.style === 'crawl') for (let i = 0; i + 1 < o.p.length; i++) {

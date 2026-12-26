@@ -77,7 +77,7 @@ export class Bot {
   }
   use(id: string, done?: () => boolean, max = 12): void {
     const s = this.s, i = INTERACTS.find((x) => x.id === id); let n = 0; const ok = done ?? (() => (i?.set ?? []).every((f) => s.flags.has(f)));
-    while (!ok()) { if (n++ > max / DT) throw new BotError(`interaction ${id} did not finish; prompt ${s.prompt?.id ?? 'none'} (${s.prompt?.label ?? ''}) at ${JSON.stringify(s.actor.p)}`); if (s.dialogue || s.cine) { this.scene(); continue; } const f = this.threat(); if (f && dist(f.p, s.actor.p) < 5 && !(f.kind === 'warden')) { this.clear(); continue; } if (s.prompt?.id === id && !s.actor.busy) this.tick({ interact: true }); else if (i && !s.actor.busy && distXZ(s.actor.p, fromA(i.p)) > i.r * 0.6) this.move(yawTo(s.actor.p, fromA(i.p)), { my: 0.7 }); else this.tick(); }
+    while (!ok()) { if (n++ > max / DT) throw new BotError(`interaction ${id} did not finish; prompt ${s.prompt?.id ?? 'none'} (${s.prompt?.label ?? ''}) at ${JSON.stringify(s.actor.p)}`); if (s.dialogue || s.cine) { this.scene(); continue; } const f = this.threat(); if (f && dist(f.p, s.actor.p) < 5 && !(f.kind === 'warden')) { this.clear(); continue; } if (s.prompt?.id === id && !s.actor.busy) this.tick({ interact: true }); else if (i && !s.actor.busy && distXZ(s.actor.p, fromA(i.p)) > i.r * 0.6) { const c = distXZ(s.actor.p, fromA(i.p)) > 2.5 ? this.path.update(s.nav, s.actor === s.hero ? 'human' : 'small', s.actor.p, fromA(i.p), DT) : null; this.move(yawTo(s.actor.p, c ?? fromA(i.p)), { my: 0.7 }); } else this.tick(); }
     this.settle();
   }
   goUse(id: string, done?: () => boolean): void { const i = INTERACTS.find((x) => x.id === id)!; this.go(fromA(i.p), i.r * 0.75); this.use(id, done); }

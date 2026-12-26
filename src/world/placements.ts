@@ -202,6 +202,8 @@ put('arch', -18.6, -26, -94, 74, { s: 0.72, solid: false });
 // ---- Lift station -------------------------------------------------------------------------------------------
 region = 'lift';
 put('lift_headframe', -38, -6, -62, 0, { solid: false, fix: true });
+// a timber apron around the lift: without it there is a knee-deep slot between the platform and the rock that swallows people
+for (const s of [-1, 1]) { for (const k of [-1, 0, 1]) put('plank_walkway', -38 + s * 2.75, -28, -62 + k * 2.13, 0, { fix: true, sv: [0.37, 1, 1.065] }); for (const k of [-1, 1]) put('plank_walkway', -38 + k * 1.14, -28, -62 + s * 2.75, 90, { fix: true, sv: [0.37, 1, 1.14] }); }
 for (const y of [-28, -24, -20, -16, -12, -8]) for (const sx of [-1, 1]) hang('lift_rail', -38 + sx * 2.5, y, -62, 90, { solid: false });
 for (const [x, z, a] of [[-44, -67, 90], [-31.6, -67, 90]]) put('timber_frame_large', x, -28, z, a, { solid: false });
 for (const [p, x, y, z, a] of [['crate_a', -30.8, -28, -71.4, 0], ['crate_b', -31.8, -28, -72.4, 40], ['barrel', -45.4, -28, -60.6, 0], ['plank_pile', -45.4, -28, -68.4, 90], ['winch', -33.4, -28, -60.4, 200], ['ore_pile', -30.6, -28, -60, 0], ['workbench', -42.6, -6, -51.6, 40], ['tool_rack', -44, -6, -55, 90], ['crate_a', -33.2, -6, -57.6, 0], ['barrel', -43, -6, -57.8, 0]] as [string, number, number, number, number][]) put(p, x, y, z, a);

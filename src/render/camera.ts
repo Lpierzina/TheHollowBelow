@@ -59,7 +59,8 @@ export class CameraRig {
     // squeezed against a wall: drift toward whichever side has room, unless the player is steering the view
     if (hit < want * 0.5 && this.idle > 0.45 && !sim.lockId && !sim.dialogue) { let side = 0, rise = 0, room = hit + 0.35; const free = (o: number, dp: number): number => { const y = this.yaw + o, q = this.pitch + dp, c = Math.cos(q); return this.phys.sweep(pv, -Math.sin(y) * c, -Math.sin(q), -Math.cos(y) * c, 0.24, want) - Math.abs(o) * 0.25 - Math.abs(dp) * 0.5; };
       for (const o of [0.45, -0.45, 1, -1]) { const l = free(o, 0); if (l > room) { room = l; side = Math.sign(o); } } if (!side && this.pitch > -0.85 && free(0, -0.5) > room) rise = 1; this.nudge = damp(this.nudge, side * 1.5, 5, dt); this.pitch -= rise * 0.8 * dt; } else this.nudge = damp(this.nudge, 0, 6, dt); this.yaw += this.nudge * dt;
-    const p = this.a.copy(pv).addScaledVector(this.d, -Math.max(0.3, this.boom)); this.e.set(this.pitch, this.yaw + Math.PI, 0); this.q.setFromEuler(this.e);
+    const back = this.boom >= 0.3 ? this.boom : Math.max(this.boom, this.phys.sweep(pv, -this.d.x, -this.d.y, -this.d.z, 0.08, 0.3)); // backed against a wall: never into it
+    const p = this.a.copy(pv).addScaledVector(this.d, -back); this.e.set(this.pitch, this.yaw + Math.PI, 0); this.q.setFromEuler(this.e);
     if (this.talk > 0.01) { const T = talk ?? this.lastTalk; if (T) { this.look.position.copy(T.p); this.look.lookAt(T.at); const w = smooth(this.talk); p.lerp(T.p, w); this.q.slerp(this.look.quaternion, w); fov = lerp(fov, 44, w); if (talk) this.lastTalk = talk; } }
     this.fovNow = this.fresh ? fov : damp(this.fovNow, fov, 5, dt); this.fresh = false;
     if (this.blend < 1) { this.blend = Math.min(1, this.blend + dt / this.blendT); const w = smooth(this.blend); p.lerpVectors(this.from.p, p, w); this.q.slerpQuaternions(this.from.q, this.q, w); }

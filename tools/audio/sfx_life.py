@@ -282,6 +282,66 @@ def _(r, i): return mix((unit(whoosh(r, .5, [(0, 180), (.18, 1100), (.5, 260)], 
 def _(r, i): return mix((unit(throat(r, .5, [(0, 420), (.1, 480), (.5, 190)], HOL, .7, gate(.5, .08), .07, 110, .8, sub=.6)), .7), (rasp(r, 1.5, env=[(0, 0), (.25, 1), (1.5, 0)]), .7, .35), (fry(r, 1.2, 28, 5, [(0, 0), (.1, 1), (1.2, 0)]), .45, .5), (thump(95, 48, .22), .8, .85), (cloth(r, .3, lo=300, hi=1800), .25, .87), (thump(90, 52, .16), .4, 1.05))
 
 
+# ================================================================ Goblin archer: a pinched, nasal voice that cannot keep quiet
+G = {**E, 'sheet': 'goblin', 'far': 44, 'prio': 2, 'vary': (.05, 1)}
+VOW = dict(a=[(860, 200, 1), (1500, 260, .8), (2900, 420, .5)], e=[(560, 160, 1), (2100, 300, .9), (3000, 420, .5)], i=[(340, 130, .8), (2500, 320, 1), (3400, 420, .6)], o=[(520, 150, 1), (980, 220, .7), (2700, 420, .3)])
+
+
+def syl(r, d, f0, f1, v='a', to=None, rough=.03, noise=.22, snap=.12):
+    """One yapped syllable, gliding between two vowels."""
+    a, b = VOW[v], VOW[to or v]; return unit(throat(r, d, [(0, f0), (d * .35, max(f0, f1) * 1.06), (d, f1)], [([(0, p[0]), (d, q[0])], p[1], p[2]) for p, q in zip(a, b)], .7, [(0, 0), (d * snap, 1), (d * .6, .7), (d, 0)], rough, 80, noise, sub=.22, drive=1.4, top=8500))
+def cackle(r, n, f, d=.1, gap=.125, fall=.93):
+    out, t = [], 0.0
+    for k in range(n): out.append((syl(r, d * r.uniform(.85, 1.15), f * fall ** k * r.uniform(.96, 1.05), f * .72 * fall ** k, 'e', 'a', .05, .4), .9 - .4 * k / n, t)); t += gap * r.uniform(.88, 1.15)
+    return mix(*out)
+def twang(r, f=118, d=.5):
+    n = ns(d); y = plucked(f, d, .8, r, .12, .28); return unit(mix((unit(y), 1), (strike('wood', r, .55, hard=.6, click=.8), .55), (unit(whoosh(r, .22, [(0, 2600), (.05, 1500), (.22, 500)], .6, [(0, 0), (.02, 1), (.22, 0)])), .5, .01)))
+
+
+@sfx('goblin_idle', 4, -15, **G)
+def _(r, i):
+    if i == 0: return mix((syl(r, .12, 300, 250, 'o', 'e'), .7), (syl(r, .10, 330, 300, 'a'), .8, .15), (syl(r, .2, 290, 210, 'e', 'o'), .9, .28))
+    if i == 1: return mix((unit(breath(r, .13, [(1100, 420, 1), (2600, 700, .7), (4400, 1200, .3)], [(0, 0), (.08, 1), (.13, 0)])), .5), (unit(breath(r, .12, [(1200, 420, 1), (2800, 700, .7)], [(0, 0), (.07, 1), (.12, 0)])), .6, .2), (syl(r, .3, 230, 300, 'o', 'i', .05), .7, .42))
+    if i == 2: return cackle(r, 3, 330, .08, .11)
+    return mix((syl(r, .16, 260, 340, 'e', 'i'), .8), (syl(r, .09, 310, 280, 'a'), .7, .2), (syl(r, .09, 300, 260, 'o'), .7, .31))
+
+
+@sfx('goblin_step', 4, -20, **{**G, 'prio': 0, 'cd': .06, 'far': 22})
+def _(r, i): return mix((thump(170, 95, .06, .02, .002), .8), (scuff(r, .05, 900, 4200), .4, .005), (leather(r, .09), .10, .01))
+
+
+@sfx('goblin_curious', 3, -11, **G)
+def _(r, i): return mix((syl(r, .24, 250 + 20 * i, 430 + 25 * i, 'o', 'e'), 1), (unit(breath(r, .1, [(1200, 420, 1), (2800, 700, .7)], [(0, 0), (.06, 1), (.1, 0)])), .35, .3), (unit(breath(r, .1, [(1300, 420, 1), (2900, 700, .7)], [(0, 0), (.06, 1), (.1, 0)])), .4, .46))
+
+
+@sfx('goblin_alert', 3, -7.5, **{**G, 'far': 60, 'prio': 3})
+def _(r, i):
+    if i == 0: return mix((syl(r, .16, 420, 560, 'e', 'i', .05), .9), (syl(r, .42, 600, 380, 'i', 'a', .08, .3, .06), 1, .17))
+    if i == 1: return mix((syl(r, .11, 440, 480, 'a'), .9), (syl(r, .11, 460, 500, 'a'), .9, .15), (syl(r, .36, 590, 340, 'a', 'o', .07, .3, .06), 1, .30))
+    return mix((syl(r, .5, 390, 640, 'o', 'i', .08, .3), 1), (cackle(r, 3, 420), .6, .5))
+
+
+@sfx('goblin_flee', 4, -9, **{**G, 'prio': 3, 'cd': .6})
+def _(r, i): return cackle(r, 5 + i % 2, 400 + 35 * i, .095, .118) if i < 3 else mix((syl(r, .3, 620, 420, 'i', 'e', .09, .4, .05), 1), (cackle(r, 4, 440, .08, .1), .7, .32))
+
+
+@sfx('goblin_windup', 3, -10, **{**G, 'prio': 3})
+def _(r, i):   # arrow out of the quiver, then the stave complaining as it bends
+    return mix((unit(grind(r, .16, 160, 'wood', .4, [(0, 0), (.05, 1), (.16, 0)], .6, .5)), .35, .05), (strike('wood', r, .35, hard=.6, click=.9), .3, .42), (unit(lp(creak(r, .5, [(0, 26 + 4 * i), (.35, 52 + 6 * i), (.5, 60)], 1.0, [(0, 0), (.1, .5), (.42, 1), (.5, 0)]), 4200)), .95, .46), (syl(r, .28, 200, 260, 'i', 'e', .06, .5), .22, .6))
+
+
+@sfx('goblin_shoot', 3, -7, **{**G, 'prio': 3, 'far': 50})
+def _(r, i): return twang(r, 112 + 9 * i)
+
+
+@sfx('goblin_stab', 2, -9, **G)
+def _(r, i): return mix((unit(whoosh(r, .24, [(0, 700), (.08, 2600), (.24, 900)], .6, [(0, 0), (.07, 1), (.24, 0)])), .8), (syl(r, .2, 420 + 40 * i, 330, 'a', 'e', .07, .35, .05), .8))
+
+
+@sfx('goblin_death', 2, -8, **{**G, 'prio': 3})
+def _(r, i): return mix((syl(r, .3, 640, 430, 'i', 'a', .1, .4, .04), .9), (syl(r, .7, 400, 130 + 20 * i, 'a', 'o', .09, .45, .08), .8, .26), (strike('wood', r, .7, hard=.5, click=.6), .35, .62), (thump(120, 60, .16), .8, .70), (cloth(r, .25, lo=300, hi=2400), .3, .72), (rubble(r, .35, 6, 'wood', (.25, .5), [(0, 1), (.35, .1)], .6), .10, .78))
+
+
 # ================================================================ Crystal Crawler: glass and quarry stone
 K = {**E, 'ref': 5, 'far': 45, 'prio': 2, 'vary': (.03, 1)}
 

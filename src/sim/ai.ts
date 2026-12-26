@@ -110,7 +110,7 @@ export class PartnerAI {
     let want = ranged ? 7 : boss ? (opening ? 0.4 : alone ? 9 : 5.5) : this.atkCd > 0.5 ? 2.4 : 0.5;
     if (me.hp < me.maxHp * 0.3) want = Math.max(want, boss ? 10 : 6);
     if (bird) { const up = this.atkCd > 0.3 ? 2.6 : 0.7, r = this.atkCd > 0.3 ? 3.6 : 0.4, ang = sim.time * 0.9 + 1.2; this.flyTo(me as Companion, { x: f.p.x + Math.cos(ang) * r, y: f.p.y + (boss ? 4 : up), z: f.p.z + Math.sin(ang) * r }, it, true); if (this.atkCd <= 0 && gap < 2.6) { if (Math.random() < 0.35) it.heavy = true; else it.light = true; this.atkCd = boss && !opening ? 3.4 : 1.7; } return; }
-    const err = gap - want, los = d < 11 && Math.abs(f.p.y - me.p.y) < 1.2;
+    const err = gap - want, los = d < 11 && Math.abs(f.p.y - me.p.y) < 1.2 && (d < 2.5 || boss || sim.phys.sees(me.chest(), f.chest()));
     if (Math.abs(err) > 0.35) {
       if (err > 0 && !los) { this.goTo(sim, me, f.p, it, 0.5, err > 5, dt); it.face = null; }
       else { const y = yaw + (err > 0 ? 0 : Math.PI) + this.strafe * (err > 0 ? 0.28 : 0.75); it.mx = Math.sin(y); it.mz = Math.cos(y); it.sprint = (err > 4 || (boss && err < -3)) && (!hero || (me as Hero).stamina > 35); if (it.sprint) it.face = null; }

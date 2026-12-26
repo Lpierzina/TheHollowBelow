@@ -1,4 +1,5 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, OctahedronGeometry, PlaneGeometry, PointLight, Quaternion, RingGeometry, ShaderMaterial, SphereGeometry, Vector3, type Texture } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { SimEvent } from '../../sim/events.ts';
 import type { Sim } from '../../sim/sim.ts';
 import type { Projectile } from '../../sim/combat.ts';
@@ -20,17 +21,24 @@ export class LightPool {
 }
 export interface NumberLabel { x: number; y: number; z: number; text: string; kind: string; t: number }
 
+/** A goblin's arrow: crooked shaft, flint head and three red vanes, long enough to be seen coming. */
+function goblinArrow(): BufferGeometry {
+  const tint = (g: BufferGeometry, r: number, gr: number, b: number): BufferGeometry => { const n = g.index ? g.toNonIndexed() : g, c = new Float32Array(n.attributes.position.count * 3); for (let i = 0; i < c.length; i += 3) { c[i] = r; c[i + 1] = gr; c[i + 2] = b; } n.setAttribute('color', new BufferAttribute(c, 3)); return n; };
+  const shaft = new CylinderGeometry(0.0085, 0.0085, 0.62, 5); shaft.rotateX(Math.PI / 2); const head = new ConeGeometry(0.024, 0.085, 4); head.rotateX(Math.PI / 2); head.scale(1, 0.45, 1); head.translate(0, 0, 0.345); const parts = [tint(shaft, 0.2, 0.11, 0.05), tint(head, 0.34, 0.37, 0.4)];
+  for (let i = 0; i < 3; i++) { const v = new PlaneGeometry(0.036, 0.13); v.rotateX(Math.PI / 2); v.translate(0.024, 0, -0.235); v.rotateZ(i * 2.0944 + 1.57); parts.push(tint(v, 0.5, 0.09, 0.05)); }
+  return mergeGeometries(parts);
+}
 /** Turns simulation events into light, sparks and motion, and draws the transient things no actor owns. */
 export class Effects {
   readonly group = new Group(); readonly parts: Particles; readonly pool: LightPool; readonly numbers: NumberLabel[] = []; shake = 0; stop = 0; private t = 0;
-  private readonly rings: { m: Mesh; t: number; life: number; r: number }[] = []; private readonly shots = new Map<number, Mesh>(); private readonly geo: Record<string, BufferGeometry>; private readonly mats: Record<string, MeshStandardMaterial | ShaderMaterial>;
+  private readonly rings: { m: Mesh; t: number; life: number; r: number }[] = []; private readonly shots = new Map<number, Mesh>(); private readonly stuck: { m: Mesh; t: number }[] = []; private readonly geo: Record<string, BufferGeometry>; private readonly mats: Record<string, MeshStandardMaterial | ShaderMaterial>;
   private readonly beam: Mesh; private readonly bossBeam: Mesh; private readonly bossRing: Mesh; private readonly marks: InstancedMesh; private readonly stones: InstancedMesh; private readonly shell: Mesh; private readonly trail: Mesh; private readonly paths: InstancedMesh; private readonly swing: Mesh; private swingT = 9; private swingOf = -1; private readonly climb: Group; private readonly climbs = climbBoxes();
   constructor(cap: number, tex: Texture, kit: PropKit, lights: number) {
     this.group.name = 'fx'; this.parts = new Particles(cap, tex); this.pool = new LightPool(lights); this.group.add(this.parts.soft.mesh, this.parts.glow.mesh, ...this.pool.lights);
     const glowMat = (c: RGB, k = 1, a = 1): ShaderMaterial => new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, uniforms: { c: { value: new Color(...c).multiplyScalar(k) }, a: { value: a }, uTime: U.uTime, uNoise: U.uNoise }, vertexShader: 'varying vec2 vUv; varying vec3 vN, vV; varying vec3 vW; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 p = viewMatrix * w; vN = normalize(mat3(viewMatrix) * mat3(modelMatrix) * normal); vV = normalize(-p.xyz); gl_Position = projectionMatrix * p; }', fragmentShader: 'uniform vec3 c; uniform float a; varying vec2 vUv; varying vec3 vN, vV; void main() { gl_FragColor = vec4(c, a); }' });
     const arrow = new CylinderGeometry(0.008, 0.008, 0.74, 5); arrow.rotateX(Math.PI / 2); const knife = new ConeGeometry(0.03, 0.26, 4); knife.rotateX(Math.PI / 2); knife.scale(1, 0.35, 1); const bolt = new OctahedronGeometry(0.11, 0); bolt.scale(0.6, 0.6, 2.4); const ember = new IcosahedronGeometry(0.17, 1), shard = new OctahedronGeometry(0.13, 0); shard.scale(0.6, 0.6, 2);
-    this.geo = { arrow, knife, bolt, ember, shard }; const steel = lit(new MeshStandardMaterial({ color: 0x9a8f80, roughness: 0.4, metalness: 0.6 })) as MeshStandardMaterial;
-    this.mats = { arrow: steel, knife: steel, bolt: glowMat(FROST, 2.4), ember: glowMat(EMBER, 3.2), shard: glowMat(TEAL, 2.2) };
+    this.geo = { arrow, knife, bolt, ember, shard, goblin: goblinArrow() }; const steel = lit(new MeshStandardMaterial({ color: 0x9a8f80, roughness: 0.4, metalness: 0.6 })) as MeshStandardMaterial;
+    this.mats = { arrow: steel, knife: steel, bolt: glowMat(FROST, 2.4), ember: glowMat(EMBER, 3.2), shard: glowMat(TEAL, 2.2), goblin: lit(new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: DoubleSide })) as MeshStandardMaterial };
     // conduit beam and the Warden's own beam: a hot core with drifting noise around it
     const beamGeo = new CylinderGeometry(1, 1, 1, 14, 1, true); beamGeo.translate(0, 0.5, 0); beamGeo.rotateX(Math.PI / 2);
     const beamMat = (c: RGB): ShaderMaterial => { const m = glowMat(c, 2.6); m.fragmentShader = 'uniform vec3 c; uniform float a, uTime; uniform highp sampler3D uNoise; varying vec2 vUv; varying vec3 vN, vV, vW; void main() { float f = abs(dot(normalize(vN), normalize(vV))); float n = texture(uNoise, vec3(vUv.x * 2.0, vUv.y * 3.0 - uTime * 2.4, uTime * 0.3)).r; gl_FragColor = vec4(c * (pow(f, 2.2) * 1.4 + pow(f, 9.0) * 3.0) * (0.55 + n), a * f); }'; return m; };
@@ -62,6 +70,10 @@ export class Effects {
       case 'slam': case 'stomp': case 'rockfall': b.burst({ n: 20 * s, x, y: y + 0.15, z, r: 0.7 * s, v: 4.5, vy: 1, drag: 2.8, life: 1.3, size: 0.42 * s, grow: 0.9, cell: 1, c: DUST, a: 0.5 }); b.burst({ n: 14 * s, x, y: y + 0.2, z, r: 0.5 * s, v: 4.5, vy: 4.5, g: 12, life: 0.9, size: 0.12, cell: 4, spin: 9, c: DUST }); if (e.id !== 'rockfall') this.ring(p, 3.4 * s, e.id === 'stomp' ? TEAL : GOLD); break;
       case 'splash': b.burst({ n: 9 * s, x, y: y + 0.05, z, r: 0.2, v: 1.6, vy: 2.4, g: 9, life: 0.5, size: 0.06, cell: 0, c: [0.75, 0.95, 1], a: 0.8 }); this.ring({ x, y: y - 0.02, z }, 0.8 * s + 0.3, [0.12, 0.2, 0.22], 0.7); break;
       case 'heal': b.burst({ n: 18, ...p, r: 0.55, v: 0.4, vy: 1.5, drag: 0.6, life: 1.1, size: 0.09, cell: 7, c: [1, 0.72, 0.3], c2: [0.5, 1, 0.4], add: true }); this.pool.flash(p, AMBER, 9, 0.7, 7); break;
+      case 'stuck_arrow': case 'stuck_knife': { // stays in the wall for a while
+        const g = e.id === 'stuck_knife' ? 'knife' : e.kind === 'goblin' ? 'goblin' : 'arrow', m = new Mesh(this.geo[g], this.mats[g]), d = V.set(e.dx ?? 0, e.dy ?? 0, e.dz ?? 1).normalize(), out = g === 'knife' ? 0.06 : 0.26;
+        m.position.set(x - d.x * out, y - d.y * out, z - d.z * out); m.quaternion.setFromUnitVectors(Z, d); this.group.add(m); this.stuck.push({ m, t: 0 }); break;
+      }
       case 'hurt': b.burst({ n: 8, ...p, v: 3.4, vy: 0.8, g: 6, life: 0.4, size: 0.1, cell: 2, stretch: 0.8, c: [1, 0.25, 0.14], add: true }); break;
       case 'kindle': b.burst({ n: 34, x, y: y + 0.9, z, r: 0.25, v: 1.6, vy: 2.2, drag: 1, life: 1.6, size: 0.08, cell: 0, c: AMBER, c2: EMBER, add: true }); this.ring(p, 4, AMBER, 1); this.pool.flash({ x, y: y + 1.4, z }, AMBER, 30, 1.4, 14); break;
       case 'ember_burst': b.burst({ n: 40 * s, ...p, r: 0.2, v: 7, vy: 1.5, g: 5, drag: 1.6, life: 0.8, size: 0.13, cell: 0, c: [1, 0.62, 0.2], c2: EMBER, add: true }); b.burst({ n: 10, ...p, r: 0.4, v: 1.8, vy: 0.8, drag: 1.6, life: 1.1, size: 0.5, grow: 0.8, cell: 1, c: [0.3, 0.26, 0.24], a: 0.55 }); this.pool.flash(p, EMBER, 46, 0.5, 13); this.ring(p, 2.8, EMBER, 0.35); break;
@@ -75,6 +87,7 @@ export class Effects {
       default: b.burst({ n: 6, ...p, v: 1.5, life: 0.5, size: 0.1, cell: 0, c: PALE, add: true });
     }
   }
+  private readonly flared = new Set<Sim['foes'][number]['uid']>();
   update(sim: Sim, actors: ActorsView, dt: number, alpha: number): void {
     this.t += dt; this.shake = Math.max(0, this.shake - dt * (1.4 + this.shake * 1.6)); this.pool.update(dt); const b = this.parts;
     for (let i = this.numbers.length - 1; i >= 0; i--) { const n = this.numbers[i]; n.t += dt; n.y += dt * (0.9 - n.t * 0.6); if (n.t > 0.95) this.numbers.splice(i, 1); }
@@ -88,17 +101,27 @@ export class Effects {
     const a = h.action, k = a?.atk; if (k && k.range && a!.t >= k.windup * 0.8 && this.swingOf !== a!.hits as unknown) { this.swingOf = a!.hits as unknown as number; this.swingT = 0; const n = a!.name, tilt = n === 'light1' ? 0.35 : n === 'light2' ? -0.3 : n === 'heavy' ? 1.25 : 0.1; this.swing.scale.setScalar(k.range * 0.84); this.swing.rotation.set(0, h.yaw, n === 'light2' ? Math.PI + tilt : tilt, 'YXZ'); (this.swing.material as ShaderMaterial).uniforms.c.value.setRGB(...(h.def.id === 'elara' ? FROST : sim.items.weapon_t2 ? TEAL : PALE)).multiplyScalar(0.9); }
     this.swingT += dt; const st = this.swingT / 0.2; this.swing.visible = st < 1.7; if (this.swing.visible) { this.swing.position.set(h.p.x, h.p.y + 1.12, h.p.z); (this.swing.material as ShaderMaterial).uniforms.a.value = st; }
     if (h.def.id === 'elara' && a?.name === 'heavy' && a.atk && a.t > a.atk.windup && a.t < a.atk.windup + a.atk.active) b.burst({ n: 8, x: h.p.x, y: h.p.y + 1.1, z: h.p.z, dx: Math.sin(h.yaw), dy: 0, dz: Math.cos(h.yaw), cone: 0.5, v: 11, drag: 2, life: 0.55, size: 0.2, grow: 0.5, cell: 1, c: [0.3, 0.6, 0.9], add: true });
-    this.senses(sim, dt); void actors;
+    this.senses(sim, dt); this.draws(sim, actors, dt);
     b.update(dt);
   }
+  /** An archer's arrowhead catches the light as the bow bends and flares just before the string goes: the moment to roll or raise a guard. */
+  private draws(sim: Sim, actors: ActorsView, dt: number): void {
+    for (const e of sim.foes) {
+      const a = e.action; if (e.kind !== 'goblin' || a?.name !== 'attack2' || a.fired || !a.atk || a.t < a.atk.windup * 0.45) { this.flared.delete(e.uid); continue; }
+      const o = actors.node(e, 'bow', V); if (!o) continue; const T = e.target?.p ?? sim.actor.p, far = Math.hypot(T.x - o.x, T.z - o.z) || 1, x = o.x + (T.x - o.x) / far * 0.36, z = o.z + (T.z - o.z) / far * 0.36, k = Math.min(1, (a.t / a.atk.windup - 0.45) / 0.4), big = 0.6 + Math.min(1.4, far / 10);
+      this.parts.burst({ n: Math.min(1, dt * 60), x, y: o.y, z, life: 0.08, size: (0.05 + 0.09 * k) * big, cell: 0, c: AMBER, a: 0.35 + 0.6 * k, add: true });
+      if (k >= 0.6 && !this.flared.has(e.uid)) { this.flared.add(e.uid); this.parts.burst({ n: 2, x, y: o.y, z, life: 0.28, size: 0.17 * big, grow: -0.3, cell: 0, c: AMBER, c2: GOLD, add: true }); this.parts.burst({ n: 6, x, y: o.y, z, v: 1.6, drag: 3, life: 0.3, size: 0.07 * big, cell: 2, stretch: 1, c: GOLD, add: true }); this.pool.flash({ x, y: o.y, z }, AMBER, 5, 0.25, 6); }
+    }
+  }
   private stretch(m: Mesh, a: Vector3, z: Vector3, r: number): void { const d = z.clone().sub(a), l = d.length(); m.position.copy(a); m.quaternion.setFromUnitVectors(Z, d.divideScalar(l || 1)); m.scale.set(r, r, l); }
-  private projectiles(list: Projectile[], _dt: number, alpha: number): void {
+  private projectiles(list: Projectile[], dt: number, alpha: number): void {
     const live = new Set<number>(); for (const p of list) {
-      live.add(p.id); let m = this.shots.get(p.id); if (!m) { const g = this.geo[p.kind] ? p.kind : 'bolt'; m = new Mesh(this.geo[g], this.mats[g]); this.shots.set(p.id, m); this.group.add(m); }
+      live.add(p.id); let m = this.shots.get(p.id); if (!m) { const g = p.kind === 'arrow' && p.owner.kind === 'goblin' ? 'goblin' : this.geo[p.kind] ? p.kind : 'bolt'; m = new Mesh(this.geo[g], this.mats[g]); this.shots.set(p.id, m); this.group.add(m); }
       m.position.set(p.prev.x + (p.p.x - p.prev.x) * alpha, p.prev.y + (p.p.y - p.prev.y) * alpha, p.prev.z + (p.p.z - p.prev.z) * alpha); const l = Math.hypot(p.v.x, p.v.y, p.v.z) || 1; if (!p.dead) m.quaternion.setFromUnitVectors(Z, V.set(p.v.x / l, p.v.y / l, p.v.z / l)); m.visible = !(p.dead > 0 && p.kind !== 'arrow' && p.kind !== 'knife');
-      if (!p.dead) { const c = p.kind === 'ember' ? EMBER : p.kind === 'shard' ? TEAL : p.kind === 'bolt' ? FROST : null; if (c) { this.parts.burst({ n: 1.5, x: m.position.x, y: m.position.y, z: m.position.z, r: 0.05, v: 0.5, life: 0.3, size: p.kind === 'ember' ? 0.2 : 0.11, cell: p.kind === 'ember' ? 6 : 0, c, add: true }); if (Math.random() < 0.3) this.pool.flash(m.position, c, p.kind === 'ember' ? 14 : 5, 0.12, 7); } else this.parts.burst({ n: 0.6, x: m.position.x, y: m.position.y, z: m.position.z, life: 0.16, size: 0.05, cell: 0, c: PALE, a: 0.3, add: true }); }
+      if (!p.dead) { const c = p.kind === 'ember' ? EMBER : p.kind === 'shard' ? TEAL : p.kind === 'bolt' ? FROST : null; if (c) { this.parts.burst({ n: 1.5, x: m.position.x, y: m.position.y, z: m.position.z, r: 0.05, v: 0.5, life: 0.3, size: p.kind === 'ember' ? 0.2 : 0.11, cell: p.kind === 'ember' ? 6 : 0, c, add: true }); if (Math.random() < 0.3) this.pool.flash(m.position, c, p.kind === 'ember' ? 14 : 5, 0.12, 7); } else if (p.owner.foe) for (const f of [0, 0.5]) this.parts.burst({ n: 1, x: m.position.x - p.v.x * dt * f, y: m.position.y - p.v.y * dt * f, z: m.position.z - p.v.z * dt * f, dx: p.v.x / l, dy: p.v.y / l, dz: p.v.z / l, cone: 0, v: 1, life: 0.3, size: 0.11, cell: 0, stretch: 3.2, c: AMBER, a: 0.75, add: true }); else this.parts.burst({ n: 0.6, x: m.position.x, y: m.position.y, z: m.position.z, life: 0.16, size: 0.05, cell: 0, c: PALE, a: 0.3, add: true }); }
     }
     for (const [id, m] of this.shots) if (!live.has(id)) { m.removeFromParent(); this.shots.delete(id); }
+    for (let i = this.stuck.length - 1; i >= 0; i--) { const s = this.stuck[i]; s.t += dt; if (s.t > 16 || this.stuck.length - i > 24) { s.m.removeFromParent(); this.stuck.splice(i, 1); } else s.m.scale.setScalar(Math.min(1, (16 - s.t) * 2)); }
   }
   private warden(sim: Sim, dt: number): void {
     const w = sim.warden, bb = this.bossBeam, r = this.bossRing; bb.visible = !!w && w.beamLen > 0; r.visible = !!w && w.ringR > 0; let n = 0;
@@ -123,5 +146,5 @@ export class Effects {
     for (let i = 0; i + 1 < line.length && n < 398; i++) { const a = line[i], b = line[i + 1], l = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), m = Math.max(1, Math.ceil(l / 0.5)); for (let k = 1; k <= m && n < 398; k++) { const t = k / m, w = Math.sin(d * 0.9) * 0.12, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t + 0.3 + Math.sin(d * 1.4 + this.t) * 0.07, z = a.z + (b.z - a.z) * t, dx = x - px, dz = z - pz, q = Math.hypot(dx, dz) || 1, r = 0.17; d += Math.hypot(dx, y - py, dz); P.setXYZ(n * 2, x - (dz / q) * (r - w), y + 0.06, z + (dx / q) * (r - w)); P.setXYZ(n * 2 + 1, x + (dz / q) * (r + w), y - 0.06, z - (dx / q) * (r + w)); T.setXY(n * 2, 0, d); T.setXY(n * 2 + 1, 1, d); n++; px = x; py = y; pz = z; } }
     P.needsUpdate = T.needsUpdate = true; g.setDrawRange(0, Math.max(0, (n - 1) * 6));
   }
-  clear(): void { this.parts.clear(); this.numbers.length = 0; for (const r of this.rings) r.m.removeFromParent(); this.rings.length = 0; for (const m of this.shots.values()) m.removeFromParent(); this.shots.clear(); this.shake = this.stop = 0; }
+  clear(): void { this.parts.clear(); this.numbers.length = 0; for (const r of this.rings) r.m.removeFromParent(); this.rings.length = 0; for (const m of this.shots.values()) m.removeFromParent(); this.shots.clear(); for (const s of this.stuck) s.m.removeFromParent(); this.stuck.length = 0; this.shake = this.stop = 0; }
 }

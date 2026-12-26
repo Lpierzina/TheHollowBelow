@@ -7,9 +7,9 @@ glyphs are invented marks and do not belong to any writing system.
 
 | Output | Source |
 | --- | --- |
-| `public/assets/chars/{skitterer,stalker,crawler,warden}.glb` | `tools/assets/enemies/{skitterer,stalker,crawler,warden}.py` |
+| `public/assets/chars/{skitterer,stalker,crawler,goblin,warden}.glb` | `tools/assets/enemies/{skitterer,stalker,crawler,goblin,warden}.py` |
 | shared sculpt, unwrap, bake and GLB writer | `sdfkit.py`, `pipeline.py`, `paint.py`, `crystals.py` |
-| motion and light control | `src/render/anim/{skitterer,stalker,crawler,warden}.ts` |
+| motion and light control | `src/render/anim/{skitterer,stalker,crawler,goblin,warden}.ts` |
 | animation bench | `tools/viewer/enemies.{html,ts,mjs}` |
 
 Tools (not redistributed): Python, NumPy (BSD), SciPy (BSD), scikit-image (BSD), Pillow (MIT-CMU), Numba (BSD),
@@ -31,4 +31,5 @@ Open `tools/viewer/enemies.html?kind=warden` through the dev server for an inter
 | skitterer | `glow` multiplies the abdomen light |
 | stalker | `eyes` 0..1 (default 1), `throat` adds throat light |
 | crawler | `armor` 1..0 sheds `shell_c` below 2/3, `shell_b` below 1/3, `shell_a` at 0; `glow` multiplies the underside light |
+| goblin | `eyes` 0..1 (default 1) |
 | warden | `wake` 0..1, `core` 0..1 opens the shutters, `rage` 0..1 |

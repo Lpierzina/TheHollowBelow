@@ -8,7 +8,7 @@ import path from 'node:path';
 const require = createRequire(import.meta.url); let pw; try { pw = require('playwright'); } catch { pw = require('/opt/node-tools/node_modules/playwright'); }
 const [kind, out, ...jobs] = process.argv.slice(2), a = {}, strips = []; for (let i = 0; i < jobs.length; i++) if (jobs[i].startsWith('--')) a[jobs[i].slice(2)] = jobs[++i]; else strips.push(jobs[i]);
 const root = path.resolve(import.meta.dirname, '../..'), num = (k, d) => (a[k] === undefined ? d : Number(a[k]));
-const PRE = { skitterer: 1.6, stalker: 2.0, crawler: 2.4, warden: 3.6 }[kind], RUN = { skitterer: 5, stalker: 6.5, crawler: 1.4, warden: 1.9 }[kind], WALK = { skitterer: 1.6, stalker: 1.0, crawler: .7, warden: 1.3 }[kind];
+const PRE = { skitterer: 1.6, stalker: 2.0, crawler: 2.4, goblin: 1.9, warden: 3.6 }[kind], RUN = { skitterer: 5, stalker: 6.5, crawler: 1.4, goblin: 5, warden: 1.9 }[kind], WALK = { skitterer: 1.6, stalker: 1.0, crawler: .7, goblin: 1.2, warden: 1.3 }[kind];
 const attack = /^(attack1|attack2|special|slam|sweep|stomp|charge|beam|summon)$/;
 export function strip(s) {
   if (s[0] === '[') return JSON.parse(s); if (s === 'walk') return [{ t: num('t', 1.2), speed: num('speed', WALK) }]; if (s === 'run') return [{ t: num('t', .6), speed: num('speed', RUN) }]; if (s === 'turn') return [{ t: 1.2, turn: 2, speed: .3 }]; if (s === 'idle') return [{ t: num('t', 2) }];
@@ -20,8 +20,8 @@ const browser = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle
 const page = await browser.newPage({ viewport: { width: cols * w, height: rows * h * Math.max(1, strips.length) } }); page.on('console', (m) => { if (m.type() === 'error') console.error(m.text()); }); page.on('pageerror', (e) => console.error(String(e)));
 await page.goto(`${server.resolvedUrls.local[0]}tools/viewer/enemies.html?kind=${kind}&film=1&light=${a.light ?? 'cave'}${a.trace ? `&trace=${a.trace}` : ''}${a.low ? '&low=1' : ''}`); await page.waitForFunction('window.READY===true', null, { timeout: 25000 });
 if (strips[0] === 'audit') {
-  const feet = { skitterer: ['leg_f3_l:0.115,-0.455,0.200', 'leg_m3_l:0.168,-0.480,0.005', 'leg_h3_l:0.130,-0.500,-0.230', 'leg_f3_r:-0.115,-0.455,0.200', 'leg_m3_r:-0.168,-0.480,0.005', 'leg_h3_r:-0.130,-0.500,-0.230'], stalker: ['toe_l', 'toe_r', 'hand_l', 'hand_r'], crawler: ['leg_f3_l', 'leg_f3_r', 'leg_h3_l', 'leg_h3_r'], warden: ['foot_l', 'foot_r'] }[kind];
-  const acts = kind === 'warden' ? ['slam', 'sweep', 'stomp', 'charge', 'beam', 'summon', 'roar', 'hit', 'stagger', 'guard', 'rise'] : ['attack1', 'attack2', 'special', 'taunt', 'hit', 'stagger', 'emerge'];
+  const feet = { skitterer: ['leg_f3_l:0.115,-0.455,0.200', 'leg_m3_l:0.168,-0.480,0.005', 'leg_h3_l:0.130,-0.500,-0.230', 'leg_f3_r:-0.115,-0.455,0.200', 'leg_m3_r:-0.168,-0.480,0.005', 'leg_h3_r:-0.130,-0.500,-0.230'], stalker: ['toe_l', 'toe_r', 'hand_l', 'hand_r'], crawler: ['leg_f3_l', 'leg_f3_r', 'leg_h3_l', 'leg_h3_r'], goblin: ['toe_l', 'toe_r'], warden: ['foot_l', 'foot_r'] }[kind];
+  const acts = kind === 'warden' ? ['slam', 'sweep', 'stomp', 'charge', 'beam', 'summon', 'roar', 'hit', 'stagger', 'guard', 'rise'] : ['attack1', 'attack2', ...(kind === 'goblin' ? [] : ['special']), 'taunt', 'hit', 'stagger', 'emerge'];
   for (const fps of a.trace ? [60] : [30, 60, 144]) {
     const rnd = ((s) => () => ((s = (s * 16807) % 2147483647) / 2147483647))(11), segs = [{ t: .6 }, { t: 1.4, speed: WALK }, { t: 1, speed: RUN }, { t: 1, speed: WALK, turn: 1.5 }, { t: .5 }];
     for (let i = 0; i < 40; i++) { const x = acts[Math.floor(rnd() * acts.length)], at = attack.test(x), cut = .25 + rnd() * .75; segs.push({ a: x, from: 0, to: (at ? 3 : 1) * cut, t: (at ? PRE : { hit: .45, taunt: 1.4, stagger: 2.4, emerge: 1.6, roar: 2, rise: 4, guard: 1 }[x] ?? 1) * cut }); if (rnd() < .6) segs.push({ t: .15 + rnd() * .5, speed: rnd() * RUN }); }

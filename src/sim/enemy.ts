@@ -29,8 +29,9 @@ export abstract class Foe extends Actor {
 export class Enemy extends Foe {
   readonly def: EnemyDef; readonly spawn: Spawn; readonly home: Vec3;
   state: FoeState = 'idle'; private seen = 0; private lost = 0; private lookT = 0; private wanderT = 1; private goal: Vec3 | null = null;
+  /** Seconds without a sight of anyone before the hunt is given up. */ protected patience = 7;
   readonly name: string; readonly xp: number;
-  armor = 0; deadT = 0; private cds: number[]; private path = new PathFollower(); private lockT = 0; private strafe = 1; private strafeT = 0; private stepD = 0; private stuck = 0; private voice = 0; private pace = 1;
+  armor = 0; deadT = 0; protected cds: number[]; protected path = new PathFollower(); private lockT = 0; private strafe = 1; private strafeT = 0; private stepD = 0; private stuck = 0; private readonly mark: Vec3 = v3(); private slog = 0; private hops = 0; private voice = 0; private pace = 1;
   constructor(sp: Spawn, phys: Physics) {
     const d = ENEMIES[sp.kind]; super(sp.kind, phys, Math.min(d.radius, 0.62), Math.max(d.height, d.radius * 1.3), 0.42);
     this.def = d; this.spawn = sp; this.home = fromA(sp.p); this.name = d.name; this.xp = d.xp; this.hp = this.maxHp = d.hp; this.armor = d.armor ?? 0;
@@ -74,7 +75,7 @@ export class Enemy extends Foe {
     if (!sim.phys.sees(this.eye(), a.chest())) return 0;
     return clamp(1.4 - dd / range, 0.25, 1);
   }
-  private eye(): Vec3 { return { x: this.p.x, y: this.p.y + this.height * 0.85, z: this.p.z }; }
+  protected eye(): Vec3 { return { x: this.p.x, y: this.p.y + this.height * 0.85, z: this.p.z }; }
   hear(sim: Sim, at: Vec3, loud: number, who: Actor): void {
     if (!this.alive || this.state === 'chase') return;
     const dd = dist(this.p, at) / this.def.hearing; if (dd > loud) return;
@@ -116,22 +117,25 @@ export class Enemy extends Foe {
     if (there) { this.walkMove(0, 0, 10, dt); this.yaw += Math.sin(sim.time * 1.7 + this.uid) * dt * 1.4; }
     if (this.lookT <= 0) { this.state = 'return'; this.look = null; this.goal = null; this.seen = 0; }
   }
-  private get navKind(): 'human' | 'small' { return this.def.height > 0.95 ? 'human' : 'small'; }
+  protected get navKind(): 'human' | 'small' { return this.def.height > 0.95 ? 'human' : 'small'; }
   /** Paths to a point. Returns true on arrival. */
-  private go(sim: Sim, to: Vec3, speed: number, dt: number): boolean {
+  protected go(sim: Sim, to: Vec3, speed: number, dt: number): boolean {
+    // running on the spot against a low bank: hop it, and after a few tries take this for the end of the road
+    this.slog += dt; if (dist(this.p, this.mark) > 0.6 || this.slog > 2.5) { copy(this.mark, this.p); this.slog = 0; this.hops = 0; }
+    else if (this.slog > 0.6 && this.kind !== 'crawler' && this.body.grounded) { this.slog = 0; if (++this.hops > 3) { this.hops = 0; this.path.clear(); return true; } this.vel.y = 4.3; this.body.grounded = false; }
     if (distXZ(this.p, to) < 0.7) { this.walkMove(0, 0, this.def.accel, dt); return true; }
     const c = this.path.update(sim.nav, this.navKind, this.p, to, dt, 0.9);
     if (!c || (this.path.blocked && this.path.i >= this.path.pts.length - 1)) { this.walkMove(0, 0, this.def.accel, dt); this.stuck += dt; if (this.stuck > 2) { this.stuck = 0; return true; } return false; }
     this.steer(sim, Math.atan2(c.x - this.p.x, c.z - this.p.z), speed, dt);
     return false;
   }
-  private steer(sim: Sim, yaw: number, speed: number, dt: number, face: number | null = null): void {
+  protected steer(sim: Sim, yaw: number, speed: number, dt: number, face: number | null = null): void {
     let ax = Math.sin(yaw), az = Math.cos(yaw);
     for (const f of sim.foes) if (f !== this && f.alive) { const dx = this.p.x - f.p.x, dz = this.p.z - f.p.z, l = Math.hypot(dx, dz), m = this.radius + f.radius + 0.5; if (l < m && l > 0.01 && Math.abs(f.p.y - this.p.y) < 1.5) { const k = (m - l) / m * 1.6; ax += (dx / l) * k; az += (dz / l) * k; } }
     const l = Math.hypot(ax, az) || 1; ax /= l; az /= l;
     const g = sim.phys.ground(this.p.x + ax * 0.9, this.p.y, this.p.z + az * 0.9, 1.1, 2.6); if (!Number.isFinite(g) && this.body.grounded) speed = 0;
     this.walkMove(ax * speed, az * speed, this.def.accel, dt); this.face(face ?? Math.atan2(ax, az), this.def.turn, dt);
-    this.stepD += this.speed * dt; if (this.stepD > (this.kind === 'skitterer' ? 0.7 : this.kind === 'crawler' ? 0.95 : 1.4)) { this.stepD = 0; sim.sfx(this.kind + '_step', this.p, 0.45); }
+    this.stepD += this.speed * dt; if (this.stepD > (this.kind === 'skitterer' || this.kind === 'goblin' ? 0.7 : this.kind === 'crawler' ? 0.95 : 1.4)) { this.stepD = 0; sim.sfx(this.kind + '_step', this.p, 0.45); }
   }
   // ---- fighting
   private pickTarget(sim: Sim, visible: Actor | null, dt: number): void {
@@ -143,14 +147,19 @@ export class Enemy extends Foe {
     if (!best) this.target = null;
   }
   private reachable(a: Actor): boolean { return a.p.y - this.p.y < 1.9 && this.p.y - a.p.y < 2.6 && a.mode !== 'climb'; }
-  private chase(sim: Sim, dt: number, visible: Actor | null): void {
-    this.crouch = false; this.pickTarget(sim, visible, dt);
+  /** Chooses whom to go after and how long to keep at it. Returns null when the hunt is over. */
+  protected quarry(sim: Sim, dt: number, visible: Actor | null): Actor | null {
+    this.pickTarget(sim, visible, dt);
     const t = this.target;
     if (visible) this.lost = 0; else this.lost += dt;
-    if (!t || this.lost > 7 || distXZ(this.p, this.home) > (this.spawn.group === 'ambush' ? 60 : 26)) { if (this.spawn.group === 'ambush' && sim.has('camp_secured') === false) { this.target = sim.hero; this.lost = 0; } else { this.state = 'return'; this.target = null; this.look = null; this.seen = 0; this.path.clear(); return; } }
-    const T = this.target!, d = this.def, flat = distXZ(this.p, T.p), gap = flat - T.radius - this.radius * 0.6, yaw = yawTo(this.p, T.p), off = Math.abs(angDiff(yaw, this.yaw)), los = sim.phys.sees(this.eye(), T.chest());
+    if (!t || this.lost > this.patience || distXZ(this.p, this.home) > (this.spawn.group === 'ambush' ? 60 : 26)) { if (this.spawn.group === 'ambush' && sim.has('camp_secured') === false) { this.target = sim.hero; this.lost = 0; } else { this.state = 'return'; this.target = null; this.look = null; this.seen = 0; this.path.clear(); return null; } }
+    return this.target;
+  }
+  protected chase(sim: Sim, dt: number, visible: Actor | null): void {
+    this.crouch = false; const T = this.quarry(sim, dt, visible); if (!T) return;
+    const d = this.def, flat = distXZ(this.p, T.p), gap = flat - T.radius - this.radius * 0.6, yaw = yawTo(this.p, T.p), off = Math.abs(angDiff(yaw, this.yaw)), los = sim.phys.sees(this.eye(), T.chest());
     this.look = T.p;
-    if (this.voice <= 0) { this.voice = 3 + Math.random() * 4; sim.sfx(this.kind + '_idle', this.p, 0.7); }
+    this.chatter(sim);
     if (los && this.reachable(T)) for (let i = d.attacks.length - 1; i >= 0; i--) {
       const k = d.attacks[i];
       if (this.cds[i] > 0 || gap < k.min || gap > k.max || off > (k.proj ? 0.5 : 0.6) || !sim.mayAttack(this)) continue;
@@ -167,7 +176,8 @@ export class Enemy extends Foe {
     if (los && flat < 9 && Math.abs(T.p.y - this.p.y) < 0.8) this.steer(sim, yaw, d.run, dt);
     else if (this.go(sim, T.p, d.run, dt) || (this.path.blocked && !los)) { this.walkMove(0, 0, d.accel, dt); this.face(yaw, d.turn, dt); }
   }
-  private act(sim: Sim, dt: number): void {
+  protected chatter(sim: Sim): void { if (this.voice <= 0) { this.voice = 3 + Math.random() * 4; sim.sfx(this.kind + '_idle', this.p, 0.7); } }
+  protected act(sim: Sim, dt: number): void {
     const a = this.action!, k = a.atk as (AttackDef & { charge?: boolean }) | undefined; a.t += dt;
     let wx = 0, wz = 0;
     if (k) {

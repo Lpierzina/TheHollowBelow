@@ -10,6 +10,7 @@ import { idle, type Actor, type Intent } from './actor.ts';
 import { PartnerAI } from './ai.ts';
 import { Combat, type HitOpts } from './combat.ts';
 import { Companion } from './companion.ts';
+import { Archer } from './archer.ts';
 import { Enemy, Foe } from './enemy.ts';
 import type { SimEvent } from './events.ts';
 import { Hero } from './hero.ts';
@@ -119,7 +120,8 @@ export class Sim {
   ceilingFor(p: Vec3): number { return this.region.level === 0 ? 24 : p.y + 50; }
   liftAt(w: 'top' | 'bottom'): boolean { return Math.abs(this.liftY - LIFT[w]) < 0.02; }
   get liftMoving(): boolean { return this.liftY !== this.liftGoal || this.liftHold > 0; }
-  mayAttack(f: Foe): boolean { const t = f.target; let n = 0; for (const o of this.foes) if (o !== f && o.alive && o.target === t && o.action?.atk && o.action.t < o.action.atk.windup + o.action.atk.active) n++; return n < (t === this.actor ? 1 : 2); }
+  /** Few enough others are striking at the same target. Archers take turns among themselves. */
+  mayAttack(f: Foe): boolean { const t = f.target; let n = 0; for (const o of this.foes) if (o !== f && o.alive && o.target === t && o instanceof Archer === f instanceof Archer && o.action?.atk && o.action.t < o.action.atk.windup + o.action.atk.active) n++; return n < (t === this.actor ? 1 : 2); }
   ambushCleared(): boolean { return SPAWNS.filter((s) => s.group === 'ambush').every((s) => this.slain.has(s.id)); }
   pickTarget(a: Actor, aimYaw: number, mx: number, mz: number, range: number): Foe | null {
     const l = this.foeById(this.lockId); if (l && a === this.actor && dist(l.p, a.p) < range * 1.6 + l.radius) return l;
@@ -235,7 +237,9 @@ export class Sim {
   private lift(dt: number): void {
     if (this.liftHold > 0) { this.liftHold -= dt; return; } if (this.liftY === this.liftGoal) return;
     const d = this.liftGoal - this.liftY, s = Math.sign(d), left = Math.abs(d), v = LIFT.speed * clamp(Math.min(left, Math.abs(this.liftY - (s > 0 ? LIFT.bottom : LIFT.top)) + 0.25) / 1.6, 0.12, 1), was = this.liftY; this.liftY = left <= v * dt ? this.liftGoal : this.liftY + s * v * dt;
-    const dy = this.liftY - was; for (const a of this.party) if (Math.abs(a.p.x - LIFT.x) < LIFT.half + 0.2 && Math.abs(a.p.z - LIFT.z) < LIFT.half + 0.2 && Math.abs(a.p.y - was) < 1.2 && a.mode !== 'fly') a.body.teleport(a.p.x, Math.max(a.p.y + dy, this.liftY + 0.02), a.p.z), a.body.grounded = true;
+    const dy = this.liftY - was; for (const a of this.party) if (Math.abs(a.p.x - LIFT.x) < LIFT.half && Math.abs(a.p.z - LIFT.z) < LIFT.half && Math.abs(a.p.y - was) < 1.2 && a.mode !== 'fly') { const r = LIFT.half - a.radius - 0.12; /* nobody is shoved over the edge on the way */ a.body.teleport(clamp(a.p.x, LIFT.x - r, LIFT.x + r), Math.max(a.p.y + dy, this.liftY + 0.02), clamp(a.p.z, LIFT.z - r, LIFT.z + r)); a.body.grounded = true; }
+    // whoever waits with their toes under the edge is eased back a step before it lands
+    if (dy < 0) for (const a of this.party) { const x = a.p.x - LIFT.x, z = a.p.z - LIFT.z, m = Math.max(Math.abs(x), Math.abs(z)), gap = this.liftY - a.p.y; if (a.mode !== 'fly' && m >= LIFT.half && m < LIFT.half + a.radius + 0.06 && gap > 0 && gap < 3.4) { const by = Math.min(LIFT.half + a.radius + 0.06 - m, 1.2 * dt), side = Math.abs(x) > Math.abs(z); a.body.teleport(a.p.x + (side ? Math.sign(x) * by : 0), a.p.y, a.p.z + (side ? 0 : Math.sign(z) * by)); } }
     this.phys.setLift(this.liftY); this.phys.setBlocked('lift_gate', !this.liftAt('top'));
     if (this.liftY === this.liftGoal) { this.temp.delete('riding'); this.sfx('lift_stop', { x: LIFT.x, y: this.liftY, z: LIFT.z }, 1); this.requestSave(true); }
   }
@@ -329,7 +333,7 @@ export class Sim {
   private spawner(dt: number): void {
     this.spawnT -= dt; for (let i = this.foes.length - 1; i >= 0; i--) { const f = this.foes[i]; if (f instanceof Enemy && f.state === 'dead' && f.deadT > 6) { f.dispose(); this.foes.splice(i, 1); } } if (this.spawnT > 0) return; this.spawnT = 0.5; const near = (p: Vec3) => Math.min(dist(p, this.hero.p), dist(p, this.comp.p));
     for (const [id, t] of this.slain) { const s = SPAWNS.find((x) => x.id === id); if (s && !s.once && this.time - t > RESPAWN_SECONDS && near(fromA(s.p)) > 60) this.slain.delete(id); }
-    for (const s of SPAWNS) { if (this.slain.has(s.id) || this.foes.some((f) => f instanceof Enemy && f.spawn.id === s.id)) continue; if (!(s.need ?? []).every((f) => this.has(f)) || (s.not ?? []).some((f) => this.has(f))) continue; const d = near(fromA(s.p)); if (d > 44 || (d < 7 && s.group !== 'ambush' && this.time > 2)) continue; this.foes.push(new Enemy(s, this.phys)); }
+    for (const s of SPAWNS) { if (this.slain.has(s.id) || this.foes.some((f) => f instanceof Enemy && f.spawn.id === s.id)) continue; if (!(s.need ?? []).every((f) => this.has(f)) || (s.not ?? []).some((f) => this.has(f))) continue; const d = near(fromA(s.p)); if (d > 44 || (d < 7 && s.group !== 'ambush' && this.time > 2)) continue; this.foes.push(s.kind === 'goblin' ? new Archer(s, this.phys) : new Enemy(s, this.phys)); }
     for (let i = this.foes.length - 1; i >= 0; i--) { const f = this.foes[i]; if (f instanceof Enemy && f.alive && near(f.p) > 58 && !f.engaged) { f.dispose(); this.foes.splice(i, 1); } }
     if (this.has('warden_gate') && !this.has('warden_dead') && near({ x: -52, y: -32, z: -206 }) < 60) this.ensureWarden(); else if (this.warden && !this.temp.has('boss_on') && near(this.warden.p) > 70) { this.foes.splice(this.foes.indexOf(this.warden), 1); this.warden.dispose(); this.warden = null; }
   }

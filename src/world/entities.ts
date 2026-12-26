@@ -204,7 +204,7 @@ export const WAYLIGHTS: Waylight[] = [
   { id: 'wl_warden', name: "Warden's Threshold", region: 'warden', p: [-54, -31, -165.5], yaw: 60 },
 ];
 
-export type EnemyKind = 'skitterer' | 'stalker' | 'crawler';
+export type EnemyKind = 'skitterer' | 'stalker' | 'crawler' | 'goblin';
 export interface Spawn { id: string; kind: EnemyKind; p: V3; yaw?: number; group: string; /** Only present while these flags hold. */ need?: Flag[]; not?: Flag[]; hidden?: boolean; once?: boolean }
 const sp = (id: string, kind: EnemyKind, p: V3, group: string, o: Partial<Spawn> = {}): Spawn => ({ id, kind, p, group, ...o });
 export const SPAWNS: Spawn[] = [
@@ -224,6 +224,12 @@ export const SPAWNS: Spawn[] = [
   sp('ch3', 'stalker', [-58, -30.6, -155], 'ch_b', { hidden: true }), sp('ch4', 'crawler', [-40, -35.5, -140], 'ch_c'),
   sp('wk1', 'crawler', [0, -33, -162.6], 'wk_a'), sp('wk2', 'stalker', [-10.8, -33, -163], 'wk_b', { hidden: true }),
   sp('wk3', 'skitterer', [2, -33, -151], 'wk_c'),
+  // archers keep apart from the others, where there is rock to run behind
+  sp('go1', 'goblin', [12, -6, -41], 'uw_e'), sp('go2', 'goblin', [-16.5, -6, -35], 'uw_f'),
+  sp('go3', 'goblin', [52, -19, -100.5], 'gr_e'), sp('go4', 'goblin', [40, -19, -87], 'gr_f'),
+  sp('go5', 'goblin', [-6, -26, -108.5], 'ww_c'), sp('go6', 'goblin', [-35.5, -28, -70.5], 'li_b', { hidden: true }),
+  sp('go7', 'goblin', [-57, -29.1, -128], 'ch_a', { need: ['chasm_bridge'] }), sp('go8', 'goblin', [-63, -30.6, -157], 'ch_e', { hidden: true }),
+  sp('go9', 'goblin', [-10, -33, -159], 'wk_d'), sp('go10', 'goblin', [3.5, -33, -159], 'wk_d'),
 ];
 
 export interface Pickup { id: string; p: V3; item: string; n: number; prop?: string; region: RegionId; unique?: boolean; secret?: boolean }

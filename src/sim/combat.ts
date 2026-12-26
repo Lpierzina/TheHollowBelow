@@ -84,7 +84,7 @@ export class Combat {
     // keep the muzzle out of walls
     if (!s.phys.sees(src.chest(), o)) { o.x = src.p.x; o.z = src.p.z; }
     let yaw = Math.atan2(a.dirX, a.dirZ), pitch = src.foe ? 0 : a.aimY; const sp = k.speed ?? 20, g = k.proj === 'arrow' ? 3 : k.proj === 'knife' ? 4 : k.proj === 'shard' ? 5 : 0;
-    if (tgt?.alive) { const c = tgt instanceof Warden ? { x: tgt.p.x, y: tgt.p.y + 3, z: tgt.p.z } : tgt.chest(), d = Math.hypot(c.x - o.x, c.z - o.z), t = d / sp, lead = src.foe ? 0.35 : 0.75; const X = c.x + tgt.vel.x * t * lead, Z = c.z + tgt.vel.z * t * lead; if (!src.foe || d < 14) { if (!src.foe) yaw = Math.atan2(X - o.x, Z - o.z); pitch = Math.atan2(c.y - o.y + 0.5 * g * t * t, Math.max(d, 0.5)); } }
+    if (tgt?.alive) { const c = tgt instanceof Warden ? { x: tgt.p.x, y: tgt.p.y + 3, z: tgt.p.z } : tgt.chest(), d = Math.hypot(c.x - o.x, c.z - o.z), t = d / sp, lead = src.foe ? 0.35 : 0.75; const X = c.x + tgt.vel.x * t * lead, Z = c.z + tgt.vel.z * t * lead; if (!src.foe || d < (k.proj === 'arrow' ? 24 : 14)) { if (!src.foe) yaw = Math.atan2(X - o.x, Z - o.z); pitch = Math.atan2(c.y - o.y + 0.5 * g * t * t, Math.max(d, 0.5)); } }
     for (let i = 0; i < n; i++) {
       const y = yaw + (n > 1 ? (i - (n - 1) / 2) * (k.spread ?? 0.1) : 0), c = Math.cos(pitch);
       this.projectiles.push({ id: this.pid++, kind: k.proj!, p: { ...o }, prev: { ...o }, v: { x: Math.sin(y) * c * sp, y: Math.sin(pitch) * sp, z: Math.cos(y) * c * sp }, owner: src, k, mult: a.mult ?? 1, life: 2.4, g, home: k.proj === 'bolt' || k.proj === 'ember' ? tgt ?? null : null, hits: new Set(), dead: 0 });
@@ -103,7 +103,7 @@ export class Combat {
         const src = q.owner, fake = { mult: q.mult, hits: q.hits } as unknown as Action;
         if (q.k.blast) { s.sfx('ember_burst', q.p, 1); s.fx('ember_burst', q.p, 1.4); this.blast(src, { x: q.p.x, y: q.p.y - 0.8, z: q.p.z }, q.k, fake); q.dead = 0.01; }
         else if (hit) { q.hits.add(hit); this.apply(src, hit, q.k, this.scale(src, q.k, fake), fake, src.p); q.dead = 0.01; q.kind === 'bolt' && s.fx('bolt_hit', q.p, 0.7); }
-        else { q.dead = 0.01; s.fx(q.kind === 'bolt' ? 'bolt_hit' : 'spark', q.p, 0.5); s.sfx(q.kind + '_wall', q.p, 0.5); s.noise(q.p, 6, src); if (q.kind === 'arrow' || q.kind === 'knife') s.emit({ t: 'fx', id: 'stuck_' + q.kind, x: q.p.x, y: q.p.y, z: q.p.z, dx, dy, dz }); }
+        else { q.dead = 0.01; s.fx(q.kind === 'bolt' ? 'bolt_hit' : 'spark', q.p, 0.5); s.sfx(q.kind + '_wall', q.p, 0.5); s.noise(q.p, 6, src); if (q.kind === 'arrow' || q.kind === 'knife') s.emit({ t: 'fx', id: 'stuck_' + q.kind, x: q.p.x, y: q.p.y, z: q.p.z, dx, dy, dz, kind: src.kind }); }
       }
     }
     this.projectiles = this.projectiles.filter((q) => q.dead < 0.12);
