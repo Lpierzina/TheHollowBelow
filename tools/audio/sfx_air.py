@@ -42,7 +42,7 @@ norm = lambda x: x / (x.std() + 1e-9)
 def _(r, n): return norm(colored(r, n, -4, 260, 4200)) * sway(r, n, 1.4, .7) * .55 + norm(bubbles(r, n / SR, 420, 380, 2400, circular=True)) * .75 + norm(colored(r, n, -3, 1500, 7000)) * sway(r, n, 5, .2) * .16
 
 
-@loop('waterfall', 7, -9, 9, 75)
+@loop('waterfall', 7, -13, 9, 75)
 def _(r, n): return norm(colored(r, n, -5, 60, 5200)) * sway(r, n, 2.2, .8) + norm(colored(r, n, -2, 1800, 9000)) * sway(r, n, 6, .5) * .3 + norm(bubbles(r, n / SR, 260, 180, 900, circular=True, long=1.4)) * .3
 
 
@@ -104,7 +104,7 @@ def _(r, n):
     return norm(ringin(it, n))
 
 
-@loop('wind_chasm', 13, -14, 10, 90)
+@loop('wind_chasm', 13, -15, 10, 90)
 def _(r, n): return norm(wind(r, n, [(0, 150), (.2, 260), (.42, 180), (.66, 330), (.84, 210), (1, 150)], .42, 2.0) * sway(r, n, .35, .35)) + norm(colored(r, n, -7, 35, 500)) * .8 + norm(wind(r, n, [(0, 520), (.35, 760), (.7, 560), (1, 520)], .14, 2.0) * sway(r, n, .3, 0) ** 2) * .22
 
 

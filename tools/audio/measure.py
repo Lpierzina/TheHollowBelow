@@ -20,19 +20,23 @@ def centroid(x): m = np.atleast_2d(x).mean(0); S = np.abs(rfft(m)) ** 2; return 
 
 
 def seam(y, s, e):
-    """Jump across a loop point against the largest ordinary sample step nearby."""
-    a, b = int(round(s * SR)), int(round(e * SR)); j = np.abs(y[:, b - 1] - y[:, a]).max(); k = max(np.abs(np.diff(y[:, a:a + 2000], axis=1)).max(), np.abs(np.diff(y[:, b - 2000:b], axis=1)).max()); q = y[:, b:b + 400] - y[:, a:a + 400]; return j, k, float(np.sqrt((q ** 2).mean() / ((y[:, a:a + 400] ** 2).mean() + 1e-12)))
+    """Jump across a loop point against the largest sample step nearby, leaving out the point itself so that a click cannot excuse itself."""
+    a, b = int(round(s * SR)), int(round(e * SR)); r = np.abs(np.diff(np.concatenate([y[:, b - 4410:b], y[:, a:a + 4410]], 1), axis=1)).max(0); j = r[4405:4414].max(); k = max(r[:4405].max(), r[4414:].max()); q = y[:, b:b + 400] - y[:, a:a + 400]; return j, k, float(np.sqrt((q ** 2).mean() / ((y[:, a:a + 400] ** 2).mean() + 1e-12)))
 
 
 def pitch(x, notes, off=0.0):
-    """For every written note long enough to measure: distance in cents of the nearest spectral peak, and how far it stands above the gaps between semitones."""
-    m = np.atleast_2d(x).mean(0); hit, dev, n = 0, [], 0
+    """For every written note long enough to resolve: distance in cents of the nearest spectral peak of its fundamental, or of its octave when the note is short or very low, and whether that peak stands clear. Returns hits, notes measured, notes too short to measure, mean deviation."""
+    m = np.atleast_2d(x).mean(0); hit, dev, n, skip = 0, [], 0, 0
     for t, p, d, g in notes:
         d = d or 1.0; a, b = int((t + off + min(.08, d * .25)) * SR), int((t + off + min(d, 1.0)) * SR); f0 = 440 * 2 ** ((p - 69) / 12)
-        if d < .28 or b > len(m) or b - a < ns(.18) or f0 < 60: continue
+        if b > len(m): b = len(m)
+        for h in (1, 2, 3, 4):
+            if f0 * h * (2 ** (1 / 12) - 1) * (b - a) / SR >= 1.3: break  # a semitone must be wider than the window can blur
+        else: skip += 1; continue
+        f0 *= h
         w = m[a:b] * np.hanning(b - a); N_ = 1 << 18; S = np.abs(rfft(w, N_)); f = np.fft.rfftfreq(N_, 1 / SR); near = (f > f0 * 2 ** (-.5 / 12)) & (f < f0 * 2 ** (.5 / 12)); i = np.flatnonzero(near)[S[near].argmax()]; n += 1; c = 1200 * np.log2(f[i] / f0); wide = (f > f0 / 2 ** .5) & (f < f0 * 2 ** .5)
         ok = S[i] > 2.0 * np.median(S[wide]) and abs(c) < 25; hit += ok; ok and dev.append(c)
-    return hit, n, (float(np.mean(np.abs(dev))) if dev else 0)
+    return hit, n, skip, (float(np.mean(np.abs(dev))) if dev else 0)
 
 
 def scale_leak(x, allowed):
@@ -54,8 +58,8 @@ def main(img=None):
     for id, e in M['sfx'].items():
         y = dec[e['f']][0]; o = M['files'][e['f']]['off']; P = []
         for s, d in e['v']:
-            x = y[int((s + o) * SR):int((s + o + d) * SR)]; P.append((punch(x), np.abs(x).max(), centroid(x))); ed = max(np.abs(x[:12]).max(), np.abs(x[-12:]).max())
-            if ed > .03: fail(id, 'edge', round(ed, 3))
+            x = y[int((s + o) * SR):int((s + o + d) * SR)]; P.append((punch(x), np.abs(x).max(), centroid(x))); hd, tl = np.abs(x[:12]).max(), np.abs(x[-12:]).max()
+            if hd > .05 or tl > .02: fail(id, 'edge', round(hd, 3), round(tl, 3))  # the engine ramps in over 1.5 ms, so a little pre-echo at the head is never heard; the tail is cut as it is
             if P[-1][0] < -32: fail(id, 'quiet', P[-1])
             pre = y[int((s + o - .07) * SR):int((s + o - .035) * SR)]
             if np.abs(pre).max() > .02: fail(id, 'bleed from its neighbour', round(np.abs(pre).max(), 3))
@@ -72,11 +76,11 @@ def main(img=None):
             elif max(np.abs(x[:, :24]).max(), np.abs(x[:, -24:]).max()) > .01: fail(id, 'edge')
             p = ''
             if tab == 'music':
-                notes = [(a, b, c, d) for a, b, c, d in pickle.load(open(WORK / 'music' / f'{id}.pkl', 'rb'))]; h, n, dv = pitch(x, notes); ch, lk = scale_leak(x, {0, 2, 4, 5, 7, 9, 11}); p = f'  notes in tune {h}/{n} mean {dv:.1f}c  outside scale {lk * 100:.0f}%'
-                if h < n * .8: fail(id, 'pitch', h, n)
+                notes = [(a, b, c, d) for a, b, c, d in pickle.load(open(WORK / 'music' / f'{id}.pkl', 'rb'))]; h, n, sk, dv = pitch(x, notes); ch, lk = scale_leak(x, {q[1] % 12 for q in notes}); p = f'  notes in tune {h}/{n} (+{sk} too short to tell) mean {dv:.1f}c  energy off the written pitch classes {lk * 100:.0f}%'
+                if h < n * .8 or not n: fail(id, 'pitch', h, n)
             print(f'{id:16s} {e["e"] - e["s"]:5.1f} {lufs(x):6.1f} {todb(np.abs(x).max()):5.1f}  {j:24s} {centroid(x):6.0f}{p}'); pics.append((id, x.mean(0)))
     for id, e in M['stingers'].items():
-        y = dec[e['f']]; notes = pickle.load(open(WORK / 'music' / f'{id}.pkl', 'rb')); h, n, dv = pitch(y, notes); print(f'{id:16s} {e["d"]:5.1f} {lufs(y):6.1f} {todb(np.abs(y).max()):5.1f}  {"":24s} {centroid(y):6.0f}  notes in tune {h}/{n} mean {dv:.1f}c'); pics.append(('stg ' + id, y.mean(0)))
+        y = dec[e['f']]; notes = pickle.load(open(WORK / 'music' / f'{id}.pkl', 'rb')); h, n, sk, dv = pitch(y, notes); print(f'{id:16s} {e["d"]:5.1f} {lufs(y):6.1f} {todb(np.abs(y).max()):5.1f}  {"":24s} {centroid(y):6.0f}  notes in tune {h}/{n} (+{sk} too short to tell) mean {dv:.1f}c'); pics.append(('stg ' + id, y.mean(0)))
         if max(np.abs(y[:, :12]).max(), np.abs(y[:, -200:]).max()) > .02: fail(id, 'edge')
     sync = {}
     for id, e in M['music'].items():

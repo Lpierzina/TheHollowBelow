@@ -8,7 +8,9 @@ import { Hud } from './hud.ts';
 import { icon } from './icons.ts';
 import { MapView } from './map.ts';
 import { bootView, creditsView, docView, loadingView, padLostView, pauseView, selectView, shopView, slotsView, summaryView, titleView, type Progress } from './menus.ts';
+import { dressPaper } from './paper.ts';
 import { settingsView } from './settings.ts';
+import { track } from './survey.ts';
 import './ui.css';
 
 /** What a control does. Registered per element, so views stay plain markup. */
@@ -27,9 +29,9 @@ const DIRS: Partial<Record<NavEvent, [number, number]>> = { up: [0, -1], down: [
 
 /** Owns the screens, the focus and the heads-up display. The simulation is only ever read, or changed through its own methods. */
 export class UI implements GameUI {
-  readonly host: UIHost; readonly root: HTMLElement; readonly hud: Hud; private readonly menus = make('menus'); private readonly note_ = make('note'); private stack: Entry[] = [{ s: 'boot' }]; private view: View | null = null; private focus: HTMLElement | null = null; private readonly mem = new Map<string, string>(); private modal: Modal | null = null; private readonly acts = new WeakMap<Element, Acts>(); private noteT = 0; private scale = 0; private map: MapView | null = null; private readonly prog: Progress = { label: '', f: 0 }; private failed = false; /** Set while the host listens for a new binding. */ listening = false; private lastSet: HTMLElement | null = null;
+  readonly host: UIHost; readonly root: HTMLElement; readonly hud: Hud; private readonly menus = make('menus'); private readonly note_ = make('note'); private stack: Entry[] = [{ s: 'boot' }]; private view: View | null = null; private focus: HTMLElement | null = null; private readonly mem = new Map<string, string>(); private modal: Modal | null = null; private readonly acts = new WeakMap<Element, Acts>(); private noteT = 0; private trackT = 0; private scale = 0; private map: MapView | null = null; private readonly prog: Progress = { label: '', f: 0 }; private failed = false; /** Set while the host listens for a new binding. */ listening = false; private lastSet: HTMLElement | null = null;
   constructor(root: HTMLElement, host: UIHost) {
-    this.root = root; this.host = host; root.classList.add('hb'); this.hud = new Hud(this, host); root.append(this.hud.el, make('veil'), this.menus, this.note_); this.fit(); window.addEventListener('resize', () => this.fit());
+    this.root = root; this.host = host; root.classList.add('hb'); dressPaper(root); this.hud = new Hud(this, host); root.append(this.hud.el, make('veil'), this.menus, this.note_); this.fit(); window.addEventListener('resize', () => this.fit());
     root.addEventListener('click', (e) => this.click(e)); root.addEventListener('contextmenu', (e) => e.preventDefault()); this.render();
   }
   get screen(): Screen { return this.stack[this.stack.length - 1].s; }
@@ -47,6 +49,7 @@ export class UI implements GameUI {
       else if (BOOK.includes(s) && BOOK.includes(top.s)) this.stack[this.stack.length - 1] = e;
       else { if (top.s === 'boot' || top.s === 'loading') this.stack = [{ s: TITLE_SIDE.includes(s) ? 'title' : 'play' }]; this.stack.push(e); }
     }
+    if (s === 'title' || s === 'loading') { this.hud.clear(); this.noteT = 0; on(this.note_, 'in', false); }
     this.closeModal(); this.render();
   }
   progress(label: string, f: number): void { this.prog.label = label; this.prog.f = f; this.view?.changed?.(); }
@@ -55,7 +58,7 @@ export class UI implements GameUI {
   deviceChanged(): void { on(this.root, 'pad', this.host.device === 'gamepad'); refreshGlyphs(this.host, this.root); this.view?.changed?.(); }
   update(dt: number): void {
     const ts = this.host.settings.game.textScale; if (ts !== this.scale) { this.scale = ts; this.root.style.setProperty('--ts', String(ts)); }
-    if (this.noteT > 0 && (this.noteT -= dt) <= 0) on(this.note_, 'in', false); this.hud.update(dt, this.screen === 'play'); this.view?.update?.(dt);
+    if (this.noteT > 0 && (this.noteT -= dt) <= 0) on(this.note_, 'in', false); const s = this.host.sim; if (s && this.screen === 'play' && (this.trackT -= dt) <= 0) { this.trackT = 0.4; track(s); } this.hud.update(dt, this.screen === 'play'); this.view?.update?.(dt);
   }
   nav(n: NavEvent): void {
     if (this.listening) return; const s = this.screen; if (this.failed) { if (n === 'confirm') location.reload(); return; } if (s === 'boot' || s === 'loading' || s === 'play') return; this.ensure();
@@ -77,14 +80,14 @@ export class UI implements GameUI {
   refresh(): void { this.remember(); this.render(false, true); }
   private build(e: Entry): View | null {
     switch (e.s) {
-      case 'boot': return bootView(this.prog); case 'title': return titleView(this); case 'slots-new': return slotsView(this, true); case 'slots-load': return slotsView(this, false); case 'select': return selectView(this, Number(e.arg ?? 1)); case 'loading': return loadingView(this, this.prog, e.arg);
+      case 'boot': return bootView(this.prog); case 'title': return titleView(this); case 'slots-new': return slotsView(this, true); case 'slots-load': return slotsView(this, false); case 'select': return selectView(this, Number(e.arg ?? 1)); case 'loading': return loadingView(this.prog, e.arg);
       case 'pause': return pauseView(this); case 'settings': return settingsView(this); case 'inventory': return inventoryView(this); case 'journal': return journalView(this); case 'map': return (this.map ??= new MapView(this)).open(); case 'shop': return shopView(this, e.arg === 'merchant' ? 'merchant' : 'smith'); case 'doc': return docView(this, e.arg ?? ''); case 'summary': return summaryView(this); case 'credits': return creditsView(this); case 'padlost': return padLostView(this); case 'play': return null;
     }
   }
   private render(returning = false, quiet = false): void {
     const old = this.view, e = this.stack[this.stack.length - 1]; if (!quiet) this.remember(); old?.leave?.(); this.focus = null; const v = (this.view = this.build(e)); this.root.dataset.screen = e.s; this.root.dataset.over = this.inGame ? 'play' : 'title'; on(this.root, 'pad', this.host.device === 'gamepad');
     if (old && old.el !== v?.el) { if (quiet) old.el.remove(); else { old.el.classList.add('out'); old.el.classList.remove('in'); const o = old.el; setTimeout(() => { if (this.view?.el !== o) o.remove(); }, 170); } }
-    this.shown = e.s; if (!v) return; v.el.dataset.v = e.s; v.el.classList.remove('out'); if (!quiet) { v.el.classList.remove('in'); void v.el.offsetWidth; v.el.classList.add('in'); } if (v.el.parentElement !== this.menus) this.menus.append(v.el);
+    this.shown = e.s; if (!v) return; v.el.dataset.v = e.s; v.el.classList.remove('out'); if (quiet) v.el.classList.add('in'); if (v.el.parentElement !== this.menus) this.menus.append(v.el); if (!quiet) { v.el.classList.remove('in'); void v.el.offsetWidth; v.el.classList.add('in'); }
     const key = this.mem.get(e.s), keep = returning || quiet || e.s === 'settings' ? key : undefined, t = (keep && this.find(keep)) || (v.first && this.find(v.first)) || this.first(); this.setFocus(t, false); v.ready?.();
   }
   private shown: Screen = 'boot';
@@ -142,6 +145,6 @@ export class UI implements GameUI {
   private closeModal(): void { const m = this.modal; if (!m) return; this.modal = null; m.el.classList.remove('in'); setTimeout(() => m.el.remove(), 160); this.focus?.classList.remove('foc'); this.focus = null; if (m.from?.isConnected) this.setFocus(m.from, false); }
   get asking(): boolean { return !!this.modal; }
   /** Sizes: one rem is ten design pixels at 1080p. Small windows keep type readable and reflow instead. */
-  private fit(): void { const w = innerWidth, h = innerHeight, k = Math.min(2.2, Math.max(0.8, Math.min(w / 1920, h / 1080))); document.documentElement.style.fontSize = `${10 * k}px`; css(this.root, '--vh', `${h / 100}px`); this.root.classList.toggle('short', h / k < 960); this.root.classList.toggle('narrow', w / k < 1500); this.hud?.fit(); this.view?.changed?.(); }
+  private fit(): void { const w = innerWidth, h = innerHeight, m = Math.min(w / 1024, h / 640), k = Math.min(2.2, Math.max(m < 1 ? Math.max(0.66, 0.8 * m) : 0.8, Math.min(w / 1920, h / 1080))); document.documentElement.style.fontSize = `${10 * k}px`; css(this.root, '--vh', `${h / 100}px`); this.root.classList.toggle('short', h / k < 960); this.root.classList.toggle('narrow', w / k < 1500); this.root.classList.toggle('tiny', w / k < 1250); this.hud?.fit(); this.view?.changed?.(); }
 }
 export function createUI(root: HTMLElement, host: UIHost): GameUI { return new UI(root, host); }

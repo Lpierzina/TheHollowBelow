@@ -4,9 +4,8 @@ import { ITEMS, RECIPES } from '../data/items.ts';
 import { DOCS, EPILOGUE, QUEST_NAME } from '../data/quest.ts';
 import type { SaveData } from '../sim/save.ts';
 import type { HeroId } from '../world/entities.ts';
-import { $, clock, css, esc, make, on, plural, text, when } from './dom.ts';
-import { gn } from './glyphs.ts';
-import { emblem, icon, sealMark } from './icons.ts';
+import { $, clock, css, esc, make, on, text, when } from './dom.ts';
+import { emblem, icon, sealMark, weaponIcon } from './icons.ts';
 import { EPIGRAPHS } from './lore.ts';
 import type { SlotInfo } from './types.ts';
 import type { UI, View } from './ui.ts';
@@ -21,10 +20,10 @@ export function bootView(p: Progress): View {
   const el = make('v boot', `<div class="b-in"><div class="b-seal">${sealMark()}</div><h1 class="b-title">Hollowbound</h1><p class="b-text"></p><div class="b-bar"><i></i></div><p class="b-label" role="status"></p></div>`), bar = $(el, '.b-bar i'), label = $(el, '.b-label'), petals = [...el.querySelectorAll<SVGElement>('.pa,.pb')];
   const draw = (): void => { css(bar, 'transform', `scaleX(${p.f.toFixed(3)})`); text(label, p.label); petals.forEach((q, i) => on(q, 'lit', p.f * 16 > i)); }; draw(); return { el, changed: draw };
 }
-export function loadingView(ui: UI, p: Progress, arg?: string): View {
+export function loadingView(p: Progress, arg?: string): View {
   p.f = 0; p.label = ''; const h = arg && arg in HEROES ? (arg as HeroId) : null, line = EPIGRAPHS[Math.floor(performance.now() / 1000) % EPIGRAPHS.length];
-  const el = make('v loading', `<div class="l-in">${h ? twoMarks(h) : ''}<p class="l-ch">Chapter One</p><h1>${esc(QUEST_NAME)}</h1><blockquote>${esc(line.text)}${line.by ? `<cite>${esc(line.by)}</cite>` : ''}</blockquote></div><div class="l-foot"><div class="b-bar"><i></i></div><p class="b-label" role="status"></p></div>`), bar = $(el, '.b-bar i'), label = $(el, '.b-label');
-  const draw = (): void => { css(bar, 'transform', `scaleX(${p.f.toFixed(3)})`); text(label, p.label); }; draw(); void ui; return { el, changed: draw };
+  const el = make('v loading', `<div class="l-seal">${sealMark()}</div><div class="l-in">${h ? twoMarks(h) : ''}<p class="l-ch">Chapter One</p><h1>${esc(QUEST_NAME)}</h1><blockquote>${esc(line.text)}${line.by ? `<cite>${esc(line.by)}</cite>` : ''}</blockquote></div><div class="l-foot"><div class="b-bar"><i></i></div><p class="b-label" role="status"></p></div>`), bar = $(el, '.b-bar i'), label = $(el, '.b-label'), petals = [...el.querySelectorAll<SVGElement>('.pa,.pb')];
+  const draw = (): void => { css(bar, 'transform', `scaleX(${p.f.toFixed(3)})`); text(label, p.label); petals.forEach((q, i) => on(q, 'lit', p.f * 16 > i)); }; draw(); return { el, changed: draw };
 }
 
 // ---- title ---------------------------------------------------------------------------------------------------------
@@ -61,18 +60,20 @@ export function slotsView(ui: UI, fresh: boolean): View {
 
 // ---- choosing a pair -----------------------------------------------------------------------------------------------
 let chosen = 0;
+/** Large text on a small window: closes the column up until it fits, once per choice. */
+function fitIn(e: HTMLElement): void { for (let z = 1; z > 0.64; z -= 0.06) { e.style.setProperty('--fit', z.toFixed(2)); if (!e.clientHeight || e.scrollHeight <= e.clientHeight + 1) return; } }
 export function selectView(ui: UI, slot: number): View {
   const host = ui.host, el = make('v select', `<div class="sel-l"><header class="hd"><h1>Choose your pair</h1></header><div class="sel-list" data-g="pairs"></div></div><div class="sel-r"></div><div class="sel-c"><div class="sel-plays" data-g="plays"></div><div class="sel-go" data-g="go"></div></div><div class="sel-drag" data-own></div>${ui.foot([['confirm', 'Choose'], ['turn', 'Turn'], ['back', 'Back']])}`), list = $(el, '.sel-list'), right = $(el, '.sel-r'), rows: HTMLElement[] = [];
   const show = (i: number): void => {
     chosen = i; host.hall.focus(i); rows.forEach((r, k) => r.setAttribute('aria-selected', String(k === i))); const h = HEROES[HERO_IDS[i]], c = COMPANIONS[h.companion];
     right.innerHTML = `<section class="who h"><header>${emblem(h.id)}<div><h2>${esc(h.name)}</h2><p>${esc(h.title)}</p></div></header><p class="blurb">${esc(h.blurb)}</p><h3>${esc(h.style)}</h3><ul>${h.traits.map((t) => `<li>${esc(t)}</li>`).join('')}</ul><dl><dt>${esc(h.signatureName)}</dt><dd>${esc(h.signatureText)}</dd><dt>${esc(h.guard.name)}</dt><dd>${esc(h.guard.text)}</dd></dl></section>
-<section class="who c"><header>${emblem(c.id)}<div><h2>${esc(c.name)}</h2><p>${esc(c.species)}</p></div></header><p class="blurb">${esc(c.blurb)}</p><dl>${c.abilities.map((a) => `<dt>${esc(a.name)}</dt><dd>${esc(a.text)}</dd>`).join('')}<dt>${esc(c.sense.name)}</dt><dd>${esc(c.sense.text)}</dd></dl></section>`; right.classList.remove('in'); void right.offsetWidth; right.classList.add('in');
+<section class="who c"><header>${emblem(c.id)}<div><h2>${esc(c.name)}</h2><p>${esc(c.species)}</p></div></header><p class="blurb">${esc(c.blurb)}</p><dl>${c.abilities.map((a) => `<dt>${esc(a.name)}</dt><dd>${esc(a.text)}</dd>`).join('')}<dt>${esc(c.sense.name)}</dt><dd>${esc(c.sense.text)}</dd></dl></section>`; fitIn(right); right.classList.remove('in'); void right.offsetWidth; right.classList.add('in');
   };
   HERO_IDS.forEach((id, i) => { const h = HEROES[id], c = COMPANIONS[h.companion], r = make('prow', `${twoMarks(id)}<div><b>${esc(first(h.name))} and ${esc(c.name)}</b><p>${esc(h.title)}, ${esc(c.species.toLowerCase())}</p></div>`); rows.push(r); list.append(ui.act(r, 'pair' + i, { focus: () => { if (chosen !== i || !right.innerHTML) show(i); }, on: () => { host.sound('confirm'); ui.focusKey('begin', false); } })); });
   const plays = $(el, '.sel-plays'); for (const [a, l] of [['attack', 'Strike'], ['guard', 'Guard'], ['signature', 'Signature'], ['companion', 'Companion'], ['sense', 'Call']] as const) plays.append(ui.act(make('chip', esc(l)), 'play-' + a, { on: () => host.hall.play(a) }));
   $(el, '.sel-go').append(ui.act(make('begin', '<span>Begin the descent</span>'), 'begin', { on: () => { host.sound('begin'); host.newGame(slot, HERO_IDS[chosen]); } }));
   const drag = $(el, '.sel-drag'); let x = 0, held = false; drag.addEventListener('pointerdown', (e) => { held = true; x = e.clientX; drag.setPointerCapture(e.pointerId); }); drag.addEventListener('pointermove', (e) => { if (held) { host.hall.turn((e.clientX - x) * 0.008); x = e.clientX; } }); drag.addEventListener('pointerup', () => { held = false; }); drag.addEventListener('pointercancel', () => { held = false; });
-  let spin = 0; show(chosen); return { el, first: 'pair' + chosen, nav: (n) => { if (n === 'prev' || n === 'next') { spin += n === 'next' ? 0.5 : -0.5; return true; } return false; }, update: (dt) => { if (Math.abs(spin) > 0.001) { const d = spin * Math.min(1, dt * 10); spin -= d; host.hall.turn(d); } } };
+  let spin = 0; show(chosen); requestAnimationFrame(() => fitIn(right)); return { el, first: 'pair' + chosen, nav: (n) => { if (n === 'prev' || n === 'next') { spin += n === 'next' ? 0.5 : -0.5; return true; } return false; }, update: (dt) => { if (Math.abs(spin) > 0.001) { const d = spin * Math.min(1, dt * 10); spin -= d; host.hall.turn(d); } } };
 }
 
 // ---- pause ---------------------------------------------------------------------------------------------------------
@@ -92,7 +93,7 @@ export function shopView(ui: UI, who: 'smith' | 'merchant'): View {
   const el = make('v shop sheet', `<header class="hd"><h1>${smith ? "Hesta's forge" : "Tobin's stores"}</h1><p>${smith ? 'Ore and quartz. You bring it, she beats it.' : 'Glowquartz in, emberroot out.'}</p></header><div class="offers" data-g="offers"></div><section class="purse"><h3>You are carrying</h3><div class="carry"></div></section>${ui.foot([['confirm', smith ? 'Forge' : 'Brew'], ['back', 'Leave']])}`), box = $(el, '.offers'); if (!s) return { el };
   for (const id of ids) {
     const r = RECIPES[id], have = s.items[id] ?? 0, max = ITEMS[id].max ?? 1, full = have >= max, name = id === 'weapon_t2' ? s.hero.def.weaponT2 : ITEMS[id].name, was = id === 'weapon_t2' ? `${s.hero.def.weaponName} becomes` : `You have ${have} of ${max}`;
-    const e = make('offer', `<span class="of-ic">${icon(id === 'weapon_t2' ? 'weapon' : 'draught')}</span><div class="of-main"><p class="of-was">${esc(full && id === 'weapon_t2' ? 'Already forged' : was)}</p><b>${esc(name)}</b><p>${esc(ITEMS[id].text)}</p></div><ul class="cost">${Object.entries(r.cost).map(([k, n]) => `<li class="${(s.items[k] ?? 0) >= n ? 'ok' : 'short'}">${icon(ITEMS[k].icon)}<span>${esc(ITEMS[k].name)}</span><b>${s.items[k] ?? 0}<i>/${n}</i></b></li>`).join('')}</ul>`);
+    const e = make('offer', `<span class="of-ic">${icon(id === 'weapon_t2' ? weaponIcon(s.hero.def.id) : 'draught')}</span><div class="of-main"><p class="of-was">${esc(full && id === 'weapon_t2' ? 'Already forged' : was)}</p><b>${esc(name)}</b><p>${esc(ITEMS[id].text)}</p></div><ul class="cost">${Object.entries(r.cost).map(([k, n]) => `<li class="${(s.items[k] ?? 0) >= n ? 'ok' : 'short'}">${icon(ITEMS[k].icon)}<span>${esc(ITEMS[k].name)}</span><b>${s.items[k] ?? 0}<i>/${n}</i></b></li>`).join('')}</ul>`);
     box.append(ui.act(e, 'r-' + id, { disabled: () => (s.canCraft(id) ? false : full ? (id === 'weapon_t2' ? 'There is nothing more she can do for it.' : 'You cannot carry any more.') : 'You are short of what it needs.'), on: () => { if (s.craft(id)) { host.sound('confirm'); ui.refresh(); ui.note(id === 'weapon_t2' ? `${s.hero.def.weaponT2} is ready` : 'One more draught, still hot', id === 'weapon_t2' ? 'anvil' : 'draught'); } } }));
   }
   $(el, '.carry').innerHTML = ['ore', 'glowquartz', 'bronze', 'ironwood', 'draught'].map((k) => `<span>${icon(ITEMS[k].icon)}<b>${s.items[k] ?? 0}</b>${esc(ITEMS[k].name)}</span>`).join(''); return { el };
@@ -125,4 +126,3 @@ export function padLostView(ui: UI): View {
   let done = false; const key = (e: Event): void => { if (done || (e.target as Element | null)?.closest?.('[data-f]')) return; done = true; setTimeout(() => { if (ui.screen === 'padlost') go(); }, 0); }; window.addEventListener('keydown', key);
   return { el, first: 'on', leave: () => window.removeEventListener('keydown', key), nav: () => { if (!done) { done = true; go(); } return true; } };
 }
-export { gn, plural };

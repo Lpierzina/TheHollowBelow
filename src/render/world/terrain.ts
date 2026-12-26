@@ -74,7 +74,7 @@ export function terrainMaterial(arr: { col: DataArrayTexture; nrm: DataArrayText
   return lit(m);
 }
 
-export interface RegionSet { mesh: Mesh; regions: Set<RegionId>; near?: boolean; box: Box3 }
+export interface RegionSet { /** Whether the mesh casts at all; filled on first use. */ cast?: boolean; mesh: Mesh; regions: Set<RegionId>; near?: boolean; box: Box3 }
 const touches = (min: readonly number[], max: readonly number[], pad: number): Set<RegionId> => {
   const out = new Set<RegionId>(); for (const r of REGIONS) { const b = r.box; if (min[0] < b[3] + pad && max[0] > b[0] - pad && min[1] < b[4] + pad && max[1] > b[1] - pad && min[2] < b[5] + pad && max[2] > b[2] - pad) out.add(r.id); } return out;
 };

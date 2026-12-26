@@ -33,7 +33,7 @@ const SPEC: QuadSpec = {
   idle(q, v, w) {
     // open-mouthed panting after a run, hackled stillness when alert, a slow happy tail otherwise
     const eff = sat(q.speed / 6);
-    q.add(Ch.JAW, 0.20 * eff + 0.05 * eff * Math.sin(q.time * 15));
+    q.add(Ch.JAW, 0.13 * eff + 0.04 * eff * Math.sin(q.time * 15));
     q.add(Ch.TAILY, 0.10 * Math.sin(q.time * 6.5) * w * smooth(-0.2, 0.6, Math.sin(q.time * 0.33)) * (1 - v.alert));
     q.add(Ch.TAILP, 0.28 * v.alert * w);
   },

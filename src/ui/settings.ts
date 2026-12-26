@@ -33,6 +33,7 @@ function rows(ui: UI): Row[] {
       { k: 'slider', id: 'fov', label: 'Field of view', help: 'How wide the camera sees. Wider can ease motion sickness.', min: 50, max: 85, step: 1, get: () => v.fov, set: (x) => { v.fov = x; }, show: (x) => `${Math.round(x)}°` },
       { k: 'slider', id: 'shake', label: 'Camera shake', help: 'Set to none if heavy blows and falling rock are uncomfortable to watch.', min: 0, max: 1, step: 0.1, get: () => v.shake, set: (x) => { v.shake = x; }, show: (x) => (x < 0.01 ? 'None' : pct(x)) },
       { k: 'pick', id: 'fpsCap', label: 'Frame rate limit', help: 'A limit keeps laptops cooler and quieter.', get: () => v.fpsCap, set: (x) => { v.fpsCap = x; }, opts: [{ v: 0, label: 'None' }, { v: 30, label: '30' }, { v: 60, label: '60' }, { v: 120, label: '120' }] },
+      flag(v, 'adaptive', 'Steady frame rate', 'Lowers the sharpness of the picture for a moment when the action gets heavy.'),
       reset('video', 'Restore video settings', 'the picture')];
     case 'audio': return [vol('master', 'Overall volume', 'Everything at once.'), vol('music', 'Music', 'The score.'), vol('sfx', 'Effects', 'Footsteps, blades, creatures and machinery.'), vol('ambience', 'Ambience', 'Dripping water, wind and the hum under the stone.'), reset('audio', 'Restore audio settings', 'the sound')];
     case 'game': return [

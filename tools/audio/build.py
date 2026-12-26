@@ -18,7 +18,7 @@ WORK = Path(os.environ.get('AUDIO_WORK', Path(tempfile.gettempdir()) / 'hollowbo
 GAP, HEAD, MARK, WRAP = 0.09, 0.2, 0.05, 0.12  # seconds: silence between sprites, first sprite, sync pulse, wrapped padding either side of a loop
 SHEETS = ['foley', 'combat', 'life', 'warden', 'world', 'ui', 'air']
 # rate, libmp3lame options and low-pass per kind; soft or low material needs neither 44.1 kHz nor many bits
-Q = dict(crisp=(44100, '-q:a 7', 15500), sheet=(32000, '-abr 1 -b:a 36k', 14200), loops=(32000, '-abr 1 -b:a 36k', 13500), bed=(32000, '-abr 1 -b:a 36k', 10000), music=(44100, '-q:a 7.5', 13800), dense=(44100, '-q:a 7.5', 12500), sting=(44100, '-q:a 7', 14500))
+Q = dict(crisp=(44100, '-q:a 7', 15500), sheet=(32000, '-abr 1 -b:a 36k', 14200), loops=(32000, '-abr 1 -b:a 36k', 13500), bed=(32000, '-abr 1 -b:a 36k', 10000), music=(32000, '-q:a 7.5', 13800), dense=(32000, '-q:a 7.5', 12500), sting=(32000, '-q:a 7', 14500))
 
 
 def save(kind, id, x, extra=None):
@@ -95,7 +95,7 @@ def pack():
     for id, d in STINGS.items(): x = load('music', id); f = 'stg_' + id; M['files'][f] = dict(url=f'{f}.mp3', bytes=encode(x, f'{f}.mp3', 'sting'), kind='sting'); M['stingers'][id] = dict(f=f, d=r5(x.shape[1] / SR), g=r5(db(d['mix'] + 6)))
     (OUT / 'manifest.json').write_text(json.dumps(M, separators=(',', ':'))); tot = {}
     for f in M['files'].values(): tot[f['kind']] = tot.get(f['kind'], 0) + f['bytes']
-    print({k: round(v / 1e6, 2) for k, v in tot.items()}, 'total MB', round(sum(tot.values()) / 1e6, 2)); print({k: round(f['bytes'] * 8 / 1000 / max(.1, (np.load(WORK / 'music' / (k[4:] + '.npy'), mmap_mode='r').shape[1] / SR)), 0) for k, f in M['files'].items() if k[:4] in ('mus_', 'stg_')}, 'kbps')
+    print({k: round(v / 1e6, 2) for k, v in tot.items()}, 'total MB', round(sum(tot.values()) / 1e6, 2))
 
 
 if __name__ == '__main__':

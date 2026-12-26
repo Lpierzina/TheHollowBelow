@@ -50,18 +50,10 @@ def eye_material(name, iris, inner, limbal='#0c0f12', sclera='#cfc4b6', r_iris=.
 
 
 def head_mesh(h, sculpt=None, ycut=None):
-    """(hi, lo, lo weights): head, face and neck. The mouth cavity and the skull interior are dropped."""
+    """(hi, lo, lo weights): head, face and neck. The mouth cavity stays so that the jaw can open."""
     W = h['W']; nm = R.DEFORM; hw = W[:, [nm.index(b) for b in ('head', 'jaw', 'neck', 'eye_l', 'eye_r')]].sum(1); y0 = ycut if ycut is not None else h['J']['neck'][1] - .06; v = h['v']
-    lip = v[np.nonzero(mask('mouth/mouth-lowerlip-volume-incr') > .3)[0]]; front = lip[:, 2].max(); bf = mh.faces('body')[0]; tree = geo.bvh(M(v, bf))
-    def keep(f):
-        c = v[f].mean(1); cav = (c[:, 2] < front - .020) & (c[:, 2] > front - .13) & (np.abs(c[:, 0]) < .034) & (c[:, 1] > lip[:, 1].min() - .012) & (c[:, 1] < lip[:, 1].max() + .014); nn = np.cross(v[f[:, 2]] - v[f[:, 0]], v[f[:, 3]] - v[f[:, 1]]); nn = nrm(nn)
-        for i in np.nonzero(cav)[0]: cav[i] = tree.ray_cast((c[i] + nn[i] * .002).tolist(), nn[i].tolist(), .06)[0] is not None  # cavity faces look at each other
-        return (hw[f].min(1) > .02) & (c[:, 1] > y0) & ((np.abs(c[:, 0]) < .115)) & ~cav
+    def keep(f): c = v[f].mean(1); return (hw[f].min(1) > .02) & (c[:, 1] > y0) & (np.abs(c[:, 0]) < .115)
     lo = body_sub(h, keep); src = lo.a['src'].astype(int)
-    # close the lips: the cavity opening is the boundary loop around the mouth
-    bl = [lp for lp in geo.boundary_loops(lo) if len(lp) < 80 and lo.v[lp][:, 2].mean() > front - .03 and np.abs(lo.v[lp][:, 0].mean()) < .004 and lip[:, 1].min() - .01 < lo.v[lp][:, 1].mean() < lip[:, 1].max() + .02]
-    if bl:
-        q = lo.v[max(bl, key=len)]; o = np.argsort(np.abs(q[:, 0])); ax_ = np.abs(q[:, 0]); mw = ax_.max(); g = np.linspace(0, mw, 9); g = np.array([x_ for x_ in g if (np.abs(ax_ - x_) < mw * .2).any()]); up_ = np.array([q[(np.abs(ax_ - x_) < mw * .2), 1].max() for x_ in g]); dn_ = np.array([q[(np.abs(ax_ - x_) < mw * .2), 1].min() for x_ in g]); X_ = np.abs(lo.v[:, 0]); mid_ = np.interp(X_, g, (up_ + dn_) / 2); half = np.interp(X_, g, (up_ - dn_) / 2) + .0004; t_ = lo.v[:, 1] - mid_; k_ = (X_ < mw * 1.05) & (lo.v[:, 2] > front - .035); lo.v[:, 1] -= np.where(k_, np.sign(t_) * np.minimum(np.abs(t_), half) * np.exp(-(np.maximum(np.abs(t_) - half, 0) / .0045) ** 2), 0); h['mouth'] = (g, (up_ + dn_) / 2)
     if sculpt is not None: lo.v = lo.v + sculpt(h, lo.v, src)
     lo.a = {'src': lo.a['src']}
     for k, x in region_masks(h).items(): lo.a[k] = x[src]
@@ -69,7 +61,30 @@ def head_mesh(h, sculpt=None, ycut=None):
     # snap lows to the limit surface: nearest subdivided vertex of each base vertex
     from scipy.spatial import cKDTree
     d, i = cKDTree(hi.v).query(lo.v); A, w, first, bd = geo.adjacency(lo); x = lo.v[first]; lim = (x + A @ x) / 2; lim[bd] = x[bd]; j = cKDTree(hi.v).query(lim)[1]; lo.v = np.where(bd[:, None], x, hi.v[j])[w]
+    close = mouth_close(h, hi)
+    if close: hi.v, lo.v = close(hi.v), close(lo.v)
     return hi, lo, W[src]
+
+
+def mouth_close(h, hi):
+    """Measure the open slit between the lips by casting rays from the front; returns a function that presses the lips together there."""
+    v = h['v']; lp = np.concatenate([v[np.nonzero(mask(f'mouth/mouth-{k}lip-volume-incr') > .3)[0]] for k in ('lower', 'upper')]); front = lp[:, 2].max(); lp = lp[lp[:, 2] > front - .022]; y0, y1 = lp[:, 1].min(), lp[:, 1].max(); xs = np.arange(0, .040, .0010); ys = np.arange(y0 + .001, y1 - .001, .0004)
+    from scipy import ndimage as ndi
+    P = np.stack([np.repeat(xs, len(ys)), np.tile(ys, len(xs)), np.full(len(xs) * len(ys), front + .04)], 1); q, _, ok = geo.project(P, geo.bvh(hi), np.array([0, 0, -1.]), .4, 0.); Z = np.where(ok, q[:, 2], front - .2).reshape(len(xs), -1); E = ndi.maximum_filter1d(Z, 25, axis=1); D = E - Z > .0030; mid, half = np.full(len(xs), np.nan), np.zeros(len(xs)); ym = None
+    for i in range(len(xs)):
+        lab, n = ndi.label(D[i])
+        if not n: continue
+        c = [ys[lab == k + 1].mean() for k in range(n)]; w = [(lab == k + 1).sum() for k in range(n)]; k = int(np.argmax(w)) if ym is None else int(np.argmin(np.abs(np.array(c) - ym)))
+        if ym is not None and abs(c[k] - ym) > .0025: continue
+        ym = mid[i] = c[k]; half[i] = w[k] * .0002
+    good = ~np.isnan(mid)
+    if good.sum() < 5:  # already closed: the crease is the deepest point between the lips
+        mid = np.array([ys[np.argmax(E[i] - Z[i])] for i in range(len(xs))]); good = (E - Z).max(1) > .0008; half[:] = 0
+        if good.sum() < 5: return None
+    last = np.nonzero(good)[0].max(); m_ = ndi.gaussian_filter1d(np.interp(xs, xs[good], mid[good]), 1.2); hf = ndi.gaussian_filter1d(ndi.maximum_filter1d(half, 3), 1.0) + .0003; h['mouth'] = (xs[:last + 1], m_[:last + 1]); fr = front
+    def fn(p):
+        x = np.abs(p[:, 0]); m = np.interp(x, xs, m_); k = np.interp(x, xs, hf) * (x < xs[last] + .002); t = p[:, 1] - m; a = np.abs(t); on = p[:, 2] > fr - .030; o = p.copy(); o[:, 1] -= np.where(on, np.sign(t) * np.minimum(a, k) * np.exp(-(np.maximum(a - k, 0) / .0050) ** 2), 0); return o
+    return fn
 
 
 def region_masks(h):
@@ -98,7 +113,7 @@ def skin_material(name, base, blood, shadow, stubble=0., stub_col='#2a211b', age
     if stubble:
         s = a('stub'); hv = g.voronoi(1150); hair = hv.step(.42, .18) * g.noise(140, 3).step(.32, .55); sc = mats.srgb(stub_col); col = g.mix(col, tuple(x * .55 + y * .45 for x, y in zip(sc, b)), s * stubble * .55); col = g.mix(col, sc, s * hair * stubble * .85); h = h + hair * s * .00045; r = r + s * .10
     bw = a('browp'); col = g.mix(col, mats.srgb(stub_col), bw * (.55 + g.noise(1., 3, .6, v=g.scale(g.pos(), (700., 300., 300.))) * .5)); cap = a('scalp'); cap = (cap * 2.2 - g.noise(1., 3, .7, v=g.scale(g.pos(), (520., 520., 130.))) * 1.1 * (1. - cap)).clamp(); col = g.mix(col, tuple(x * .8 for x in mats.srgb(stub_col)), cap * .97); r = r + cap * .1
-    sc = a('scar'); col = g.mix(col, tuple(min(1, x * 1.5 + .04) for x in b), sc * .5); h = h - sc * .0011
+    sc = a('scar'); col = g.mix(col, tuple(min(1, x * 1.5 + .04) for x in b), sc * .38); h = h - sc * .0009
     cav = a('cav'); col = g.mix(col, tuple(x * .30 for x in sh), (cav * .85).clamp()); dn = g.noise(26, 4, .65).step(.52, .72); col = g.mix(col, (.060, .042, .030), dn * grime * .55); r = r + dn * grime * .15
     return g.out(col, r.clamp(), 0., h)
 
@@ -118,7 +133,7 @@ def paint_masks(B, hi, stubble=False, scar=None, scalp=None, brow=None, liner=0.
     v = hi.v; a = hi.a; z = lambda: np.zeros(len(v)); L = nrm; ey = B.eyes; lip = v[a['lip'] > .5]; mc = lip.mean(0); mw = np.abs(lip[:, 0]).max(); yl = np.sort(lip[:, 1]); front = v[:, 2] > B.J['head'][2] + .02; a['sock'] = z(); a['liner'] = z(); a['wrk'] = z(); a['hilite'] = z(); a['stub'] = z(); a['mline'] = z(); a['scar'] = z(); a['scalp'] = z(); a['browp'] = z(); a['flush'] = z(); x = np.abs(v[:, 0])
     c, r = ey['l']; k = r / .0125; d = np.stack([x - c[0], v[:, 1] - c[1]], 1); e = np.sqrt((d[:, 0] / (.026 * k)) ** 2 + ((d[:, 1] - .002) / (.019 * k)) ** 2); a['sock'] = sstep(1.25, .55, e) * front; inner = sstep(-.004, -.020 * k, d[:, 0]) * sstep(1.7, .9, e) * front; a['sock'] = np.maximum(a['sock'] * .7, inner * .8)
     lid = np.linalg.norm(v * [0, 1, 1] + np.c_[x, 0 * x, 0 * x] - c, axis=1) / r; a['liner'] = sstep(1.16, 1.06, lid) * front  # close to the eyeball: lid margins
-    a['mline'] = (np.exp(-((v[:, 1] - np.interp(x, *B.h['mouth'])) / .0010) ** 2) if 'mouth' in B.h else 0 * x) * (x < mw * .98) * (v[:, 2] > mc[2] - .02) * front
+    a['mline'] = (np.exp(-((v[:, 1] - np.interp(x, *B.h['mouth'])) / .0010) ** 2) if 'mouth' in B.h else 0 * x) * (x < B.h['mouth'][0][-1] if 'mouth' in B.h else 1.) * (v[:, 2] > mc[2] - .02) * front
     crow = np.exp(-(((d[:, 0] - .034 * k) / .012) ** 2 + ((d[:, 1] - .001) / .013) ** 2)); a['wrk'] = np.clip(crow + a.get('fore', 0) * .5 * sstep(.055, .035, x) + a.get('bag', 0) * .4, 0, 1); a['hilite'] = np.exp(-(x / .0045) ** 2) * sstep(mc[1] + .015, mc[1] + .035, v[:, 1]) * sstep(c[1] + .012, c[1] - .005, v[:, 1]) * front
     if stubble:
         jaw = B.J['jaw']; lip_d = np.abs(v[:, 1] - mc[1]); top = np.interp(v[:, 2], [jaw[2] - .02, jaw[2] + .02, mc[2] - .03, mc[2]], [c[1] - .012, mc[1] + .035, mc[1] + .016, mc[1] + .026]); s = sstep(top + .006, top - .014, v[:, 1]) * sstep(B.J['neck'][1] + .015, B.J['neck'][1] + .055, v[:, 1]) * (v[:, 2] > jaw[2] - .022); s *= 1 - sstep(.25, .6, a['lip']); a['stub'] = s

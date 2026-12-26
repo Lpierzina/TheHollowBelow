@@ -515,7 +515,7 @@ export class Quadruped implements Animator {
     C[Ch.PITCH] += 0.42 * up - 0.34 * dn + 0.04 * mid;
     C[Ch.FLEX] += -0.42 * up + 0.30 * mid + 0.10 * dn;
     C[Ch.NECKP] += -0.05 * up + 0.26 * dn; C[Ch.HEADP] += -0.18 * up + 0.10 * dn;
-    C[Ch.TAILP] += 0.35 * up + 0.95 * dn + 0.55 * mid; C[Ch.EARP] += 0.35;
+    C[Ch.TAILP] += 0.35 * up + 0.95 * dn + 0.55 * mid; C[Ch.EARP] += 0.12;
     C[Ch.BY] += 0.05 * H;
     for (let i = 0; i < 2; i++) {
       const s = i ? 0.02 : -0.02; // legs never move as one
@@ -633,8 +633,8 @@ export class Quadruped implements Animator {
     C[Ch.NECKY] += this.lookY * 0.50; C[Ch.HEADY] += this.lookY * 0.50; C[Ch.HEADR] -= this.lookY * 0.10;
     C[Ch.NECKP] += this.lookP * 0.42; C[Ch.HEADP] += this.lookP * 0.58;
 
-    // ears: alert forward, flattened at speed, random flicks
-    C[Ch.EARP] += -0.10 * v.alert + 0.42 * effort + (down ? 0.45 : 0);
+    // ears stand up at rest and on the move, prick when alert, lie back only when badly hurt; hits and attacks flatten them below
+    C[Ch.EARP] += -0.10 * v.alert - 0.05 * sat(this.speed) + 0.09 * effort + (down ? 0.45 : 0.40 * (1 - smooth(0.12, 0.35, v.hp)));
     this.earT -= dt;
     if (this.earT < 0) { this.earT = R.range(0.9, 4.5); this.earSide = R.next() < 0.5 ? 0 : 1; this.earK = 1; }
     this.earK = Math.max(0, this.earK - dt * 5.5);

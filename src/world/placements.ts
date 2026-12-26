@@ -44,7 +44,7 @@ export const PROP_LIGHTS: Record<string, PropLight> = {
 };
 /** Extra lights that belong to no prop (shafts of daylight, distant city). */
 export const LOOSE_LIGHTS: { p: V3; c: V3; i: number; r: number }[] = [
-  { p: [0, 2.6, 17], c: [1, 0.80, 0.58], i: 34, r: 22 },
+  { p: [0, 2.6, 18.5], c: [1, 0.74, 0.46], i: 3.5, r: 13 },
   { p: [-52, -6, -130], c: [0.42, 0.72, 1], i: 380, r: 60 },
   { p: [-56, -24, -146], c: [0.3, 0.7, 0.9], i: 60, r: 30 },
   { p: [-112, -30, -128], c: [0.16, 0.86, 0.8], i: 520, r: 62 }, { p: [-134, -36, -136], c: [0.2, 0.9, 0.72], i: 420, r: 56 },

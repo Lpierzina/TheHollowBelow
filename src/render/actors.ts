@@ -57,7 +57,8 @@ export class Model {
   update(dt: number): void { const v = this.view; this.root.position.set(v.x, v.y, v.z); this.root.rotation.set(0, v.yaw, 0); if (this.kind === 'rune') { /* the raven animator owns pitch and roll */ } this.flash.value = Math.max(0, 1 - v.hurt / 0.16); this.anim.update(dt, v); }
   private shade = true;
   /** The lantern hangs at the adventurer's side; underground they would mostly shadow their own light. */
-  shadows(on: boolean): void { if (on === this.shade) return; this.shade = on; this.root.traverse((n) => { const m = n as Mesh; if (m.isMesh && m.userData.cast !== false) { m.userData.cast ??= m.castShadow; m.castShadow = on && !!m.userData.cast; } }); }
+shadows(on: boolean): void { if (on === this.shade && (on || this.tick++ % 24)) return; this.shade = on; this.root.traverse((n) => { const m = n as Mesh; if (m.isMesh) { m.userData.cast ??= m.castShadow; m.castShadow = on && !!m.userData.cast; } }); }
+  private tick = 0;
   bone(name: string): Object3D | null { return this.root.getObjectByName(name) ?? null; }
   dispose(): void { this.root.removeFromParent(); for (const f of this.fur) f.dispose(); this.root.traverse((n) => { const m = n as Mesh; if (m.isMesh) for (const x of Array.isArray(m.material) ? m.material : [m.material]) x.dispose(); const s = n as SkinnedMesh; if (s.isSkinnedMesh) s.skeleton.dispose(); }); }
 }

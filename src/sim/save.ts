@@ -49,7 +49,7 @@ export function parseSave(text: string): SaveData {
     v: SAVE_VERSION, hero: d.hero as HeroId, time: num(d.time, 0, 0), savedAt: num(d.savedAt, 0, 0, 1e15), flags: strs(d.flags), items, charms: strs(d.charms).filter((c) => ITEMS[c]?.kind === 'charm' && items[c] > 0).slice(0, 2),
     xp: num(d.xp, 0, 0, 1e6), hp: num(d.hp, 100, 1), compHp: num(d.compHp, 80, 1), focus: num(d.focus, 3, 0, 3), wind: d.wind === true, waylight: wl.id,
     pos: p3(d.pos, home), yaw: num(d.yaw, Math.PI), compPos: p3(d.compPos, home), control: d.control === 'companion' ? 'companion' : 'human', order: d.order === 'stay' ? 'stay' : 'follow',
-    slain, lift: d.lift === 'top' ? 'top' : 'bottom', map: typeof d.map === 'string' ? d.map : '', markers: Array.isArray(d.markers) ? d.markers.filter(isObj).slice(0, 40).map((m) => ({ x: num(m.x, 0), z: num(m.z, 0), level: num(m.level, 0, 0, 3), icon: num(m.icon, 0, 0, 5) })) : [],
+    slain, lift: d.lift === 'top' ? 'top' : 'bottom', map: typeof d.map === 'string' ? d.map : '', markers: Array.isArray(d.markers) ? d.markers.filter((m): m is Raw => isObj(m) && Number.isFinite(m.x) && Number.isFinite(m.z)).slice(0, 40).map((m) => ({ x: num(m.x, 0), z: num(m.z, 0), level: num(m.level, 0, 0, 3), icon: num(m.icon, 0, 0, 5) })) : [],
     hints: strs(d.hints), lantern: d.lantern !== false, stats,
     meta: { region: String(meta.region ?? wl.name).slice(0, 60), step: String(meta.step ?? '').slice(0, 80), level: num(meta.level, 1, 1, 20), secrets: num(meta.secrets, 0, 0, 99) },
   };

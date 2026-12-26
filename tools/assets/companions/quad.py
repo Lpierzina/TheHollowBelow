@@ -168,7 +168,7 @@ def whisker_parts(mod, fld, sk):
                 t = np.array([-0.03, 0.3, 0.65, 1.0])
                 pts = q + d * L * t[:, None] + np.array([0, -0.20, -0.16]) * L * (t ** 2)[:, None]
                 v, f, pc = tube(pts, w['r'] * np.array([1, 0.8, 0.5, 0.12]), 3, cap=False)
-                out.append(assign(Part('whisker', v, f, 'whisker', pc=pc, authored=True, density=0.25), sk, {'head': 1.0}))
+                out.append(assign(Part('whisker', v, f, 'whisker', pc=pc, authored=True, density=0.25, mat='whisker'), sk, {'head': 1.0}))
     return out
 
 
@@ -271,6 +271,10 @@ def export(mod, parts, sk, ctx, size, out, q_tex, extra=None, double_gear=False)
     uv, isl = meshops.unwrap(np.concatenate(V), np.concatenate(FF), np.concatenate(ch), np.concatenate(cu), sc_, pin)
     log('unwrapped', isl.max() + 1, 'islands')
     base, nrm, orm = bake(parts, uv, size, mod.PAINT, ctx)
+    if hasattr(mod, 'warp'):  # late proportion changes: textures and tags stay in sculpt space
+        for p in parts:
+            p.v = mod.warp(p.v).astype(F)
+            p.n = mesh_normals(p.v, p.f)
     parts, uv = mirrored(full, uv, sk)
     from PIL import Image
     orm = np.asarray(Image.fromarray(orm).resize((size // 2, size // 2), Image.LANCZOS))
@@ -284,6 +288,8 @@ def export(mod, parts, sk, ctx, size, out, q_tex, extra=None, double_gear=False)
     tg = g.texture(em, n + '_eyeglow', 90)[0] if em is not None else None
     mats = dict(coat=g.material(n + '_coat', tb, tn, to, specular=getattr(mod, 'SPECULAR', None)), gear=g.material(n + '_gear', tb, tn, to, double=double_gear),
                 eye=g.material(n + '_eye', te, rough=0.07, emap=tg, emissive=(1, 1, 1) if tg is not None else None))
+    if any(p.mat == 'whisker' for p in parts):  # own material: the renderer fades hairs thinner than a pixel
+        mats['whisker'] = g.material(n + '_whisker', tb, rough=0.6)
     if any(p.mat == 'feather' for p in parts):
         mats['feather'] = g.material(n + '_feather', tb, tn, to, double=True, specular=getattr(mod, 'SPECULAR', None))
     for m, (c, e) in getattr(mod, 'EMISSIVE', {}).items():

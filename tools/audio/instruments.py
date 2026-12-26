@@ -159,9 +159,9 @@ def hall(size):
 class Desk:
     """Stereo mix with a reverb send. finish() folds the ringing tail back to the top for loops, or lets it die for pieces that end."""
     TRIM = {}  # dB per instrument for the piece being rendered, set from measured stem loudness
-    def __init__(self, dur, space='hall', tail=6.0): self.n, self.tail, self.space = grid(dur), ns(tail), space; self.dry = np.zeros((2, self.n + self.tail)); self.wet = np.zeros_like(self.dry)
+    def __init__(self, dur, space='hall', tail=6.0): self.n, self.tail, self.space, self.pre = grid(dur), ns(tail), space, ns(.25); self.dry = np.zeros((2, self.pre + self.n + self.tail)); self.wet = np.zeros_like(self.dry)
     def add(self, x, t, g=0.0, send=.3):
-        i = int(round(t * SR)); s = 0
+        i = int(round(t * SR)) + self.pre; s = 0  # the pre-roll holds what a player starts just before the first beat
         if i < 0: s, i = -i, 0
         m = min(x.shape[1] - s, self.dry.shape[1] - i)
         if m > 0: self.dry[:, i:i + m] += db(g) * x[:, s:s + m]; self.wet[:, i:i + m] += db(g) * send * x[:, s:s + m]
@@ -180,8 +180,8 @@ class Desk:
         y = self.dry + wet * convolve(self.wet, hall(self.space))[:, :self.dry.shape[1]]; y = signal.sosfiltfilt(signal.butter(2, low / (SR / 2), 'highpass', output='sos'), y, axis=1); y = lp(y, air, 1)
         lowmid = lp(y.mean(0), 140, 2); side = (y[0] - y[1]) / 2; side = side - lp(side, 110, 2); m = y.mean(0) + warm * lowmid; y = np.array([m + .85 * side, m - .85 * side]); y = y + .55 * hp(y, 2200, 1)
         if loop:
-            z = y[:, :self.n].copy(); T = y[:, self.n:]; c = min(T.shape[1], self.n); z[:, :c] += T[:, :c]; z *= db(target - lufs(z)); w = np.concatenate([z, z, z], 1); return limit(w, ceil, .005, .25)[:, self.n:2 * self.n]
-        e = np.sqrt(signal.fftconvolve(y.mean(0) ** 2, np.ones(4410) / 4410, 'same').clip(0)); on = np.flatnonzero(e > e.max() * .0025); y = fade(y[:, :min(y.shape[1], on[-1] + ns(.3))], .004, end); y *= db(target - lufs(y)); return limit(y, ceil, .005, .25)
+            z = y[:, self.pre:self.pre + self.n].copy(); z[:, -self.pre:] += y[:, :self.pre]; T = y[:, self.pre + self.n:]; c = min(T.shape[1], self.n); z[:, :c] += T[:, :c]; z *= db(target - lufs(z)); w = np.concatenate([z, z, z], 1); return limit(w, ceil, .005, .25)[:, self.n:2 * self.n]
+        y = y[:, self.pre:]; e = np.sqrt(signal.fftconvolve(y.mean(0) ** 2, np.ones(4410) / 4410, 'same').clip(0)); on = np.flatnonzero(e > e.max() * .0025); y = fade(y[:, :min(y.shape[1], on[-1] + ns(.3))], .004, end); y *= db(target - lufs(y)); return limit(y, ceil, .005, .25)
 
 
 # ---------------------------------------------------------------- notation

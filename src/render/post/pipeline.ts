@@ -93,7 +93,7 @@ export class Pipeline {
   readonly look = { exposure: 1, bloom: 0.11, sense: 0, hurt: 0, bright: 1, vig: 1, sat: 1.04, grade: new Color(0.9, 1.02, 1.08), fog: 1, sunCol: new Color(1, 0.62, 0.34).multiplyScalar(0.42) };
   readonly lights: AirLight[] = [];
   private readonly gl: WebGLRenderer; private q: Quality; private w = 1; private h = 1; private frame = 0;
-  private rt!: WebGLRenderTarget; private air!: WebGLRenderTarget; private air2!: WebGLRenderTarget; private hdr!: WebGLRenderTarget; private ldr: WebGLRenderTarget | null = null; private mips: WebGLRenderTarget[] = []; private ups: WebGLRenderTarget[] = [];
+  private rt!: WebGLRenderTarget; get target(): WebGLRenderTarget { return this.rt; } private air!: WebGLRenderTarget; private air2!: WebGLRenderTarget; private hdr!: WebGLRenderTarget; private ldr: WebGLRenderTarget | null = null; private mips: WebGLRenderTarget[] = []; private ups: WebGLRenderTarget[] = [];
   private readonly scene = new Scene(); private readonly quad: Mesh; private readonly cam = new Camera();
   private mAir!: RawShaderMaterial; private readonly mBlur: RawShaderMaterial; private readonly mMerge: RawShaderMaterial; private readonly mDown: RawShaderMaterial; private readonly mUp: RawShaderMaterial; private readonly mFinal: RawShaderMaterial; private readonly mFxaa: RawShaderMaterial;
   constructor(gl: WebGLRenderer, q: Quality) {

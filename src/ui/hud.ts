@@ -2,11 +2,10 @@ import { CINEMATICS } from '../data/cinematics.ts';
 import { LEVELS } from '../data/items.ts';
 import { HINTS } from '../data/quest.ts';
 import type { SimEvent } from '../sim/events.ts';
-import { Hero } from '../sim/hero.ts';
 import type { Sim } from '../sim/sim.ts';
 import { $, css, esc, fill, html, make, on, text } from './dom.ts';
 import { ga, refreshGlyphs, withGlyphs } from './glyphs.ts';
-import { emblem, hasIcon, icon, sealMark } from './icons.ts';
+import { emblem, hasIcon, icon, sealMark, weaponIcon } from './icons.ts';
 import type { UIHost } from './types.ts';
 import type { UI } from './ui.ts';
 
@@ -27,27 +26,34 @@ export class Hud {
   constructor(ui: UI, host: UIHost) {
     this.ui = ui; this.host = host; const plate = (who: string, slot: string): string => `<div class="plate ${who} ${slot}" data-p="${who[0]}${slot[0]}"><div class="medal"></div><div class="bars"><div class="nm"></div><div class="hp"><i class="ghost"></i><i class="val"></i></div>${slot === 'lead' ? '<div class="st"><i></i></div>' : '<div class="ord"></div>'}</div></div>`;
     const ticks: string[] = []; for (let d = -360; d < 720; d += 15) { const m = ((d % 360) + 360) % 360, n = ({ 0: 'N', 90: 'E', 180: 'S', 270: 'W', 45: 'NE', 135: 'SE', 225: 'SW', 315: 'NW' } as Record<number, string>)[m]; ticks.push(`<i class="${n ? (n.length > 1 ? 'half' : 'card') : ''}" style="left:${((d + 360) * 0.36).toFixed(2)}rem">${n ?? ''}</i>`); }
-    this.hud.innerHTML = `<div class="low"></div><div class="hurt"><i></i></div><div class="wmark obj-m"><svg viewBox="0 0 24 24"><path d="M12 3L20 12L12 21L4 12Z"/></svg><span></span></div><div class="wmark mate-m"><b></b></div><div class="lock"><svg viewBox="0 0 64 64"><path d="M32 3V11M32 53V61M3 32H11M53 32H61"/><path d="M19 9A26 26 0 0 0 9 19M45 9A26 26 0 0 1 55 19M9 45A26 26 0 0 0 19 55M55 45A26 26 0 0 1 45 55"/></svg><span class="lk"><i></i></span></div><div class="nums"></div>
+    this.hud.innerHTML = `<div class="low"></div><div class="hurt"><svg viewBox="-50 -50 100 100"><path d="M-23 -42.1A48 48 0 0 1 23 -42.1A66 66 0 0 0 -23 -42.1Z"/></svg></div><div class="wmark obj-m"><svg viewBox="0 0 24 24"><path d="M12 3L20 12L12 21L4 12Z"/></svg></div><div class="wmark mate-m"><b></b></div><div class="lock"><svg viewBox="0 0 64 64"><path d="M32 3V11M32 53V61M3 32H11M53 32H61"/><path d="M19 9A26 26 0 0 0 9 19M45 9A26 26 0 0 1 55 19M9 45A26 26 0 0 0 19 55M55 45A26 26 0 0 1 45 55"/></svg><span class="lk"><i></i></span></div><div class="nums"></div>
 <div class="obj"><h4></h4><p class="o-t"></p><p class="o-h"></p></div><div class="compass"><div class="c-win"><div class="c-strip">${ticks.join('')}</div></div><b class="c-now"></b><span class="c-obj"><svg viewBox="0 0 24 24"><path d="M12 3L20 12L12 21L4 12Z"/></svg></span><span class="c-mate"><svg viewBox="0 0 24 24"><path d="M12 6L19 18H5Z"/></svg></span><span class="c-dist"></span></div>
 <div class="boss"><h4></h4><div class="bb"><i class="ghost"></i><i class="val"></i><b style="left:70%"></b><b style="left:34%"></b></div><p></p><div class="bx"><i></i></div></div><div class="region"><span></span><h2></h2><span></span></div>
 <div class="notice"></div><div class="vitals">${plate('human', 'mate')}${plate('companion', 'mate')}${plate('human', 'lead')}${plate('companion', 'lead')}<div class="focus"><i></i><i></i><i></i></div><div class="bondln"><span></span><div class="b-bar"><i></i></div></div></div>
-<div class="kit"><div class="sock lan"><div class="sk"></div><div class="gk">${ga(host, 'lantern')}</div></div><div class="sock call"><div class="sk">${ring('cd')}${icon('call')}</div><div class="gk">${ga(host, 'ability')}</div></div><div class="sock dr"><div class="sk">${icon('draught')}<b></b></div><div class="gk">${ga(host, 'heal')}</div></div><div class="sock wp"><div class="sk"></div><div class="wn"></div></div></div>
+<div class="kit"><div class="sock lan"><div class="sk"></div><div class="gk">${ga(host, 'lantern')}</div></div><div class="sock call"><div class="sk">${ring('cd')}<i class="ci"></i></div><div class="gk">${ga(host, 'ability')}</div></div><div class="sock dr"><div class="sk">${icon('draught')}<b></b></div><div class="gk">${ga(host, 'heal')}</div></div><div class="sock wp"><div class="sk"></div><div class="wn"></div></div></div>
 <div class="prompt"><span class="p-g">${ring('pg')}<span class="p-k">${ga(host, 'interact')}</span></span><span class="p-l"></span></div><div class="bark"><b></b><span></span></div><div class="hintbox"></div><div class="toasts"></div><div class="saved">${sealMark('ic')}<span>Saved</span></div>`;
     this.scene.innerHTML = `<div class="bar top"></div><div class="bar bot"></div><div class="ct"><h1></h1><p></p></div><div class="dlg"><h3></h3><p></p><div class="d-n"><span class="d-c"></span><span class="d-g">${ga(host, 'interact')}</span></div></div><div class="skip">${ga(host, 'interact')}<span>Skip</span></div>`;
-    this.el.append(this.hud, this.scene, this.fade_); for (const s of ['.low', '.hurt', '.obj', '.obj h4', '.o-t', '.o-h', '.c-strip', '.c-obj', '.c-mate', '.c-dist', '.boss', '.boss h4', '.boss p', '.bb .val', '.bb .ghost', '.bx i', '.bx', '.region', '.region h2', '.notice', '.focus', '.bondln', '.bondln span', '.bondln i', '.lan', '.lan .sk', '.call', '.dr', '.dr b', '.wp .sk', '.wn', '.prompt', '.p-l', '.p-g', '.bark', '.bark b', '.bark span', '.hintbox', '.toasts', '.saved', '.obj-m', '.obj-m span', '.mate-m', '.mate-m b', '.lock', '.lk i', '.nums', '.call .r1', '.prompt .r1', '.compass']) this.q[s] = $(this.hud, s);
+    this.el.append(this.hud, this.scene, this.fade_); for (const s of ['.low', '.hurt', '.obj', '.obj h4', '.o-t', '.o-h', '.c-strip', '.c-obj', '.c-mate', '.c-dist', '.boss', '.boss h4', '.boss p', '.bb .val', '.bb .ghost', '.bx i', '.bx', '.region', '.region h2', '.notice', '.focus', '.bondln', '.bondln span', '.bondln i', '.lan', '.lan .sk', '.call', '.dr', '.dr b', '.wp', '.wp .sk', '.wn', '.prompt', '.p-l', '.p-g', '.bark', '.bark b', '.bark span', '.hintbox', '.toasts', '.saved', '.obj-m', '.mate-m', '.mate-m b', '.lock', '.lk i', '.nums', '.call .r1', '.ci', '.prompt .r1', '.compass']) this.q[s] = $(this.hud, s);
     for (const s of ['.ct', '.ct h1', '.ct p', '.dlg', '.dlg h3', '.dlg p', '.d-c', '.skip']) this.q[s] = $(this.scene, s); this.pips = [...this.hud.querySelectorAll<HTMLElement>('.focus i')]; for (let i = 0; i < 24; i++) { const e = make('', '', 'span'); this.q['.nums'].append(e); this.nums.push({ el: e, ref: null }); }
   }
   fit(): void { this.rem = parseFloat(document.documentElement.style.fontSize) || 10; }
 
   /** Names, emblems and bars for a newly started or loaded game. */
+  /** Wipes everything passing from the glass at once, without fading, when an expedition starts, loads or is left. */
+  clear(): void {
+    this.el.classList.add('cut'); this.barkT = this.hintT = this.regionT = this.savedT = this.bondT = this.hurtT = this.objT = this.fadeD = 0; this.barkQ = []; this.hintQ = []; this.hintId = ''; this.queued = null; this.objText = ''; this.lineKey = this.cineId = ''; this.was = 99; for (const t of this.toasts) t.el.remove(); this.toasts.length = 0;
+    for (const k of ['.bark', '.hintbox', '.region', '.saved', '.bondln', '.hurt', '.boss', '.low', '.notice', '.prompt', '.lock', '.obj-m', '.mate-m', '.ct', '.skip']) on(this.q[k], 'in', false); on(this.scene, 'in', false); css(this.fade_, 'opacity', '0'); css(this.fade_, 'visibility', 'hidden'); for (const n of this.nums) { n.ref = null; css(n.el, 'opacity', '0'); }
+    void this.el.offsetWidth; this.el.classList.remove('cut');
+  }
   private attach(s: Sim | null): void {
-    this.sim = s; this.plates = null; this.objText = ''; this.barkT = this.hintT = this.regionT = this.savedT = this.bondT = 0; this.barkQ = []; this.hintQ = []; this.hintId = ''; this.xp = s?.xp ?? 0; this.was = 99; this.lineKey = ''; for (const t of this.toasts) t.el.remove(); this.toasts.length = 0; for (const k of ['.bark', '.hintbox', '.region', '.saved', '.bondln', '.hurt']) on(this.q[k], 'in', false); if (!s) return;
+    this.clear(); this.sim = s; this.plates = null; this.xp = s?.xp ?? 0; if (!s) return;
     const get = (k: string): Plate => { const el = $(this.hud, `[data-p="${k}"]`), human = k[0] === 'h', id = human ? s.hero.def.id : s.comp.def.id; $(el, '.medal').innerHTML = emblem(id); $(el, '.nm').innerHTML = `<b>${esc(human ? first(s.hero.def.name) : s.comp.def.name)}</b><span class="hpn"></span>`; return { el, hp: $(el, '.hp .val'), ghost: $(el, '.ghost'), st: k[1] === 'l' ? $(el, '.st i') : $(el, '.ord'), num: k[1] === 'l' ? $(el, '.hpn') : null, shown: 1 }; };
     this.plates = { hl: get('hl'), hm: get('hm'), cl: get('cl'), cm: get('cm') };
   }
 
   // ---- events ------------------------------------------------------------------------------------------------
   event(e: SimEvent): void {
+    if (this.host.sim !== this.sim) this.attach(this.host.sim);
     switch (e.t) {
       case 'toast': this.toast(e.text, e.sub, e.icon); break;
       case 'bark': if (this.host.settings.game.subtitles) { if (this.barkQ.length < 3) this.barkQ.push({ who: e.who, text: e.text }); if (this.barkT > 1.4) this.barkT = 1.4; } break;
@@ -89,7 +95,7 @@ export class Hud {
   /** Points at where the blow came from; the push it gave leads straight back to it. */
   private hurt(px: number, pz: number): void { const e = this.q['.hurt'], l = Math.hypot(px, pz); on(e, 'all', l < 0.4); if (l >= 0.4) { const from = Math.atan2(-px, -pz); css(e, '--a', `${(-wrap((from - this.host.camYaw()) * DEG)).toFixed(0)}deg`); } e.classList.remove('in'); void e.offsetWidth; e.classList.add('in'); on(e, 'in', true); this.hurtT = 0.7; }
   private kit(s: Sim): void {
-    const q = this.q, c = s.comp, cd = c.distractCd, d = s.items.draught ?? 0, human = s.control === 'human'; html(q['.lan .sk'], icon(s.lantern ? 'lantern' : 'lantern_off')); on(q['.lan'], 'lit', s.lantern); setRing(q['.call .r1'], cd > 0 ? 1 - cd / c.def.distract.cooldown : 0); on(q['.call'], 'off', cd > 0 || !c.alive); text(q['.dr b'], String(d)); on(q['.dr'], 'off', d < 1); html(q['.wp .sk'], icon(human ? 'weapon' : 'claw')); text(q['.wn'], human ? (s.items.weapon_t2 ? s.hero.def.weaponT2 : s.hero.def.weaponName) : c.def.species); on(q['.wp'], 't2', human && !!s.items.weapon_t2);
+    const q = this.q, c = s.comp, cd = c.distractCd, d = s.items.draught ?? 0, human = s.control === 'human'; html(q['.lan .sk'], icon(s.lantern ? 'lantern' : 'lantern_off')); on(q['.lan'], 'lit', s.lantern); setRing(q['.call .r1'], cd > 0 ? 1 - cd / c.def.distract.cooldown : 0); on(q['.call'], 'off', cd > 0 || !c.alive); text(q['.dr b'], String(d)); on(q['.dr'], 'off', d < 1); html(q['.ci'], icon(c.def.flies ? 'feather' : 'paw')); html(q['.wp .sk'], icon(human ? weaponIcon(s.hero.def.id) : 'claw')); text(q['.wn'], human ? (s.items.weapon_t2 ? s.hero.def.weaponT2 : s.hero.def.weaponName) : c.def.species); on(q['.wp'], 't2', human && !!s.items.weapon_t2);
   }
   private objective(s: Sim, dt: number): void { const q = this.q, o = s.objective(), k = o.text + o.hint; if (k !== this.objText) { const fresh = this.objText !== ''; this.objText = k; text(q['.obj h4'], o.title); text(q['.o-t'], o.text); text(q['.o-h'], o.hint); this.objT = 9; if (fresh) { q['.obj'].classList.remove('new'); void q['.obj'].offsetWidth; q['.obj'].classList.add('new'); } } this.objT = Math.max(0, this.objT - dt); on(q['.obj'], 'quiet', this.objT <= 0); }
   private compass(s: Sim): void {
@@ -100,7 +106,7 @@ export class Hud {
   }
   private world(s: Sim, dt: number): void {
     const q = this.q, h = this.host, o = this.out, ob = s.objective(), a = s.actor.p, W = innerWidth, H = innerHeight, at = (e: HTMLElement, x: number, y: number): void => css(e, 'transform', `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`), inside = (m: number): boolean => o.x > m && o.x < W - m && o.y > m && o.y < H - m * 2;
-    const d = Math.hypot(ob.at.x - a.x, ob.at.y - a.y, ob.at.z - a.z), seen = h.settings.game.markers && d > 4 && !s.temp.has('boss_on') && h.project(ob.at.x, ob.at.y + 1.9, ob.at.z, o) && inside(6 * this.rem); on(q['.obj-m'], 'in', seen); if (seen) { at(q['.obj-m'], o.x, o.y); css(q['.obj-m'], '--o', this.objT > 0 ? '1' : '.6'); text(q['.obj-m span'], `${Math.round(d)} m`); }
+    const d = Math.hypot(ob.at.x - a.x, ob.at.y - a.y, ob.at.z - a.z), seen = h.settings.game.markers && d > 4 && !s.temp.has('boss_on') && h.project(ob.at.x, ob.at.y + 1.9, ob.at.z, o) && inside(6 * this.rem); on(q['.obj-m'], 'in', seen); if (seen) { at(q['.obj-m'], o.x, o.y); css(q['.obj-m'], '--o', this.objT > 0 ? '1' : '.6'); }
     const m = s.partner, down = m.mode === 'downed', md = down && h.project(m.p.x, m.p.y + 1.2, m.p.z, o) && inside(4 * this.rem); on(q['.mate-m'], 'in', md); if (md) { at(q['.mate-m'], o.x, o.y); html(q['.mate-m b'], icon(m === s.comp ? 'paw' : 'person')); } on(q['.notice'], 'in', down); if (down) text(q['.notice'], `${first(m.def.name)} is hurt. Stand close and help them up`);
     const f = s.foeById(s.lockId), lk = !!f && h.project(f.p.x, f.p.y + f.height * (f.kind === 'warden' ? 0.62 : 0.55), f.p.z, o); on(q['.lock'], 'in', lk); if (lk && f) { const k = f.uid === this.lid ? Math.min(1, dt * 24) : 1; this.lid = f.uid; this.lx += (o.x - this.lx) * k; this.ly += (o.y - this.ly) * k; at(q['.lock'], this.lx, this.ly); fill(q['.lk i'], f.hp / f.maxHp); on(q['.lock'], 'big', f.kind === 'warden'); }
     const list = h.settings.game.damageNumbers ? h.numbers() : []; for (const n of this.nums) if (n.ref && !list.includes(n.ref as never)) { n.ref = null; css(n.el, 'opacity', '0'); }
@@ -120,6 +126,6 @@ export class Hud {
     for (let i = this.toasts.length - 1; i >= 0; i--) { const t = this.toasts[i]; if ((t.t -= dt) <= 0) { this.toasts.splice(i, 1); t.el.classList.remove('in'); setTimeout(() => t.el.remove(), 260); } }
     if (this.barkT > 0) { if ((this.barkT -= dt) <= 0) on(q['.bark'], 'in', false); } else if (this.barkQ.length) { const b = this.barkQ.shift()!; text(q['.bark b'], b.who); text(q['.bark span'], b.text); on(q['.bark'], 'narr', !b.who); on(q['.bark'], 'in', true); this.barkT = 1.8 + b.text.length * 0.055; }
     if (this.hintT > 0) { this.hintT -= dt; if (s.temp.has('did_' + this.hintId)) this.hintT = Math.min(this.hintT, 0.6); if (this.hintT <= 0) { on(q['.hintbox'], 'in', false); this.hintT = -0.35; } } else if (this.hintT < 0) this.hintT = Math.min(0, this.hintT + dt); else if (this.hintQ.length) { this.hintId = this.hintQ.shift()!; const t = s.story.fill(HINTS[this.hintId]); q['.hintbox'].innerHTML = withGlyphs(this.host, t); refreshGlyphs(this.host, q['.hintbox']); on(q['.hintbox'], 'in', true); this.hintT = 6.5; }
-    if (this.savedT > 0 && (this.savedT -= dt) <= 0) on(q['.saved'], 'in', false); void Hero; void this.ui;
+    if (this.savedT > 0 && (this.savedT -= dt) <= 0) on(q['.saved'], 'in', false);
   }
 }

@@ -17,7 +17,7 @@ def materials():
 
 
 def build(flat=False):
-    B = wear.Body(people.make('nyra')); J = B.J; b = Build('nyra', .70); m = materials(); hp, ch, nk = J['hips'], J['chest'], J['neck']
+    B = wear.Body(people.make('nyra')); J = B.J; b = Build('nyra', .625); m = materials(); hp, ch, nk = J['hips'], J['chest'], J['neck']
     tail = J['head'] + [0, .165, -.098]; B.chains = wear.body_chains(B, [.20, .20, .20, .18], ([.15, .15], [.15, .15]), (tail, [.17, .17, .16]), cx=.115, fx=(.09, .08)); B.setup(R.bone_list(B.h, B.chains))
     o = wear.Outfit(B, b, m, shrink=-.075, mask=wear.default_mask(B, .3, 1., .8)); o.sleeves('suit', 2300); o.trousers('leg', 2900, top=.06, end=.42); o.torso(.0085); st = o.st
     # tall fitted boots with bronze-edged knee guard
@@ -40,7 +40,7 @@ def build(flat=False):
     for nm, s in (('harL', 1), ('harR', -1)): sp, p_, n_ = wear.hull_strap([o.core, fr_], [0, ch[1] + .045, 0], [.84 * s, .54, 0], .026, .0045, .004); b.add(nm, sp, m['strap'], 400); i = wear.at_angle(p_, n_, [.42 * s, -.2, 1]); f = wear.frame_at(p_, n_, i); b.add(nm + '_bk', wear.place(wear.buckle(.032, .034, .0028), f[0] + f[2] * .0035, *f[1:]), m['plain'], 170)
     for th, y_ in ((0, ch[1] + .045), (PI, ch[1] + .045)): p, n_, u = env.frame(th, ty(y_), .018); b.add(f'ring{th:.0f}', wear.ring(.021, .0036).xf(wear.frame_m(u, n_), p), m['plain'], 220)
     # hip flaps: split leather skirts left/right
-    se = o.skirt_env([o.core], hp[1] + .055, .34, .10); sw = lambda p: B.chain_w(p, wear.COATW, 'hips', .04, .035)
+    se = o.skirt_env([o.core], hp[1] + .055, .34, .10); sw = wear.skirt_w(B, .04, .035, .55, .12)
     for i, (a, h_, y1) in enumerate(((1.02, .46, .80), (-1.02, .46, .80), (1.95, .50, .95), (-1.95, .50, .95), (PI, .42, .72))): g = plate(se, (a - h_, a + h_), (.02, y1), .006 + .003 * (i % 2), .0042, lambda u, v, a=a: np.minimum(1 - np.abs(u) - .01, 1 - v - .22 * np.abs(u - np.sign(a) * .35 * (i < 4)) ** 1.6), lambda u, v: .006 * (1 - u * u) * v + .010 * v * v, n=(22, 30), inner=None); b.add(f'flap{i}', g, m['vest'] if i < 4 else m['soft'], 340, w=sw)
     # --- arms: bracers with bronze plates, asymmetric pauldrons
     for sd in 'lr':
@@ -99,7 +99,9 @@ def hairdo(B, b, hi, tail):
     rg = np.random.default_rng(21); sc = hair.Scalp(B, [next(p for p in b.parts if p.name == n).hi for n in ('scarf', 'hood')]); line = hair.hairline(33, 2, -27, -56, 3); cards = []; tie = tail + np.array([0, -.004, .012])
     def to_tie(p, t): n_ = nrm(p - sc.c); f = nrm(tie - p); return nrm(f - n_ * (f @ n_) * .9)
     def make(az, el, l, p, nn): L = np.linalg.norm(tie - p) * 1.12 + .01; return dict(d0=nrm(nn * .35 + nrm(tie - p)), L=L, flow=to_tie, lift=(.003, .009 + .004 * rg.uniform()), grav=0., stiff=.35, flow_k=1.1, w=rg.uniform(.030, .042), strip=int(rg.integers(0, 2)), tint=rg.uniform(.8, 1.), arch=.2, taper=(.95, 1., .55), n=10)
-    cards += hair.card_set(sc, hair.rows(line, [.0, .11, .25, .45], [38, 32, 24, 15], .25, rg), make, rg); main = []
+    cards += hair.card_set(sc, hair.rows(line, [.0, .11, .25, .45], [38, 32, 24, 15], .25, rg), make, rg)
+    lifted = lambda az, el, l, p, nn: {**make(az, el, l, p, nn), 'lift': (.006, .011), 'w': .040}
+    cards += hair.card_set(sc, [(k * az, float(line(az)) + d + rg.uniform(-1, 1), .03) for k in (1, -1) for d, az_ in ((-3, np.linspace(52, 128, 10)), (6, np.linspace(56, 124, 9))) for az in az_], lifted, rg); main = []
     # ponytail: layered clumps around the chain, free of the back
     heads = np.array([B.heads[f'hair{i}'] for i in (1, 2, 3)] + [B.heads['hair3'] + B.frames['hair3'][:, 1] * B.len['hair3']]); g = geo.spline(np.r_[[tie + [0, .012, .0]], [tail + [0, .030, -.045]], heads[1:] + [0, 0, -.030]], 26)
     for i in range(46):

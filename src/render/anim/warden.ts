@@ -99,7 +99,7 @@ const FALL: [string, number, number, number, number, number, number, number, num
 ];
 
 const NOISE = /* glsl */`
-varying vec3 vBind; uniform vec4 uGlow; uniform float uTime;
+varying vec3 vBind; uniform vec4 uGlow; uniform float uWTime;
 float wH(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float wN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(mix(wH(i), wH(i + vec3(1, 0, 0)), f.x), mix(wH(i + vec3(0, 1, 0)), wH(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(wH(i + vec3(0, 0, 1)), wH(i + vec3(1, 0, 1)), f.x), mix(wH(i + vec3(0, 1, 1)), wH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
 `;
@@ -107,7 +107,7 @@ float wN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); r
 function wardenGlow(m: MeshStandardMaterial | undefined): { g: { x: number; y: number; z: number; w: number }; t: { value: number } } {
   const g = { x: 1, y: 1, z: 1, w: 0 }, t = { value: 0 };
   if (m) addPatch(m, 'wardenGlow', (s) => {
-    s.uniforms.uGlow = { value: g }; s.uniforms.uTime = t;
+    s.uniforms.uGlow = { value: g }; s.uniforms.uWTime = t;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}`)
       .replace('#include <roughnessmap_fragment>', /* glsl */`#include <roughnessmap_fragment>
@@ -115,7 +115,7 @@ function wardenGlow(m: MeshStandardMaterial | undefined): { g: { x: number; y: n
       .replace('#include <emissivemap_fragment>', /* glsl */`
         vec3 wE = texture2D(emissiveMap, vEmissiveMapUv).rgb; float wSick = smoothstep(-.18, .18, (wE.r - wE.b) / (wE.r + wE.b + .02)), wD = distance(vBind, vec3(0., 2.98, .22));
         float wFront = uGlow.z * 5.4, wOn = smoothstep(wFront, wFront - .9, wD), wEdge = wOn * (1. - smoothstep(0., .9, abs(wD - wFront + .5))) * step(.01, uGlow.z) * step(uGlow.z, .995);
-        float wPulse = .86 + .14 * sin(wD * 3.2 - uTime * 2.1), wFlick = .80 + .30 * wN(vec3(vBind.xy * 2.3, uTime * (1.1 + uGlow.w * 5.)));
+        float wPulse = .86 + .14 * sin(wD * 3.2 - uWTime * 2.1), wFlick = .80 + .30 * wN(vec3(vBind.xy * 2.3, uWTime * (1.1 + uGlow.w * 5.)));
         totalEmissiveRadiance *= wE * mix(uGlow.x * wPulse, uGlow.y * wFlick, wSick) * (wOn + wEdge * 2.5);`);
   });
   return { g, t };

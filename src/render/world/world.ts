@@ -27,6 +27,8 @@ export const KITS = ['mine', 'camp', 'village', 'cave', 'ancient', 'machines'];
 /** Everything that never changes: rock, dressing, water, sky, sun, and the rules for what is worth drawing. */
 export class WorldView {
   readonly scene = new Scene(); readonly sets: RegionSet[] = []; bank!: TextureBank; lib!: MaterialLibrary; kit!: PropKit; light!: LightVolume; water!: WaterWorld; special: Placed[] = [];
+  /** Lantern position: underground only rock and props around it are worth drawing into its shadow map. */
+  readonly lamp = new Vector3();
   readonly sun = new DirectionalLight(0xffb878, 11); readonly outdoors = new Group(); readonly city = new Group(); private grass: InstancedMesh | null = null; private seen = ''; private visible = new Set<RegionId>(); private chunks: TerrainChunk[] = [];
   private readonly tmp = [0, 0, 0, 0]; exposure = 1; private q: Quality; sunny = true;
   constructor(q: Quality) { this.q = q; this.scene.background = null; this.scene.matrixWorldAutoUpdate = true; }
@@ -50,7 +52,7 @@ export class WorldView {
   update(cam: PerspectiveCamera, focus: Vector3, dt: number, cut = false): void {
     const p = cam.position, a = regionAt(p.x, p.y, p.z).id, b = regionAt(focus.x, focus.y + 0.6, focus.z).id, key = a + b;
     if (key !== this.seen) { this.seen = key; this.visible = new Set([...SEES[a], ...SEES[b]]); const out = this.visible.has('stonehaven'); this.outdoors.visible = out; this.city.visible = this.visible.has('chasm'); if (this.grass) this.grass.visible = out; this.sunny = out; }
-    const d2 = this.q.detail * this.q.detail; for (const s of this.sets) { let v = false; for (const r of s.regions) if (this.visible.has(r)) { v = true; break; } if (v && s.near) v = s.box.distanceToPoint(p) ** 2 < d2; s.mesh.visible = v; }
+    const d2 = this.q.detail * this.q.detail, out = this.outdoors.visible; for (const s of this.sets) { let v = false; for (const r of s.regions) if (this.visible.has(r)) { v = true; break; } if (v && s.near) v = s.box.distanceToPoint(p) ** 2 < d2; s.mesh.visible = v; if (v) { s.cast ??= s.mesh.castShadow; s.mesh.castShadow = s.cast && (out || s.box.distanceToPoint(this.lamp) < 7.5); } }
     // shadow window follows the player, snapped to texels so edges do not crawl
     const S = this.sun, k = 68 / Math.max(1, S.shadow.mapSize.x), f = focus; S.target.position.set(Math.round(f.x / k) * k, f.y, Math.round((f.z - (f.z > 20 ? 6 : 0)) / k) * k); S.position.copy(S.target.position).add(new Vector3(...SUN_DIR).normalize().multiplyScalar(80)); S.shadow.autoUpdate = this.sunny && this.q.sun > 0;
     // eye adaptation from the baked volume: cheap, stable, and never needs a read-back

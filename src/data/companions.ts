@@ -22,7 +22,7 @@ export const COMPANIONS: Record<CompanionId, CompanionDef> = {
     distract: { anim: 'howl', time: 1.1, radius: 11, stun: 1.6, cooldown: 9, name: 'Rallying howl', sfx: 'howl' },
     sense: { name: 'Scent', text: 'The world dims and every trail lights up: people, prey, and things left behind.' },
     abilities: [{ name: 'Scent trails', text: 'Follow the living and the missing.' }, { name: 'Debris digging', text: 'Clear loose rubble and slip through low passages.' }, { name: 'Rallying howl', text: 'Stagger and distract enemies.' }],
-    blurb: 'Patient, watchful, and never quite off duty.', cam: { dist: 3.3, height: 0.95, fov: 68 },
+    blurb: 'Patient, watchful, and never quite off duty.', cam: { dist: 2.35, height: 0.92, fov: 64 },
   },
   onyx: {
     id: 'onyx', name: 'Onyx', species: 'Black panther', hero: 'nyra', hp: 85, walk: 1.5, run: 5, sprint: 9.4, accel: 32, jump: 7.4, leapSpeed: 10.6, radius: 0.33, height: 0.82, noise: 0.25, climbs: true,
@@ -31,7 +31,7 @@ export const COMPANIONS: Record<CompanionId, CompanionDef> = {
     distract: { anim: 'howl', time: 0.9, radius: 8, stun: 1.8, cooldown: 9, name: 'Panther roar', sfx: 'roar_cat' },
     sense: { name: 'Night eyes', text: 'Darkness opens. Climbable faces and high paths stand out in silver.' },
     abilities: [{ name: 'Climbing', text: 'Scale rough timber and clawed rock.' }, { name: 'Great leap', text: 'Sprint and jump to clear chasms no one else can.' }, { name: 'Stalk', text: 'Move unseen, then pounce for heavy damage.' }],
-    blurb: 'Chooses her company carefully. She chose Nyra.', cam: { dist: 3.4, height: 0.9, fov: 68 },
+    blurb: 'Chooses her company carefully. She chose Nyra.', cam: { dist: 2.4, height: 0.86, fov: 64 },
   },
   bristle: {
     id: 'bristle', name: 'Bristle', species: 'Stoneback badger', hero: 'bram', hp: 110, walk: 1.4, run: 4.3, sprint: 7, accel: 24, jump: 4.6, leapSpeed: 6.2, radius: 0.26, height: 0.54, noise: 0.8,
@@ -40,7 +40,7 @@ export const COMPANIONS: Record<CompanionId, CompanionDef> = {
     distract: { anim: 'brace', time: 1.4, radius: 8, stun: 1.4, cooldown: 9, name: 'Stoneback stand', sfx: 'growl' },
     sense: { name: 'Tremor sense', text: 'Listen through the ground. Hollow spaces and buried things ring like bells.' },
     abilities: [{ name: 'Excavation', text: 'Tunnel through soft earth and break mineral crusts.' }, { name: 'Burrow paths', text: 'Squeeze through the narrowest passages.' }, { name: 'Stoneback stand', text: 'Brace, draw attention, shrug off blows.' }],
-    blurb: 'Stubborn as bedrock, and about as easy to move.', cam: { dist: 2.8, height: 0.72, fov: 68 },
+    blurb: 'Stubborn as bedrock, and about as easy to move.', cam: { dist: 1.95, height: 0.66, fov: 64 },
   },
   rune: {
     id: 'rune', name: 'Rune', species: 'Raven', hero: 'elara', hp: 60, walk: 1.1, run: 2.4, sprint: 3, accel: 20, jump: 4, leapSpeed: 3, radius: 0.2, height: 0.42, noise: 0.15, flies: true,
@@ -49,6 +49,6 @@ export const COMPANIONS: Record<CompanionId, CompanionDef> = {
     distract: { anim: 'caw', time: 0.8, radius: 12, stun: 1.7, cooldown: 8, name: 'Mocking call', sfx: 'caw' },
     sense: { name: 'Raven sight', text: 'From above, mechanisms, glyphs and anything that glitters shine through the gloom.' },
     abilities: [{ name: 'Flight', text: 'Cross any gap and slip through high openings.' }, { name: 'Light-fingered', text: 'Carry small objects and work delicate switches.' }, { name: 'Mocking call', text: 'Turn every head in the room.' }],
-    blurb: 'Remembers everything. Repeats some of it.', cam: { dist: 3.2, height: 0.5, fov: 70 },
+    blurb: 'Remembers everything. Repeats some of it.', cam: { dist: 1.75, height: 0.42, fov: 66 },
   },
 };

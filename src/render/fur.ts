@@ -21,6 +21,12 @@ export interface FurOptions {
   /** Rim colour; its strength multiplies incoming light, so it never glows in the dark. */
   rim?: ColorRepresentation; rimStrength?: number; rimPower?: number;
   roughness?: number;
+  /** Strength of the glossy reflection, 1 = plain dielectric. Dark coats need less, or they read as rubber. */
+  specular?: number;
+  /** Base-colour luminance of the unmarked coat; darker markings are then left out of the rim, so they show at grazing angles. */
+  mark?: number;
+  /** Faint edge light that stays on in the dark, in scene units, to keep a black coat readable. */
+  lift?: number;
   /** Response to movement; 0 disables the bend. */
   sway?: number;
   /** Fraction of strand coverage at the root, 0..1. */
@@ -105,15 +111,17 @@ transformed += uFurBend * (furL_ * furT_ * furT_);
 
 const FRAG_PARS = /* glsl */`
 uniform highp sampler3D uFurTex;
-uniform float uFurDensity, uFurClump, uFurCover, uFurRoot, uFurTip, uFurRimPow;
-uniform vec3 uFurRim;
+uniform float uFurDensity, uFurClump, uFurCover, uFurRoot, uFurTip, uFurRimPow, uFurSpec, uFurMark, uFurLift;
+uniform vec3 uFurRim, uFurRimCol;
 varying vec3 vFurP, vFurC;
 varying float vFurT, vFurL;
+float furMark = 1.0;
 `;
 
 const FRAG_MAP = /* glsl */`
 #include <map_fragment>
 {
+  if (uFurMark > 0.0) furMark = mix(0.22, 1.0, smoothstep(0.55, 0.95, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)) / uFurMark));
   vec3 q = vFurP * uFurDensity;
   // keep strands about a pixel and a half wide at any distance by stepping octaves
   float lod = max(0.0, log2(max(length(dFdx(q)), length(dFdy(q))) * 1.35 + 1e-5));
@@ -133,14 +141,39 @@ const FRAG_MAP = /* glsl */`
 }
 `;
 
+const FRAG_SPEC = /* glsl */`
+#include <lights_physical_fragment>
+material.specularColor *= uFurSpec; material.specularColorBlended *= uFurSpec; material.specularF90 *= uFurSpec;
+`;
+
 const FRAG_RIM = /* glsl */`
 #include <lights_fragment_end>
 {
   float furV = 1.0 - saturate(dot(normal, normalize(vViewPosition)));
   vec3 furE = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / max(diffuseColor.rgb, vec3(0.012));
-  reflectedLight.directDiffuse += furE * uFurRim * (pow(furV, uFurRimPow) * (0.25 + 0.75 * vFurT));
+  float furF = furMark * (0.25 + 0.75 * vFurT);
+  reflectedLight.directDiffuse += furE * uFurRim * (pow(furV, uFurRimPow) * furF) + uFurRimCol * (uFurLift * (0.15 + 0.85 * furV * furV) * furF);
 }
 `;
+
+/** Hairs never draw thinner than a pixel: they widen to one and fade by the same amount, then drop out altogether. */
+function fadeWhiskers(m: SkinnedMesh): void {
+  const mat = m.material as MeshStandardMaterial, uHairPx = { value: 540 };
+  mat.transparent = true; mat.depthWrite = false; m.castShadow = false;
+  addPatch(mat, 'whisker', (s) => {
+    s.uniforms.uHairPx = uHairPx;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uHairPx;\nvarying float vHair;')
+      .replace('#include <project_vertex>', /* glsl */`#include <project_vertex>
+      { float px = 2.0 * gl_Position.w / (projectionMatrix[1][1] * uHairPx); // metres per pixel at this depth
+        vHair = 0.65 * smoothstep(0.24, 1.0, ${(2 * WHISKER_R).toFixed(5)} / px);
+        mvPosition.xyz += normalize(transformedNormal) * max(0.0, 0.5 * px - ${WHISKER_R.toFixed(5)});
+        gl_Position = vHair > 0.02 ? projectionMatrix * mvPosition : vec4(0.0, 0.0, 2.0, 1.0); }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHair;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= vHair;');
+  });
+  m.onBeforeRender = (r) => { uHairPx.value = r.getRenderTarget()?.height ?? r.domElement.height; };
+}
+const WHISKER_R = 0.0005;
 
 const tmpM = new Matrix4(), tmpV = new Vector3(), tmpG = new Vector3();
 
@@ -152,6 +185,7 @@ const tmpM = new Matrix4(), tmpV = new Vector3(), tmpG = new Vector3();
 export function createFur(mesh: SkinnedMesh, opts: FurOptions): Fur {
   const src = mesh.geometry;
   const furAttr = src.getAttribute('_fur') as BufferAttribute | undefined;
+  for (const o of mesh.parent?.children ?? []) if (o.name.endsWith('_whisker') && (o as SkinnedMesh).isSkinnedMesh) fadeWhiskers(o as SkinnedMesh);
   const group = new Group();
   group.name = `${mesh.name}_fur`;
   if (!furAttr) return { group, setQuality() { /* nothing to draw */ }, dispose() { /* nothing to free */ } };
@@ -182,6 +216,7 @@ export function createFur(mesh: SkinnedMesh, opts: FurOptions): Fur {
     uFurShells: { value: 1 }, uFurLen: { value: opts.length }, uFurLay: { value: opts.lay ?? 0.75 }, uFurBend: { value: new Vector3() },
     uFurTex: { value: strandVolume() }, uFurDensity: { value: opts.density ?? 420 }, uFurClump: { value: opts.clump ?? 0.7 },
     uFurCover: { value: opts.cover ?? 1.15 }, uFurRoot: { value: opts.root ?? 0.45 }, uFurTip: { value: opts.tip ?? 1.12 },
+    uFurSpec: { value: opts.specular ?? 1 }, uFurMark: { value: opts.mark ?? 0 }, uFurLift: { value: opts.lift ?? 0 }, uFurRimCol: { value: new Color(opts.rim ?? 0xffffff) },
     uFurRim: { value: new Color(opts.rim ?? 0xffffff).multiplyScalar(opts.rimStrength ?? 0.12) }, uFurRimPow: { value: opts.rimPower ?? 3 },
   };
   addPatch(mat, 'fur', (s) => {
@@ -189,7 +224,7 @@ export function createFur(mesh: SkinnedMesh, opts: FurOptions): Fur {
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERT_PARS}`)
       .replace('#include <begin_vertex>', VERT_OFFSET).replace('#include <skinning_vertex>', VERT_BEND);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
-      .replace('#include <map_fragment>', FRAG_MAP).replace('#include <lights_fragment_end>', FRAG_RIM);
+      .replace('#include <map_fragment>', FRAG_MAP).replace('#include <lights_physical_fragment>', FRAG_SPEC).replace('#include <lights_fragment_end>', FRAG_RIM);
   });
 
   const shells = new SkinnedMesh(geo, mat);
@@ -250,6 +285,6 @@ export function createFur(mesh: SkinnedMesh, opts: FurOptions): Fur {
 /** Tuned coats for the companions; the raven has none. */
 export const FUR_PRESETS: Record<'fen' | 'onyx' | 'bristle', Omit<FurOptions, 'shells'>> = {
   fen: { length: 0.050, density: 430, clump: 0.75, lay: 0.85, root: 0.50, tip: 1.14, rim: 0xe8eef6, rimStrength: 0.10, rimPower: 2.6, roughness: 0.88 },
-  onyx: { length: 0.013, density: 620, clump: 0.25, lay: 1.0, root: 0.6, tip: 1.35, rim: 0xbcd0ea, rimStrength: 0.085, rimPower: 2.4, roughness: 0.48, sway: 0.4 },
+  onyx: { length: 0.018, density: 520, clump: 0.45, lay: 0.95, root: 0.45, tip: 1.45, rim: 0xc9cfdc, rimStrength: 0.055, rimPower: 1.7, roughness: 0.92, specular: 0.25, mark: 0.017, lift: 0.010, sway: 0.4 },
   bristle: { length: 0.046, density: 300, clump: 0.8, lay: 0.95, root: 0.45, tip: 1.2, rim: 0xe6dfd2, rimStrength: 0.09, rimPower: 2.8, roughness: 0.8 },
 };

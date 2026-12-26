@@ -14,18 +14,11 @@ def materials():
     return dict(shirt=C('k_shirt', '#625c49', '#332f25', 1.0, 'plain'), trous=C('k_trous', '#4a3c2c', '#251c14', .9, 'twill', dirt=.75), vest=L('k_vest', '#5f4130', '#2b1c13', stitch=.006, wear=.75), brig=L('k_brig', '#4b382c', '#211711', stitch=.007, wear=.75, panel=.062, studs=(.021, .034, .0048, '#a08050')),
                 dark=L('k_dark', '#3d2a1f', '#1c120d', stitch=.005, wear=.8), strap=L('k_strap', '#5e4128', '#2b1b10', strap=.03, wear=.7), iron=T('k_iron', '#8b8780', rough=.40, hammered=.4), brass=T('k_brass', '#a8783c', rough=.38, hammered=.3, patina='#2c3a2a'),
                 boot=L('k_boot', '#4f3220', '#24160d', wear=.7, dirt=.9), sole=L('k_sole', '#2b2019', '#120d0a', wear=.4, dirt=1.), cowl=C('k_cowl', '#575a4a', '#2a2d25', .8, 'wool'), cloak=C('k_cloak', '#4c4b38', '#22231b', .7, 'wool', dirt=.8), glove=L('k_glove', '#46291a', '#1f120b', stitch=.004, wear=.6),
-                strap36=L('k_strap36', '#5e4128', '#2b1b10', strap=.036, wear=.7), shaft=mats.wood('k_shaft', '#8a6a42', '#4a3218', axis=2), fletch=C('k_fletch', '#8d8a78', '#4a4a40', 1.5, 'wool', fray=0, dirt=.3),
+                strap36=L('k_strap36', '#5e4128', '#2b1b10', strap=.036, wear=.7), shaft=mats.wood('k_shaft', '#8a6a42', '#4a3218', axis=2), fletch=C('k_fletch', '#c9c2a4', '#8a8468', 1.5, 'wool', fray=0, dirt=.3),
                 pack=C('k_pack', '#6f5637', '#3a2b1b', .55, 'plain', rough=.88))
 
 
 def L_belt(m): return mats.leather('k_belt', '#3e2416', '#1c0f08', strap=.058, wear=.8)
-
-
-def skirt_w(B):
-    """Hanging plates: coat chains with some thigh influence so knees push them."""
-    def fn(p):
-        c = B.chain_w(p, {'coat_f_l': 2, 'coat_f_r': 2, 'coat_b_l': 2, 'coat_b_r': 2}, 'hips', .04, .035); return c
-    return fn
 
 
 def build(flat=False):
@@ -68,7 +61,7 @@ def build(flat=False):
         for i in range(n):
             a = (i + phase) * 2 * PI / n; a = (a + PI) % (2 * PI) - PI
             if any(lo < a < hi_ for lo, hi_ in skip): continue
-            h = PI / n * wd; g = plate(se, (a - h, a + h), (y0, y1), off + .002 * (i % 2), .005, lambda u, v: np.minimum(1.0 - np.abs(u) - .02, 1 - v - .16 * np.abs(u) ** 2.4), lambda u, v: .007 * (1 - u * u) * v + .006 * v * v, n=(16, 26), inner=.05); b.add(f'tasset{row}_{i}', g, mat, tris, w=skirt_w(B), uv=1.0)
+            h = PI / n * wd; g = plate(se, (a - h, a + h), (y0, y1), off + .002 * (i % 2), .005, lambda u, v: np.minimum(1.0 - np.abs(u) - .02, 1 - v - .16 * np.abs(u) ** 2.4), lambda u, v: .007 * (1 - u * u) * v + .006 * v * v, n=(16, 26), inner=.05); b.add(f'tasset{row}_{i}', g, mat, tris, w=wear.skirt_w(B, .04, .035, .55, .12), uv=1.0)
     lam(0, 11, .07, .93, .006, 1.22, m['dark'], 170); lam(1, 11, .04, .56, .016, 1.16, m['vest'], 170, .5)
     # --- arms: gloves, segmented vambraces, spaulders
     vt = geo.bvh(body_cut); skins = []

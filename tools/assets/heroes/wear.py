@@ -329,7 +329,7 @@ def spaulder(B, trees, side, n=3, gap=.010, th=.005, cap=1.05, t0=.10, dt=.115, 
     # cap: long over the arm (theta 0), short towards the neck
     def lim(u): th = u * PI; return cap * size * (.90 + .10 * np.cos(th) - .10 * np.cos(2 * th))
     cp = plate(sp, (-PI, PI), (.0, capt), 0., th, lambda u, v: lim(u) - v * capt * 2.0, lambda u, v: ridge * np.exp(-(np.sin(u * PI) / .16) ** 2) * (np.cos(u * PI) > 0) + flare * .6 * sstep(lim(u) - .25, lim(u), v * capt * 2.0), n=(res[0] * 2, res[1] * 2), close=True); out.append((cp, 'cap'))
-    if boss: rb = boss; bs = geo.lathe(geo.round_profile([[0, -.004], [rb * 1.35, -.003], [rb * 1.45, .001], [rb * 1.30, .0035], [rb * 1.05, .0030], [rb * .85, .0060], [rb * .45, rb * .42], [0, rb * .50]], .0010, 1), 20).xf(R.axis_rot([1, 0, 0], PI / 2)); q_, _ = geo.nearest((c + a * .16)[None], geo.bvh(cp)); vn = geo.vnormals(cp); near = np.linalg.norm(cp.v - q_[0], axis=1); near = (near < .035) & (near > .006) & ((vn @ a) > .3); n_ = nrm(vn[near].mean(0))[None]; out.append((bs.xf(frame_m(nrm(np.cross(n_[0], [0, 0, 1.])), n_[0]), q_[0] + n_[0] * .0010), 'boss'))
+    if boss: rb = boss; bs = geo.lathe(geo.round_profile([[0, -.014], [rb * 1.38, -.013], [rb * 1.45, -.002], [rb * 1.30, .0035], [rb * 1.05, .0030], [rb * .85, .0060], [rb * .45, rb * .42], [0, rb * .50]], .0010, 1), 20).xf(R.axis_rot([1, 0, 0], PI / 2)); q_, _ = geo.nearest((c + a * .16)[None], geo.bvh(cp)); vn = geo.vnormals(cp); near = np.linalg.norm(cp.v - q_[0], axis=1); near = (near < .035) & (near > .006) & ((vn @ a) > .3); n_ = nrm(vn[near].mean(0))[None]; out.append((bs.xf(frame_m(nrm(np.cross(n_[0], [0, 0, 1.])), n_[0]), q_[0] - n_[0] * .0012), 'boss'))
     e0 = J['upperarm_' + side]; e1 = J['forearm_' + side]; env = Env(trees, e0 - (e1 - e0) * .1, e1, np.array([.55 * k, .80, 0.]), rmax=.22, smooth=(2, 2), gap=gap)
     for i in range(n):
         a0 = t0 + .10 + dt * i; m = plate(env, (-wid * (1 - .05 * i), wid * (1 - .05 * i)), (a0, a0 + dt * 1.75), lambda u, v: .004 + .0065 * (n - i) * .55 + 0 * u, th, lambda u, v: np.minimum(1.0 - np.abs(u) ** (edge * 2.2), 1 - v - .10 * np.abs(u) ** 2 + .0) , lambda u, v: flare * v ** 2 + ridge * np.exp(-(u / .10) ** 2), n=res); out.append((m, i))
@@ -345,10 +345,10 @@ def uniform(B, **w):
     return fn
 
 
-def pack_strap(tree, pts, w=.034, th=.005, off=.004, n=70, dirs=None):
+def pack_strap(tree, pts, w=.034, th=.005, off=.004, n=70, pull=0.):
     """Shoulder strap: spline through control points, then lifted onto the garment surface."""
     p = geo.resample(geo.spline(pts, 80), n); 
-    for _ in range(3): q, N = geo.nearest(p, tree); d = ((p - q) * N).sum(1); p = p + N * np.clip(off - d, 0, .1)[:, None]; p = geo.smooth_path(p, 3)
+    for _ in range(3): q, N = geo.nearest(p, tree); d = ((p - q) * N).sum(1); p = p + N * np.clip(off - d, -pull, .1)[:, None]; p = geo.smooth_path(p, 3)
     q, N = geo.nearest(p, tree); N = nrm(np.stack([ndi.gaussian_filter1d(N[:, i], 3) for i in range(3)], 1)); return strap(p, N, w, th), p, N
 
 
@@ -403,6 +403,15 @@ def blur_w(p, W, s=.045):
 
 CAPEW = {'cloak_c': 4, 'cloak_l': 4, 'cloak_r': 4}
 COATW = {'coat_f_l': 2, 'coat_f_r': 2, 'coat_b_l': 2, 'coat_b_r': 2}
+
+
+def skirt_w(B, fade=.05, spread=.05, thigh=.4, drop=.16):
+    """Skirts and hanging plates: coat chains plus a share of the thigh of that side, so that raised knees push the cloth."""
+    def fn(p):
+        W = B.chain_w(p, COATW, 'hips', fade, spread); y0 = B.J['hips'][1] + .03; k = thigh * sstep(0, drop, y0 - p[:, 1]) * sstep(.015, .10, np.abs(p[:, 0])); W = W * (1 - k)[:, None]
+        for s, g in (('l', 1), ('r', -1)): W[:, B.ix('thigh_' + s)] += k * (p[:, 0] * g > 0)
+        return W
+    return fn
 
 
 def body_chains(B, cloak=None, coat=None, hair=None, cx=.13, fx=(.10, .09)):

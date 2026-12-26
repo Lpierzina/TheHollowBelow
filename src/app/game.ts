@@ -4,7 +4,7 @@ import { createPlatform, type Platform } from '../platform/platform.ts';
 import { asset, hbz, json } from '../render/files.ts';
 import { Stage } from '../render/stage.ts';
 import { HEROES } from '../data/heroes.ts';
-import { emptyInput } from '../sim/input.ts';
+import { emptyInput, type PlayerInput } from '../sim/input.ts';
 import { initNav, Nav } from '../sim/nav.ts';
 import { initPhysics, Physics } from '../sim/physics.ts';
 import { DT, Sim, type SimWorld } from '../sim/sim.ts';
@@ -15,6 +15,7 @@ import type { HeroId } from '../world/entities.ts';
 import { decodeMap } from '../world/map.ts';
 import type { Placed, PropTable } from '../world/props.ts';
 import { decodeTerrain } from '../world/terrain.ts';
+import { Governor, suggestQuality } from './governor.ts';
 import { PerfOverlay } from './perf.ts';
 import { SaveSlots } from './saves.ts';
 import { defaults, parseSettings, type Settings } from './settings.ts';
@@ -30,14 +31,15 @@ export class Game implements UIHost {
   readonly platform: Platform = createPlatform(); settings: Settings = defaults(); sim: Sim | null = null; readonly dev = new URLSearchParams(location.search).has('dev'); readonly input: InputManager; ui!: GameUI; stage!: Stage; readonly saves: SaveSlots; readonly sound: Soundscape['ui']; readonly audio: Soundscape;
   private world!: SimWorld; private readonly canvas: HTMLCanvasElement; private mode: 'boot' | 'title' | 'hall' | 'play' = 'boot'; private slot = 0; private acc = 0; private last = 0; private due = 0; private errors = 0; private perf: PerfOverlay | null = null; private busy = false; private stop = 0; private pending: Screen | null = null; private readonly heroes: HeroId[] = ['kael', 'nyra', 'bram', 'elara'];
   /** Development and test hook: simulated seconds per real second. */
-  speed = 1; paused = false;
-  constructor(canvas: HTMLCanvasElement) { this.canvas = canvas; this.saves = new SaveSlots(this.platform); this.input = new InputManager(canvas, this.settings.input); this.audio = new Soundscape(asset('')); this.sound = (id) => this.audio.ui(id); }
+  speed = 1; paused = false; /** Test hook: draw only every nth frame, for machines without a graphics card. */ drawEvery = 1; private drawn = 0;
+  constructor(canvas: HTMLCanvasElement) { this.canvas = canvas; this.saves = new SaveSlots(this.platform); this.input = new InputManager(canvas, this.settings.input); this.audio = new Soundscape(asset('audio/')); this.sound = (id) => this.audio.ui(id); }
 
   async boot(root: HTMLElement): Promise<void> {
-    this.settings = parseSettings(await this.platform.storage.read('settings').catch(() => null)); this.input.settings = this.settings.input; const u = new URLSearchParams(location.search), forced = u.get('quality'); if (this.dev && forced) this.settings.video.quality = forced as Settings['video']['quality'];
+    const stored = await this.platform.storage.read('settings').catch(() => null), first = !stored; this.settings = parseSettings(stored); this.input.settings = this.settings.input; const u = new URLSearchParams(location.search), forced = u.get('quality'); if (this.dev && forced) this.settings.video.quality = forced as Settings['video']['quality'];
     this.ui = createUI(root, this); this.ui.show('boot'); this.input.onNav = (n) => { this.audio.unlock(); this.ui.nav(n); }; this.input.onDevice = () => { document.documentElement.dataset.device = this.input.device; this.ui.deviceChanged(); }; this.input.onMenu = (a) => this.menu(a); this.input.onPadLost = () => { if (this.mode === 'play') this.open('padlost'); }; this.input.onUnlock = () => { if (this.mode === 'play' && this.ui.screen === 'play') this.open('pause'); };
     for (const t of ['pointerdown', 'keydown'] as const) window.addEventListener(t, () => this.audio.unlock(), { capture: true }); document.addEventListener('visibilitychange', () => { if (document.hidden && this.mode === 'play' && this.ui.screen === 'play' && !this.dev) this.open('pause'); this.audio.setPaused(document.hidden); });
     window.addEventListener('resize', () => this.stage?.resize(innerWidth, innerHeight)); this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.paused = true; }); this.canvas.addEventListener('webglcontextrestored', () => { this.paused = false; });
+    if (first && !forced) this.settings.video.quality = suggestQuality(adapter());
     try { this.stage = new Stage(this.canvas, this.stageOptions()); } catch (e) { console.error(e); this.ui.fail('This device cannot draw the Hollow', 'Hollowbound needs WebGL 2. Try a current version of Chrome, Edge, Firefox or Safari with hardware acceleration turned on.'); return; }
     this.stage.resize(innerWidth, innerHeight);
     try {
@@ -59,9 +61,17 @@ export class Game implements UIHost {
     else if (sim) {
       const running = live || this.mode === 'title'; if (this.input.playing !== live) this.input.setPlaying(live); this.stop = Math.max(0, this.stop - dt); const rig = this.stage.rig, look = live ? this.input.look(dt) : IDLE;
       if (running) { this.acc += Math.min(0.1, dt) * (this.stop > 0 ? 0.06 : 1) * this.speed; let n = 0; while (this.acc >= DT && n < 6 * Math.max(1, this.speed)) { this.acc -= DT; n++; sim.tick(live ? this.input.sample(rig.yaw, rig.pitch) : IDLE_INPUT); this.pump(sim, live); if (this.sim !== sim || this.ui.screen !== scr) { this.acc = 0; break; } } if (this.acc > DT) this.acc = 0; }
-      t1 = performance.now(); if (this.sim === sim) this.stage.render(sim, running ? this.acc / DT : 1, dt, look, !running);
+      if (live && !sim.cine) this.govern(raw);
+      t1 = performance.now(); if (this.sim === sim && ++this.drawn % this.drawEvery === 0) this.stage.render(sim, running ? this.acc / DT : 1, dt, look, !running);
     }
     ui.update(dt); if (this.stage) this.audio.update(dt, this.mode, scr, this.sim, this.stage); if (this.perf) { this.perf.add(raw, t1 - t0, performance.now() - t1); this.perf.show(dt, this.stage.stats, this.sim ? `${this.sim.region.id}  foes ${this.sim.foes.length}  ${this.settings.video.quality}` : ''); }
+  }
+  private readonly governor = new Governor();
+  private govern(ms: number): void { const v = this.settings.video; if (!v.adaptive) { this.stage.setDynamic(1); return; } if (this.governor.add(ms, v.fpsCap === 30 ? 33.3 : 16.7)) this.stage.setDynamic(this.governor.scale); }
+  /** Test hook: advances play by one tick with the given input while the loop is paused, and draws a frame when asked. */
+  pilot(i: Partial<PlayerInput>, frame = 0): void {
+    const sim = this.sim; if (!sim || this.mode !== 'play') return; if (this.ui.screen === 'play') { sim.tick({ ...IDLE_INPUT, camYaw: this.stage.rig.yaw, ...i }); this.pump(sim, true); this.route(this.ui.screen); }
+    if (frame) { if (this.sim === sim) this.stage.render(sim, 1, frame, IDLE); this.ui.update(frame); this.audio.update(frame, this.mode, this.ui.screen, this.sim, this.stage); }
   }
   /** Handles everything the simulation reported this tick. */
   private pump(sim: Sim, live: boolean): void {
@@ -86,7 +96,7 @@ export class Game implements UIHost {
   private async enter(make: () => Sim, title: string): Promise<void> {
     if (this.busy) return; this.busy = true; this.input.setPlaying(false); this.ui.show('loading', title); this.mode = 'boot'; this.drop();
     try {
-      await frame(); const s = make(); s.difficulty = DIFFICULTY[this.settings.game.difficulty]; this.ui.progress('Lighting the lantern', 0.3); await this.stage.chars.load([s.hero.def.id, s.comp.def.id, 'elder', 'smith', 'merchant', 'miner', 'skitterer', 'stalker', 'crawler', 'warden']); this.ui.progress('Checking the ropes', 0.8); await this.audio.ready();
+      await frame(); const s = make(); s.difficulty = DIFFICULTY[this.settings.game.difficulty]; this.ui.progress('Lighting the lantern', 0.3); await this.stage.chars.load([s.hero.def.id, s.comp.def.id, 'elder', 'smith', 'merchant', 'miner', 'skitterer', 'stalker', 'crawler', 'warden']); this.ui.progress('Checking the ropes', 0.8); await this.audio.ready(); await this.stage.warm();
       this.sim = s; this.stage.rig.fixed = null; this.stage.rig.reset(s.actor.yaw); this.input.setPlaying(false); await frame(); this.stage.render(s, 1, 0, IDLE, true); this.ui.progress('Down we go', 1); await frame(); this.mode = 'play'; this.last = performance.now(); this.ui.show('play'); this.audio.unlock();
     } catch (e) { console.error(e); this.ui.fail('The way down is blocked', 'The expedition could not start. Reload the page and try again.'); } finally { this.busy = false; }
   }
@@ -117,5 +127,7 @@ export class Game implements UIHost {
   numbers(): readonly NumberTag[] { return this.stage.fx.numbers; }
   camYaw(): number { return this.stage.rig.yaw; }
 }
+/** Name of the graphics adapter, or an empty string when the browser hides it. */
+const adapter = (): string => { const g = document.createElement('canvas').getContext('webgl2'); if (!g) return ''; const x = g.getExtension('WEBGL_debug_renderer_info'), n = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER) ?? ''); g.getExtension('WEBGL_lose_context')?.loseContext(); return n; };
 const IDLE = { dx: 0, dy: 0, busy: true, zoom: 0 }, IDLE_INPUT = emptyInput(), frame = (): Promise<void> => new Promise((r) => { requestAnimationFrame(() => r()); });
 

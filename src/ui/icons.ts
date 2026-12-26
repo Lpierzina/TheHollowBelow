@@ -47,6 +47,10 @@ const I: Record<string, string> = {
   heart: line('M16 5L25 11.4V20.6L16 27L7 20.6V11.4Z', 1.7) + line('M16 5V10M25 11.4L20.8 13.4M25 20.6L20.8 18.6M16 27V22M7 20.6L11.2 18.6M7 11.4L11.2 13.4', 1.2) + solid('M16 11L20.4 16L16 21L11.6 16Z'),
   mantle: line('M12 5.6Q16 9 20 5.6L26.4 10Q24.6 18 26.8 26.4Q16 29.4 5.2 26.4Q7.4 18 5.6 10Z', 1.7) + line('M16 8V27.6M11 14Q10 20 11 26.6M21 14Q22 20 21 26.6', 1.1) + `<circle cx="16" cy="9.6" r="2" fill="currentColor"/>`,
   weapon: line('M25.6 5L13 18.4M27 6.4L14.6 19.4', 1.6) + line('M25.6 5L27.6 4.4L27 6.4', 1.6) + line('M9.4 16.4L16.4 23.2', 2.2) + line('M12 20L6 26', 2.6) + `<circle cx="5.4" cy="26.6" r="1.8" fill="currentColor"/>`,
+  knives: line('M9 5L20.4 18.6M10.8 4.6L21.8 17.4M23 5L11.6 18.6M21.2 4.6L10.2 17.4', 1.5) + line('M17.6 21.6L24 16.4M14.4 21.6L8 16.4', 2) + line('M21.6 20L25 25.4M10.4 20L7 25.4', 2.5),
+  maul: line('M8.4 5.6H20.6L25.4 8V14L20.6 16.4H8.4V5.6ZM12 5.6V16.4M20.6 5.6V16.4', 1.7) + line('M16.2 17V27.4', 2.8),
+  staff: line('M11.6 5A7 7 0 1 0 20.4 5A5.8 6 0 1 1 11.6 5Z', 1.5) + solid('M16 4.4Q18.8 8 18 10.4A2.1 2.1 0 0 1 14 10.4Q13.2 8 16 4.4Z') + line('M16 17.4V28.4', 2.4) + line('M13.4 21H18.6', 1.4),
+  feather: line('M7 26L12 20.4Q9.6 11 17.4 6.6Q22 4.4 26 4.6Q26.6 13 21 18Q16.8 21.6 12 20.4ZM12 20.4L22 9.4', 1.7) + line('M15.4 16.6L21.4 16M13.6 14.4L14.4 9.6', 1.2),
   claw: line('M9.4 5.6Q8.4 15 12 25.4M16 4.6Q15.6 15 18 26.6M22.6 5.6Q23.6 14 24.4 24.4', 2.2),
   level: line('M16 5L19 12.4L27 13L21 18.2L23 26L16 21.8L9 26L11 18.2L5 13L13 12.4Z', 1.7),
   waylight: line('M11.4 27H20.6M13 27L14 17.4H18L19 27M10.4 17.4H21.6', 1.7) + solid('M16 4.4Q21 10 19.6 13.6A3.8 3.8 0 0 1 12.4 13.6Q11 10 16 4.4Z'),
@@ -72,6 +76,8 @@ const I: Record<string, string> = {
 export type IconId = keyof typeof I | string;
 const svg = (body: string, box: number, cls: string): string => `<svg class="${cls}" viewBox="0 0 ${box} ${box}" aria-hidden="true" focusable="false">${body}</svg>`;
 export const icon = (id: IconId, cls = 'ic'): string => svg(I[id] ?? I.focus, 32, cls);
+/** Each adventurer's weapon has its own drawing. */
+export const weaponIcon = (h: HeroId): string => ({ kael: 'weapon', nyra: 'knives', bram: 'maul', elara: 'staff' })[h];
 export const hasIcon = (id: string): boolean => id in I;
 export const emblem = (id: HeroId | CompanionId, cls = 'em'): string => svg(EMBLEMS[id], 64, cls);
 export const ICON_IDS = Object.keys(I), EMBLEM_IDS = Object.keys(EMBLEMS) as (HeroId | CompanionId)[];

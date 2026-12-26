@@ -17,7 +17,7 @@ def materials():
 
 
 def build(flat=False):
-    B = wear.Body(people.make('bram')); J = B.J; b = Build('bram', .60); m = materials(); hp, ch, nk = J['hips'], J['chest'], J['neck']
+    B = wear.Body(people.make('bram')); J = B.J; b = Build('bram', .555); m = materials(); hp, ch, nk = J['hips'], J['chest'], J['neck']
     B.chains = wear.body_chains(B, None, ([.24, .24], [.24, .24]), None, fx=(.085, .085)); B.setup(R.bone_list(B.h, B.chains)); o = wear.Outfit(B, b, m, shrink=-.13); st = o.st; ty = o.ty
     o.trousers('leg', 2400, end=.55); o.torso(.014, 2, 22); env = o.env
     o.shoes('boot', 'sole', top=.62, tris=1300, off=.010, wrinkle=1.1); sk0 = mats.plain('b_skin0', '#b98a6c'); o.hands('dark', sk0, full=False, cut=.62, gl=700)
@@ -25,7 +25,7 @@ def build(flat=False):
     # mail: sleeves to the elbow and a skirt below the belt, over a gambeson
     sl = geo.clip(st, np.minimum.reduce([o.apx + .035, o.ta + .25, .42 - o.fa])); b.add('gambeson', geo.hem(sl), m['gamb'], 1500)
     ms = geo.offset(geo.clip(st, np.minimum.reduce([o.apx + .030, o.ta + .25, .90 - o.ta - .05 * np.sin(np.arctan2(st.v[:, 2], st.v[:, 1]) * 3)])), .008); b.add('mail_sleeve', geo.shell(geo.hem(ms), .004, .02), m['mail'], 1500)
-    se = o.skirt_env([core], hp[1] + .075, .46, .26, rmax=.5); sw = lambda p: B.chain_w(p, wear.COATW, 'hips', .05, .04)
+    se = o.skirt_env([core], hp[1] + .075, .46, .26, rmax=.5); sw = wear.skirt_w(B, .05, .04, .60, .11)
     sk = plate(se, (-PI, PI), (.0, .80), .010, .004, lambda u, v: 1 - v - .045 * (1 + np.sin(u * 26)) * .5 * 0 - .012 * np.sin(u * PI * 9) ** 2, lambda u, v: .010 * v * np.sin(u * PI * 7 + np.sin(u * 5)) + .012 * v * v, n=(150, 46), close=True, inner=None); b.add('mail_skirt', sk, m['mail'], 2100, w=sw)
     # --- cuirass: breast and back plate, plackart lames, gorget
     t = o.t; v = t.v; f = np.minimum.reduce([-.022 - o.ap, o.neck_r - .092, v[:, 1] - (hp[1] + .045), nk[1] + .03 - v[:, 1]]); cu = geo.hem(geo.clip(geo.smooth(t, 14, .5, 0), f)); d = cu.v; keel = .012 * np.exp(-(d[:, 0] / .022) ** 2) * sstep(hp[1] + .05, ch[1] + .02, d[:, 1]) * sstep(nk[1] - .02, ch[1] + .12, d[:, 1]) * (d[:, 2] > 0); cu = geo.offset(cu, .010 + keel); b.add('cuirass', geo.shell(cu, .007, .02), m['steel'], 2600); cb = geo.bvh(cu); e2 = Env([cb, geo.bvh(core)], env.A, env.B, [0, 0, 1.], smooth=(1, 1))
@@ -82,7 +82,7 @@ def build(flat=False):
     hi = o.finish_head(skm, head.eye_material('b_eye', '#4a5f6c', '#7d8a86'))
     for p in b.parts:
         if p.name.startswith('fingers'): p.mat = skm
-    return o.result(hairdo(B, b, hi), back=wear.back_clear(B, b, gap=.01), hip_l=(.05, .02, 0), hip_r=(-.05, .02, 0), lantern=(.03, .02, .06))
+    d = o.result(hairdo(B, b, hi), back=wear.back_clear(B, b, gap=.01), hip_l=(.05, .02, 0), hip_r=(-.05, .02, 0), lantern=(.03, .02, .06)); d['kw'] = dict(quality=dict(color=85, normal=84, orm=76, emit=80)); return d
 
 
 def neckw(B, p, k=.5):
@@ -100,17 +100,19 @@ def hairdo(B, b, hi):
     def face(x, y): q, N, ok = geo.project(np.array([[x, y, mc[2] + .12]]), tree, np.array([0, 0, -1.]), .35, .001); return q[0], N[0]
     def side(s, y, z): q, N, ok = geo.project(np.array([[s * .25, y, z]]), tree, np.array([-s * 1., 0, 0]), .30, .001); return q[0], N[0]
     gather = [np.array([0, cy - .115, mc[2] - .002]), np.array([.052, cy - .070, mc[2] - .020]), np.array([-.052, cy - .070, mc[2] - .020])]; bc = np.array([0, cy + .02, mc[2] - .09])
-    def beard(q, N, g, L, w, strip, tint, d=.35, n=8): c1 = q + N * .016 + np.array([0, -.020, 0]); e = q + (g - q) * L; mid = (c1 + e) / 2 + nrm(N * [1, .2, 1]) * .010; path = geo.resample(geo.spline(np.array([q - N * .002, c1, mid, e]), 24), n); return hair.lock(path, bc, w, strip, .30, 2, taper=(.75, 1., .45), tint=tint, rootdark=.62)
+    def beard(q, N, g, L, w, strip, tint, root=.55, n=8, lift=.014): c1 = q + N * lift + np.array([0, -.020, 0]); e = q + (g - q) * L; mid = (c1 + e) / 2 + nrm(N * [1, .2, 1]) * .010; path = geo.resample(geo.spline(np.array([q - N * .004, c1, mid, e]), 24), n); return hair.lock(path, bc, w, strip, .30, 2, taper=(root, 1., .45), tint=tint, rootdark=.62)
     bd = []
     for ly, (yo, k_) in enumerate(((.018, .55), (.004, .75), (-.012, .92), (-.028, 1.0), (-.044, 1.0))):
         for x in np.linspace(-1, 1, 10):
             xx = x * .050 + rg.uniform(-.002, .002); y = cy + yo + .020 * abs(x) ** 2 + rg.uniform(-.002, .002)
             if y > mc[1] - .014 and abs(xx) < mw + .006: continue
-            q, N = face(xx, y); g = gather[0] if abs(xx) < .026 else gather[1 if xx > 0 else 2]; bd.append(beard(q, N, g, k_ * rg.uniform(.80, 1.02), rg.uniform(.022, .032), int(rg.integers(0, 3)), rg.uniform(.75, 1.)))
+            q, N = face(xx, y); g = gather[0] if abs(xx) < .026 else gather[1 if xx > 0 else 2]; bd.append(beard(q, N, g, k_ * rg.uniform(.80, 1.02), rg.uniform(.022, .032), int(rg.integers(0, 3)), rg.uniform(.75, 1.), .22 if ly == 0 else .55))
     for s in (1, -1):
         for i, z in enumerate(np.linspace(jw[2] - .004, mc[2] - .035, 6)):
             for j, dy in enumerate((.050, .032, .014, -.004)):
-                f_ = i / 5; y = np.interp(f_, [0, 1], [mc[1] + .014, mc[1] - .012]) + dy * (1 - .35 * f_) + (.022 * (1 - f_) if j == 0 else 0); q, N = side(s, y, z); g = gather[1 if s > 0 else 2] * [1, 1, 1] + [s * .010 * (1 - f_), .030 * (1 - f_), -.035 * (1 - f_)]; bd.append(beard(q, N, g, np.interp(f_, [0, 1], [.62, .85]) * rg.uniform(.85, 1.08), rg.uniform(.022, .030), int(rg.integers(0, 3)), rg.uniform(.72, .98)))
+                f_ = i / 5; y = np.interp(f_, [0, 1], [mc[1] + .014, mc[1] - .012]) + dy * (1 - .35 * f_) + (.022 * (1 - f_) if j == 0 else 0); q, N = side(s, y, z); g = gather[1 if s > 0 else 2] * [1, 1, 1] + [s * .010 * (1 - f_), .030 * (1 - f_), -.035 * (1 - f_)]; bd.append(beard(q, N, g, np.interp(f_, [0, 1], [.62, .85]) * rg.uniform(.85, 1.08), rg.uniform(.022, .030), int(rg.integers(0, 3)), rg.uniform(.72, .98), .18 if j == 0 else .5, lift=.008 if j == 0 else .014))
+        for z_, f_ in zip(np.linspace(jw[2] - .006, mc[2] - .030, 22), np.linspace(0, 1, 22)):  # short hairs feather the cheek line
+            y = np.interp(f_, [0, 1], [mc[1] + .014, mc[1] - .012]) + .050 * (1 - .35 * f_) + .022 * (1 - f_) + rg.uniform(.002, .009); q, N = side(s, y, z_); g = gather[1 if s > 0 else 2]; e = q + nrm(g - q + [0, -.03, 0]) * rg.uniform(.022, .036); bd.append(hair.lock(np.array([q - N * .001, q * .6 + e * .4 + N * .004, side(s, e[1], e[2])[0] + N * .004]), bc, rg.uniform(.007, .012), 2, .2, 1, taper=(.35, 1., .4), tint=rg.uniform(.8, 1.), rootdark=.8))
     for s in (1, -1):  # moustache
         for i, (x, L_, o_) in enumerate(((.004, .072, .010), (.009, .080, .013), (.015, .078, .012), (.021, .066, .009))):
             q, N = face(s * x, mc[1] + .0165 - .002 * i); p1 = q + N * .009 + np.array([s * .012, -.004, 0]); p2 = np.array([s * (mw + .010), mc[1] - .012 - .004 * i, mc[2] - .012]) ; p2 = face(p2[0], p2[1])[0] + [0, 0, .012]; p3 = p2 + np.array([s * .006, -L_ * .62, -.004]); bd.append(hair.lock(geo.resample(geo.spline(np.array([q, p1, p2, p3]), 24), 9), bc, .017, i % 2, .32, taper=(.6, 1., .35), tint=1., rootdark=.8))

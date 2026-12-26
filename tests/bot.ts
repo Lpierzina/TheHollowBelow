@@ -6,7 +6,6 @@ import { PathFollower } from '../src/sim/nav.ts';
 import { parseSave } from '../src/sim/save.ts';
 import { DT, Sim, type SimWorld } from '../src/sim/sim.ts';
 import type { SimEvent } from '../src/sim/events.ts';
-import { Warden } from '../src/sim/warden.ts';
 import { rock } from '../src/world/sdf.ts';
 import { ARENA, INTERACTS, JUMP_LINKS, PICKUPS, ROUTES, type HeroId, type RouteId } from '../src/world/entities.ts';
 
@@ -14,7 +13,7 @@ export class BotError extends Error {}
 /** Plays through PlayerInput only: it can press what a player can press and see what the HUD shows. */
 export class Bot {
   sim: Sim; readonly world: SimWorld; readonly log: string[] = []; events: SimEvent[] = []; ticks = 0; private path = new PathFollower(); private atk = 0; verbose = false; private side = 1; private sideT = 0; deaths = 0; fightTicks = 0; onTick: (() => void) | null = null;
-  constructor(world: SimWorld, hero: HeroId) { this.world = world; this.sim = new Sim(world, hero); }
+  constructor(world: SimWorld, hero: HeroId, sim?: Sim) { this.world = world; this.sim = sim ?? new Sim(world, hero); }
   get s(): Sim { return this.sim; }
   note(t: string): void { const m = `${(this.ticks * DT).toFixed(0).padStart(5)}s ${t}`; this.log.push(m); if (this.verbose) console.log(m); }
   tick(i: Partial<PlayerInput> = {}): void {
@@ -37,13 +36,13 @@ export class Bot {
     const i: Partial<PlayerInput> = { camYaw: yaw, my: d > (ranged ? 7 : 0.9) ? 1 : ranged && d < 3 ? -1 : 0, mx: this.side * 0.4, sprint: d > 6 };
     if (s.lockId !== f.uid && this.ticks % 30 === 0) i.lock = true;
     if (a.hp < a.maxHp * 0.42 && (s.items.draught ?? 0) > 0) i.heal = this.ticks % 20 === 0;
-    const windup = k && f.action!.t < k.windup ? k.windup - f.action!.t : 9; const boss = f instanceof Warden;
+    const windup = k && f.action!.t < k.windup ? k.windup - f.action!.t : 9; const boss = f.kind === 'warden';
     if (windup < 0.24 && d < (boss ? 7 : 3.4) && f.target === a) { i.mx = this.side; i.my = -0.5; i.dodge = this.ticks % 4 === 0; i.sprint = false; this.tick(i); return; }
     if (this.atk <= 0 && d < (ranged ? 13 : 1.7)) { this.atk = hero ? (ranged ? 0.4 : 0.34) : 0.55; if (hero && s.hero.stamina > 45 && Math.random() < 0.22) i.heavy = true; else i.light = true; if (hero && s.hero.focus > 0 && Math.random() < 0.12) { i.light = i.heavy = false; i.signature = true; } }
     if (!s.phys.sees(a.chest(), f.chest()) && a.mode !== 'fly') { const c = this.path.update(s.nav, hero ? 'human' : 'small', a.p, f.p, DT); if (c) { i.camYaw = yawTo(a.p, c); i.my = 1; i.mx = 0; } }
     this.tick(i);
   }
-  clear(max = 60): void { let n = 0; for (;;) { const f = this.threat(); if (!f || f instanceof Warden) return; this.fight(f); if (n++ > max / DT) throw new BotError(`fight never ended: ${f.name} hp ${f.hp.toFixed(0)}`); if (this.s.inputLocked) this.settle(); } }
+  clear(max = 60): void { let n = 0; for (;;) { const f = this.threat(); if (!f || f.kind === 'warden') return; this.fight(f); if (n++ > max / DT) throw new BotError(`fight never ended: ${f.name} hp ${f.hp.toFixed(0)}`); if (this.s.inputLocked) this.settle(); } }
 
   /** Walks the controlled character along the navigation mesh. */
   go(to: Vec3, near = 0.9, o: { fight?: boolean; max?: number; sprint?: boolean } = {}): void {
@@ -78,7 +77,7 @@ export class Bot {
   }
   use(id: string, done?: () => boolean, max = 12): void {
     const s = this.s, i = INTERACTS.find((x) => x.id === id); let n = 0; const ok = done ?? (() => (i?.set ?? []).every((f) => s.flags.has(f)));
-    while (!ok()) { if (n++ > max / DT) throw new BotError(`interaction ${id} did not finish; prompt ${s.prompt?.id ?? 'none'} (${s.prompt?.label ?? ''}) at ${JSON.stringify(s.actor.p)}`); if (s.dialogue || s.cine) { this.scene(); continue; } const f = this.threat(); if (f && dist(f.p, s.actor.p) < 5 && !(f instanceof Warden)) { this.clear(); continue; } if (s.prompt?.id === id && !s.actor.busy) this.tick({ interact: true }); else if (i && !s.actor.busy && distXZ(s.actor.p, fromA(i.p)) > i.r * 0.6) this.move(yawTo(s.actor.p, fromA(i.p)), { my: 0.7 }); else this.tick(); }
+    while (!ok()) { if (n++ > max / DT) throw new BotError(`interaction ${id} did not finish; prompt ${s.prompt?.id ?? 'none'} (${s.prompt?.label ?? ''}) at ${JSON.stringify(s.actor.p)}`); if (s.dialogue || s.cine) { this.scene(); continue; } const f = this.threat(); if (f && dist(f.p, s.actor.p) < 5 && !(f.kind === 'warden')) { this.clear(); continue; } if (s.prompt?.id === id && !s.actor.busy) this.tick({ interact: true }); else if (i && !s.actor.busy && distXZ(s.actor.p, fromA(i.p)) > i.r * 0.6) this.move(yawTo(s.actor.p, fromA(i.p)), { my: 0.7 }); else this.tick(); }
     this.settle();
   }
   goUse(id: string, done?: () => boolean): void { const i = INTERACTS.find((x) => x.id === id)!; this.go(fromA(i.p), i.r * 0.75); this.use(id, done); }

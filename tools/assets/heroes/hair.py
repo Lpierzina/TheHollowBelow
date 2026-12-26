@@ -26,8 +26,8 @@ def atlas(name, root, mid, tip, seed=0, W=1024, H=1024, gray=0.0):
         if si == 4:  # brow: short overlapping hairs, upright at the inner end and flattening outwards
             from PIL import Image, ImageDraw
             im = Image.new('L', (w * 4, H * 4), 0); sh = Image.new('L', (w * 4, H * 4), 0); d1, d2 = ImageDraw.Draw(im), ImageDraw.Draw(sh)
-            for k in range(260):
-                t0 = rg.uniform(.0, .93) ** .9; f = 1 - .80 * abs(t0 - .35) ** 1.5 - .5 * sstep(.6, 1, t0); x0_ = .5 + rg.uniform(-.40, .30) * f; ln = rg.uniform(.07, .13); up = (1 - t0) ** 2 * .55 + rg.uniform(-.05, .22); s_ = np.linspace(0, 1, 7); px = (x0_ + up * s_ ** .8 * .8) ; py = t0 + ln * s_ * (1 - .4 * (1 - t0)); br = int(rg.uniform(90, 255))
+            for k in range(430):
+                t0 = rg.uniform(.0, .93) ** .9; f = 1 - .80 * abs(t0 - .35) ** 1.5 - .5 * sstep(.6, 1, t0); x0_ = .5 + (rg.uniform(-.40, .30) if k < 200 else np.clip(rg.normal(-.05, .15), -.34, .26)) * f; ln = rg.uniform(.07, .13); up = (1 - t0) ** 2 * .55 + rg.uniform(-.05, .22); s_ = np.linspace(0, 1, 7); px = (x0_ + up * s_ ** .8 * .8) ; py = t0 + ln * s_ * (1 - .4 * (1 - t0)); br = int(rg.uniform(90, 255))
                 for a_ in range(6): wd = max(int((1 - s_[a_] * .8) * rg.uniform(15, 26)), 3); q = [(px[a_] * w * 4, py[a_] * H * 4), (px[a_ + 1] * w * 4, py[a_ + 1] * H * 4)]; d1.line(q, fill=255, width=wd); d2.line(q, fill=br, width=wd)
             A = np.asarray(im.resize((w, H), Image.LANCZOS), float) / 255; q = np.asarray(sh.resize((w, H), Image.LANCZOS), float) / 255; c = ramp[int(H * .35)][None, None] * (.45 + 1.1 * q)[..., None]; Z = q
         col[:, x0:x1] = c; al[:, x0:x1] = A; hgt[:, x0:x1] = np.maximum(Z, 0)
@@ -103,13 +103,11 @@ def lash_cards(B, tint=.22):
     """Eyelash strips: the MakeHuman lash helper ribbons with our own alpha strip."""
     import mh; out = []
     for s in 'lr':
-        c, rad = B.eyes[s]
-        for k in (1, 2):
+        c, rad = B.eyes[s]; ks = [k for k in (1, 2) if len(mh.faces(f'helper-{s}-eyelashes-{k}')[0])]; ks.sort(key=lambda k: -B.v[np.unique(mh.faces(f'helper-{s}-eyelashes-{k}')[0])][:, 1].mean())
+        for k in ks[:1]:  # upper lashes only, the lower lid is painted
             f, ft = mh.faces(f'helper-{s}-eyelashes-{k}')
-            if not len(f): continue
-            if B.v[np.unique(f)][:, 1].mean() < c[1]: continue  # upper lashes only, the lower lid is painted
             key = f.ravel() * 100000 + ft.ravel(); _, first, inv = np.unique(key, return_index=True, return_inverse=True); m = M(B.v[f.ravel()[first]], inv.reshape(f.shape), np.zeros((len(first), 2))).tri(); d = np.linalg.norm(m.v - c, axis=1); t = np.clip((d - d.min()) / np.ptp(d), 0, 1); x = (m.v[:, 0] - m.v[:, 0].min()) / np.ptp(m.v[:, 0]); a, b = STRIPS[3]
-            m.uv = np.stack([a + (.05 + .9 * ((x * 2.5) % 1.0 if False else x)) * (b - a), 1 - (.05 + t * .75)], 1); m.a = dict(nor=nrm(geo.vnormals(m) * .3 + [0, 0, 1.]), col=np.full((len(m.v), 3), tint)); out.append(m)
+            m.uv = np.stack([a + (.05 + .9 * ((x * 2.5) % 1.0 if False else x)) * (b - a), 1 - (.36 + t * .60)], 1); m.v = m.v + nrm(m.v - c) * .0007 + [0, 0, .0004]; m.a = dict(nor=nrm(geo.vnormals(m) * .3 + [0, 0, 1.]), col=np.full((len(m.v), 3), tint)); out.append(m)
     return merge(out)
 
 

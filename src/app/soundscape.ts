@@ -7,10 +7,9 @@ import type { SimEvent } from '../sim/events.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Stage } from '../render/stage.ts';
 import type { Screen } from '../ui/types.ts';
-import type { AudioEngine, AudioFrame } from './audioTypes.ts';
+import type { AudioEngine, AudioFrame } from '../audio/engine.ts';
 import type { Settings } from './settings.ts';
 
-const ENGINE = import.meta.glob('../audio/engine.ts');
 type Loop = AudioFrame['loops'][number];
 /** Fixed sources worth hearing from a distance. */
 const WATER: { id: string; x: number; y: number; z: number }[] = [...FALLS.map((f) => ({ id: 'waterfall', x: f.top[0], y: Math.max(f.bottom, f.top[1] - 26), z: f.top[2] })), ...WATERS.flatMap((w) => (w.kind === 'stream' ? w.p.map((p) => ({ id: 'water_stream', x: p[0], y: p[1], z: p[2] })) : []))];
@@ -19,7 +18,7 @@ const WATER: { id: string; x: number; y: number; z: number }[] = [...FALLS.map((
 export class Soundscape {
   private e: AudioEngine | null = null; private loaded: Promise<void> | null = null; private readonly f: AudioFrame = { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: -1, region: 'stonehaven', scene: 'menu', combat: 0, boss: 0, cine: '', sensing: false, lowHp: 0, flying: 0, loops: [] }; private lamp = 0;
   constructor(private readonly base: string) {}
-  load(): Promise<void> { return (this.loaded ??= (async () => { const m = ENGINE['../audio/engine.ts']; if (!m) return; this.e = new ((await m()) as { AudioEngine: new (b: string) => AudioEngine }).AudioEngine(this.base); if (this.v) this.volumes(this.v); await this.e.load(); })().catch((e: unknown) => { console.warn('sound is unavailable', e); })); }
+  load(): Promise<void> { return (this.loaded ??= (async () => { const m = await import('../audio/engine.ts'); this.e = new m.AudioEngine(this.base); if (this.v) this.volumes(this.v); await this.e.load(); })().catch((e: unknown) => { console.warn('sound is unavailable', e); })); }
   /** Waits for sound only briefly: a slow download should not hold up the game. */
   async ready(): Promise<void> { await Promise.race([this.load(), new Promise<void>((r) => setTimeout(r, 4000))]); }
   unlock(): void { void this.e?.unlock(); }
@@ -34,6 +33,7 @@ export class Soundscape {
   preview(h: HeroId, a: 'attack' | 'guard' | 'signature' | 'companion' | 'sense'): void { const d = HEROES[h], c = COMPANIONS[d.companion]; const id = a === 'attack' ? d.lights[0].sfx : a === 'signature' ? d.signature.sfx : a === 'companion' ? c.light.sfx : a === 'sense' ? c.distract.sfx : ''; if (id) this.e?.sfx(id, { vol: 0.6 }); }
   update(dt: number, mode: string, screen: Screen, sim: Sim | null, st: Stage): void {
     const f = this.f, L: Loop[] = (f.loops = []); f.scene = mode === 'play' ? (screen === 'summary' ? 'ending' : screen === 'play' ? 'play' : 'pause') : mode === 'hall' ? 'select' : 'menu'; if (mode === 'hall' || !sim || !st.rig) { f.combat = f.boss = f.lowHp = f.flying = 0; f.sensing = false; f.cine = ''; f.region = ''; L.push({ id: 'campfire', x: f.x, y: f.y, z: f.z - 3, vol: 0.35 }); this.e?.update(dt, f); return; }
+    if (this.e) this.e.companion = sim.comp.def.id;
     const c = st.rig.cam, a = sim.actor, p = c.position, w = c.matrixWorld.elements; f.x = p.x; f.y = p.y; f.z = p.z; f.fx = -w[8]; f.fy = -w[9]; f.fz = -w[10]; f.region = sim.region.id; const quiet = screen !== 'play' && mode === 'play';
     f.combat = !quiet && sim.foesAware() ? 1 : 0; f.boss = sim.warden && !sim.warden.asleep && sim.warden.alive ? sim.warden.phase_ : 0; f.cine = sim.cine?.id ?? ''; f.sensing = sim.control === 'companion' && sim.comp.senseAmt > 0.4; f.lowHp = a.alive ? Math.max(0, 1 - a.hp / a.maxHp / 0.35) : 0; f.flying = sim.control === 'companion' && sim.comp.flying ? Math.min(1, sim.comp.speed / 9) : 0;
     const near = (id: string, x: number, y: number, z: number, vol: number, r: number): void => { const d = Math.hypot(x - p.x, y - p.y, z - p.z); if (d < r) L.push({ id, x, y, z, vol }); };

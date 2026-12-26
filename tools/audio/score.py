@@ -192,7 +192,7 @@ def short(d, t, n, v, g, kind='vc', l=.17, at=0.0): d.play(bow, t, n, l, v, g, .
 OST = ['D2 D2 F2 D2 G2 D2 F2 E2'] * 4 + ['D2 D2 A2 D2 G2 D2 F2 E2'] * 2 + ['F2 F2 A2 F2 C3 F2 A2 G2'] * 2 + ['G2 G2 B2 G2 D3 G2 B2 A2'] * 2 + ['A2 A2 C3 A2 E3 A2 C3 B2', 'A2 A2 C3 A2 E3 C3 B2 A2']
 
 
-@track('combat_a', -12, loop=True, sync='combat')
+@track('combat_a', -14.5, loop=True, sync='combat')
 def _():
     b = 60 / 108 * 4; s = b / 16; d = Desk(12 * b, 'room', 4)
     for i in range(12):
@@ -205,7 +205,7 @@ def _():
     return d, -17
 
 
-@track('combat_b', -12, loop=True, sync='combat')
+@track('combat_b', -14.5, loop=True, sync='combat')
 def _():
     b = 60 / 108 * 4; q = b / 4; s = b / 16; d = Desk(12 * b, 'room', 4); D = ['D4 F4', 'D4 F4', 'D4 G4', 'C4 E4', 'D4 A4', 'D4 A4', 'C4 F4', 'C4 A4', 'D4 G4', 'D4 B4', 'C4 E4', 'E4 A4']
     for i, c in enumerate(D): d.chord(bow, i * b, c, b * 1.02, .5 + .025 * i, -10, .3, kind='vln' if i > 5 else 'vla', a=.3, rel=.3, trem=13, desks=4)
@@ -223,7 +223,7 @@ W_CH = ['G#3 D4 F4', 'G#3 D4 F4', 'G3 B3 D4', 'G3 B3 D4', 'G#3 D4 F4', 'G#3 D4 F
 W_RT = ['D2', 'D2', 'G2', 'G2', 'D2', 'D2', 'F2', 'C2', 'Bb1', 'Bb1', 'A1', 'A1']
 
 
-@track('boss_1', -9, loop=True, sync='boss')
+@track('boss_1', -12, loop=True, sync='boss')
 def _():
     q = WB / 4; s = WB / 16; d = Desk(12 * WB, 'hall', 5); wrong = 'D3:1 G#3:3 | G3:.5 G#3:.5 F3:3 | G3:1 B3:3 | A3:.5 B3:.5 G3:3 | D3:1 G#3:3 | G3:.5 G#3:.5 D3:3 | F3:4 | E3:4 | D3:1 G#3:3 | G3:.5 G#3:.5 F3:3 | E3:4 | A2:4'
     horns(d, parse(wrong, q), .7, .92, -5, .45, 0, a=.09, rel=.4, players=4, growl=.12); horns(d, shift(parse(wrong, q), -12), .6, .8, -9, .35, 0, a=.09, rel=.4, growl=.25)
@@ -235,7 +235,7 @@ def _():
     return d, -17
 
 
-@track('boss_2', -10, loop=True, sync='boss')
+@track('boss_2', -13, loop=True, sync='boss')
 def _():
     s = WB / 16; d = Desk(12 * WB, 'hall', 5)
     for i in range(12):
@@ -248,7 +248,7 @@ def _():
     return d, -18
 
 
-@track('boss_3', -10, loop=True, sync='boss')
+@track('boss_3', -13, loop=True, sync='boss')
 def _():
     q = WB / 4; s = WB / 16; d = Desk(12 * WB, 'hall', 5); true = 'F5:3 E5:.5 D5:.5 | D5:4 | D5:2 E5:1 D5:1 | B4:2 D5:2 | F5:3 G5:1 | G#5:4 | A5:2 G5:1 F5:1 | G5:2 E5:2 | F5:3 D5:1 | F5:2 G#5:2 | A5:4 | E5:2 C#5:2'; ph = parse(true, q)
     strings(d, ph, 'vln', .7, .95, -8, .45, .15, desks=6, a=.1); strings(d, shift(ph, -12), 'vla', .65, .9, -8, .4, -.15, desks=5, a=.1); v = arc(ph, .5, .75)
