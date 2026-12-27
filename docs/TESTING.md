@@ -14,7 +14,7 @@ Machine: a 4-core Linux container **without a graphics card**. Chromium drew eve
 | ... `saves` | Four stages of the story: load, save from the pause menu, reload the page, Continue; damaged save falls back to its backup; garbage is reported; deletion | passed |
 | ... `menus` | Mouse capture refused by the browser, settings, credits, map and marks, journal, inventory, world paused behind menus, rebinding, settings kept across a reload, four window sizes, lost focus | passed |
 | ... `hosting` | A stand-in for Shadw.cloud's limits (100 requests in 10 seconds, its file types, headers and caching): a first visit, five quick reloads, and a host that refuses or cuts off every asset download once | passed: 23 requests for a visit, 25 for five quick reloads, none refused |
-| `npm run test:chapter` | The whole chapter in the page of the production build, once per pair, with save, leave, Continue at every stage and the secrets | 4 of 4 pairs passed, 0 defeats, 7.3 to 9 minutes of play |
+| `npm run test:chapter` | The whole chapter in the page of the production build, once per pair, with save, leave, Continue at every stage and the secrets | 4 of 4 pairs passed, 0 defeats, 7.8 to 9.9 minutes of play |
 
 The browser suites fail on any console error, any warning (except three known graphics driver notices), any missing file and any request
 to another site. They serve the build from `/games/hollow below/v1/` to prove that its paths are relative.
