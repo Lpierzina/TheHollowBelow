@@ -23,6 +23,7 @@ export const DOORS: DoorDef[] = [
   { id: 'gate3', prop: 'portcullis', part: 'portcullis_grate', p: [59.4, -9.85, -38.6], yaw: 14, flag: 'return_open', motion: { kind: 'up', dist: 2.75 }, half: [1.9, 1.7, 0.2], lift: 1.5, time: 2.2, sound: 'gate' },
   { id: 'sluice', prop: 'sluice_gate', part: 'sluice_gate_panel', p: [-9, -28.2, -116.4], yaw: 0, flag: 'ww_flow', motion: { kind: 'up', dist: 2.4 }, half: [1.6, 1.5, 0.3], lift: 1.5, time: 4, sound: 'stone' },
   { id: 'chasm_gate', prop: 'portcullis', part: 'portcullis_grate', p: [-38.7, -28, -76.4], yaw: -28, flag: 'lift_on', motion: { kind: 'up', dist: 2.75 }, half: [2.3, 1.9, 0.2], lift: 1.6, time: 2.4, sound: 'gate' },
+  { id: 'vault_gate', prop: 'portcullis', part: 'portcullis_grate', p: [-69.3, -28.5, -79.5], yaw: 90, flag: 'vault_open', motion: { kind: 'up', dist: 2.75 }, half: [1.9, 1.7, 0.2], lift: 1.5, time: 2.4, sound: 'gate' },
   { id: 'bridge_a', prop: 'bridge_deck', p: [-52, -29.1, -114.2], yaw: 0, flag: 'chasm_bridge', motion: { kind: 'extend', from: [0, -7, 0] }, half: [2, 0.3, 2.05], lift: -0.3, time: 5, sound: 'stone', bridge: true },
   { id: 'bridge_b', prop: 'bridge_deck', p: [-52, -29.1, -118.2], yaw: 0, flag: 'chasm_bridge', motion: { kind: 'extend', from: [0, -11, 0] }, half: [2, 0.3, 2.05], lift: -0.3, time: 5.6, sound: 'stone', bridge: true },
   { id: 'hidden_panel', prop: 'wall_panel_glyph', p: [-16.2, -33, -148.9], yaw: 48, flag: 'ws_hidden', motion: { kind: 'up', dist: 3.1 }, half: [1.7, 1.6, 0.3], lift: 1.5, time: 4, sound: 'stone' },
@@ -140,6 +141,8 @@ export interface InteractDef {
   /** Seconds the action takes, and the animation used by human / animal. */
   time?: number; anim?: string;
   prop?: string; part?: string; motion?: 'pull' | 'spin';
+  /** Sound of the action, when it is not the usual one for its motion. */
+  sfx?: string;
   /** Scripted behaviour handled in quest logic. */
   script?: string;
   /** Hint shown when the wrong partner stands here. */
@@ -177,6 +180,10 @@ export const INTERACTS: InteractDef[] = [
   I({ id: 'lift_ride', region: 'lift', p: [-36.4, -28, -63.6], r: 1.7, who: 'any', label: 'Ride the lift', need: ['lift_on'], script: 'lift_ride' }),
   I({ id: 'lift_call_top', region: 'lift', p: [-34.6, -6, -57.6], yaw: 200, r: 1.7, who: 'any', label: 'Call the lift', need: ['lift_on'], script: 'lift_call_top', prop: 'lever', part: 'lever_handle', motion: 'pull' }),
   I({ id: 'lift_call_bottom', region: 'lift', p: [-32.4, -28, -63.4], r: 1.9, who: 'any', label: 'Call the lift', need: ['lift_on'], script: 'lift_call_bottom' }),
+  // The guarded vault
+  I({ id: 'vault_locked', region: 'lift', p: [-68.3, -28.5, -79.5], r: 2.2, who: 'any', label: 'Try the gate', not: ['vault_open', 'vault_key'], script: 'vault_locked' }),
+  I({ id: 'vault_unlock', region: 'lift', p: [-68.3, -28.5, -79.5], r: 2.4, who: 'human', label: 'Unlock the vault', need: ['vault_key'], not: ['vault_open'], set: ['vault_open'], script: 'vault_unlock', time: 1.3, anim: 'interact', sfx: 'vault_locked', wrong: 'The key needs human hands' }),
+  I({ id: 'vault_chest', region: 'lift', p: [-76.2, -28.5, -79.5], yaw: 90, r: 2.2, who: 'human', label: 'Open the chest', need: ['vault_open'], not: ['vault_looted'], set: ['vault_looted'], script: 'vault_chest', time: 1.7, anim: 'interact', prop: 'vault_chest', part: 'vault_chest_lid', motion: 'pull', sfx: 'chest_open', wrong: 'The lid needs human hands' }),
   // Chasm
   I({ id: 'chasm_mech', region: 'chasm', p: [-54.6, -29.2, -132.2], yaw: 30, r: 1.9, who: 'companion', label: 'Wake the bridge mechanism', not: ['chasm_bridge'], set: ['chasm_bridge'], time: 1.8, anim: 'interact', prop: 'conduit', part: 'conduit_drum', motion: 'spin' }),
   // Workshop
@@ -204,8 +211,8 @@ export const WAYLIGHTS: Waylight[] = [
   { id: 'wl_warden', name: "Warden's Threshold", region: 'warden', p: [-54, -31, -165.5], yaw: 60 },
 ];
 
-export type EnemyKind = 'skitterer' | 'stalker' | 'crawler' | 'goblin';
-export interface Spawn { id: string; kind: EnemyKind; p: V3; yaw?: number; group: string; /** Only present while these flags hold. */ need?: Flag[]; not?: Flag[]; hidden?: boolean; once?: boolean }
+export type EnemyKind = 'skitterer' | 'stalker' | 'crawler' | 'goblin' | 'orc';
+export interface Spawn { id: string; kind: EnemyKind; p: V3; yaw?: number; group: string; /** Only present while these flags hold. */ need?: Flag[]; not?: Flag[]; hidden?: boolean; once?: boolean; /** Which of its kind's looks it wears. */ guise?: number }
 const sp = (id: string, kind: EnemyKind, p: V3, group: string, o: Partial<Spawn> = {}): Spawn => ({ id, kind, p, group, ...o });
 export const SPAWNS: Spawn[] = [
   sp('uw1', 'skitterer', [5.4, -6, -33.4], 'uw_a'),
@@ -224,6 +231,8 @@ export const SPAWNS: Spawn[] = [
   sp('ch3', 'stalker', [-58, -30.6, -155], 'ch_b', { hidden: true }), sp('ch4', 'crawler', [-40, -35.5, -140], 'ch_c'),
   sp('wk1', 'crawler', [0, -33, -162.6], 'wk_a'), sp('wk2', 'stalker', [-10.8, -33, -163], 'wk_b', { hidden: true }),
   sp('wk3', 'skitterer', [2, -33, -151], 'wk_c'),
+  // two guards at the vault gate, for good once beaten
+  sp('or1', 'orc', [-65.6, -28.5, -77], 'vault', { yaw: 90, once: true }), sp('or2', 'orc', [-65.6, -28.5, -82], 'vault', { yaw: 90, once: true, guise: 1 }),
   // archers keep apart from the others, where there is rock to run behind
   sp('go1', 'goblin', [12, -6, -41], 'uw_e'), sp('go2', 'goblin', [-16.5, -6, -35], 'uw_f'),
   sp('go3', 'goblin', [52, -19, -100.5], 'gr_e'), sp('go4', 'goblin', [40, -19, -87], 'gr_f'),
@@ -270,6 +279,7 @@ export const TRIGGERS: Trigger[] = [
   { id: 't_grotto', box: [26, -21, -111, 68, -4, -82], who: 'human', set: ['seen_grotto'], not: ['seen_grotto'], script: 'seen_grotto' },
   { id: 't_water', box: [-19, -27, -117, 11, -12, -91], who: 'human', set: ['seen_water'], not: ['seen_water'], script: 'seen_water' },
   { id: 't_lift', box: [-47, -29, -75, -29, -18, -58], who: 'human', set: ['seen_lift'], not: ['seen_lift'], script: 'seen_lift' },
+  { id: 't_vault', box: [-52, -30, -86.5, -46.6, -24, -79], who: 'human', set: ['seen_vault'], not: ['seen_vault', 'vault_key'], script: 'seen_vault' },
   { id: 't_chasm', box: [-67, -31, -110, -37, -18, -97], who: 'human', set: ['seen_chasm'], not: ['seen_chasm'], script: 'seen_chasm' },
   { id: 't_crossed', box: [-69, -33, -163, -35, -24, -151], who: 'human', set: ['chasm_crossed'], not: ['chasm_crossed'], script: 'chasm_crossed' },
   { id: 't_workshop', box: [-17, -35, -169, 9, -20, -147], who: 'human', set: ['seen_workshop'], not: ['seen_workshop'], script: 'seen_workshop' },

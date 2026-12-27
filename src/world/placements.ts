@@ -26,6 +26,7 @@ export const PROP_LIGHTS: Record<string, PropLight> = {
   wall_lamp: { o: [0, 0, 0.45], c: AMBER, i: 9, r: 10, flicker: 0.12 },
   lamp_post: { o: [0, 3, 0], c: AMBER, i: 9, r: 10, flicker: 0.08 },
   campfire: { o: [0, 0.6, 0], c: [1, 0.45, 0.14], i: 14, r: 12, flicker: 0.3 },
+  fire_basket: { o: [0, 1.5, 0], c: [1, 0.47, 0.16], i: 26, r: 14, flicker: 0.3 },
   brazier_ancient: { o: [0, 1.6, 0], c: GREEN, i: 13, r: 13, flicker: 0.2 },
   crystal_a: { o: [0, 1.4, 0], c: TEAL, i: 9, r: 11 }, crystal_b: { o: [0, 1.6, 0], c: TEAL, i: 12, r: 12 }, crystal_c: { o: [0, 1.2, 0], c: BLUE, i: 8, r: 10 },
   crystal_small_a: { o: [0, 0.6, 0], c: TEAL, i: 2.6, r: 5 }, crystal_small_b: { o: [0, 0.6, 0], c: BLUE, i: 2.6, r: 5 },
@@ -53,6 +54,7 @@ export const LOOSE_LIGHTS: { p: V3; c: V3; i: number; r: number }[] = [
   { p: [-9, -15, -104], c: [0.36, 0.7, 0.85], i: 46, r: 22 },
   { p: [46, -8, -98], c: [0.18, 0.74, 0.78], i: 60, r: 28 },
   { p: [-4, -24, -158], c: [0.2, 0.72, 0.66], i: 26, r: 18 },
+  { p: [-75.0, -26.5, -79.5], c: [1, 0.62, 0.26], i: 17, r: 7 },
   { p: [-38, -20, -67], c: [0.4, 0.62, 0.72], i: 16, r: 15 },
 ];
 
@@ -211,6 +213,18 @@ hang('hanging_lamp', -38, -20.3, -69.6, 0, { s: 1.1 }); hang('hanging_lamp', -45
 rails([[-31, -6, -50.8], [-38, -6, -53.6], [-38, -6, -58.6]]);
 frames([[-38.6, -28, -75], [-44, -28.4, -84], [-50, -29, -94]], 5, 2, 3.05, 4);
 along([[-41, -28.2, -79], [-50, -29, -94]], 5, (p, _y, i) => put(i % 2 ? 'shroom_a' : 'crystal_small_a', p[0] + (i % 2 ? 1.6 : -1.6), p[1], p[2], i * 77, { solid: false }));
+
+// the guarded vault. Firelight and a rag on a pole at the mouth say who lives here before anyone has to find out
+put('orc_banner', -47.5, -28.4, -84.8, 50, { tz: 4 }); put('bones_small', -47.4, -28.4, -81.7, 30, { solid: false }); put('miner_helmet', -49.6, -28.4, -83.3, 210, { solid: false });
+put('fire_basket', -51.6, -28.5, -79.6, 0); put('arch', -54.3, -28.5, -79.5, 90, { s: 0.84, solid: false });
+for (const s of [-1, 1]) {
+  put('fire_basket', -63.4, -28.5, -79.5 + s * 5.4, s * 40); put('orc_banner', -67.3, -28.5, -79.5 + s * 3.35, 90, { tx: s * -2 }); put('pillar', -60.6, -28.5, -79.5 + s * 4.1, 0, { s: 0.94 });
+}
+put('campfire', -56.7, -28.5, -74.9, 20); put('cookpot', -56.7, -28.5, -74.9, 60, { solid: false }); put('stool', -57.9, -28.5, -75.4, 110, { solid: false }); put('sack_pile', -55.2, -28.5, -74.0, 200); put('bones_small', -58.2, -28.5, -74.2, 100, { solid: false });
+put('barrel', -55.0, -28.5, -84.9, 0); put('barrel_broken', -56.2, -28.5, -85.2, 60); put('crate_broken', -58.4, -28.5, -85.2, 15); put('bones_small', -62.4, -28.5, -84.8, 250, { solid: false }); put('rubble_small', -64.6, -28.5, -85.2, 0, { solid: false }); put('bedroll', -62.8, -28.5, -74.3, 86, { solid: false });
+hang('vine_hanging', -58.6, -22.6, -76.4, 30, { solid: false, id: 'ceil' }); hang('root_curtain', -63.4, -22.4, -82.6, 80, { solid: false, id: 'ceil' });
+put('wall_panel_glyph', -77.35, -26.9, -79.5, 90, { fix: true, solid: false }); put('brazier_ancient', -76.7, -28.5, -77.1, 0, { s: 0.62 }); put('brazier_ancient', -76.7, -28.5, -81.9, 0, { s: 0.62 });
+put('crate_b', -73.6, -28.5, -76.7, 6); put('barrel', -72.4, -28.5, -76.9, 0); put('ore_pile', -73.2, -28.5, -82.2, 40, { s: 0.8 }); put('crystal_small_a', -75.0, -28.5, -82.3, 0, { solid: false }); put('sack_pile', -71.9, -28.5, -82.2, 160, { s: 0.85 });
 
 // ---- Chasm --------------------------------------------------------------------------------------------------
 region = 'chasm';

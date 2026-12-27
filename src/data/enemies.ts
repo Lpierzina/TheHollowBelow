@@ -37,6 +37,15 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     ],
     xp: 48, drops: [{ item: 'glowquartz', chance: 1 }, { item: 'ore', chance: 0.6 }], weak: 'Heavy blows crack its crystal shell. Let it charge into stone and it will tip over.',
   },
+  orc: {
+    kind: 'orc', name: 'Orc Guard', hp: 360, poise: 120, staggerTime: 2, walk: 1.15, run: 2.5, accel: 10, turn: 2.5, radius: 0.62, height: 2.05, sight: 12.5, fov: 170, hearing: 0.75,
+    attacks: [
+      { anim: 'attack1', windup: 1.1, active: 0.2, recover: 1.05, dmg: 38, poise: 40, range: 2.5, arc: 160, lunge: 1.6, push: 8, sfx: 'orc_sweep', min: 0, max: 2.3, cd: 3.4, shake: 0.2 },
+      { anim: 'attack2', windup: 1.45, active: 0.14, recover: 1.75, dmg: 62, poise: 60, push: 7, blast: 1.25, sfx: 'orc_chop', min: 0.5, max: 2.5, cd: 5, shake: 0.9 },
+      { anim: 'special', windup: 0.6, active: 0.16, recover: 0.6, dmg: 13, poise: 30, range: 1.35, arc: 110, lunge: 2.4, push: 9, sfx: 'orc_shove', min: 0, max: 0.75, cd: 5.5 },
+    ],
+    xp: 90, drops: [{ item: 'draught', chance: 1 }, { item: 'ore', chance: 1 }], weak: 'Slow, and proud of it. The flat of the axe stops whatever comes from in front, so step round behind it, or roll through the great overhead chop: the blade sticks fast in the floor, and then it is yours.',
+  },
   goblin: {
     kind: 'goblin', name: 'Goblin Archer', hp: 40, poise: 16, staggerTime: 1.7, walk: 1.5, run: 5.2, accel: 30, turn: 9, radius: 0.36, height: 1.2, sight: 16, fov: 150, hearing: 1.2,
     attacks: [

@@ -35,7 +35,7 @@ export const REGIONS: Region[] = [
   { id: 'den', name: 'Hidden Den', level: 2, box: [20, -20, -81, 36, -8, -69], ambient: [0.050, 0.070, 0.062], fog: { density: 0.018, color: [0.24, 0.46, 0.36] }, label: [28, -17, -75] },
   { id: 'grotto', name: 'Crystal Grotto', level: 2, box: [12, -24, -114, 70, 0, -79], ambient: [0.040, 0.082, 0.090], fog: { density: 0.017, color: [0.16, 0.62, 0.64] }, label: [46, -19, -96] },
   { id: 'waterworks', name: 'Ancient Waterworks', level: 2, box: [-30, -30, -130, 12, -8, -89], ambient: [0.044, 0.068, 0.078], fog: { density: 0.016, color: [0.24, 0.48, 0.52] }, label: [-4, -26, -104] },
-  { id: 'lift', name: 'Old Lift Station', level: 2, box: [-49, -32, -84, -24, 8, -48], ambient: [0.050, 0.058, 0.066], fog: { density: 0.014, color: [0.30, 0.42, 0.46] }, label: [-38, -28, -66] },
+  { id: 'lift', name: 'Old Lift Station', level: 2, box: [-80, -32, -88, -24, 8, -48], ambient: [0.050, 0.058, 0.066], fog: { density: 0.014, color: [0.30, 0.42, 0.46] }, label: [-38, -28, -66] },
   { id: 'chasm', name: 'Deep Chasm', level: 3, box: [-160, -80, -161, -26, 14, -88], ambient: [0.036, 0.074, 0.092], fog: { density: 0.0105, color: [0.16, 0.50, 0.58] }, label: [-52, -29, -128] },
   { id: 'workshop', name: 'Ancient Workshop', level: 3, box: [-26, -36, -178, 12, -16, -140], ambient: [0.044, 0.066, 0.070], fog: { density: 0.017, color: [0.26, 0.48, 0.46] }, label: [-4, -33, -158] },
   { id: 'warden', name: "Warden's Gate", level: 3, box: [-80, -36, -219, -28, -8, -161], ambient: [0.046, 0.064, 0.074], fog: { density: 0.015, color: [0.22, 0.48, 0.48] }, label: [-52, -32, -194] },
@@ -170,6 +170,11 @@ export const OPS: Op[] = [
   { k: 'void', c: [-38, 0, -62], hx: 2.75, hz: 2.75, y0: -28.6, y1: 3.2, r: 0.3, style: 'mine' },
   tunnel('mine', 4, 3.4, [-38, -6, -57], [-38, -6, -60]),
   tunnel('mine', 4.4, 3.9, [-38, -28, -73], [-44, -28.4, -84], [-50, -29, -94], [-52, -29, -104]),
+  // the guarded vault: a hall off the way to the chasm, a gate in its far wall and a small treasury behind that
+  tunnel('masonry', 4, 3.7, [-44.5, -28.45, -84.85], [-48.9, -28.45, -82.3], [-55, -28.5, -79.5]),
+  room([-60.8, -28.5, -79.5], 7.2, 6.4, 6.4, 1.1, 'masonry', 0.6),
+  tunnel('masonry', 3.4, 3.2, [-66.5, -28.5, -79.5], [-72.5, -28.5, -79.5]),
+  room([-74.4, -28.5, -79.5], 3.4, 3.3, 4.4, 0.8, 'masonry', 0.4),
 
   // ---- I. Deep Chasm ----------------------------------------------------------------------------------------
   { k: 'void', c: [-55, 0, -129], hx: 27, hz: 31, y0: -76, y1: 4, r: 17, style: 'cave' },

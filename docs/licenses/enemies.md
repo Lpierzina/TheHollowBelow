@@ -7,9 +7,9 @@ glyphs are invented marks and do not belong to any writing system.
 
 | Output | Source |
 | --- | --- |
-| `public/assets/chars/{skitterer,stalker,crawler,goblin,warden}.glb` | `tools/assets/enemies/{skitterer,stalker,crawler,goblin,warden}.py` |
+| `public/assets/chars/{skitterer,stalker,crawler,goblin,orc,warden}.glb` | `tools/assets/enemies/{skitterer,stalker,crawler,goblin,orc,warden}.py` |
 | shared sculpt, unwrap, bake and GLB writer | `sdfkit.py`, `pipeline.py`, `paint.py`, `crystals.py` |
-| motion and light control | `src/render/anim/{skitterer,stalker,crawler,goblin,warden}.ts` |
+| motion and light control | `src/render/anim/{skitterer,stalker,crawler,goblin,orc,warden}.ts` |
 | animation bench | `tools/viewer/enemies.{html,ts,mjs}` |
 
 Tools (not redistributed): Python, NumPy (BSD), SciPy (BSD), scikit-image (BSD), Pillow (MIT-CMU), Numba (BSD),
@@ -32,4 +32,5 @@ Open `tools/viewer/enemies.html?kind=warden` through the dev server for an inter
 | stalker | `eyes` 0..1 (default 1), `throat` adds throat light |
 | crawler | `armor` 1..0 sheds `shell_c` below 2/3, `shell_b` below 1/3, `shell_a` at 0; `glow` multiplies the underside light |
 | goblin | `eyes` 0..1 (default 1) |
+| orc | `eyes` 0..1 (default 1), `guise` 0 horned helm, 1 topknot, `clank` 1..0 jolt of a blow caught on the axe |
 | warden | `wake` 0..1, `core` 0..1 opens the shutters, `rage` 0..1 |

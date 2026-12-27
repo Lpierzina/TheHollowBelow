@@ -342,6 +342,78 @@ def _(r, i): return mix((unit(whoosh(r, .24, [(0, 700), (.08, 2600), (.24, 900)]
 def _(r, i): return mix((syl(r, .3, 640, 430, 'i', 'a', .1, .4, .04), .9), (syl(r, .7, 400, 130 + 20 * i, 'a', 'o', .09, .45, .08), .8, .26), (strike('wood', r, .7, hard=.5, click=.6), .35, .62), (thump(120, 60, .16), .8, .70), (cloth(r, .25, lo=300, hi=2400), .3, .72), (rubble(r, .35, 6, 'wood', (.25, .5), [(0, 1), (.35, .1)], .6), .10, .78))
 
 
+# ================================================================ Orc guard: a chest like a barrel, an axe like a door
+O = {**E, 'sheet': 'orc', 'ref': 5, 'far': 48, 'prio': 2, 'vary': (.04, 1)}
+ORC = dict(a=[(610, 210, 1), (1040, 260, .65), (2250, 480, .28)], o=[(400, 150, 1), (760, 210, .55), (2100, 480, .18)], u=[(300, 120, 1), (640, 200, .4), (2000, 480, .12)], e=[(440, 160, 1), (1500, 320, .55), (2300, 480, .25)])
+
+
+def gruff(r, d, f0, f1, v='o', to=None, rough=.05, noise=.35, snap=.12, am=.4, drive=1.7):
+    """One grunted syllable from the bottom of the throat, false cords rattling an octave down."""
+    a, b = ORC[v], ORC[to or v]; return unit(throat(r, d, [(0, f0 * .9), (d * .3, max(f0, f1) * 1.05), (d, f1)], [([(0, p[0]), (d, q[0])], p[1], p[2]) for p, q in zip(a, b)], .8, [(0, 0), (d * snap, 1), (d * .65, .75), (d, 0)], rough, 62, noise, am=(f0 * .5, am), sub=.65, drive=drive, top=6500))
+def snort(r, d, k=1.0): return unit(breath(r, d, [(520 * k, 260, 1), (1300 * k, 420, .6), (2900 * k, 900, .22)], [(0, 0), (d * .12, 1), (d * .5, .5), (d, 0)]))
+def heft(r, d, lo, hi, w=.9): return unit(mix((unit(whoosh(r, d, [(0, lo), (d * .45, hi), (d, lo * 1.2)], w, [(0, 0), (d * .42, 1), (d, 0)])), 1), (unit(whoosh(r, d, [(0, lo * .4), (d * .45, hi * .35), (d, lo * .4)], .7, [(0, 0), (d * .45, 1), (d, 0)])), .8)))
+
+
+@sfx('orc_idle', 4, -14, **O)
+def _(r, i):
+    if i == 0: return mix((snort(r, .32), .8), (gruff(r, .34, 82, 70, 'u'), .7, .36))
+    if i == 1: return mix((gruff(r, .22, 88, 80, 'o', 'u'), .8), (gruff(r, .42, 78, 66, 'a', 'o'), .9, .27))
+    if i == 2: return mix((snort(r, .5, .85), .7), (snort(r, .34, .95), .45, .62))
+    return mix((gruff(r, .62, 72, 84, 'u', 'o', .07, .45), .9), (leather(r, .3), .12, .1))
+
+
+@sfx('orc_step', 4, -13, **{**O, 'prio': 1, 'cd': .10, 'far': 34})
+def _(r, i): return mix((thump(92, 44, .20, .03, .004), 1), (scuff(r, .13, 400, 2600), .30, .012), (grit(r, .16, 7), .12, .03), (leather(r, .16), .10, .04), (strike('iron', r, .35, hard=.4, click=.3), .05, .05))
+
+
+@sfx('orc_curious', 2, -10, **O)
+def _(r, i): return mix((snort(r, .24, 1.1), .6), (gruff(r, .55, 86, 118 + 8 * i, 'u', 'e', .05), 1, .22))
+
+
+@sfx('orc_alert', 3, -5.5, **{**O, 'far': 75, 'prio': 3, 'send': 1.3})
+def _(r, i):   # the butt of the axe on the floor, then the roar
+    d = 1.35 + .1 * i; roar = unit(throat(r, d, [(0, 92), (.18, 165 + 10 * i), (d * .55, 148), (d, 74)], [([(0, 420), (.2, 720), (d * .7, 640), (d, 400)], 260, 1), ([(0, 800), (.2, 1180), (d, 780)], 320, .7), (2350, 620, .34), (3400, 900, .12)], .62, [(0, 0), (.10, 1), (d * .6, .82), (d, 0)], .085, 74, .6, am=(37, .5), sub=.8, drive=2.1, top=7500))
+    hit = lambda: unit(mix((thump(110, 50, .22), 1), (strike('iron', r, 1.3, hard=.7, click=.8), .32), (grit(r, .2, 8), .2, .01))); return mix((hit(), .5), (hit(), .62, .27), (roar, 1, .48), (snort(r, .3), .2, .48 + d))
+
+
+@sfx('orc_windup', 3, -9, **{**O, 'prio': 3})
+def _(r, i): return mix((snort(r, .22, .9), .5), (gruff(r, .75, 74, 112 + 7 * i, 'u', 'a', .06, .45, .7), 1, .12), (leather(r, .5, 46), .28, .15), (strike('iron', r, .5, hard=.4, click=.4), .10, .2))
+
+
+@sfx('orc_sweep', 2, -5.5, **{**O, 'prio': 3, 'far': 60})
+def _(r, i): return mix((heft(r, .55, 170, 760), 1), (gruff(r, .42, 150 + 10 * i, 96, 'a', 'o', .08, .5, .07), .8, .02), (unit(whoosh(r, .3, [(0, 1400), (.1, 3400), (.3, 1300)], .35, [(0, 0), (.12, 1), (.3, 0)])), .16, .10))
+
+
+@sfx('orc_chop', 2, -4.5, **{**O, 'prio': 3, 'far': 70, 'send': 1.2})
+def _(r, i): return mix((heft(r, .26, 220, 900), .7), (gruff(r, .34, 160, 104, 'a', 'o', .08, .5, .06), .55), (boom(r, 50, .7), .9, .10), (thump(140, 46, .3), 1, .10), (strike('iron', r, 2.0, hard=.9, click=1), .5, .10), (rubble(r, .7, 22, 'stone', (.3, 1.5), [(0, 1), (.15, .6), (.7, .03)], .7), .30, .12))
+
+
+@sfx('orc_shove', 2, -8, **O)
+def _(r, i): return mix((heft(r, .3, 200, 620), .7), (gruff(r, .24, 142, 104, 'a', 'u', .06, .5, .08), .8), (cloth(r, .2, lo=300, hi=1800), .2, .05))
+
+
+@sfx('orc_wrench', 2, -9, **O)
+def _(r, i): return mix((unit(grind(r, .5, 46, 'iron', 1.6, [(0, 0), (.1, 1), (.35, .7), (.5, 0)], .6, .6)), .5), (gruff(r, .45, 92, 126, 'u', 'o', .08, .5), .8, .03), (grit(r, .35, 12), .25, .1))
+
+
+@sfx('orc_block', 3, -8, **{**O, 'cd': .08})
+def _(r, i): return mix((strike('iron', r, 1.1 + .2 * i, hard=.85, click=1), 1), (strike('iron', r, 1.9, hard=.6, click=.3), .5, .004), (thump(150, 80, .09), .5))
+
+
+@sfx('orc_death', 2, -6, **{**O, 'prio': 3, 'far': 60})
+def _(r, i): return mix((gruff(r, .6, 165, 110, 'a', 'o', .09, .55, .05), 1), (strike('iron', r, 1.6, hard=.7, click=.8), .4, .50), (strike('wood', r, 1.5, hard=.5, click=.5), .4, .54), (thump(88, 44, .22), .7, .66), (gruff(r, 1.1, 104, 54, 'o', 'u', .09, .6, .12), .7, .62), (boom(r, 46, .5), .8, 1.42), (cloth(r, .4, lo=250, hi=1700), .3, 1.42), (strike('iron', r, .8, hard=.4, click=.4), .12, 1.5))
+
+
+@sfx('vault_locked', 2, -9, **{**O, 'ref': 3, 'far': 24, 'prio': 1})
+def _(r, i): return mix((strike('iron', r, 1.5, hard=.7, click=.9), .8), (unit(creak(r, .3, [(0, 34), (.15, 52), (.3, 28)], 2.0)), .4, .04), (strike('iron', r, 1.2 + .1 * i, hard=.7, click=.9), .7, .17), (strike('iron', r, .35, hard=.8, click=.7), .25, .30))
+
+
+@sfx('chest_open', 1, -6, **{**O, 'ref': 3, 'far': 30, 'prio': 3})
+def _(r, i):   # the hasp, the hinges, and what is inside
+    coins = mix(*[(strike('iron', r, r.uniform(.10, .20), hard=.95, click=.5), r.uniform(.25, .8), .95 + k * .055 * r.uniform(.6, 1.5)) for k in range(12)])
+    return mix((strike('iron', r, .7, hard=.8, click=1), .7), (unit(creak(r, .9, [(0, 26), (.5, 44), (.9, 30)], 2.4)), .75, .10), (strike('wood', r, 2.0, hard=.4, click=.4), .8, .92), (thump(110, 60, .16), .5, .92), (unit(coins), .35, .0))
+
+
 # ================================================================ Crystal Crawler: glass and quarry stone
 K = {**E, 'ref': 5, 'far': 45, 'prio': 2, 'vary': (.03, 1)}
 

@@ -90,8 +90,13 @@ the Warden.
 **Goblin archers** shoot from a distance, run, hide behind whatever is near and come back for another shot. The arrowhead flares just before the
 string goes: roll, raise a guard or step behind something. Any hit spoils their aim, and one that is chased hard enough runs out of breath.
 
+**Two orc guards** with battle axes hold a locked vault off the lift hall, past the red banner. They are slow and hit terribly hard, but every heavy
+blow is raised for a full second first. Blows from the front glance off the axe: strike from behind, or while the blade is stuck in the floor. They stay
+by their gate and leave travellers on the road alone. The key falls once both are down. The chest holds the Belt of the Deep Kings (more health, heavier
+blows, room for two more draughts) and the ore and glowquartz to reforge a weapon.
+
 **Creatures.** A defeated creature stays gone for 15 minutes of play and never comes back while you are near its home. Resting at a
-waylight brings all of them back. The ambush at the lost camp and the Warden happen once and never return.
+waylight brings all of them back. The ambush at the lost camp, the orc guards and the Warden happen once and never return.
 
 ## How it is built
 

@@ -484,3 +484,141 @@ def survivor_door(b, r):
     for s in (-1, 1):
         b.col(s * (W / 2 + .30), H / 2, 0, .30, H / 2, .27)
     b.col(0, H + .2, 0, W / 2 + .55, .18, .25)
+
+
+# ---------------------------------------------------------------- what the orcs brought, and what they sit on
+GOLD = (1, .80, .40)
+
+
+def coin(b, p, n, r=.034):
+    p, n = V3(p), unit(V3(n))
+    x, y, _ = frame(p, p + n)
+    th = np.linspace(0, 2 * np.pi, 7, endpoint=False) + b.r.random()
+    d = np.cos(th)[:, None] * x + np.sin(th)[:, None] * y
+    P = np.vstack([p + d * r, p + d * r * .94 + n * .009])
+    T = [t for i in range(7) for t in ((i, (i + 1) % 7, 7 + (i + 1) % 7), (i, 7 + (i + 1) % 7, 7 + i))] + [(7, 7 + i, 8 + i) for i in range(1, 6)]
+    b.add('bronze', P, T, np.stack([(P - p) @ x, (P - p) @ y], -1) + b.r.random(2), np.vstack([unit(d + n * .2), unit(d * .15 + n)]), np.array(GOLD) * b.r.uniform(.78, 1.0))
+
+
+@prop()
+def vault_chest(b, r):
+    """Iron-bound treasure chest; the lid is hinged at the back and lifts by turning about -X."""
+    W, D, H, t = 1.30, .78, .56, .05
+    for s in (-1, 1):
+        for i in range(3):
+            y = .07 + (H - .07) * (i + .5) / 3
+            b.plank((-W / 2, y, s * (D / 2 - t / 2)), (W / 2, y, s * (D / 2 - t / 2)), (H - .07) / 3 - .006, t, up=(0, 0, s), tint=MID, bend=0, rough=.6, ends='flat')
+            b.plank((s * (W / 2 - t / 2), y, -D / 2 + .03), (s * (W / 2 - t / 2), y, D / 2 - .03), (H - .07) / 3 - .006, t, up=(s, 0, 0), tint=MID, bend=0, rough=.6, ends='flat')
+        for q in (-1, 1):
+            b.beam((s * (W / 2 - .02), 0, q * (D / 2 - .02)), (s * (W / 2 - .02), H, q * (D / 2 - .02)), .10, .10, seg=1, mat='iron_worn', bev=.014, tint=(.82, .79, .77), rough=.3, bend=0, ends='flat')
+            for y in (.12, .30, .48):
+                b.bolt((s * (W / 2 - .02), y, q * (D / 2 + .032)), (0, 0, q), .018, .012)
+        b.beam((-W / 2 + .03, .055, s * D / 2), (W / 2 - .03, .055, s * D / 2), .085, .035, up=(0, 0, 1), seg=1, mat='iron_worn', bev=.010, tint=(.78, .75, .73), rough=.3, bend=0)
+        b.beam((-W / 2 + .03, H - .035, s * D / 2), (W / 2 - .03, H - .035, s * D / 2), .070, .035, up=(0, 0, 1), seg=1, mat='iron_worn', bev=.010, tint=(.86, .83, .81), rough=.3, bend=0)
+        b.tube([(s * (W / 2 + .01), .40, -.13), (s * (W / 2 + .06), .32, -.11), (s * (W / 2 + .07), .29, 0), (s * (W / 2 + .06), .32, .11), (s * (W / 2 + .01), .40, .13)], .015, 6)
+    for x in (-.34, .34):
+        b.beam((x, .06, D / 2 + .006), (x, H - .02, D / 2 + .006), .085, .024, up=(0, 0, 1), seg=1, mat='iron_worn', bev=.008, tint=(.86, .83, .81), rough=.3, bend=0)
+    b.plate((0, H - .16, D / 2 + .016), (0, 0, 1), .22, .25, .020, tint=(.95, .92, .88))
+    b.tube([(0, H - .165, D / 2 + .034), (0, H - .175, D / 2 + .042)], [.020, .012], 7, tint=(.10, .09, .09))
+    # the hoard
+    b.plank((-W / 2 + .05, H - .22, 0), (W / 2 - .05, H - .22, 0), D - .10, .02, tint=(.30, .24, .20), bend=0)
+    heap = lambda x, z: H - .185 + .16 * max(0, 1 - (x / .60) ** 2) ** .8 * max(0, 1 - (z / .36) ** 2) ** .7
+    b.cloth(lambda u, v: ((u - .5) * (W - .11), heap((u - .5) * (W - .11), (v - .5) * (D - .11)) - .012, (.5 - v) * (D - .11)), 12, 8, W, D, 'bronze', GOLD, both=False, thick=0, var=.0, tintfn=lambda u, v: V3(1, 1, 1) * (.55 + .30 * r.random()))
+    for i in range(74):
+        x, z = r.uniform(-.55, .55), r.uniform(-.30, .30)
+        coin(b, (x, heap(x, z) + r.uniform(-.004, .010), z), (r.normal(0, .35) + x * .5, 1, r.normal(0, .35) + z * .8))
+    with b.at(-.26, heap(-.26, .06) - .01, .06, rx=14, rz=24):
+        b.lathe([(0, .0), (.055, .004), (.050, .018), (.014, .034), (.012, .085), (.045, .115), (.062, .160), (.058, .205), (.052, .200), (.050, .150), (0, .125)], 12, 'bronze', (1, .84, .46), crease=50)
+    with b.at(.30, heap(.30, .08) + .010, .05, rx=66, rz=-12):
+        b.lathe([(.075, 0), (.098, .010), (.098, .046), (.075, .056), (.070, .046), (.070, .010), (.075, 0)], 14, 'bronze', (1, .82, .42), crease=50)
+        for k in range(5):
+            a = 2 * np.pi * k / 5
+            b.beam((np.cos(a) * .086, .045, np.sin(a) * .086), (np.cos(a) * .100, .100, np.sin(a) * .100), .030, .014, seg=1, mat='bronze', tint=(1, .82, .42), bend=0)
+    for x, z, c in ((.02, .16, (.75, .10, .10)), (-.08, -.04, (.12, .55, .30)), (.14, -.10, (.70, .12, .10))):
+        b.stone((x, heap(x, z) + .022, z), (.058, .046, .050), 'bronze', 9, c, soft=.0, var=.02)
+    # the lid
+    lid = b.child('vault_chest_lid', (0, H, -D / 2), kind='rotate', axis='x', range=[-108, 0])
+    R, n, sq = D / 2, 7, .82
+    arc = lambda k, q=0: V3(0, np.sin(np.pi * k) * (R + q) * sq + .035, R - np.cos(np.pi * k) * -(R + q))
+    for i in range(n):
+        p0, p1 = arc(i / n), arc((i + 1) / n)
+        m = (p0 + p1) / 2
+        nrm = unit(np.cross(p1 - p0, V3(1, 0, 0)))
+        nrm = nrm if nrm @ (m - V3(0, 0, R)) > 0 else -nrm
+        lid.plank(m - nrm * .018 + V3(-W / 2 + .012, 0, 0), m - nrm * .018 + V3(W / 2 - .012, 0, 0), np.linalg.norm(p1 - p0) - .003, .036, up=nrm, tint=MID, bend=0, rough=.6, ends='flat')
+    for x, w in ((-W / 2 + .035, .075), (W / 2 - .035, .075), (-.34, .085), (.34, .085)):
+        for i in range(n):
+            p0, p1 = arc(i / n, .006), arc((i + 1) / n, .006)
+            nrm = unit(np.cross(p1 - p0, V3(1, 0, 0)))
+            nrm = nrm if nrm @ ((p0 + p1) / 2 - V3(0, 0, R)) > 0 else -nrm
+            lid.beam(p0 + V3(x, 0, 0), p1 + V3(x, 0, 0), w, .022, up=nrm, seg=1, mat='iron_worn', bev=.006, tint=(.86, .83, .81), rough=.3, bend=0, ends='none')
+            lid.bolt((p0 + p1) / 2 + V3(x, 0, 0) + nrm * .010, nrm, .017, .011)
+    for s in (-1, 1):
+        q = [(R - np.cos(np.pi * k) * -(R - .035), np.sin(np.pi * k) * (R - .035) * sq + .02) for k in np.linspace(0, 1, 9)]
+        P = np.array([(s * (W / 2 - .025), y, z) for z, y in q] + [(s * (W / 2 - .025), .02, R)])
+        T = [((i, i + 1, 9) if s < 0 else (i + 1, i, 9)) for i in range(8)]
+        for f in (T, [x[::-1] for x in T]):
+            lid.add('wood_aged', P, f, P[:, [2, 1]] + r.random(2), None, np.array(MID) * .9)
+        lid.beam((-W / 2 + .02, .025, R + s * (R - .012)), (W / 2 - .02, .025, R + s * (R - .012)), .060, .040, up=(0, 0, 1), seg=1, mat='iron_worn', bev=.010, tint=(.80, .77, .75), rough=.3, bend=0)
+    lid.beam((0, .10, 2 * R + .006), (0, -.13, 2 * R + .030), .075, .022, up=(0, 0, 1), seg=1, mat='iron_worn', bev=.008, tint=(.95, .92, .88), rough=.3, bend=0)
+    lid.bolt((0, .07, 2 * R + .018), (0, 0, 1), .020, .014)
+    b.col(0, .45, 0, W / 2 + .02, .45, D / 2 + .02)
+
+
+@prop()
+def fire_basket(b, r):
+    """Three iron legs, a basket of straps and a heap of burning wood."""
+    for k in range(3):
+        a = 2 * np.pi * k / 3 + .4
+        d = V3(np.cos(a), 0, np.sin(a))
+        b.beam(d * .40, d * .17 + V3(0, .74, 0), .042, .030, seg=1, mat='iron_worn', bev=.008, tint=(.72, .69, .67), rough=.3, bend=0, ends='flat')
+        b.beam(d * .17 + V3(0, .74, 0), d * .30 + V3(0, 1.22, 0), .046, .020, seg=1, mat='iron_worn', bev=.006, tint=(.72, .69, .67), rough=.3, bend=0, ends='flat')
+    for i in range(9):
+        a = 2 * np.pi * i / 9
+        d = V3(np.cos(a), 0, np.sin(a))
+        b.beam(d * .15 + V3(0, .76, 0), d * .285 + V3(0, 1.15, 0), .036, .012, seg=1, mat='iron_worn', bev=.004, tint=(.60, .57, .56), rough=.3, bend=0, ends='flat')
+    for y, R in ((.42, .275), (.77, .165), (.95, .225), (1.14, .290)):
+        b.lathe([(R, y - .020), (R + .014, y - .018), (R + .014, y + .018), (R, y + .020), (R - .006, y)], 14, tint=(.76, .73, .71), crease=40)
+    b.lathe([(0, .765), (.16, .78)], 10, tint=(.4, .38, .38), flip=True)
+    for i in range(9):
+        a = i * 2.4
+        q = .16 * (i / 9) ** .5
+        b.stone((np.cos(a) * q, .90 + .10 * r.random(), np.sin(a) * q), (.16, .13, .14), 'bark', 9, (.22, .18, .17), soft=.2)
+    for i in range(6):
+        a = 1.05 * i + .3
+        d = V3(np.cos(a), 0, np.sin(a))
+        b.log(d * .20 + V3(0, .96, 0), d * -.06 + V3(0, 1.30 + .05 * r.random(), 0), .034, .026, 6, 1, tint=(.34, .27, .24), cut=(.26, .20, .17))
+    b.meta['flame'] = [0, 1.10, 0]
+    b.col(0, .62, 0, .28, .62, .28)
+
+
+@prop()
+def orc_banner(b, r):
+    """A lashed post with ox horns and a red rag daubed with a black axe."""
+    H = 2.95
+    b.log((0, -.10, 0), (.03, H, 0), .062, .048, 8, 4, 'wood_aged', tint=(.66, .56, .48), bend=.018)
+    b.log((-.62, H - .42, .05), (.64, H - .36, .05), .036, .030, 7, 3, 'wood_aged', tint=(.70, .60, .50), bend=.014)
+    rope_wrap(b, (.02, H - .39, .02), (0, 1, 0), .15, .13, 5, .012)
+    for s in (-1, 1):
+        q = [V3(.03 + s * (.04 + .30 * np.sin(k * 1.5)), H - .06 + .06 * np.sin(k * 1.5) + .34 * k ** 2.2, .02 - .05 * k) for k in np.linspace(0, 1, 8)]
+        b.tube(q, list(np.linspace(.050, .006, 8)), 8, 'canvas', (1, .93, .78))
+    b.stone((.03, H - .04, .02), (.17, .15, .17), 'canvas', 13, (.92, .85, .70), soft=.7)
+    hem = r.uniform(-.16, .10, 14)
+    def rag(u, v):
+        x = (u - .5) * 1.06
+        y = H - .40 - v * (1.36 + np.interp(u * 13, range(14), hem) * v)
+        return x * (1 - .10 * v), y, .075 + .035 * np.sin(6.2 * u + 1.0) * v + .020 * np.sin(13 * u + 3 * v)
+    b.cloth(rag, 13, 9, 1.06, 1.4, 'canvas', (.60, .085, .06), thick=.012, tintfn=lambda u, v: V3(1, 1, 1) * (1 - .45 * v ** 2) * (.86 + .14 * np.cos(6.2 * u + 1.0)))
+    for x in (-.46, -.15, .17, .48):
+        b.tube([(x, H - .33, .05), (x, H - .37, .10), (x, H - .42, .085)], .010, 4, 'rope')
+    ink = (.05, .035, .035)
+    def daub(poly):
+        n = len(poly)
+        P = np.array([(x, y, rag(np.clip(x / 1.06 + .5, 0, 1), np.clip((H - .40 - y) / 1.36, 0, 1))[2] + .0125) for x, y in poly])
+        c = P.mean(0)
+        b.add('canvas', np.vstack([P, c]), [(i, (i + 1) % n, n) for i in range(n)], np.vstack([P, c])[:, :2] + r.random(2), np.tile(V3(0, 0, 1), (n + 1, 1)), ink)
+    y0 = H - 1.02
+    daub([(-.026, y0 - .42), (.022, y0 - .43), (.030, y0), (.020, y0 + .34), (-.024, y0 + .33), (-.030, y0)])
+    for s in (-1, 1):
+        daub([(s * x, y) for x, y in (((.02, y0 + .10), (.14, y0 + .02), (.25, y0 - .06), (.30, y0 + .10), (.30, y0 + .22), (.24, y0 + .36), (.13, y0 + .28), (.02, y0 + .22)))][::s])
+    b.col(0, .9, 0, .10, .9, .10)

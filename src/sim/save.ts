@@ -41,7 +41,7 @@ export function parseSave(text: string): SaveData {
   while ((d.v as number) < SAVE_VERSION) { MIGRATIONS[d.v as number]?.(d); d.v = (d.v as number) + 1; }
   if (!HERO_IDS.includes(d.hero as HeroId)) throw new SaveError('This save names an unknown adventurer.');
   const wl = WAYLIGHTS.find((w) => w.id === d.waylight) ?? WAYLIGHTS[0], home: P3 = [wl.p[0] + 1.2, wl.p[1] + 0.1, wl.p[2] + 1.2];
-  const items: Record<string, number> = {}; if (isObj(d.items)) for (const [k, v] of Object.entries(d.items)) if (ITEMS[k]) items[k] = Math.floor(num(v, 0, 0, ITEMS[k].max ?? 999));
+  const items: Record<string, number> = {}; if (isObj(d.items)) for (const [k, v] of Object.entries(d.items)) if (ITEMS[k]) items[k] = Math.floor(num(v, 0, 0, (ITEMS[k].max ?? 999) + (k === 'draught' && d.items.war_belt ? 2 : 0)));
   const slain: Record<string, number> = {}; if (isObj(d.slain)) for (const [k, v] of Object.entries(d.slain)) slain[k] = num(v, 0, 0);
   const st = isObj(d.stats) ? d.stats : {}, stats = newStats(); for (const k of Object.keys(stats) as (keyof Stats)[]) stats[k] = num(st[k], 0, 0);
   const meta = isObj(d.meta) ? d.meta : {};

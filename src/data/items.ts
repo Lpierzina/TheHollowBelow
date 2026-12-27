@@ -12,9 +12,13 @@ export const ITEMS: Record<string, ItemDef> = Object.fromEntries([
   D({ id: 'relic_star', name: 'Star sigil', text: 'A charm of the old people. Hits restore focus twice as fast.', kind: 'charm', icon: 'star', effect: { focus: 1 } }),
   D({ id: 'den_token', name: 'Kindred charm', text: 'Worn by your companion: 40% stronger strikes, and they rise twice as quickly when downed.', kind: 'gear', icon: 'paw', effect: { companion: 0.4 } }),
   D({ id: 'heartstone', name: "The Warden's heart", text: 'A bronze and crystal device. It beats, very slowly.', kind: 'key', icon: 'heart' }),
+  D({ id: 'vault_key', name: 'Vault key', text: 'Cut from an orc\'s belt. It opens the gate the two of them were guarding.', kind: 'key', icon: 'key' }),
+  D({ id: 'war_belt', name: 'Belt of the Deep Kings', text: 'Gold plates on old hide, with loops for two more draughts. 35 more health and 15% heavier blows.', kind: 'gear', icon: 'belt', effect: { hp: 35, damage: 0.15 } }),
   D({ id: 'mantle', name: 'Warden-bronze mantle', text: 'Forged from what the guardian left behind. Absorbs 12% of all damage.', kind: 'gear', icon: 'mantle', effect: { armor: 0.12 } }),
   D({ id: 'weapon_t2', name: 'Reforged weapon', text: 'Hesta reworked your weapon: 35% more damage and a brighter edge.', kind: 'gear', icon: 'weapon', effect: { damage: 0.35 } }),
 ].map((d) => [d.id, d]));
+/** What lies in the chest behind the two guards: the belt, and everything Hesta needs to reforge a weapon. */
+export const VAULT: readonly (readonly [string, number])[] = [['ore', 6], ['glowquartz', 3], ['war_belt', 1], ['draught', 3]];
 export const RECIPES = {
   weapon_t2: { name: 'Reforge weapon', cost: { ore: 6, glowquartz: 3 } as Record<string, number>, text: '35% more damage' },
   draught: { name: 'Brew emberroot draught', cost: { glowquartz: 1 } as Record<string, number>, text: 'Restores 45% health' },

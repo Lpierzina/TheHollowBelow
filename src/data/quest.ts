@@ -97,6 +97,9 @@ export const BARKS: Record<string, { who: string; text: string }> = {
   seen_water: { who: '{h}', text: 'The village never built this.' },
   seen_lift: { who: '{h}', text: 'The old lift. If we can wake it, we have a road home.' },
   seen_chasm: { who: '{h}', text: 'There are buildings over there. Whole streets of them.' },
+  seen_vault: { who: '{h}', text: 'Orc colours, {c}. Nobody posts guards on an empty room.' },
+  vault_key: { who: '{h}', text: 'And here is the key. Let us see what was worth all that.' },
+  vault_chest: { who: '{h}', text: 'Kings wore this. It still fits like it was made for work.' },
   chasm_crossed: { who: '{h}', text: 'Pilgrims walked here once. In pairs, by the look of the steps.' },
   seen_workshop: { who: '{h}', text: 'This is older than the mountain\'s name.' },
 };

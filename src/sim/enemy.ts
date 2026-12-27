@@ -28,8 +28,8 @@ export abstract class Foe extends Actor {
 
 export class Enemy extends Foe {
   readonly def: EnemyDef; readonly spawn: Spawn; readonly home: Vec3;
-  state: FoeState = 'idle'; private seen = 0; private lost = 0; private lookT = 0; private wanderT = 1; private goal: Vec3 | null = null;
-  /** Seconds without a sight of anyone before the hunt is given up. */ protected patience = 7;
+  state: FoeState = 'idle'; protected seen = 0; private lost = 0; protected lookT = 0; private wanderT = 1; protected goal: Vec3 | null = null;
+  /** Seconds without a sight of anyone before the hunt is given up. */ protected patience = 7; /** How far from home it will follow. */ protected leash = 26;
   readonly name: string; readonly xp: number;
   armor = 0; deadT = 0; protected cds: number[]; protected path = new PathFollower(); private lockT = 0; private strafe = 1; private strafeT = 0; private stepD = 0; private stuck = 0; private readonly mark: Vec3 = v3(); private slog = 0; private hops = 0; private voice = 0; private pace = 1;
   constructor(sp: Spawn, phys: Physics) {
@@ -104,14 +104,14 @@ export class Enemy extends Foe {
     if (!this.action || this.action.t < (this.action.atk?.windup ?? 0)) { this.stagger = stun; this.begin('taunt', stun + 0.05); }
   }
   // ---- calm behaviour
-  private idle(sim: Sim, dt: number): void {
+  protected idle(sim: Sim, dt: number): void {
     if (this.state === 'hidden') { this.crouch = true; this.walkMove(0, 0, 10, dt); return; }
     this.crouch = false; this.wanderT -= dt;
     if (this.goal) { if (this.go(sim, this.goal, this.def.walk, dt) || this.wanderT < -7) { this.goal = null; this.wanderT = 1.5 + Math.random() * 4; } return; }
     this.walkMove(0, 0, 10, dt);
     if (this.wanderT <= 0) { const a = Math.random() * 6.28, r = 1.2 + Math.random() * 2.6; this.goal = sim.nav.nearest(this.navKind, { x: this.home.x + Math.cos(a) * r, y: this.home.y, z: this.home.z + Math.sin(a) * r }); this.wanderT = 0; if (Math.random() < 0.4) sim.sfx(this.kind + '_idle', this.p, 0.5); }
   }
-  private investigate(sim: Sim, dt: number): void {
+  protected investigate(sim: Sim, dt: number): void {
     this.crouch = false; this.lookT -= dt; if (this.goal) this.look = this.goal;
     const there = !this.goal || this.go(sim, this.goal, this.def.walk * 1.5, dt);
     if (there) { this.walkMove(0, 0, 10, dt); this.yaw += Math.sin(sim.time * 1.7 + this.uid) * dt * 1.4; }
@@ -146,13 +146,13 @@ export class Enemy extends Foe {
     if (best && best !== this.target) { this.target = best; this.lockT = 1.5; }
     if (!best) this.target = null;
   }
-  private reachable(a: Actor): boolean { return a.p.y - this.p.y < 1.9 && this.p.y - a.p.y < 2.6 && a.mode !== 'climb'; }
+  protected reachable(a: Actor): boolean { return a.p.y - this.p.y < 1.9 && this.p.y - a.p.y < 2.6 && a.mode !== 'climb'; }
   /** Chooses whom to go after and how long to keep at it. Returns null when the hunt is over. */
   protected quarry(sim: Sim, dt: number, visible: Actor | null): Actor | null {
     this.pickTarget(sim, visible, dt);
     const t = this.target;
     if (visible) this.lost = 0; else this.lost += dt;
-    if (!t || this.lost > this.patience || distXZ(this.p, this.home) > (this.spawn.group === 'ambush' ? 60 : 26)) { if (this.spawn.group === 'ambush' && sim.has('camp_secured') === false) { this.target = sim.hero; this.lost = 0; } else { this.state = 'return'; this.target = null; this.look = null; this.seen = 0; this.path.clear(); return null; } }
+    if (!t || this.lost > this.patience || distXZ(this.p, this.home) > (this.spawn.group === 'ambush' ? 60 : this.leash)) { if (this.spawn.group === 'ambush' && sim.has('camp_secured') === false) { this.target = sim.hero; this.lost = 0; } else { this.state = 'return'; this.target = null; this.look = null; this.seen = 0; this.path.clear(); return null; } }
     return this.target;
   }
   protected chase(sim: Sim, dt: number, visible: Actor | null): void {
@@ -206,7 +206,7 @@ export class Enemy extends Foe {
     if (this.state === 'hidden' || this.state === 'idle') { dmg *= 1.25; }
     this.poise += poise;
     if (this.stagger <= 0 && this.poise >= this.def.poise) this.reel(this.def.staggerTime);
-    else if (this.stagger <= 0 && poise > this.def.poise * 0.35 && (!k || a!.t < k.windup * 0.6) && this.kind !== 'crawler') this.begin('hit', 0.32);
+    else if (this.stagger <= 0 && poise > this.def.poise * 0.35 && (!k || a!.t < k.windup * 0.6) && this.kind !== 'crawler' && this.kind !== 'orc') this.begin('hit', 0.32);
     if (src) { if (this.state !== 'chase') this.alarm(sim, src, true); if (this.lockT < 1 && Math.random() < 0.6) { this.target = src; this.lockT = 2.5; } }
     return { dmg, crit, blocked };
   }

@@ -48,7 +48,7 @@ function qnlerp(o: F32, oi: number, a: F32, ai: number, b: F32, bi: number, t: n
   for (let k = 0; k < 4; k++) { const v = a[ai + k] * r + b[bi + k] * s; o[oi + k] = v; l += v * v; }
   l = 1 / Math.sqrt(l || 1); for (let k = 0; k < 4; k++) o[oi + k] *= l;
 }
-function qmat(o: F32, oi: number, m: F32): void {   // m: column-major 3x3 rotation
+export function qmat(o: F32, oi: number, m: F32): void {   // m: column-major 3x3 rotation
   const a = m[0], e = m[4], i = m[8], t = a + e + i; let x: number, y: number, z: number, w: number;
   if (t > 0) { const s = .5 / Math.sqrt(t + 1); w = .25 / s; x = (m[5] - m[7]) * s; y = (m[6] - m[2]) * s; z = (m[1] - m[3]) * s; }
   else if (a > e && a > i) { const s = 2 * Math.sqrt(1 + a - e - i); w = (m[5] - m[7]) / s; x = .25 * s; y = (m[3] + m[1]) / s; z = (m[6] + m[2]) / s; }

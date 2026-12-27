@@ -30,6 +30,8 @@ def vert_normals(v, f, weld=True):
         a = norm(v[f[:, (k + 1) % 3]] - v[f[:, k]]); b = norm(v[f[:, (k + 2) % 3]] - v[f[:, k]])
         ang = np.arccos(clamp((a * b).sum(1), -1, 1))
         np.add.at(out, inv[f[:, k]], fn * ang[:, None])
+    for i in np.flatnonzero(np.linalg.norm(out, axis=1) < 1e-6):         # a sliver folded back on itself: any one side of it will do
+        t = np.flatnonzero((inv[f] == i).any(1)); out[i] = fn[t[0]] if len(t) and np.linalg.norm(fn[t[0]]) > .5 else (0, 1, 0)
     return norm(out)[inv].astype(F)
 
 

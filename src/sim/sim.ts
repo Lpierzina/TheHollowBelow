@@ -21,6 +21,7 @@ import type { Physics } from './physics.ts';
 import { newStats, SAVE_VERSION, type SaveData, type Stats } from './save.ts';
 import { Story, type NpcView, type Objective, type Prompt } from './story.ts';
 import { Warden, WARDEN_HP } from './warden.ts';
+import { Orc } from './orc.ts';
 
 export const DT = 1 / 60;
 export interface SimWorld { phys: Physics; nav: Nav; map: WorldMap }
@@ -108,7 +109,7 @@ export class Sim {
   get partner(): Hero | Companion { return this.control === 'human' ? this.comp : this.hero; }
   get level(): number { let l = 1; while (l < LEVELS.length && this.xp >= LEVELS[l]) l++; return l; }
   has(f: string): boolean { return this.flags.has(f) || this.temp.has(f) || (this.items[f] ?? 0) > 0; }
-  bonus(k: 'hp' | 'stamina' | 'focus' | 'damage' | 'companion' | 'armor'): number { let v = 0; for (const c of this.charms) v += ITEMS[c]?.effect?.[k] ?? 0; for (const g of ['weapon_t2', 'mantle', 'den_token']) if (this.items[g]) v += ITEMS[g].effect?.[k] ?? 0; return v; }
+  bonus(k: 'hp' | 'stamina' | 'focus' | 'damage' | 'companion' | 'armor'): number { let v = 0; for (const c of this.charms) v += ITEMS[c]?.effect?.[k] ?? 0; for (const g of ['weapon_t2', 'mantle', 'den_token', 'war_belt']) if (this.items[g]) v += ITEMS[g].effect?.[k] ?? 0; return v; }
   foeById(id: number): Foe | null { return id ? this.foes.find((f) => f.uid === id && f.alive) ?? null : null; }
   foesAware(): boolean { return this.foes.some((f) => f.engaged); }
   objective(): Objective { return this.story.objective(); }
@@ -137,8 +138,8 @@ export class Sim {
   fx(id: string, p: Vec3, s = 1, kind?: string): void { this.emit({ t: 'fx', id, x: p.x, y: p.y, z: p.z, s, kind }); }
   damageText(p: Vec3, n: number, crit: boolean, blocked: boolean): void { if (n >= 1) this.emit({ t: 'fx', id: 'number', x: p.x, y: p.y + 0.4, z: p.z, s: Math.round(n), kind: crit ? 'crit' : blocked ? 'blocked' : '' }); }
   step_(a: Actor, vol: number): void {
-    let s: string = this.region.id === 'stonehaven' ? (Math.abs(a.p.x) < 7.6 && Math.abs(a.p.z - 58) < 7.6 ? 'stone' : 'dirt') : ['waterworks', 'chasm', 'workshop', 'warden', 'seal'].includes(this.region.id) ? 'stone' : 'gravel';
-    if (this.region.id === 'lift' || (Math.abs(a.p.y - this.liftY) < 0.3 && Math.hypot(a.p.x - LIFT.x, a.p.z - LIFT.z) < 2.3)) s = 'wood';
+    let s: string = this.region.id === 'stonehaven' ? (Math.abs(a.p.x) < 7.6 && Math.abs(a.p.z - 58) < 7.6 ? 'stone' : 'dirt') : ['waterworks', 'chasm', 'workshop', 'warden', 'seal'].includes(this.region.id) || (this.region.id === 'lift' && a.p.x < -48) ? 'stone' : 'gravel';
+    if ((this.region.id === 'lift' && a.p.x > -48) || (Math.abs(a.p.y - this.liftY) < 0.3 && Math.hypot(a.p.x - LIFT.x, a.p.z - LIFT.z) < 2.3)) s = 'wood';
     for (const w of WATERS) if (w.kind === 'pool' && Math.hypot(a.p.x - w.p[0][0], a.p.z - w.p[0][2]) < w.w * 0.55 && Math.abs(a.p.y - w.p[0][1]) < 0.4) s = 'water'; else if (w.kind === 'stream') for (let i = 0; i + 1 < w.p.length; i++) { const A = w.p[i], B = w.p[i + 1], dx = B[0] - A[0], dz = B[2] - A[2], t = clamp(((a.p.x - A[0]) * dx + (a.p.z - A[2]) * dz) / (dx * dx + dz * dz), 0, 1); if (Math.hypot(a.p.x - A[0] - dx * t, a.p.z - A[2] - dz * t) < w.w * 0.42 && a.p.y < A[1] + 0.1) s = 'water'; }
     this.emit({ t: 'sfx', id: 'step_' + s, x: a.p.x, y: a.p.y, z: a.p.z, vol: vol * (a instanceof Hero ? 1 : 0.5), pitch: a instanceof Hero ? (a.def.id === 'bram' ? 0.82 : 1) : 1.5 }); if (s === 'water') this.fx('splash', a.p, 0.5); else if (vol > 0.8) this.fx('step_dust', a.p, 0.4, s);
   }
@@ -156,11 +157,13 @@ export class Sim {
   enterCombat(): void { this.combatT = 6; }
   distract(who: Actor, r: number, stun: number): void { for (const f of this.foes) if (f.alive && dist(f.p, who.p) < r && this.phys.sees(who.chest(), f.chest())) f.distractBy(this, who, stun); this.hintDone('distract'); this.fx('call_ring', who.p, r / 8, this.comp.def.id); }
   give(id: string, n: number): void {
-    const d = ITEMS[id]; if (!d) return; this.items[id] = Math.min(d.max ?? 999, (this.items[id] ?? 0) + n); this.emit({ t: 'toast', text: n > 1 ? `${d.name} ×${n}` : d.name, icon: d.icon, sub: d.kind === 'material' ? undefined : d.text }); this.sfx(d.kind === 'material' || d.kind === 'consumable' ? 'pickup' : 'pickup_rare', this.actor.p, 0.8);
+    const d = ITEMS[id]; if (!d) return; this.items[id] = Math.min(this.room(id), (this.items[id] ?? 0) + n); this.emit({ t: 'toast', text: n > 1 ? `${d.name} ×${n}` : d.name, icon: d.icon, sub: d.kind === 'material' ? undefined : d.text }); this.sfx(d.kind === 'material' || d.kind === 'consumable' ? 'pickup' : 'pickup_rare', this.actor.p, 0.8);
     if (d.kind === 'charm' && this.charms.length < 2 && !this.charms.includes(id)) { this.charms.push(id); } this.recalc();
   }
+  /** How many of something the two of them can carry. */
+  room(id: string): number { return (ITEMS[id]?.max ?? 999) + (id === 'draught' && this.items.war_belt ? 2 : 0); }
   toggleCharm(id: string): boolean { const i = this.charms.indexOf(id); if (i >= 0) this.charms.splice(i, 1); else { if (!this.items[id] || ITEMS[id]?.kind !== 'charm') return false; if (this.charms.length >= 2) this.charms.shift(); this.charms.push(id); } this.recalc(); return true; }
-  canCraft(id: keyof typeof RECIPES): boolean { const r = RECIPES[id]; return Object.entries(r.cost).every(([k, n]) => (this.items[k] ?? 0) >= n) && (this.items[id] ?? 0) < (ITEMS[id].max ?? 1); }
+  canCraft(id: keyof typeof RECIPES): boolean { const r = RECIPES[id]; return Object.entries(r.cost).every(([k, n]) => (this.items[k] ?? 0) >= n) && (this.items[id] ?? 0) < (ITEMS[id].max ? this.room(id) : 1); }
   craft(id: keyof typeof RECIPES): boolean { if (!this.canCraft(id)) return false; for (const [k, n] of Object.entries(RECIPES[id].cost)) this.items[k] -= n; this.give(id, 1); this.sfx(id === 'weapon_t2' ? 'forge' : 'brew'); if (id === 'weapon_t2') this.emit({ t: 'achievement', id: 'ACH_REFORGED' }); this.requestSave(true); return true; }
   addXp(n: number): void { const l = this.level; this.xp += n; if (this.level > l) { this.recalc(); this.hero.hp = this.hero.maxHp; this.comp.hp = Math.max(this.comp.hp, this.comp.maxHp); this.sfx('level'); this.emit({ t: 'toast', text: `Bond level ${this.level}`, icon: 'level', sub: 'Both of you grow stronger: more health and heavier strikes' }); } }
   heal(who: Hero | Companion): void {
@@ -171,7 +174,7 @@ export class Sim {
   partnerHeal(): void { const p = this.partner; if (p.alive && this.foesAware() && p instanceof Hero && (this.items.draught ?? 0) > 1) this.heal(p); }
   slay(f: Foe): void {
     f.die(this); this.stats.kills++; if (f.uid === this.lockId) { this.lockId = 0; const n = this.foes.find((o) => o.alive && o.engaged && dist(o.p, this.actor.p) < 11); if (n) this.lockId = n.uid; }
-    if (f instanceof Enemy) { this.slain.set(f.spawn.id, this.time); this.addXp(f.xp); for (const d of f.def.drops) if (Math.random() < d.chance) this.give(d.item, 1); } else this.wardenSlain();
+    if (f instanceof Enemy) { this.slain.set(f.spawn.id, this.time); this.addXp(f.xp); for (const d of f.def.drops) if (Math.random() < d.chance) this.give(d.item, 1); if (f.spawn.group === 'vault' && !this.has('vault_key') && SPAWNS.every((s) => s.group !== 'vault' || this.slain.has(s.id))) this.story.run('vault_key'); } else this.wardenSlain();
   }
 
   // ---- downed, defeat, checkpoints ---------------------------------------------------------------------------
@@ -333,7 +336,7 @@ export class Sim {
   private spawner(dt: number): void {
     this.spawnT -= dt; for (let i = this.foes.length - 1; i >= 0; i--) { const f = this.foes[i]; if (f instanceof Enemy && f.state === 'dead' && f.deadT > 6) { f.dispose(); this.foes.splice(i, 1); } } if (this.spawnT > 0) return; this.spawnT = 0.5; const near = (p: Vec3) => Math.min(dist(p, this.hero.p), dist(p, this.comp.p));
     for (const [id, t] of this.slain) { const s = SPAWNS.find((x) => x.id === id); if (s && !s.once && this.time - t > RESPAWN_SECONDS && near(fromA(s.p)) > 60) this.slain.delete(id); }
-    for (const s of SPAWNS) { if (this.slain.has(s.id) || this.foes.some((f) => f instanceof Enemy && f.spawn.id === s.id)) continue; if (!(s.need ?? []).every((f) => this.has(f)) || (s.not ?? []).some((f) => this.has(f))) continue; const d = near(fromA(s.p)); if (d > 44 || (d < 7 && s.group !== 'ambush' && this.time > 2)) continue; this.foes.push(s.kind === 'goblin' ? new Archer(s, this.phys) : new Enemy(s, this.phys)); }
+    for (const s of SPAWNS) { if (this.slain.has(s.id) || this.foes.some((f) => f instanceof Enemy && f.spawn.id === s.id)) continue; if (!(s.need ?? []).every((f) => this.has(f)) || (s.not ?? []).some((f) => this.has(f))) continue; const d = near(fromA(s.p)); if (d > 44 || (d < 7 && s.group !== 'ambush' && this.time > 2)) continue; this.foes.push(s.kind === 'goblin' ? new Archer(s, this.phys) : s.kind === 'orc' ? new Orc(s, this.phys) : new Enemy(s, this.phys)); }
     for (let i = this.foes.length - 1; i >= 0; i--) { const f = this.foes[i]; if (f instanceof Enemy && f.alive && near(f.p) > 58 && !f.engaged) { f.dispose(); this.foes.splice(i, 1); } }
     if (this.has('warden_gate') && !this.has('warden_dead') && near({ x: -52, y: -32, z: -206 }) < 60) this.ensureWarden(); else if (this.warden && !this.temp.has('boss_on') && near(this.warden.p) > 70) { this.foes.splice(this.foes.indexOf(this.warden), 1); this.warden.dispose(); this.warden = null; }
   }

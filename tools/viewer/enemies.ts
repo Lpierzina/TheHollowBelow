@@ -11,6 +11,7 @@ const makers: Record<string, () => Promise<(r: THREE.Object3D) => Animator>> = {
   stalker: async () => (await import('../../src/render/anim/stalker')).createStalkerAnimator,
   crawler: async () => (await import('../../src/render/anim/crawler')).createCrawlerAnimator,
   goblin: async () => (await import('../../src/render/anim/goblin')).createGoblinAnimator,
+  orc: async () => (await import('../../src/render/anim/orc')).createOrcAnimator,
   warden: async () => (await import('../../src/render/anim/warden')).createWardenAnimator,
 };
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; document.body.append(renderer.domElement);
@@ -30,7 +31,7 @@ function step(dt: number, seg: Seg, k: number): void {
   v.yaw += v.turnRate * dt; v.vx = Math.sin(v.yaw) * v.speed; v.vz = Math.cos(v.yaw) * v.speed; v.x += v.vx * dt; v.z += v.vz * dt; v.y = seg.hop ? seg.hop * 4 * k * (1 - k) : 0; v.localMoveZ = v.speed > .05 ? 1 : 0; v.mode = seg.set?.mode ?? (seg.hop ? 'air' : 'ground');
   root.position.set(v.x, v.y, v.z); root.rotation.y = v.yaw; anim.update(dt, v);
 }
-const size: Record<string, [number, number]> = { skitterer: [.28, 2.9], stalker: [.8, 6.2], crawler: [.45, 5.0], goblin: [.66, 4.2], warden: [2.1, 15] };
+const size: Record<string, [number, number]> = { skitterer: [.28, 2.9], stalker: [.8, 6.2], crawler: [.45, 5.0], goblin: [.66, 4.2], orc: [1.1, 6.6], warden: [2.1, 15] };
 function aim(az: number, el: number, dist?: number, ty?: number, fix?: boolean): void {
   const [h, d0] = size[kind], a = (az * Math.PI) / 180 + (fix ? 0 : v.yaw), e = (el * Math.PI) / 180, d = dist ?? d0, c = new THREE.Vector3(v.x, ty ?? h, v.z); cam.position.set(c.x + Math.sin(a) * Math.cos(e) * d, c.y + Math.sin(e) * d, c.z + Math.cos(a) * Math.cos(e) * d); cam.lookAt(c);
   key.target.position.copy(c); key.position.set(c.x + 3 * (1 + big), c.y + 7 * (1 + big), c.z + 4 * (1 + big)); lamp.position.set(c.x + Math.sin(a - .7) * (big ? 5 : 1.7), big ? 2.6 : 1.2, c.z + Math.cos(a - .7) * (big ? 5 : 1.7));
@@ -61,10 +62,10 @@ window.audit = (segs, feet, fps) => {
 };
 Object.assign(window, { bench: { step, root, v, THREE } }); window.READY = true;
 if (!q.has('film')) {
-  const ACTS: Record<string, string[]> = { skitterer: ['attack1', 'attack2', 'taunt', 'hit', 'stagger', 'death', 'emerge'], stalker: ['attack1', 'attack2', 'special', 'taunt', 'hit', 'stagger', 'death', 'emerge'], crawler: ['attack1', 'attack2', 'special', 'taunt', 'hit', 'stagger', 'death', 'emerge'], goblin: ['attack1', 'attack2', 'taunt', 'hit', 'stagger', 'death', 'emerge'], warden: ['sleep', 'rise', 'slam', 'sweep', 'stomp', 'charge', 'beam', 'summon', 'stagger', 'roar', 'hit', 'guard', 'death'] };
+  const ACTS: Record<string, string[]> = { skitterer: ['attack1', 'attack2', 'taunt', 'hit', 'stagger', 'death', 'emerge'], stalker: ['attack1', 'attack2', 'special', 'taunt', 'hit', 'stagger', 'death', 'emerge'], crawler: ['attack1', 'attack2', 'special', 'taunt', 'hit', 'stagger', 'death', 'emerge'], goblin: ['attack1', 'attack2', 'taunt', 'hit', 'stagger', 'death', 'emerge'], orc: ['attack1', 'attack2', 'special', 'taunt', 'hit', 'stagger', 'death'], warden: ['sleep', 'rise', 'slam', 'sweep', 'stomp', 'charge', 'beam', 'summon', 'stagger', 'roar', 'hit', 'guard', 'death'] };
   let cur: Seg = { t: 1 }, t = 0, sp = 0, az = 35; const ui = document.getElementById('ui')!, btn = (n: string, f: () => void): void => { const b = document.createElement('button'); b.textContent = n; b.onclick = f; ui.append(b); }; const attack = /attack|special|slam|sweep|stomp|charge|beam|summon/;
   for (const a of ACTS[kind]) btn(a, () => { const at = attack.test(a), loop = /sleep|guard/.test(a) || (kind === 'warden' && a === 'stagger'); cur = { a, t: loop ? 6 : at ? (big ? 3.4 : 1.8) : 1.6, to: loop ? 6 : at ? 3 : 1 }; t = 0; });
-  for (const x of [0, 1, 3, 6]) btn(`${x} m/s`, () => { sp = x; }); btn('crouch', () => { v.crouch = !v.crouch; }); btn('break armour', () => { v.extra.armor = Math.max(0, (v.extra.armor ?? 1) - .34); }); btn('core', () => { v.extra.core = v.extra.core ? 0 : 1; }); btn('rage', () => { v.extra.rage = v.extra.rage ? 0 : 1; }); btn('eyes', () => { v.extra.eyes = v.extra.eyes === 0 ? 1 : 0; });
+  for (const x of [0, 1, 3, 6]) btn(`${x} m/s`, () => { sp = x; }); btn('crouch', () => { v.crouch = !v.crouch; }); btn('break armour', () => { v.extra.armor = Math.max(0, (v.extra.armor ?? 1) - .34); }); btn('core', () => { v.extra.core = v.extra.core ? 0 : 1; }); btn('rage', () => { v.extra.rage = v.extra.rage ? 0 : 1; }); btn('guard', () => { v.guard = !v.guard; }); btn('guise', () => { v.extra.guise = v.extra.guise ? 0 : 1; }); btn('calm', () => { v.alert = v.alert ? 0 : 1; }); btn('eyes', () => { v.extra.eyes = v.extra.eyes === 0 ? 1 : 0; });
   addEventListener('mousemove', (e) => { if (e.buttons) az -= e.movementX * .4; }); let then = performance.now();
   const loop = (now: number): void => { const dt = Math.min(.05, (now - then) / 1000); then = now; t += dt; if (cur.a && t > cur.t && cur.a !== 'death') { cur = { t: 1 }; t = 0; } renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); step(dt, { ...cur, speed: cur.a ? 0 : sp }, Math.min(1, t / cur.t)); aim(az, 12, undefined, undefined, true); renderer.render(scene, cam); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);

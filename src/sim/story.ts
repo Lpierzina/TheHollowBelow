@@ -1,6 +1,6 @@
 import { cineTime } from '../data/cinematics.ts';
 import { BARKS, DIALOGUE, DOCS, HINTS, QUEST, WATER_STAGES, type Line, type QuestStep } from '../data/quest.ts';
-import { RECIPES } from '../data/items.ts';
+import { RECIPES, VAULT } from '../data/items.ts';
 import { ARENA, DIGS, INTERACTS, LIFT, PICKUPS, ROUTES, TRIGGERS, WAYLIGHTS, type InteractDef } from '../world/entities.ts';
 import type { Actor } from './actor.ts';
 import { dist, distXZ, fromA, inBox, type Vec3 } from './math.ts';
@@ -70,7 +70,7 @@ export class Story {
     if (q.id === 'lift_down') { s.rideLift('bottom'); return; }
     const i = q.def!; const go = () => { for (const f of i.set ?? []) this.set(f); if (i.script) this.run(i.script, i); };
     if (i.prop && i.motion) s.mech.set(i.id, { t: 0, dur: i.time ?? 1.4, done: false });
-    if (i.time) { const loop = i.anim === 'crank' || i.anim === 'kneel_aid'; s.sfx(i.motion === 'spin' ? 'winch' : i.motion === 'pull' ? 'lever' : 'rustle', a.p, 0.8); a.begin(i.anim ?? 'interact', i.time, { loop, done: go }); } else go();
+    if (i.time) { const loop = i.anim === 'crank' || i.anim === 'kneel_aid'; s.sfx(i.sfx ?? (i.motion === 'spin' ? 'winch' : i.motion === 'pull' ? 'lever' : 'rustle'), a.p, 0.8); a.begin(i.anim ?? 'interact', i.time, { loop, done: go }); } else go();
   }
   set(f: string): void { const s = this.sim; if (s.flags.has(f)) return; s.flags.add(f); s.flagsChanged(f); }
 
@@ -102,10 +102,15 @@ export class Story {
       case 'take_relic': s.give('heartstone', 1); break;
       case 'install_relic': s.items.heartstone = 0; this.play('origin', () => { this.set('warden_gate'); }); this.say('origin'); s.sfx('machine_start', s.actor.p, 1); s.addXp(40); break;
       case 'conduit': if (i && s.warden) { s.warden.expose(s, 11.5); s.sfx('conduit_fire', fromA(i.p), 1); s.beamFx = { from: fromA(i.p), t: 1.6 }; s.emit({ t: 'rumble', strong: 0.6, weak: 0.8, time: 0.5 }); } break;
+      // ---- the guarded vault
+      case 'vault_locked': s.sfx('vault_locked', s.actor.p, 0.9); s.emit({ t: 'bark', who: this.fill('{h}'), text: 'Locked. One of those two has a ring of keys on its belt.' }); break;
+      case 'vault_key': s.give('vault_key', 1); this.bark(id); s.requestSave(true); break;
+      case 'vault_unlock': s.items.vault_key = 0; s.sfx('lever', s.actor.p, 0.8); break;
+      case 'vault_chest': s.addXp(60); for (const [k, n] of VAULT) s.give(k, n); s.sfx('secret', s.actor.p, 0.9); this.bark(id); s.requestSave(true); break;
       // ---- volumes
       case 'enter_mines': this.bark(id); s.hint('lantern'); break;
       case 'seen_hall': s.hint('switch'); break;
-      case 'seen_grotto': case 'seen_water': case 'seen_lift': case 'seen_camp': case 'seen_workshop': case 'seen_upper': case 'seen_collapse': case 'chasm_crossed': this.bark(id); break;
+      case 'seen_grotto': case 'seen_water': case 'seen_lift': case 'seen_camp': case 'seen_workshop': case 'seen_upper': case 'seen_collapse': case 'chasm_crossed': case 'seen_vault': this.bark(id); break;
       case 'seen_chasm': this.play('chasm', () => this.bark('seen_chasm')); s.emit({ t: 'achievement', id: 'ACH_THE_DEEP' }); break;
       case 'start_boss': if (!s.temp.has('boss_on')) s.startBoss(); break;
       case 'seal_awakens': this.play('seal', () => s.emit({ t: 'achievement', id: 'ACH_FIRST_SEAL' })); this.say('seal'); s.sfx('seal_open', { x: -52, y: -30, z: -248 }, 1); break;

@@ -40,7 +40,7 @@ export class Combat {
     const s = this.sim;
     if (t instanceof Foe) {
       const r = t.take(s, dmg, (k.poise ?? 8) * (a?.mult && a.mult > 1.5 ? 2 : 1), k.armorBreak ?? 0, src, from); const at = this.contact(src, t, k);
-      t.hp -= r.dmg; t.hurt = 0; if (r.dmg > 0.5) s.stats.damage += r.dmg;
+      t.hp -= r.dmg; if (!(r.blocked && t.guarding)) t.hurt = 0; if (r.dmg > 0.5) s.stats.damage += r.dmg;
       const yaw = yawTo(from, t.p), P = (k.push ?? 2) * (t instanceof Warden ? 0 : t.radius > 0.6 ? 0.35 : 1); t.push.x += Math.sin(yaw) * P; t.push.z += Math.cos(yaw) * P;
       s.fx(r.blocked ? 'spark' : r.crit ? 'hit_crit' : 'hit', at, clamp(dmg / 22, 0.5, 1.8), t.kind); s.sfx(r.blocked ? 'hit_stone' : r.crit ? 'hit_crit' : 'hit_flesh', at, 0.9); s.damageText(at, r.dmg, r.crit, r.blocked);
       if (src === s.actor) { s.emit({ t: 'hitstop', time: clamp(dmg / 700, 0.025, 0.085) }); s.emit({ t: 'rumble', strong: clamp(dmg / 60, 0.1, 0.7), weak: 0.3, time: 0.12 }); if (k.shake) s.emit({ t: 'shake', amt: k.shake }); }
