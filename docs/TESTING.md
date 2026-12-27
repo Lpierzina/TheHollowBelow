@@ -1,20 +1,23 @@
 # What was tested, and what was not
 
-Last full run: 26 December 2026. The browser suites ran against the committed build in `site/`, the one Shadw.cloud serves.
-Machine: a 4-core Linux container **without a graphics card**. Chromium drew everything in software.
+Last full run: 27 December 2026. The browser suites ran against the committed build in `site/`, the one Shadw.cloud serves.
+Machine: a 2-core Linux container **without a graphics card**. Chromium drew everything in software.
 
 ## Results
 
 | Suite | What it covers | Result |
 | --- | --- | --- |
-| `npm test` | 128 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, the four rolls, the goblin archers, the orc guards and their vault, waiting beside the lift | 128 passed |
-| `npm run test:play` | A scripted player finishes the chapter without a browser. It saves and reloads at 17 points and finds the secrets | 4 of 4 pairs, 6.6 to 8.7 minutes of direct play, no defeats. It does not visit the orc vault |
+| `npm test` | 138 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, the desktop shell, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, the four rolls, the goblin archers, the orc guards and their vault, waiting beside the lift | 138 passed |
+| `npm run test:play` | A scripted player finishes the chapter without a browser. It saves and reloads at 17 points and finds the secrets | 4 of 4 pairs, 7.0 to 14.1 minutes of direct play, no defeats. It does not visit the orc vault |
 | `npm run test:browser`, `pairs` | Every pair from title to play in the production build with real key and mouse events: previews, opening scene, walk, sprint, jump, roll, lantern, switch, companion movement, Rune's flight, pause, leave | passed |
 | ... `gamepad` | A simulated Xbox controller: menus, both sticks, dead zone, jump, roll, switch, button symbols, map, pause, unplugging and reconnecting | passed |
 | ... `saves` | Four stages of the story: load, save from the pause menu, reload the page, Continue; damaged save falls back to its backup; garbage is reported; deletion | passed |
 | ... `menus` | Mouse capture refused by the browser, settings, credits, map and marks, journal, inventory, world paused behind menus, rebinding, settings kept across a reload, four window sizes, lost focus | passed |
-| ... `hosting` | A stand-in for Shadw.cloud's limits (100 requests in 10 seconds, its file types, headers and caching): a first visit, five quick reloads, and a host that refuses or cuts off every asset download once | passed: 23 requests for a visit, 25 for five quick reloads, none refused |
+| ... `hosting` | A stand-in for Shadw.cloud's limits (100 requests in 10 seconds, its file types, headers and caching): a first visit, five quick reloads, and a host that refuses or cuts off every asset download once | passed: 24 requests for a visit, 22 for five quick reloads, none refused |
 | `npm run test:chapter` | The whole chapter in the page of the production build, once per pair, with save, leave, Continue at every stage and the secrets | 4 of 4 pairs passed, 0 defeats, 7.8 to 9.9 minutes of play |
+
+The raw picture was searched for broken pixels (negative, infinite or absurdly bright), which bloom turns into a coloured burst, in 42 views
+of the title and all regions at the high preset: none found. Before the fix of 27 December, 40 of the 42 had some.
 
 The browser suites fail on any console error, any warning (except three known graphics driver notices), any missing file and any request
 to another site. They serve the build from `/games/hollow below/v1/` to prove that its paths are relative.
@@ -46,9 +49,11 @@ restarting the boss, creature return, and mashing buttons through dialogue.
 | Measured | Value |
 | --- | --- |
 | Simulation | 0.6 to 1 ms per tick on this container's CPU (16.7 ms are available) |
-| Heaviest view, medium | Stonehaven: 809 draw calls, 2.8 million triangles |
-| Deep Chasm, medium / ultra | 435 calls, 1.4 million / 438 calls, 1.6 million |
-| Warden's hall and seal, medium / ultra | 386 calls, 1.6 million / 313 calls, 1.8 million (fewer view angles sampled) |
+| Heaviest view of six directions from six places | Stonehaven: 3.2 million triangles at medium, 3.7 million at high, about 900 draw calls |
+| Mine entrance, medium / high | 875 calls, 2.8 million / 884 calls, 3.2 million |
+| Deep Chasm, medium / high | 351 calls, 1.5 million / 394 calls, 1.9 million |
+| Warden's hall, medium / high | 512 calls, 2.3 million / 536 calls, 2.4 million |
+| Cost of the December visual upgrade, drawn in software | Village up to a fifth slower than before (medium 1.8 to 2.1 s a frame here, low 1.1 to 1.3 s); underground 0 to 14 percent. On a graphics card this is not measured |
 | Page memory during play | about 250 MB of buffers and 280 MB of textures before mipmaps; decoded sound is estimated at 170 to 185 MB |
 | Build | 80 MB in 23 requests; title after about 48 MB |
 

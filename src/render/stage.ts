@@ -55,7 +55,7 @@ export class Stage {
     // senses, wounds and grading
     const sense = sim.control === 'companion' ? sim.comp.senseAmt : 0; L.sense = sense; U.uSense.value = sense; U.uSenseTint.value.setRGB(...({ fen: [1.05, 0.92, 0.72], onyx: [0.8, 0.95, 1.2], bristle: [1.1, 0.86, 0.7], rune: [0.78, 0.9, 1.22] } as Record<string, [number, number, number]>)[sim.comp.def.id]);
     const low = a.alive ? Math.max(0, 0.32 - a.hp / a.maxHp) * 2.2 : 0.8; this.hurt = damp(this.hurt, a.hurt < 0.35 ? 0.85 : low * (0.75 + 0.25 * Math.sin(this.t * 4.4)), a.hurt < 0.35 ? 20 : 3, dt); L.hurt = this.hurt;
-    L.exposure = world.exposure * (1 + sense * (sim.comp.def.id === 'onyx' ? 1.5 : 0.7)) * (sim.control === 'companion' ? 1.14 : 1); L.bloom = 0.1 + sense * 0.05; const out = sim.region.level === 0 && cam.position.z > 14; L.grade.setRGB(out ? 0.95 : 0.93, out ? 1 : 0.99, out ? 1.06 : 1.08); L.sat = out ? 1.05 : 1.08;
+    L.exposure = world.exposure * (1 + sense * (sim.comp.def.id === 'onyx' ? 1.5 : 0.7)) * (sim.control === 'companion' ? 1.14 : 1); L.bloom = 0.1 + sense * 0.05; const out = sim.region.level === 0 && cam.position.z > 14; L.grade.setRGB(out ? 0.95 : 0.93, out ? 1 : 0.99, out ? 1.06 : 1.08); L.sat = out ? 1.02 : 1.08; L.fog = out ? 1.9 : 0.68;
     if (this.skip) return; this.gl.info.reset(); this.vista.render(this.gl, cam, world.isVisible('seal') ? this.dyn.eye : 0, this.t, L.exposure); pipe.render(world.scene, cam); this.count();
   }
   /** The character select hall, using the same pipeline as the world. */
@@ -67,8 +67,8 @@ export class Stage {
     const h = sim.hero, on = sim.lantern && h.mode !== 'downed', t = this.t, day = this.world.brightness({ x: h.p.x, y: h.p.y + 1, z: h.p.z }), want = on ? (sim.region.level === 0 && h.p.z > 20 ? 1.4 : 34 / (1 + day * 0.2)) : 0; this.lampK = damp(this.lampK, want, 7, dt); const l = this.lantern;
     CameraRig.at(h, alpha, this.v); const s = Math.sin(h.yaw), c = Math.cos(h.yaw), n = this.actors.model(h)?.root.getObjectByName('lantern'), tgt = this.lampAt; if (n && on) { n.updateWorldMatrix(true, false); this.v.setFromMatrixPosition(n.matrixWorld); this.v.y = Math.max(this.v.y - 0.05, h.p.y + 0.95); this.v.x += s * 0.16; this.v.z += c * 0.16; } else { this.v.x += c * 0.34 + s * 0.3; this.v.z += -s * 0.34 + c * 0.3; this.v.y += 1.05; }
     if (tgt.distanceToSquared(this.v) > 9) tgt.copy(this.v); else tgt.lerp(this.v, 1 - Math.exp(-dt * 16)); l.position.copy(tgt); this.world.lamp.copy(tgt); l.intensity = this.lampK * (1 + Math.sin(t * 11.3) * 0.025 + Math.sin(t * 7.1 + 1) * 0.03); l.shadow.autoUpdate = false; l.shadow.needsUpdate = this.q.lantern > 0 && this.lampK > 0.3 && this.frame % this.q.lanternEvery === 0;
-    // a faint cool pool keeps an unlit companion readable
-    const cp = sim.comp, far = Math.hypot(cp.p.x - h.p.x, cp.p.z - h.p.z) > 5 || !on, k = sim.control === 'companion' && sim.region.level > 0 ? (far ? 2 : 0.6) : 0; this.fill.intensity = damp(this.fill.intensity, k, 4, dt); { const bx = this.rig.cam.position.x - cp.p.x, bz = this.rig.cam.position.z - cp.p.z, bl = Math.hypot(bx, bz) || 1; this.fill.position.set(cp.p.x + bx / bl * 0.8, cp.p.y + 1.7, cp.p.z + bz / bl * 0.8); }
+    // a faint cool pool behind the shoulder keeps whoever is played readable
+    const cp = sim.comp, far = Math.hypot(cp.p.x - h.p.x, cp.p.z - h.p.z) > 5 || !on, k = sim.region.level > 0 ? (sim.control === 'companion' ? (far ? 2 : 0.6) : 8.5) : sim.control === 'companion' ? 0 : 2.5, who = sim.control === 'companion' ? cp : h; this.fill.intensity = damp(this.fill.intensity, k, 4, dt); this.fill.color.copy(who === h ? PALE : COOL); { const bx = this.rig.cam.position.x - who.p.x, bz = this.rig.cam.position.z - who.p.z, bl = Math.hypot(bx, bz) || 1; this.fill.position.set(who.p.x + bx / bl * (who === h ? 1.5 : 0.8), who.p.y + (who === h ? 2.3 : 1.7), who.p.z + bz / bl * (who === h ? 1.5 : 0.8)); }
     const P = this.pipe.lights; P.length = 0; if (this.lampK > 0.2) P.push({ x: l.position.x, y: l.position.y, z: l.position.z, r: 11, c: WARM, k: this.lampK * 0.018 }); for (const q of this.fx.pool.lights) if (q.intensity > 0.2 && P.length < 5) P.push({ x: q.position.x, y: q.position.y, z: q.position.z, r: 8, c: q.color, k: q.intensity * 0.02 });
   }
   /** Motes, spores and drips that hang in the air around the camera. */
@@ -79,5 +79,5 @@ export class Stage {
   }
   dispose(): void { this.actors.clear(); this.pipe.dispose(); this.gl.dispose(); }
 }
-const WARM = new Color(1, 0.56, 0.24);
+const WARM = new Color(1, 0.56, 0.24), COOL = new Color(0x8fb4d8), PALE = new Color(0xc4ccd2);
 void INTERACTS;

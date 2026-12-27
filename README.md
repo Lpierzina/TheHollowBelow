@@ -3,12 +3,13 @@
 **Phase 1: Echoes Beneath Stonehaven.** A third-person fantasy adventure for the browser about an adventurer and an animal who can
 only get through the dark together. You play both, and change between them whenever you like.
 
-![Onyx on the bridge across the Deep Chasm](docs/images/chasm.jpg)
+![Kael and Fen outside the mine at Stonehaven](docs/images/title.jpg)
 
 | | |
 | --- | --- |
 | ![Choosing Bram and Bristle in the expedition hall](docs/images/hall.jpg) | ![Elara and Rune in the Crystal Grotto](docs/images/grotto.jpg) |
-| ![The Stone Warden with its core held open](docs/images/warden.jpg) | ![The First Seal, open onto the Fungal Kingdom](docs/images/seal.jpg) |
+| ![Nyra and Onyx at the Deep Chasm](docs/images/chasm.jpg) | ![Kael and Fen in the Ancient Workshop](docs/images/workshop.jpg) |
+| ![The First Seal, open onto the Fungal Kingdom](docs/images/seal.jpg) | |
 
 This repository holds one complete chapter: the village of Stonehaven, a connected mine and older places below it, a boss, and the
 way home. The browser build is for playtesting. It is not a finished Steam product; see [the roadmap](docs/STEAM_ROADMAP.md).

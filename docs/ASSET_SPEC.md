@@ -56,6 +56,9 @@ grain along +V), and `COLOR_0` = tint x baked AO x edge wear (linear, white = un
 Library: `wood_aged wood_planks iron_worn canvas roof_shingle plaster straw rope leaf bark` (kit A), `rock masonry stone_carved
 moss crystal shroom_cap shroom_stem glow bronze water_plain` (kit B), ground/wall sets for terrain: `rock_cave rock_cliff gravel dirt_path
 grass cobble masonry paving`. `glow` is unlit emissive tinted by `COLOR_0`; `crystal` and `shroom_cap` are lit + emissive by `COLOR_0`.
+`foliage` is made at load time: a leaf atlas drawn on a canvas and cut out by alpha. `src/render/world/foliage.ts` builds the firs, bushes,
+ferns and tufts from it and puts them in place of the kit's low-poly plants; colliders still come from the kit. Vertex alpha on plants is
+wind strength, never opacity.
 Moving parts are child nodes with their origin on the pivot (e.g. `lever/lever_handle`, `winch/winch_wheel`).
 
 ## Animation contract

@@ -33,7 +33,8 @@ The number in the corner of the title names the build.
 | `electron-builder.yml` | What goes into the package |
 | `tools/desktop/smoke.mjs` | Starts a packaged game and plays its first minute |
 
-The page has no access to Node, runs in Chromium's sandbox, cannot leave the game and makes no network requests.
+The page has no access to Node, runs in Chromium's sandbox, cannot leave the game and makes no network requests. Chromium's own requests are shut off too: names do not resolve inside the
+game's window. Checked on Linux with a logging proxy, 27 December 2026.
 
 `npm run desktop` builds and starts it on your own machine. `npm run dist:win` (on Windows) and `npm run dist:linux` (on Linux) make the
 folders in `release/`. Each has to be made on its own system, because the Steam library has a native part for each.

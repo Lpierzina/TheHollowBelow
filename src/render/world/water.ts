@@ -17,9 +17,9 @@ function waterMaterial(w: Water, level: { value: number }): MeshStandardMaterial
         float e = 0.03; float t = uTime * 0.05;
         #define WH(p, q) (texture(uNoise, vec3(p, t)).r * 0.65 + texture(uNoise, vec3(q, t * 1.7 + 0.4)).r * 0.35)
         float h0 = WH(a, b), hx = WH(a + vec2(e, 0.0), b + vec2(e, 0.0)), hy = WH(a + vec2(0.0, e), b + vec2(0.0, e));
-        vec2 g = vec2(h0 - hx, h0 - hy) / e * ${w.kind === 'pool' ? '0.05' : w.kind === 'abyss' ? '0.12' : '0.17'};
+        vec2 g = vec2(h0 - hx, h0 - hy) / e * ${w.kind === 'pool' ? '0.05' : w.kind === 'abyss' ? '0.12' : '0.24'};
         normal = normalize((viewMatrix * vec4(normalize(vec3(g.x, 1.0, g.y)), 0.0)).xyz);
-        ${w.kind === 'stream' || w.kind === 'channel' ? `float edge = abs(vFlow.x) / ${(w.w / 2).toFixed(2)}; float foam = smoothstep(0.58, 1.0, edge + (h0 - 0.5) * 0.9) * 0.55 + smoothstep(0.66, 0.8, h0) * 0.35; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.78, 0.78), foam * uLevel); diffuseColor.a = mix(diffuseColor.a, 0.95, foam); roughnessFactor = mix(roughnessFactor, 0.6, foam);` : ''}
+        ${w.kind === 'stream' || w.kind === 'channel' ? `float edge = abs(vFlow.x) / ${(w.w / 2).toFixed(2)}, lace = texture(uNoise, vec3(vFlow.x * 0.9, (vFlow.y - sp * 1.1) * 0.55, t * 3.0)).a; float foam = smoothstep(0.80, 1.02, edge + (h0 - 0.5) * 0.7) * smoothstep(0.35, 0.62, lace) * 0.7 + smoothstep(0.60, 0.72, h0) * smoothstep(0.52, 0.7, lace) * 0.4; diffuseColor.rgb *= mix(0.22, 0.75, edge * edge); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.78, 0.78), foam * uLevel); diffuseColor.a = mix(diffuseColor.a, 0.95, foam); roughnessFactor = mix(roughnessFactor, 0.6, foam);` : ''}
         ${w.kind === 'pool' ? 'float r = length(vFlow); diffuseColor.a *= smoothstep(1.0, 0.72, r + (h0 - 0.5) * 0.5);' : ''} }`);
   });
   lit(m); return m;

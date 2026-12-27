@@ -46,7 +46,10 @@ function run() {
   // laptops with two graphics chips: draw on the faster one, which Windows does not pick by itself
   if (!process.env.HOLLOWBOUND_LOW_POWER_GPU) app.commandLine.appendSwitch('force_high_performance_gpu');
   // the game talks to nobody: this stops Chromium's own errands, such as looking for updates to its components
-  for (const k of ['disable-component-update', 'disable-background-networking', 'disable-domain-reliability']) app.commandLine.appendSwitch(k);
+  // The game needs no network. Chromium still asks for things on its own (a spelling dictionary at every start on Linux, even with
+  // the spell checker off), so names do not resolve and proxies are ignored. Steam has its own connection and is not affected.
+  for (const k of ['disable-component-update', 'disable-background-networking', 'disable-domain-reliability', 'no-proxy-server']) app.commandLine.appendSwitch(k);
+  app.commandLine.appendSwitch('host-resolver-rules', 'MAP * ~NOTFOUND');
   // on Windows the Steam overlay can only draw over the game when the graphics work happens in this process
   if (steam.available() && process.platform === 'win32' && !process.env.HOLLOWBOUND_NO_OVERLAY_FIX) { app.commandLine.appendSwitch('in-process-gpu'); app.commandLine.appendSwitch('disable-direct-composition'); }
   Menu.setApplicationMenu(null); // no menu bar, and none of its reload or developer shortcuts

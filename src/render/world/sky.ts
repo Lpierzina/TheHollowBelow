@@ -5,6 +5,7 @@ import { rock } from '../../world/sdf.ts';
 import type { TerrainChunk } from '../../world/terrain.ts';
 import { lit, U } from '../lit.ts';
 import { addPatch } from '../shaderPatch.ts';
+import { tuft } from './foliage.ts';
 import type { MaterialLibrary } from '../materials.ts';
 
 /** Low evening sky over the valley: haze, layered cloud, a sinking sun. */
@@ -23,6 +24,17 @@ export function makeSky(): Mesh {
   const s = new Mesh(new SphereGeometry(500, 32, 20), m); s.frustumCulled = false; s.renderOrder = -10; s.name = 'sky'; return s;
 }
 
+/** Far slopes: broken rock, dark forest low down and thin snow high up, lit by the evening sun and lost in haze with distance. */
+function farSlope(haze: number, snowAt: number): MeshBasicMaterial {
+  const m = new MeshBasicMaterial({ vertexColors: true, side: 2 }); addPatch(m, `slope:${haze}:${snowAt}`, (s) => { s.uniforms.uNoise = U.uNoise;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFar;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vFar = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFar; uniform highp sampler3D uNoise;').replace('#include <color_fragment>', /* glsl */`
+      { vec3 P = vFar, n = normalize(cross(dFdx(P), dFdy(P))); if (dot(n, P - cameraPosition) > 0.0) n = -n; vec3 a = texture(uNoise, P * vec3(0.011, 0.007, 0.011)).rgb, b = texture(uNoise, P * vec3(0.041, 0.024, 0.041)).rgb, c = texture(uNoise, P * vec3(0.13, 0.08, 0.13)).rgb;
+        float rough = a.r * 0.5 + b.r * 0.32 + c.r * 0.18; vec3 bn = normalize(n + (vec3(b.r, b.g, b.b) - 0.5) * 1.5 + (vec3(c.r, c.g, c.b) - 0.5) * 1.1); float sun = max(dot(bn, vec3(${new Vector3(...SUN_DIR).normalize().toArray().map((v) => v.toFixed(4)).join(', ')})), 0.0);
+        vec3 rock = mix(vec3(0.105, 0.098, 0.096), vec3(0.24, 0.215, 0.19), smoothstep(0.3, 0.7, rough)) * (0.6 + 0.7 * smoothstep(0.32, 0.6, b.g)), wood = vec3(0.035, 0.052, 0.034) * (0.6 + 0.9 * c.r); float up = n.y + (b.r - 0.5) * 0.7;
+        vec3 k = mix(rock, wood, smoothstep(0.32, 0.6, up + (18.0 - P.y) * 0.012) * smoothstep(${(snowAt - 20).toFixed(1)}, ${(snowAt - 60).toFixed(1)}, P.y + (a.g - 0.5) * 40.0)); k = mix(k, vec3(0.62, 0.66, 0.74), smoothstep(${snowAt.toFixed(1)}, ${(snowAt + 24).toFixed(1)}, P.y + (b.g - 0.5) * 34.0) * smoothstep(0.12, 0.42, up));
+        diffuseColor.rgb = k * (vec3(0.52, 0.62, 0.86) * (0.55 + 0.35 * n.y) + vec3(3.0, 1.75, 0.95) * sun); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.40, 0.33, 0.33), clamp(${haze.toFixed(2)} + smoothstep(30.0, -40.0, P.y) * 0.45, 0.0, 0.95)); }`); }); return m;
+}
 /** Ridge silhouettes around the valley, so the village sits somewhere real. */
 export function makeMountains(): Group {
   const g = new Group(); g.name = 'mountains';
@@ -32,7 +44,7 @@ export function makeMountains(): Group {
       h = base + amp * Math.max(0.12, 0.42 + h * 0.36); const east = Math.max(0, x); h -= east * amp * 0.34;
       for (let k = 0; k <= rows; k++) { const t = k / rows, y = base - 30 + (h - base + 30) * t, j = noise3(x * 9 + k, k * 0.7, z * 9) * 7 * (1 - t); P.push(x * (r - (1 - t) * 60 + j), y, z * (r - (1 - t) * 60 + j) + 60); const s = 0.8 + 0.4 * noise3(x * 14, k, z * 14), haze = Math.pow(1 - t, 1.5) * 0.7; C.push(col[0] * s + haze * 0.34, col[1] * s + haze * 0.25, col[2] * s + haze * 0.21); if (i && k) { const q = i * (rows + 1) + k; I.push(q - 1, q, q - rows - 2, q, q - rows - 1, q - rows - 2); } } }
     const geo = new BufferGeometry(); geo.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); geo.setAttribute('color', new BufferAttribute(new Float32Array(C), 3)); geo.setIndex(I);
-    const m = new Mesh(geo, new MeshBasicMaterial({ vertexColors: true, side: 2 })); m.frustumCulled = false; m.renderOrder = -5; g.add(m);
+    const m = new Mesh(geo, farSlope(r < 250 ? 0.3 : r < 400 ? 0.55 : 0.76, r < 250 ? 60 : r < 400 ? 62 : 70)); m.frustumCulled = false; m.renderOrder = -5; g.add(m);
   }
   // the massif the mine is cut into, rising behind the cliff
   { const n = 90, rows = 16, P: number[] = [], C: number[] = [], I: number[] = [];
@@ -40,7 +52,7 @@ export function makeMountains(): Group {
       const y = 24 + (1 - Math.exp(-t * 2.6)) * (72 + h * 34) * (1 - 0.55 * Math.min(1, Math.abs(x) / 210) ** 2); P.push(x, y, z); const s = 0.75 + 0.5 * noise3(x * 0.05, y * 0.05, z * 0.05), snow = Math.max(0, Math.min(1, (y - 92 + h * 9) / 22)); C.push((0.082 + snow * 0.34) * s + t * 0.06, (0.076 + snow * 0.31) * s + t * 0.05, (0.078 + snow * 0.31) * s + t * 0.055); if (i && k) { const q = i * (rows + 1) + k; I.push(q - 1, q, q - rows - 2, q, q - rows - 1, q - rows - 2); } }
     const geo = new BufferGeometry(); geo.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); geo.setAttribute('color', new BufferAttribute(new Float32Array(C), 3)); geo.setIndex(I); geo.computeVertexNormals();
     const nrm = geo.attributes.normal as BufferAttribute, col = geo.attributes.color as BufferAttribute, sun = new Vector3(...SUN_DIR).normalize(), v = new Vector3(); for (let i = 0; i < nrm.count; i++) { v.fromBufferAttribute(nrm, i); if (v.y < 0) v.negate(); const l = Math.max(0, v.dot(sun)); col.setXYZ(i, col.getX(i) * (0.75 + l * 2.6), col.getY(i) * (0.82 + l * 1.7), col.getZ(i) * (0.98 + l * 1.05)); }
-    const m = new Mesh(geo, new MeshBasicMaterial({ vertexColors: true, side: 2 })); m.frustumCulled = false; m.renderOrder = -4; g.add(m); }
+    const m = new Mesh(geo, farSlope(0.16, 84)); m.frustumCulled = false; m.renderOrder = -4; g.add(m); }
   // forested valley floor far below the eastern drop
   { const n = 96, rows = 14, P: number[] = [], C: number[] = [], I: number[] = []; for (let i = 0; i <= n; i++) for (let k = 0; k <= rows; k++) { const a = (i / n) * Math.PI * 2, t = k / rows, r = 40 + t * t * 440, x = Math.sin(a) * r + 30, z = Math.cos(a) * r + 60; const q = noise3(x * 0.02, 1.1, z * 0.02), s = 0.7 + 0.5 * noise3(x * 0.09, 5, z * 0.09), haze = Math.min(1, t * 1.15); P.push(x, -47 + q * 7, z); C.push(0.05 * s * (1 - haze) + 0.33 * haze, 0.075 * s * (1 - haze) + 0.265 * haze, 0.05 * s * (1 - haze) + 0.24 * haze); if (i && k) { const w = i * (rows + 1) + k; I.push(w - 1, w, w - rows - 2, w, w - rows - 1, w - rows - 2); } }
     const geo = new BufferGeometry(); geo.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); geo.setAttribute('color', new BufferAttribute(new Float32Array(C), 3)); geo.setIndex(I); const m = new Mesh(geo, new MeshBasicMaterial({ vertexColors: true, side: 2 })); m.frustumCulled = false; m.renderOrder = -6; g.add(m); }
@@ -48,7 +60,7 @@ export function makeMountains(): Group {
 }
 
 /** Wind-blown meadow grass, seeded on the terrain triangles the bake marked as grass. */
-export function makeGrass(chunks: TerrainChunk[], count: number, lib: MaterialLibrary): InstancedMesh {
+export function makeGrass(chunks: TerrainChunk[], count: number, lib: MaterialLibrary): Group {
   const r = rng(404), spots: number[] = [], col = new Color(), pts: { a: number; c: TerrainChunk; i: number }[] = []; let area = 0;
   for (const c of chunks) { if (!c.surface || c.far) continue; for (let i = 0; i < c.indices.length; i += 3) { const a = c.indices[i], b = c.indices[i + 1], d = c.indices[i + 2], w = (c.weights[a * 4 + 2] + c.weights[b * 4 + 2] + c.weights[d * 4 + 2]) / 765, z = c.positions[a * 3 + 2], x = c.positions[a * 3]; if (w < 0.55 || z < 26 || z > 104 || Math.abs(x) > 44 || c.normals[a * 4 + 1] < 88) continue;
     const p = c.positions, ux = p[b * 3] - p[a * 3], uz = p[b * 3 + 2] - p[a * 3 + 2], vx = p[d * 3] - p[a * 3], vz = p[d * 3 + 2] - p[a * 3 + 2]; area += Math.abs(ux * vz - uz * vx) / 2; pts.push({ a: area, c, i }); } }
@@ -57,10 +69,12 @@ export function makeGrass(chunks: TerrainChunk[], count: number, lib: MaterialLi
   const P: number[] = [], N: number[] = [], C: number[] = [], I: number[] = [], g = new BufferGeometry();
   for (let b = 0; b < 9; b++) { const a = r() * 6.283, d = r() * 0.16, bx = Math.cos(a) * d, bz = Math.sin(a) * d, h = 0.2 + r() * 0.3, lean = 0.08 + r() * 0.16, w = 0.011 + r() * 0.008, f = r() * 6.283, fx = Math.cos(f), fz = Math.sin(f), o = P.length / 3; for (let k = 0; k <= 3; k++) { const t = k / 3, y = h * t, l = lean * t * t, ww = w * (1 - t * 0.92); for (const s of [-1, 1]) { P.push(bx + fx * l - fz * ww * s, y, bz + fz * l + fx * ww * s); N.push(fx * 0.3, 0.95, fz * 0.3); const v = 0.3 + 0.75 * t; C.push(v, v, v, Math.min(1, t * h * 2.4)); } if (k) { const q = o + k * 2; I.push(q - 2, q - 1, q, q - 1, q + 1, q); } } }
   g.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(N), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(C), 4)); g.setIndex(I);
-  const m = new MeshStandardMaterial({ vertexColors: true, color: 0xffffff, roughness: 0.85, metalness: 0, side: 2 }); addPatch(m, 'blade', (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);'); }); lit(m, { wind: 0.55 }); void lib;
+  const m = new MeshStandardMaterial({ vertexColors: true, color: 0xffffff, roughness: 0.85, metalness: 0, side: 2 }); addPatch(m, 'blade', (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);'); }); lit(m, { wind: 0.55 });
   const n = spots.length / 3, im = new InstancedMesh(g, m, n), M = new Matrix4(), Q = new Quaternion(), S = new Vector3(), T = new Vector3(), Y = new Vector3(0, 1, 0);
   for (let i = 0; i < n; i++) { const s = 0.75 + r() * 0.75; M.compose(T.set(spots[i * 3], spots[i * 3 + 1] - 0.03, spots[i * 3 + 2]), Q.setFromAxisAngle(Y, r() * 6.283), S.set(s, s * (0.8 + r() * 0.5), s)); im.setMatrixAt(i, M); const k = noise3(spots[i * 3] * 0.09, 2.2, spots[i * 3 + 2] * 0.09); im.setColorAt(i, col.setRGB(0.10 + k * 0.05 + r() * 0.03, 0.125 + k * 0.025 + r() * 0.03, 0.042 + r() * 0.015)); }
-  im.receiveShadow = true; im.castShadow = false; im.frustumCulled = false; im.name = 'grass'; return im;
+  // blades up close, and cards of meadow between them for the mass of it
+  const n2 = Math.floor(n * 0.8), cards = new InstancedMesh(tuft(), lib.get('foliage'), n2); for (let i = 0; i < n2; i++) { const o = i * 3, s = 0.65 + r() * 0.7; M.compose(T.set(spots[o] + (r() - 0.5) * 0.8, spots[o + 1] - 0.05, spots[o + 2] + (r() - 0.5) * 0.8), Q.setFromAxisAngle(Y, r() * 6.283), S.set(s, s * (0.55 + r() * 0.6), s)); cards.setMatrixAt(i, M); const k = noise3(spots[o] * 0.07, 5.2, spots[o + 2] * 0.07), v = 0.62 + r() * 0.25; cards.setColorAt(i, col.setRGB(v * (1 + k * 0.35), v, v * (0.82 - k * 0.2))); }
+  const g2 = new Group(); g2.name = 'grass'; for (const x of [im, cards]) { x.receiveShadow = true; x.castShadow = false; x.frustumCulled = false; g2.add(x); } return g2;
 }
 
 /** The lost city across the chasm: terraces of towers with lights still burning. Only ever seen from a distance. */

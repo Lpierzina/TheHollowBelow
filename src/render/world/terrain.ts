@@ -10,7 +10,7 @@ export const TERRAIN_SETS = ['rock_cave', 'gravel', 'masonry', 'paving', 'rock_c
 
 /** Layers 0 and 2 are walls (triplanar, two strongest axes), 1 and 3 are floors (projected from above). */
 const GLSL = /* glsl */`
-uniform highp sampler2DArray tCol, tNrm; uniform float uBaseL; uniform vec4 uTile; uniform float uGrass;
+uniform highp sampler2DArray tCol, tNrm; uniform sampler2D uDetail; uniform float uBaseL; uniform vec4 uTile; uniform float uGrass;
 varying vec4 vW; varying float vWet, vAO; varying vec3 vN0;
 struct Sm { vec4 c; vec4 n; };
 void tap(inout vec3 alb, inout float rough, inout vec3 nn, inout float ao, inout float metal, inout float sum, vec2 uv, vec2 dx, vec2 dy, float layer, float w, vec3 axU, vec3 axV) {
@@ -24,14 +24,14 @@ export function terrainMaterial(arr: { col: DataArrayTexture; nrm: DataArrayText
   const m = new MeshStandardMaterial({ roughness: 1, metalness: 0 }); m.name = surface ? 'terrain_surface' : 'terrain_cave';
   const uni = { tCol: { value: arr.col }, tNrm: { value: arr.nrm }, uBaseL: { value: surface ? 4 : 0 }, uTile: { value: surface ? new Vector4(6, 2, 2.2, 2) : new Vector4(2.9, 2, 2.4, 2.4) }, uGrass: { value: surface ? 1 : 0 } };
   addPatch(m, `terrain:${rich ? 1 : 0}`, (s) => {
-    Object.assign(s.uniforms, uni); s.uniforms.uNoise = U.uNoise;
+    Object.assign(s.uniforms, uni); s.uniforms.uNoise = U.uNoise; s.uniforms.uDetail = U.uDetail;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aW; attribute float aWet, aAO; varying vec4 vW; varying float vWet, vAO; varying vec3 vN0;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = aW; vWet = aWet; vAO = aAO; vN0 = normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${GLSL}\n float tRough, tAO; vec3 tN;`)
       .replace('#include <map_fragment>', /* glsl */`
       vec3 P = vLitW, N0 = normalize(vN0), dPx = dFdx(P), dPy = dFdy(P);
       vec3 an = abs(N0), bw = pow(an, vec3(4.0)); bw /= bw.x + bw.y + bw.z;
-      vec4 w = vW / max(dot(vW, vec4(1.0)), 1e-3);
+      vec4 w = max(vW, 0.0); w /= max(dot(w, vec4(1.0)), 1e-3);
       // floors only where the ground is level; the bake already separated them, this keeps projection stretch away
       vec3 alb = vec3(0.0), nn = vec3(0.0); float ro = 0.0, ao = 0.0, me = 0.0, sum = 0.0;
       vec3 mac = texture(uNoise, P * 0.021).rgb; float mid = texture(uNoise, P * 0.11).g;
@@ -47,16 +47,21 @@ export function terrainMaterial(arr: { col: DataArrayTexture; nrm: DataArrayText
         }
       }
       alb /= sum; if (uGrass > 0.5) alb = mix(alb, mix(vec3(dot(alb, vec3(0.3, 0.55, 0.15))), alb, 0.42), w.x); ro /= sum; ao /= sum; me /= sum; nn /= sum;
-      ${rich ? `// close-up grain for the big rock faces
-      { float d = length(vViewPosition), f = (w.x + w.z * 0.4) * smoothstep(9.0, 2.0, d); if (f > 0.01) { vec2 u = (an.x > an.z ? P.zy : P.xy) * 1.35; if (an.y > 0.6) u = P.xz * 1.35; vec4 g = texture(tNrm, vec3(u, uBaseL)); nn += vec3(g.x - 0.5, g.y - 0.5, g.x - 0.5) * f * 0.7; alb *= mix(1.0, 0.55 + 0.75 * g.z, f * 0.6); } }` : ''}
+      // the fine surface everything shares up close
+      { float f = smoothstep(9.0, 1.5, length(vViewPosition)) * (uGrass > 0.5 ? 1.0 - 0.75 * w.z : 1.0); if (f > 0.01) { vec2 u = (an.y > 0.62 ? P.xz : an.x > an.z ? P.zy : P.xy) * 1.9; vec4 g = texture(uDetail, u); vec2 t = g.xy * 2.0 - 1.0; vec3 dn = an.y > 0.62 ? vec3(t.x, 0.0, -t.y) : an.x > an.z ? vec3(0.0, t.y, t.x) : vec3(t.x, t.y, 0.0); nn += dn * f * 0.8; alb *= mix(1.0, 0.45 + 1.1 * g.b, f * 0.8); } }
       // seen from afar, cliffs read by their strata and gullies rather than by the texture repeat
       if (uGrass > 0.5 && w.x > 0.05) { float d = length(vViewPosition), f = smoothstep(14.0, 46.0, d) * w.x; vec2 u = (an.x > an.z ? P.zy : P.xy) * vec2(1.0, -1.0) / 23.0 + (mac.rb - 0.5) * 0.05; vec4 a = textureLod(tCol, vec3(u, 4.0), 1.0), b = textureLod(tNrm, vec3(u, 4.0), 1.0);
         float st = texture(uNoise, vec3(P.x * 0.006, P.y * 0.075 + (mac.g - 0.5) * 0.7, P.z * 0.006)).r, st2 = texture(uNoise, vec3(P.x * 0.012, P.y * 0.24 + mac.g * 0.5, 0.4)).g, gul = texture(uNoise, vec3((P.x + P.z) * 0.055, P.y * 0.009, 0.8)).r;
-        // two larger layers, one turned, take over from the near tile so no single repeat survives the distance
-        vec2 u2 = mat2(0.985, 0.174, -0.174, 0.985) * u * vec2(1.37, 1.83) + 0.37; vec3 avg = textureLod(tCol, vec3(0.5, 0.5, 4.0), 9.0).rgb; avg *= avg; vec4 a2 = textureLod(tCol, vec3(u2, 4.0), 0.5), b2 = textureLod(tNrm, vec3(u2, 4.0), 0.5);
-        vec3 big = avg * clamp(a.rgb * a.rgb / avg, 0.35, 1.9) * clamp(a2.rgb * a2.rgb / avg, 0.4, 1.7) * mix(vec3(1.0), clamp(alb / avg, 0.5, 1.5), 0.3 - 0.2 * f); alb = mix(alb, big, f * 0.94);
-        nn = mix(nn, vec3((b.xy * 2.0 - 1.0) * 1.3 + (b2.xy * 2.0 - 1.0) * 1.5, 0.0) + nn * 0.2, f * 0.9); ao = mix(ao, b.z * (0.4 + 0.6 * b2.z), f * 0.9);
-        alb *= mix(vec3(1.0), mix(vec3(0.44, 0.46, 0.50), vec3(0.98, 0.93, 0.88), smoothstep(0.3, 0.7, st)) * (0.78 + 0.44 * smoothstep(0.35, 0.65, st2)) * (0.72 + 0.5 * smoothstep(0.3, 0.62, gul)), w.x); }
+        // two larger layers, one turned, take over from the near tile so no single repeat survives the distance; both kept soft
+        vec2 u2 = mat2(0.985, 0.174, -0.174, 0.985) * u * vec2(1.37, 1.83) + 0.37; vec3 avg = textureLod(tCol, vec3(0.5, 0.5, 4.0), 9.0).rgb; avg *= avg; vec4 a2 = textureLod(tCol, vec3(u2, 4.0), 0.8), b2 = textureLod(tNrm, vec3(u2, 4.0), 0.8);
+        vec3 big = avg * clamp(a.rgb * a.rgb / avg, 0.55, 1.5) * clamp(a2.rgb * a2.rgb / avg, 0.6, 1.4) * mix(vec3(1.0), clamp(alb / avg, 0.6, 1.4), 0.45 - 0.2 * f); alb = mix(alb, big, f * 0.92);
+        nn = mix(nn, vec3((b.xy * 2.0 - 1.0) * 1.0 + (b2.xy * 2.0 - 1.0) * 0.9, 0.0) + nn * 0.3, f * 0.85); ao = mix(ao, b.z * (0.5 + 0.5 * b2.z), f * 0.8);
+        // beds of rock: pale and dark bands with a shadowed ledge under each, broken by gullies the rain has cut
+        float bed = P.y * 0.17 + sin(P.y * 0.31 + (P.x - P.z) * 0.013) * 0.42 + (mac.g - 0.5) * 1.9 + (P.x + P.z) * 0.012 + (mid - 0.5) * 0.35, k = floor(bed), q = fract(bed), hb = fract(sin(k * 12.9898) * 43758.5453), hb2 = fract(sin((k + 1.0) * 12.9898) * 43758.5453), band = mix(hb, hb2, smoothstep(0.86, 1.0, q)), lip = smoothstep(0.80, 0.93, q) * smoothstep(1.0, 0.95, q) * step(hb2, 0.62) * smoothstep(0.30, 0.62, mac.b * 0.6 + mid * 0.4);
+        alb = mix(alb, vec3(dot(alb, vec3(0.3, 0.55, 0.15))) * vec3(1.02, 1.0, 0.98), w.x * 0.38); float bf = w.x * (0.35 + 0.65 * f); alb *= mix(vec3(1.0), mix(vec3(0.58, 0.60, 0.64), vec3(1.14, 1.08, 1.0), band) * (1.0 - 0.5 * lip), bf); nn.y -= lip * 1.1 * bf;
+        alb *= mix(vec3(1.0), mix(vec3(0.60, 0.63, 0.68), vec3(1.0, 0.97, 0.93), smoothstep(0.3, 0.7, st)) * (0.86 + 0.28 * smoothstep(0.35, 0.65, st2)) * (0.70 + 0.5 * smoothstep(0.3, 0.62, gul)), w.x); }
+      // grass and scrub hold on wherever the cliff gives them a ledge
+      if (uGrass > 0.5 && w.x > 0.05) { float hold = smoothstep(0.30, 0.62, N0.y + nn.y * 0.30 + (mid - 0.5) * 0.7 + (mac.g - 0.5) * 0.5) * w.x; vec3 gr = textureGrad(tCol, vec3(P.xz * 0.5, 6.0), dPx.xz * 0.5, dPy.xz * 0.5).rgb; alb = mix(alb, gr * gr * mix(vec3(0.62, 0.60, 0.42), vec3(0.95, 0.95, 0.6), mac.r), hold * 0.9); ro = mix(ro, 0.95, hold); }
       // broad colour variation keeps tiling out of sight
       alb *= mix(0.72, 1.24, mac.r) * mix(0.9, 1.1, mid);
       alb = mix(alb, alb * vec3(1.12, 0.97, 0.84), (mac.g - 0.35) * 0.8);
@@ -89,7 +94,9 @@ const outside = (x: number, y: number, z: number): boolean => z > 20.5 || (y > 9
 export function buildTerrain(chunks: TerrainChunk[], cave: MeshStandardMaterial, surface: MeshStandardMaterial, out: RegionSet[]): Group {
   const g = new Group(); g.name = 'terrain';
   for (const c of chunks) {
-    const base = new BufferGeometry(); base.setAttribute('position', new BufferAttribute(c.positions, 3));
+    // one lone spike on the skyline above the portal, 38 m up and out of anyone's reach, worn down to the height of its neighbours
+    let pos = c.positions; if (c.max[1] > 33 && c.max[2] > 2 && c.min[0] < 20 && c.max[0] > 8) { pos = pos.slice(); for (let i = 0; i < pos.length; i += 3) { const k = (pos[i] - 13.9) / 2.6; if (pos[i + 1] > 33 && pos[i + 2] > 2 && Math.abs(k) < 3) pos[i + 1] -= Math.min(1, (pos[i + 1] - 33) / 4) * 3.6 * Math.exp(-k * k); } }
+    const base = new BufferGeometry(); base.setAttribute('position', new BufferAttribute(pos, 3));
     const ib = new InterleavedBuffer(c.normals, 4); base.setAttribute('normal', new InterleavedBufferAttribute(ib, 3, 0, true)); base.setAttribute('aWet', new InterleavedBufferAttribute(ib, 1, 3, true));
     base.setAttribute('aW', new BufferAttribute(c.weights, 4, true)); base.setAttribute('aAO', new BufferAttribute(c.ao, 1, true));
     const parts: [number[] | Uint32Array, boolean][] = [];

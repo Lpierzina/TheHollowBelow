@@ -18,8 +18,8 @@ export class TextureBank {
    * Packs whole sets into two arrays: colour + roughness, and normal xy + occlusion + metal. A shader that blends many ground
    * types can then reach all of them through two samplers.
    */
-  async array(names: string[]): Promise<{ col: DataArrayTexture; nrm: DataArrayTexture }> {
-    const n = this.size, A = new Uint8Array(n * n * 4 * names.length), B = new Uint8Array(n * n * 4 * names.length);
+  async array(names: string[], n = this.size): Promise<{ col: DataArrayTexture; nrm: DataArrayTexture }> {
+    const A = new Uint8Array(n * n * 4 * names.length), B = new Uint8Array(n * n * 4 * names.length);
     await Promise.all(names.map(async (name, l) => {
       const [a, r, o] = await Promise.all(['albedo', 'nrm', 'orm'].map(async (k) => pixels(await bitmap(`tex/${name}_${k}.webp`, n), n)));
       for (let i = 0, q = l * n * n * 4; i < n * n * 4; i += 4, q += 4) { A[q] = a[i]; A[q + 1] = a[i + 1]; A[q + 2] = a[i + 2]; A[q + 3] = o[i + 1]; B[q] = r[i]; B[q + 1] = r[i + 1]; B[q + 2] = o[i]; B[q + 3] = o[i + 2]; }

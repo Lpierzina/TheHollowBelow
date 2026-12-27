@@ -12,6 +12,8 @@ export class PropKit {
   constructor(scenes: Object3D[], lib: MaterialLibrary) {
     this.lib = lib; for (const s of scenes) for (const n of [...s.children]) { n.removeFromParent(); n.updateMatrixWorld(true); this.nodes.set(n.name, n); }
   }
+  /** Swaps a prop's shape for one made at start-up. */
+  replace(name: string, parts: PropPart[]): void { this.parts.set(name, parts); }
   has(name: string): boolean { return this.nodes.has(name); }
   names(): string[] { return [...this.nodes.keys()]; }
   list(name: string): PropPart[] {

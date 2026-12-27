@@ -41,8 +41,9 @@ void main() {
     vec2 px = 1.0 / uRes; vec3 r1 = viewPos(vUv + vec2(px.x, 0.0)) - V, r0 = V - viewPos(vUv - vec2(px.x, 0.0)), u1 = viewPos(vUv + vec2(0.0, px.y)) - V, u0 = V - viewPos(vUv - vec2(0.0, px.y));
     vec3 N = normalize(cross(abs(r1.z) < abs(r0.z) ? r1 : r0, abs(u1.z) < abs(u0.z) ? u1 : u0)); float R = 0.75, sr = R * uP[1][1] / -V.z * 0.5, occ = 0.0, ang = j * 6.2831853;
     sr = min(sr, 0.16);
-    for (int i = 0; i < AO; i++) { float f = (float(i) + 0.5) / float(AO), a = ang + float(i) * 2.39996; vec2 o = vec2(cos(a), sin(a) ) * f * sr; o.x *= uRes.y / uRes.x; vec3 s = viewPos(vUv + o) - V; float l2 = dot(s, s), c = dot(s, N) - 0.018 * -V.z * 0.12 - 0.012; occ += max(c, 0.0) / (l2 + 0.03) * smoothstep(R * R * 2.4, 0.0, l2); }
-    ao = clamp(1.0 - occ / float(AO) * 1.05, 0.0, 1.0); ao = mix(ao, 1.0, smoothstep(35.0, 60.0, dist));
+    for (int i = 0; i < AO; i++) { float f = (float(i) + 0.5) / float(AO), a = ang + float(i) * 2.39996; f *= (i & 1) == 1 ? 0.34 : 1.15; // every other tap hugs the surface, for the dark line where things touch
+      vec2 o = vec2(cos(a), sin(a) ) * f * sr; o.x *= uRes.y / uRes.x; vec3 s = viewPos(vUv + o) - V; float l2 = dot(s, s), c = dot(s, N) - 0.018 * -V.z * 0.12 - 0.012; occ += max(c, 0.0) / (l2 + 0.03) * smoothstep(R * R * 2.4, 0.0, l2); }
+    ao = clamp(1.0 - occ / float(AO) * 1.3, 0.0, 1.0); ao = mix(ao, 1.0, smoothstep(35.0, 60.0, dist));
   }
   #endif
   oAO = vec4(ao, 0.0, 0.0, 1.0);
@@ -59,7 +60,7 @@ out vec4 o; uniform sampler2D tScene, tFog, tAO, tDepth; uniform vec2 uLow; unif
 float lin(float d) { return uNear * uFar / (uFar - d * (uFar - uNear)); }
 void main() { vec4 c = texture(tScene, vUv); float d0 = lin(texture(tDepth, vUv).r); vec2 p = vUv * uLow - 0.5, b = floor(p), f = p - b; vec4 fog = vec4(0.0); float ao = 0.0, W = 0.0;
   for (int i = 0; i < 4; i++) { vec2 k = vec2(i & 1, i >> 1), u = (b + k + 0.5) / uLow; float w = (k.x > 0.5 ? f.x : 1.0 - f.x) * (k.y > 0.5 ? f.y : 1.0 - f.y), d = lin(texture(tDepth, u).r); w = w * exp(-abs(d - d0) / (0.05 * d0 + 0.05)) + 1e-5; fog += texture(tFog, u) * w; ao += texture(tAO, u).r * w; W += w; }
-  fog /= W; ao /= W; vec3 h = min(c.rgb, vec3(60.0)); float l = dot(h, vec3(0.3, 0.6, 0.1)); h *= mix(ao, 1.0, clamp(l * 0.35, 0.0, 0.75)); o = vec4(h * fog.a + fog.rgb, 1.0); if (any(isnan(o)) || any(isinf(o))) o = vec4(0.0, 0.0, 0.0, 1.0); }`;
+  fog /= W; ao /= W; vec3 h = clamp(c.rgb, 0.0, 60.0); float l = dot(h, vec3(0.3, 0.6, 0.1)); h *= mix(ao, 1.0, clamp(l * 0.35, 0.0, 0.75)); o = vec4(h * fog.a + fog.rgb, 1.0); if (any(isnan(o)) || any(isinf(o))) o = vec4(0.0, 0.0, 0.0, 1.0); }`;
 const DOWN = /* glsl */`
 out vec4 o; uniform sampler2D t; uniform vec2 px; uniform float uFirst;
 vec3 s(vec2 d) { return texture(t, vUv + d * px).rgb; }
@@ -70,9 +71,11 @@ const UP = /* glsl */`
 out vec4 o; uniform sampler2D t, tb; uniform vec2 px; uniform float k;
 void main() { vec3 r = vec3(0.0); for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) r += texture(t, vUv + vec2(x, y) * px).rgb * float((2 - abs(x)) * (2 - abs(y))); o = vec4(texture(tb, vUv).rgb + r / 16.0 * k, 1.0); }`;
 const FINAL = /* glsl */`
-out vec4 o; uniform sampler2D t, tBloom; uniform vec2 uRes; uniform float uExp, uTime, uBloom, uSense, uHurt, uBright, uVig, uSat, uLuma; uniform vec3 uSenseTint, uGrade;
+out vec4 o; uniform sampler2D t, tBloom; uniform vec2 uRes; uniform float uExp, uTime, uBloom, uSense, uHurt, uBright, uVig, uSat, uLuma, uSharp; uniform vec3 uSenseTint, uGrade;
 vec3 aces(vec3 c) { c = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * c; vec3 a = c * (c + 0.0245786) - 0.000090537, b = c * (0.983729 * c + 0.4329510) + 0.238081; return clamp(mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602) * (a / b), 0.0, 1.0); }
 void main() { vec2 q = vUv - 0.5; float r2 = dot(q, q); vec3 c = texture(t, vUv).rgb;
+  // crisp edges, held between the neighbours so nothing gets a halo
+  { vec3 a = textureOffset(t, vUv, ivec2(0, 1)).rgb, b = textureOffset(t, vUv, ivec2(0, -1)).rgb, d = textureOffset(t, vUv, ivec2(1, 0)).rgb, e = textureOffset(t, vUv, ivec2(-1, 0)).rgb, lo = min(c, min(min(a, b), min(d, e))), hi = max(c, max(max(a, b), max(d, e))); vec3 s = c + (c * 4.0 - a - b - d - e) * uSharp; c = clamp(s, lo * 0.92, hi * 1.04); }
   if (uSense > 0.01) { vec2 d = q * r2 * 0.02 * uSense; c.r = texture(t, vUv + d).r; c.b = texture(t, vUv - d).b; }
   c = (c + texture(tBloom, vUv).rgb * uBloom) * uExp; float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   // split tone: cool shadows, warm lights
@@ -101,7 +104,7 @@ export class Pipeline {
     const V = (v: unknown = null): IUniform => ({ value: v });
     this.mBlur = pass(BLUR, { tFog: V(), tAO: V(), tDepth: V(), uStep: V(new Vector2()), uNear: V(0.1), uFar: V(600) }); this.mMerge = pass(MERGE, { tScene: V(), tFog: V(), tAO: V(), tDepth: V(), uLow: V(new Vector2()), uNear: V(0.1), uFar: V(600) });
     this.mDown = pass(DOWN, { t: V(), px: V(new Vector2()), uFirst: V(0) }); this.mUp = pass(UP, { t: V(), tb: V(), px: V(new Vector2()), k: V(1) });
-    this.mFinal = pass(FINAL, { t: V(), tBloom: V(), uRes: V(new Vector2()), uExp: V(1), uTime: U.uTime, uBloom: V(0.1), uSense: V(0), uHurt: V(0), uBright: V(1), uVig: V(1), uSat: V(1), uLuma: V(0), uSenseTint: U.uSenseTint, uGrade: V(new Color(1, 1, 1)) }); this.mFxaa = pass(FXAA, { t: V(), px: V(new Vector2()) });
+    this.mFinal = pass(FINAL, { t: V(), tBloom: V(), uRes: V(new Vector2()), uExp: V(1), uTime: U.uTime, uBloom: V(0.1), uSense: V(0), uHurt: V(0), uBright: V(1), uVig: V(1), uSat: V(1), uLuma: V(0), uSharp: V(0.3), uSenseTint: U.uSenseTint, uGrade: V(new Color(1, 1, 1)) }); this.mFxaa = pass(FXAA, { t: V(), px: V(new Vector2()) });
     this.setQuality(q);
   }
   setQuality(q: Quality): void {
@@ -129,7 +132,7 @@ export class Pipeline {
     const m = this.mMerge.uniforms; m.tScene.value = this.rt.texture; m.tFog.value = this.air.textures[0]; m.tAO.value = this.air.textures[1]; m.tDepth.value = dep; (m.uLow.value as Vector2).set(this.air.width, this.air.height); this.blit(this.mMerge, this.hdr);
     let src = this.hdr; for (let i = 0; i < this.mips.length; i++) { const d = this.mDown.uniforms; d.t.value = src.texture; (d.px.value as Vector2).set(1 / src.width, 1 / src.height); d.uFirst.value = i ? 0 : L.exposure; this.blit(this.mDown, this.mips[i]); src = this.mips[i]; }
     for (let i = this.ups.length - 1; i >= 0; i--) { const p = this.mUp.uniforms; p.t.value = src.texture; p.tb.value = this.mips[i].texture; (p.px.value as Vector2).set(1 / src.width, 1 / src.height); this.blit(this.mUp, this.ups[i]); src = this.ups[i]; }
-    const f = this.mFinal.uniforms; f.t.value = this.hdr.texture; f.tBloom.value = src.texture; (f.uRes.value as Vector2).set(this.w, this.h); f.uExp.value = L.exposure; f.uBloom.value = L.bloom; f.uSense.value = L.sense; f.uHurt.value = L.hurt; f.uBright.value = L.bright; f.uVig.value = L.vig; f.uSat.value = L.sat; (f.uGrade.value as Color).copy(L.grade);
+    const f = this.mFinal.uniforms; f.t.value = this.hdr.texture; f.tBloom.value = src.texture; (f.uRes.value as Vector2).set(this.w, this.h); f.uExp.value = L.exposure; f.uBloom.value = L.bloom; f.uSense.value = L.sense; f.uHurt.value = L.hurt; f.uBright.value = L.bright; f.uVig.value = L.vig; f.uSat.value = L.sat; f.uSharp.value = this.q.sharpen; (f.uGrade.value as Color).copy(L.grade);
     f.uLuma.value = this.ldr ? 1 : 0; if (this.ldr) { this.blit(this.mFinal, this.ldr); const x = this.mFxaa.uniforms; x.t.value = this.ldr.texture; (x.px.value as Vector2).set(1 / this.w, 1 / this.h); this.blit(this.mFxaa, null); } else this.blit(this.mFinal, null);
     gl.info.autoReset = auto; gl.shadowMap.autoUpdate = true;
   }

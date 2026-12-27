@@ -1,4 +1,4 @@
-import { Color, Data3DTexture, LinearFilter, RepeatWrapping, RGBAFormat, ShaderChunk, UnsignedByteType, Vector3, type Material } from 'three';
+import { Color, Data3DTexture, LinearFilter, RepeatWrapping, RGBAFormat, ShaderChunk, UnsignedByteType, Vector3, type Material, type Texture } from 'three';
 import { BOUNDS, regionAt } from '../world/layout.ts';
 import { LIGHT_SCALE, type LightVolume } from '../world/light.ts';
 import { addPatch } from './shaderPatch.ts';
@@ -10,12 +10,22 @@ if (PATCHED_LIGHTS === ShaderChunk.lights_fragment_begin) throw new Error('three
 const NEAR = 'pow( lightDistance, decayExponent )'; if (!ShaderChunk.lights_pars_begin.includes(NEAR)) throw new Error('three: light falloff chunk changed');
 ShaderChunk.lights_pars_begin = ShaderChunk.lights_pars_begin.replace(NEAR, 'pow( sqrt( lightDistance * lightDistance + 1.1 ), decayExponent )');
 
+// On a silhouette, multisampling asks for values a little outside the triangle, where a vertex colour can fall below zero
+// or shoot past one. Bloom turns a single such pixel into a burst, so colours are held in range here and light on its way out.
+const TINT = /diffuseColor\.rgb \*= vColor;|diffuseColor \*= vColor;/g; if (!TINT.test(ShaderChunk.color_fragment)) throw new Error('three: colour chunk changed');
+ShaderChunk.color_fragment = ShaderChunk.color_fragment.replace(TINT, (t) => t.replace('vColor', 'clamp( vColor, 0.0, 1.5 )'));
+ShaderChunk.opaque_fragment = `outgoingLight = clamp( outgoingLight, vec3( 0.0 ), vec3( 60.0 ) );\n${ShaderChunk.opaque_fragment}`;
+const DETAIL_NORMAL = ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy = mapN.xy * normalScale + (dtl.xy * 2.0 - 1.0) * vec2(1.0, -1.0) * dtk;');
+if (DETAIL_NORMAL === ShaderChunk.normal_fragment_maps) throw new Error('three: normal map chunk changed');
+
 /** Uniforms shared by every lit material and the fog pass. One object, so updating a value here updates the whole scene. */
 export const U = {
   uVol: { value: null as Data3DTexture | null }, uVolMin: { value: new Vector3() }, uVolInv: { value: new Vector3(1, 1, 1) },
   /** Haze per region, smoothed: rgb tint, a density. */
   uMed: { value: null as Data3DTexture | null }, uMedMin: { value: new Vector3() }, uMedInv: { value: new Vector3(1, 1, 1) },
   uNoise: { value: null as Data3DTexture | null },
+  /** Half a metre of worn surface: normal in rg, light and dark in b. Laid over everything seen from close by. */
+  uDetail: { value: null as Texture | null },
   uTime: { value: 0 },
   /** Strength of baked light and of its reflection. */
   uBake: { value: 2.2 }, uGloss: { value: 1 },
@@ -52,7 +62,7 @@ export const VOL_GLSL = /* glsl */`
 uniform highp sampler3D uVol; uniform vec3 uVolMin, uVolInv; uniform float uTime, uBake, uGloss;
 vec4 volAt(vec3 p) {
   vec4 v = texture(uVol, (p - uVolMin) * uVolInv); v.rgb = v.rgb * v.rgb * ${LIGHT_SCALE.toFixed(1)};
-  v.rgb = mix(vec3(dot(v.rgb, vec3(0.28, 0.56, 0.16))), v.rgb, 0.56); // the eye white-balances partway to coloured light
+  v.rgb = mix(vec3(dot(v.rgb, vec3(0.28, 0.56, 0.16))), v.rgb, 0.52); // the eye white-balances partway to coloured light
   // lamp light breathes a little; cool crystal light does not
   float warm = clamp((v.r - v.b * 1.25) / (v.r + 0.02), 0.0, 1.0);
   v.rgb *= 1.0 + warm * 0.055 * (sin(uTime * 9.1 + p.x * 0.31) * sin(uTime * 5.3 + p.z * 0.27) + 0.6 * sin(uTime * 2.3 + p.y));
@@ -71,6 +81,8 @@ export interface LitOpts {
   weather?: number;
   /** Distance in metres at which the object starts to fade out in front of the camera instead of clipping through it. */
   nearFade?: number | { value: number };
+  /** Fine surface laid over the texture up close: repeats per texture tile, and strength. */
+  detail?: [number, number];
   /** Extra emissive multiplier driven per material. */
   glow?: { value: number };
   /** Dissolve amount 0..1. */
@@ -81,7 +93,7 @@ export interface LitOpts {
 
 /** Adds baked volumetric light, reflections of it, and the usual character extras to any built-in lit material. */
 export function lit<T extends Material>(mat: T, o: LitOpts = {}): T {
-  const key = `lit:${o.rim ?? 0}:${o.emissiveByColor ? 1 : 0}:${o.wind ?? 0}:${o.weather ?? 0}:${typeof o.nearFade === 'object' ? 'u' : (o.nearFade ?? 0)}:${o.glow ? 1 : 0}:${o.dissolve ? 1 : 0}:${o.flash ? 1 : 0}`;
+  const key = `lit:${o.rim ?? 0}:${o.emissiveByColor ? 1 : 0}:${o.wind ?? 0}:${o.weather ?? 0}:${typeof o.nearFade === 'object' ? 'u' : (o.nearFade ?? 0)}:${o.glow ? 1 : 0}:${o.dissolve ? 1 : 0}:${o.flash ? 1 : 0}:${o.detail ?? ''}`;
   addPatch(mat, key, (s) => {
     Object.assign(s.uniforms, { uVol: U.uVol, uVolMin: U.uVolMin, uVolInv: U.uVolInv, uTime: U.uTime, uBake: U.uBake, uGloss: U.uGloss, uNoise: U.uNoise });
     if (typeof o.nearFade === 'object') s.uniforms.uNear = o.nearFade; if (o.glow) s.uniforms.uGlow = o.glow; if (o.dissolve) s.uniforms.uDissolve = o.dissolve; if (o.flash) s.uniforms.uFlash = o.flash;
@@ -111,6 +123,8 @@ export function lit<T extends Material>(mat: T, o: LitOpts = {}): T {
       float dn = texture(uNoise, vLitW * 0.35).r * 0.7 + texture(uNoise, vLitW * 1.3).g * 0.3; if (uDissolve > 0.0 && dn < uDissolve * 1.15 - 0.08) discard;`);
     if (o.nearFade) f = f.replace('#include <map_fragment>', `#include <map_fragment>
       { float d = length(vViewPosition), g = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (d < uNear && (d - uNear * 0.4) / (uNear * 0.6) < g) discard; }`);
+    if (o.detail) { s.uniforms.uDetail = U.uDetail; f = f.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail;').replace('#include <map_fragment>', `#include <map_fragment>
+      vec4 dtl = texture2D(uDetail, vMapUv * ${o.detail[0].toFixed(3)}); float dtk = smoothstep(8.0, 1.5, length(vViewPosition)) * ${o.detail[1].toFixed(2)}; diffuseColor.rgb *= mix(1.0, 0.45 + 1.1 * dtl.b, dtk);`).replace('#include <normal_fragment_maps>', DETAIL_NORMAL); }
     if (o.weather) f = f.replace('#include <color_fragment>', `#include <color_fragment>
       { vec3 wn = inverseTransformDirection(normalize(vNormal), viewMatrix); float n = texture(uNoise, vLitW * 0.045).r, n2 = texture(uNoise, vLitW * 0.19).g;
         diffuseColor.rgb *= 0.82 + 0.36 * n;
@@ -123,6 +137,8 @@ export function lit<T extends Material>(mat: T, o: LitOpts = {}): T {
     f = f.replace('#include <lights_fragment_begin>', `
       vec3 litN = inverseTransformDirection(normal, viewMatrix), litG = inverseTransformDirection(normalize(vNormal), viewMatrix);
       vec4 litV = volAt(vLitW + litN * 0.75 + litG * 0.35);
+      // the volume has no direction of its own, but how it changes along the bumped normal tells where the light is
+      ${o.rim ? '' : `{ float a = dot(volAt(vLitW + litG * 1.1).rgb, vec3(0.3, 0.55, 0.15)), b = dot(litV.rgb, vec3(0.3, 0.55, 0.15)); litV.rgb *= clamp(pow((b + 0.012) / (a + 0.012), 5.0), 0.4, 2.1) * mix(0.66, 1.16, smoothstep(0.0, 0.5, b)); }`}
       litSun = smoothstep(0.02, 0.4, litV.a);
       ${PATCHED_LIGHTS}
       #if defined( RE_IndirectDiffuse )
