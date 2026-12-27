@@ -27,10 +27,13 @@ Acknowledgement to include in the credits:
 | idle_folded, idle_hips | 111_28 | Standing still |
 | sway | 140_07 | Idle |
 | talk | 18_08 | conversation - explain with hand gestures |
+| talk_tell, talk_show | 19_08 | conversation - explain with hand gestures (subject B) |
+| idle_shift | 139_02 | Shifting Weight |
 
 ## Hand-keyed clips
 
-Every other clip (hero attacks, guards, aims, rolls, reactions, interactions, jump, mantle, climb, sit, cheer, lantern and carry poses) is
+Every other clip (hero attacks, guards, aims, rolls, reactions, interactions, jump, mantle, climb, sit, cheer, lantern and carry poses, the smith's work, pointing, thinking and beating time while talking, and what
+each adventurer does while waiting to be chosen) is
 original work for this project, keyed in the pose language of `tools/assets/anim/dsl.py`. No third-party animation, footage or painting was
 traced or copied.
 

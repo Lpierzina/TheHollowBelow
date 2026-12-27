@@ -64,6 +64,7 @@ export class Hero extends Actor {
     let speed = (it.walk ? d.walk : sprint ? d.sprint : d.run) * Math.min(1, wish);
     if (this.crouch) speed = Math.min(speed, 2.2); else if (this.guarding) speed = Math.min(speed, d.guard.kind === 'shield' ? 1.9 : 2.3);
     let wx = 0, wz = 0, accel = d.accel;
+    if (it.pace !== null && !this.crouch) speed = Math.min(it.pace, sprint ? d.sprint : d.run * 1.05);
     if (wish > 0.05) { wx = (it.mx / wish) * speed; wz = (it.mz / wish) * speed; }
     if (cur && !cur.soft) {
       if (cur.name === 'dodge') { const s = this.pace(cur.t / cur.dur); wx = cur.dirX * s; wz = cur.dirZ * s; accel = 90; }

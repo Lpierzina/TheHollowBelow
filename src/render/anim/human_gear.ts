@@ -3,9 +3,12 @@
  * simply skipped. The lantern hangs upright from the hand on a damped pendulum, the arrow is laid from the string hand over the bow grip.
  */
 import { Quaternion, Vector3, type Object3D } from 'three';
+import { approach, smooth01 } from './human_math.ts';
 import type { HumanRig } from './human_rig.ts';
 import type { ActionDef, HumanStyle } from './human_style.ts';
 import type { ActorView } from './types.ts';
+
+const smooth = (a: number, b: number, x: number): number => smooth01((x - a) / (b - a));
 
 type Slot = 'sock_hand_r' | 'sock_hand_l' | 'sock_back' | 'sock_hip_l' | 'sock_hip_r' | 'sock_lantern' | '';
 interface Item { node: Object3D; at: Slot }
@@ -15,9 +18,11 @@ export class HumanGear {
   private readonly items: Record<string, Item> = {};
   private readonly socks: Record<string, Object3D | null> = {};
   private ax = 0; private az = 0; private wx = 0; private wz = 0; private readonly last = new Vector3(); private fresh = true;
+  private readonly staff: boolean; private readonly hips: Object3D | null; private tilt = 0; private readonly w = new Quaternion();
   private readonly p = new Vector3(); private readonly q = new Quaternion(); private readonly r = new Quaternion(); private readonly d = new Vector3(); private readonly up = new Vector3(0, 1, 0);
 
   constructor(rig: HumanRig, style: HumanStyle, gear: Object3D, tier: number) {
+    this.staff = style === 'elara'; this.hips = rig.root.getObjectByName('hips') ?? null;
     for (const n of ['sock_hand_r', 'sock_hand_l', 'sock_back', 'sock_hip_l', 'sock_hip_r', 'sock_lantern']) this.socks[n] = rig.root.getObjectByName(n) ?? null;
     const add = (key: string, name: string) => { const src = (tier > 1 ? gear.getObjectByName(name + '_t2') : null) ?? gear.getObjectByName(name); if (!src) return; const node = src.clone(); node.position.set(0, 0, 0); node.quaternion.identity(); this.items[key] = { node, at: '' }; };
     if (style === 'kael') { add('main', 'kael_sword'); add('bow', 'kael_bow'); add('arrow', 'kael_arrow'); }
@@ -45,7 +50,17 @@ export class HumanGear {
     const kn = knives && (def!.hold || phase < 1.35); this.put('knifeR', kn ? 'sock_hand_r' : ''); this.put('knifeL', kn ? 'sock_hand_l' : '');
     this.put('lantern', !v.extra.lantern ? '' : s.lanternInHand ? 'sock_hand_l' : 'sock_lantern');
     const a = this.items.arrow; if (a && a.at) { const R = this.socks.sock_hand_r!, L = this.socks.sock_hand_l!; R.updateWorldMatrix(true, false); L.updateWorldMatrix(true, false); this.p.setFromMatrixPosition(L.matrixWorld); this.d.setFromMatrixPosition(R.matrixWorld); this.p.sub(this.d).normalize(); this.q.setFromUnitVectors(this.up, this.p); this.unparent(a.node, R); }
-    this.pendulum(dt, s);
+    if (this.staff) this.clear(dt, s); this.pendulum(dt, s);
+  }
+
+  /** Leans the staff in the fist, as far as needed, so that its lower half passes beside the skirts instead of through them. */
+  private clear(dt: number, s: State): void {
+    const it = this.items.main, sock = it && this.socks[it.at]; if (!it || !sock || !this.hips) return; sock.updateWorldMatrix(true, false); s.root.getWorldQuaternion(this.q).invert();
+    const g = this.p.setFromMatrixPosition(sock.matrixWorld).sub(this.d.setFromMatrixPosition(this.hips.matrixWorld)).applyQuaternion(this.q), d = this.d.set(0, 1, 0).applyQuaternion(sock.getWorldQuaternion(this.r)).applyQuaternion(this.q); if (d.y > 0) d.negate();
+    let want = 0; for (let i = 1; i <= 6; i++) { const t = i * 0.155, x = g.x + d.x * t, y = g.y + d.y * t, z = g.z + d.z * t, wide = 0.25 + 0.27 * Math.min(0.7, Math.max(0, -y)), near = smooth(-0.85, -0.6, z) * (1 - smooth(0.2, 0.36, z)) * smooth(-0.02, 0.12, -y); want = Math.max(want, ((x + wide) / t) * near); }
+    this.tilt = this.fresh ? want : approach(this.tilt, Math.min(want, 0.8), 14, dt); if (this.tilt < 0.004) { it.node.quaternion.identity(); return; }
+    const to = this.p.copy(d); to.x -= this.tilt; const lean = this.r.setFromUnitVectors(d, to.normalize()), root = this.q; // root space -> world -> hand
+    const w = this.w.copy(root).invert().multiply(lean).multiply(root); it.node.quaternion.copy(sock.getWorldQuaternion(this.r)).invert().multiply(w).multiply(sock.getWorldQuaternion(this.r));
   }
 
   /** node.quaternion such that its world rotation equals this.q. */

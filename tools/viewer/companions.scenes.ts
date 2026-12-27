@@ -33,8 +33,8 @@ export const SCENES: Record<string, Scene> = {
   accel: (t, v) => go(v, ramp(t, 0.3, 3.3, 0, 8)),
   stalk: (t, v) => { go(v, ramp(t, 0.3, 0.8, 0, 0.8)); v.crouch = true; }, crouch: (t, v) => { go(v, 0); v.crouch = t > 0.4; },
   slope: (t, v) => { go(v, ramp(t, 0, 0.5, 0, 1.4)); v.nx = 0; v.ny = Math.cos(0.4); v.nz = -Math.sin(0.4); },
-  bite: attack('bite'), claw: attack('claw'), pounce: attack('pounce', 0.45, 0.4, 0.5), slam: attack('slam', 0.5, 0.25, 0.6), bite_run: attack('bite', 0.35, 0.22, 0.45, 4),
-  howl: timed('howl', 2.6), shake: timed('shake', 1.3), interact: timed('interact', 0.9), nuzzle: timed('nuzzle', 1.6), dodge: timed('dodge', 0.45), hit: timed('hit', 0.4), revive: (t, v) => {
+  lope: run(5.1), bite: attack('bite'), claw: attack('claw'), clawg: attack('claw', 0.16, 0.12, 0.24), biteg: attack('bite', 0.18, 0.12, 0.26), pounce: attack('pounce', 0.45, 0.4, 0.5), slam: attack('slam', 0.5, 0.25, 0.6), bite_run: attack('bite', 0.35, 0.22, 0.45, 4),
+  howl: timed('howl', 2.3), roar: timed('howl', 1.7), shake: timed('shake', 1.3), interact: timed('interact', 0.9), nuzzle: timed('nuzzle', 1.6), dodge: timed('dodge', 0.45), hit: timed('hit', 0.4), revive: (t, v) => {
     go(v, 0); if (t < 1.2) { v.mode = 'downed'; v.action = 'downed'; v.phase = Math.min(1, t); } else if (t < 3) { v.mode = 'ground'; v.action = 'revive'; v.phase = (t - 1.2) / 1.8; } else { v.action = ''; v.phase = 0; } },
   mantle: timed('climb', 0.8), brace: timed('brace', 0.8), land: timed('land', 0.35),
   dig: loop('dig'), sniff: loop('sniff'), sit: loop('sit'), rest: loop('rest'),

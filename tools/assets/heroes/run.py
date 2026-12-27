@@ -16,6 +16,10 @@ def main():
     for p in d['build'].parts: print(f'  {p.name:18s} hi {len(p.hi.f):7d}  lo {len(p.lo.f):6d}')
     print('  total lo', sum(len(p.lo.f) for p in d['build'].parts), '+ hair', sum(h[0].ntri() for h in d['hair']))
     bake.finish(d['build'], out, d['bones'], d['sets'], d['W'], d['focus'], d['height'], d['hair'], flat=flat, **d.get('kw', {}))
+    if not flat and '--out' not in sys.argv:
+        import tuck
+        if n in tuck.FIT: tuck.fit(n)
+        tuck.layers(n)
 
 
 main()

@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const { createSteam, appIdFrom } = require('./steam.cjs');
 const { createFiles, readWindow } = require('./files.cjs');
 const { serve } = require('./serve.cjs');
+const { createGpuMonitor } = require('./gpu.cjs');
 const { STEAM_APP_ID } = require('./steamAppId.cjs');
 
 // One fixed folder for saves and log, whatever the build is called (Steam Auto-Cloud is pointed at its saves folder):
@@ -82,6 +83,7 @@ function run() {
   }
 
   ipcMain.handle('store:read', (_e, k) => files.read(k)); ipcMain.handle('store:write', (_e, k, t) => files.write(k, t)); ipcMain.handle('store:remove', (_e, k) => files.remove(k));
+  ipcMain.handle('app:gpu', createGpuMonitor()); // asked about once a second while the F3 display is open, otherwise never
   ipcMain.on('app:quit', () => app.quit()); ipcMain.on('app:setFullscreen', (_e, on) => win?.setFullScreen(!!on));
   ipcMain.on('app:info', (e) => { e.returnValue = { ...steam.info(), fullscreen: !!win?.isFullScreen(), version: app.getVersion() }; });
   ipcMain.on('steam:achievement', (_e, id) => steam.unlockAchievement(id));

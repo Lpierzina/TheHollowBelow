@@ -17,7 +17,7 @@ const MINE: [string, number][] = [['amb_creak', 15], ['amb_drip', 6], ['amb_sett
 const WET: [string, number][] = [['amb_drip', 2.6], ['amb_bubble', 14], ['amb_metal', 30]];
 const m = (bed: string, room: RoomId, music: string, spots: [string, number][], g = 1): Mood => ({ bed, room, music, spots, g });
 export const MOODS: Record<string, Mood> = {
-  stonehaven: m('bed_village', 'open', 'village', [['amb_bird', 7], ['amb_gust', 19], ['amb_hammer', 34], ['amb_owl', 48]]),
+  stonehaven: m('bed_village', 'open', 'village', [['amb_bird', 7], ['amb_gust', 19], ['amb_owl', 48]]),
   entrance: m('bed_mine', 'timber', 'mine', [['amb_drip', 5], ['amb_creak', 18], ['amb_gust', 32]], 0.8),
   upper_works: m('bed_mine', 'timber', 'mine', MINE),
   collapsed: m('bed_mine', 'timber', 'mine', [['amb_settle', 9], ['amb_creak', 11], ['amb_drip', 9], ['amb_scuttle', 30]]),
@@ -36,5 +36,5 @@ export const NOWHERE: Mood = m('', 'none', '', []);
 /** Loops that belong to the ambience slider; the rest follow the effects slider. */
 export const SCENERY = new Set(['water_stream', 'waterfall', 'campfire', 'brazier', 'lamp', 'forge', 'water_wheel', 'crystal_hum', 'seal_hum', 'wind_chasm']);
 /** Shared ids that only one animal ever makes: enough to learn who is travelling with the hero. */
-export const TELLS: Record<string, string> = { bite: 'fen', howl: 'fen', roar_cat: 'onyx', slam_small: 'bristle', wing: 'rune', caw: 'rune', dive: 'rune', peck: 'rune' };
+export const TELLS: Record<string, string> = { bite: 'fen', howl: 'fen', roar_cat: 'onyx', swipe_cat: 'onyx', slam_small: 'bristle', wing: 'rune', caw: 'rune', dive: 'rune', peck: 'rune' };
 export const SPECIES = ['fen', 'onyx', 'bristle', 'rune'];

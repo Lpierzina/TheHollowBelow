@@ -102,6 +102,10 @@ def build():
     out.append(idle('idle_hips', '111_28', 1705, 1907, 0, ch=dict(gripL=.55, gripR=.55)))
     out.append(sway('140_07', 60, 1230, 200))
     out.append(idle('talk', '18_08', 1290, 1900, 90, 1 / 105, 4, edit=lambda c: lean(exaggerate(c, 1, .74, .9, 1, .8), 0, 0, 0)))
+    # the other speaker of that conversation: broader, with both hands; and a slow change of the standing leg
+    out.append(idle('talk_tell', '19_08', 120, 760, 90, 1 / 100, 4, edit=lambda c: lean(exaggerate(c, .8, .58, .8, 1, .8), 0, 0, -2, -4)))
+    out.append(idle('talk_show', '19_08', 800, 1500, 90, 1 / 100, 4, edit=lambda c: lean(exaggerate(c, .8, .46, .7, 1, .8), 0, 0, -2, -4)))
+    out.append(idle('idle_shift', '139_02', 60, 930, 120, edit=lambda c: lean(exaggerate(c, 1, 1, 1.2, 1, .7), 0, -2, -6, -4)))
     return out
 
 

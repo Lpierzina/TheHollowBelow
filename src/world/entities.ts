@@ -153,7 +153,7 @@ export const INTERACTS: InteractDef[] = [
   // Stonehaven
   I({ id: 'elder', region: 'stonehaven', p: [3.2, 0, 57.5], yaw: 200, r: 2.4, who: 'human', label: 'Speak with Elder Maren', script: 'talk_elder', wrong: 'Maren wants to speak with your partner' }),
   I({ id: 'merchant', region: 'stonehaven', p: [16.2, 0, 67], yaw: 250, r: 2.4, who: 'human', label: 'Speak with Tobin, supplies', script: 'talk_merchant' }),
-  I({ id: 'smith', region: 'stonehaven', p: [18.5, 0, 50], yaw: 250, r: 2.4, who: 'human', label: 'Speak with Hesta at the forge', script: 'talk_smith' }),
+  I({ id: 'smith', region: 'stonehaven', p: [20.04, 0, 48.7], yaw: 288, r: 2.4, who: 'human', label: 'Speak with Hesta at the forge', script: 'talk_smith' }),
   I({ id: 'miner_home', region: 'stonehaven', p: [-9.5, 0, 71], yaw: 120, r: 2.2, who: 'human', label: 'Speak with Joss', need: ['joss_home'], script: 'talk_joss_home' }),
   I({ id: 'rest_shelter', region: 'stonehaven', p: [-14, 0, 86], r: 2.4, who: 'any', label: 'Rest at the companion shelter', script: 'rest' }),
   I({ id: 'notice', region: 'stonehaven', p: [-4.6, 0, 50], yaw: 0, r: 1.8, who: 'human', label: 'Read the notice board', script: 'read:notice', prop: 'notice_board' }),
@@ -166,8 +166,8 @@ export const INTERACTS: InteractDef[] = [
   I({ id: 'gate2_release', region: 'collapsed', p: [47.2, -8.1, -42.8], yaw: 200, r: 1.7, who: 'companion', label: 'Drag the lever down', not: ['gate2_open'], set: ['gate2_open'], time: 1.4, anim: 'interact', prop: 'lever', part: 'lever_handle', motion: 'pull' }),
   // Camp
   I({ id: 'camp_journal', region: 'camp', p: [58.6, -10, -47.4], r: 1.7, who: 'human', label: "Read Joss's journal", not: ['camp_journal'], set: ['camp_journal'], script: 'read:journal' }),
-  I({ id: 'survivor', region: 'camp', p: [70.2, -10, -63.6], yaw: 160, r: 2.1, who: 'companion', label: 'Comfort the survivor', not: ['miner_found'], script: 'find_miner', time: 1.8, anim: 'nuzzle' }),
-  I({ id: 'aid_miner', region: 'camp', p: [70.2, -10, -63.6], r: 2.3, who: 'human', label: 'Tend to Joss', need: ['miner_found'], not: ['miner_rescued'], script: 'aid_miner', time: 3, anim: 'kneel_aid', wrong: 'Joss needs hands, not paws' }),
+  I({ id: 'survivor', region: 'camp', p: [70.2, -10, -64.4], yaw: 0, r: 2.2, who: 'companion', label: 'Comfort the survivor', not: ['miner_found'], script: 'find_miner', time: 1.8, anim: 'nuzzle' }),
+  I({ id: 'aid_miner', region: 'camp', p: [70.2, -10, -64.6], r: 2.3, who: 'human', label: 'Tend to Joss', need: ['miner_found'], not: ['miner_rescued'], script: 'aid_miner', time: 3, anim: 'kneel_aid', wrong: 'Joss needs hands, not paws' }),
   I({ id: 'gate3_lever', region: 'camp', p: [62.8, -10, -41], yaw: 180, r: 1.8, who: 'any', label: 'Raise the return gate', need: ['miner_rescued'], not: ['return_open'], set: ['return_open'], time: 1.2, anim: 'lever', prop: 'lever', part: 'lever_handle', motion: 'pull' }),
   // Waterworks: companion, adventurer, companion, adventurer
   I({ id: 'ww_pin', region: 'waterworks', p: [-4, -20, -125], yaw: 0, r: 1.8, who: 'companion', label: 'Free the locking pin', not: ['ww_pin'], set: ['ww_pin'], time: 1.6, anim: 'interact', prop: 'pressure_drum', part: 'pressure_drum_plate', motion: 'pull' }),

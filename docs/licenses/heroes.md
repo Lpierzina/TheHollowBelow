@@ -33,7 +33,8 @@ or embedded. The rune borders are invented marks; any likeness to a real writing
 ## Rebuild
 
 `MH_DATA=<makehuman>/makehuman/data python tools/assets/heroes/run.py kael` (or any other name above, or `gear`), then
-`python tools/assets/heroes/validate.py`. Add `--flat out.glb` for a quick untextured preview.
+`python tools/assets/heroes/validate.py`. `run.py` ends with `tuck.py`, which fits capes to the
+body and records which clothes lie over which. Add `--flat out.glb` for a quick untextured preview.
 
 Tools (not redistributed): Python, NumPy (BSD), SciPy (BSD), Pillow (MIT-CMU), Blender's `bpy` module (GPL; used for subdivision, cloth
 simulation, decimation, unwrapping, baking and glTF export; its output is ours).

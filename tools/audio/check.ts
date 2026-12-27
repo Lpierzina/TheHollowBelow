@@ -60,7 +60,7 @@ let bytes = statSync(join(dir, 'manifest.json')).size;
 for (const [k, f] of Object.entries(man.files)) { const p = join(dir, f.url); if (!existsSync(p)) { bad.push(`missing file ${f.url}`); continue; } const n = statSync(p).size; bytes += n; if (n !== f.bytes) bad.push(`${f.url} is ${n} bytes, the manifest says ${f.bytes}`); if (!n) bad.push(`${k} is empty`); }
 for (const [tab, all] of [['sfx', man.sfx], ['loops', man.loops], ['beds', man.beds], ['music', man.music], ['stingers', man.stingers]] as const) for (const [id, e] of Object.entries(all)) if (!man.files[e.f]) bad.push(`${tab} ${id} points at unknown file ${e.f}`);
 for (const n of readdirSync(dir)) if (n !== 'manifest.json' && !Object.values(man.files).some((f) => f.url === n)) bad.push(`${n} is shipped but not used`);
-if (bytes > 9e6) bad.push(`${(bytes / 1e6).toFixed(2)} MB is over the 9 MB budget`);
+if (bytes > 16e6) bad.push(`${(bytes / 1e6).toFixed(2)} MB is over the 16 MB budget`); // music at 44.1 kHz: at lower rates its quiet high end turned to grit
 const idle = Object.keys(man.sfx).filter((k) => !need.has(k) && !k.startsWith('amb_') && k !== 'heartbeat' && !SPECIES.some((s) => k.endsWith('_' + s)));
 
 if (process.argv.includes('-v')) console.log([...need].map(([k, w]) => `${k.padEnd(20)} ${w}`).sort().join('\n'));

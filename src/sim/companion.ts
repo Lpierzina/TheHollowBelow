@@ -46,6 +46,7 @@ export class Companion extends Actor {
     const sprint = it.sprint && wish > 0.4 && !this.sensing && !it.crouch && this.stamina > 1;
     if (sprint) { this.stamina -= dt * 6; this.wait = 0.4; }
     let speed = (it.walk || this.sensing || it.crouch ? d.walk * 1.35 : sprint ? d.sprint : d.run) * Math.min(1, wish), accel = d.accel, wx = 0, wz = 0;
+    if (it.pace !== null && !it.crouch && !this.sensing) speed = Math.min(it.pace, sprint ? d.sprint : d.run * 1.05);
     if (wish > 0.05) { wx = (it.mx / wish) * speed; wz = (it.mz / wish) * speed; }
     const cur = this.action;
     if (cur && !cur.soft) {
@@ -148,11 +149,15 @@ export class Companion extends Actor {
   }
   distract(sim: Sim): void {
     const k = this.def.distract; this.distractCd = k.cooldown;
-    this.begin(k.anim, k.time, { done: undefined }); sim.sfx(k.sfx, this.p, 1); sim.distract(this, k.radius, k.stun);
+    const a = this.begin(k.anim, k.time); sim.sfx(k.sfx, this.p, 1); if (!k.delay) { a.fired = true; sim.distract(this, k.radius, k.stun); }
   }
   private clock(sim: Sim, dt: number): void {
     const a = this.action; if (!a) return;
-    a.t += dt; const k = a.atk;
+    a.t += dt; const k = a.atk, call = this.def.distract;
+    if (!k && a.name === call.anim && call.delay) { // the call lands when the jaws open; once the note is out, any step ends it
+      if (!a.fired && a.t >= call.delay) { a.fired = true; sim.distract(this, call.radius, call.stun); }
+      if (a.t > call.delay + 0.75) a.soft = true;
+    }
     if (k) {
       if (!a.fired && a.t >= k.windup) { a.fired = true; sim.sfx(k.sfx, this.p, 0.7); sim.noise(this.p, 6, this); if (k.blast) sim.blast(this, { x: this.p.x + a.dirX * 0.5, y: this.p.y + 0.2, z: this.p.z + a.dirZ * 0.5 }, k, a); }
       if (k.range && a.t >= k.windup && a.t < k.windup + k.active) sim.melee(this, k, a);

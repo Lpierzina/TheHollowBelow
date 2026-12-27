@@ -38,8 +38,12 @@ export class Stage {
   resize(cssW: number, cssH: number): void { this.w = Math.max(2, cssW); this.h = Math.max(2, cssH); const d = Math.min(globalThis.devicePixelRatio || 1, this.q.dpr) * this.opt.scale * this.dynamic, W = Math.round(this.w * d), H = Math.round(this.h * d); this.gl.setPixelRatio(1); this.gl.setSize(W, H, false); this.pipe.resize(W, H); this.vista?.resize(W, H); if (this.rig) { this.rig.cam.aspect = this.w / this.h; this.rig.cam.updateProjectionMatrix(); } }
   /** Builds every shader the chapter needs before play, so turning a corner never stalls on a compile. */
   async warm(): Promise<void> { const g = this.gl; g.setRenderTarget(this.pipe.target); this.world.sun.visible = true; try { await g.compileAsync(this.world.scene, this.rig.cam); } catch { /* compiled on demand instead */ } g.setRenderTarget(null); }
+  /** Size of the picture that is actually drawn. */
+  get pixels(): { w: number; h: number } { const c = this.gl.domElement; return { w: c.width, h: c.height }; }
   /** Extra factor on the render scale, driven by measured frame time. */
   dynamic = 1; setDynamic(k: number): void { if (Math.abs(k - this.dynamic) < 0.01) return; this.dynamic = k; this.resize(this.w, this.h); }
+  /** Sounds that belong to the scenery's own movements. */
+  heard: ((e: SimEvent) => void) | null = null;
   /** Test hook: keep everything moving but draw nothing. */
   skip = false;
   events(list: SimEvent[]): void { for (const e of list) this.fx.event(e, this.rig.cam.position); }
@@ -49,6 +53,7 @@ export class Stage {
   render(sim: Sim, alpha: number, dt: number, look: LookInput, paused = false): void {
     this.frame++; const g = paused ? 0 : dt; this.t += g; U.uTime.value = this.t; const { rig, world, fx, pipe } = this, a = sim.actor, L = pipe.look;
     this.actors.update(sim, alpha, g, { camPitch: rig.pitch }, { npcs: world.isVisible('stonehaven') || world.isVisible('camp') || this.frame < 3 });
+    for (const p of this.actors.struck.splice(0)) { fx.parts.burst({ n: 14, x: p.x, y: p.y, z: p.z, v: 2.6, vy: 1.6, g: 9, life: 0.45, size: 0.02, cell: 2, stretch: 0.5, c: [1, 0.62, 0.22], add: true }); this.heard?.({ t: 'sfx', id: 'amb_hammer', x: p.x, y: p.y, z: p.z, vol: 0.7 }); }
     rig.update(sim, alpha, dt, look, fx.shake); const cam = rig.cam; this.actors.clearView(sim, cam.position, dt); CameraRig.at(a, alpha, this.v); world.update(cam, this.v, dt, rig.cut || this.frame < 3);
     this.dyn.update(sim, g, fx.parts, cam.position); fx.update(sim, this.actors, g, alpha); this.ambient(sim, g, cam.position);
     this.light(sim, alpha, dt);

@@ -79,6 +79,8 @@ const suites = {
   },
   /** Pause, map, journal, inventory, settings, rebinding, focus loss and resizing. */
   async menus(t) {
+    // F3 on any screen: a performance display that is not there before, and gone afterwards
+    const perf = () => t.page.evaluate(() => document.querySelector('[data-perf]')?.innerText ?? ''); assert.equal(await perf(), '', 'nothing technical on screen unasked'); await t.hb('(g)=>{g.drawEvery=1}'); await t.page.keyboard.press('F3'); await t.until('/fps[\\s\\S]*Per frame[\\s\\S]*Triangles/.test(document.querySelector("[data-perf]")?.innerText ?? "")', 60000); await t.page.keyboard.press('F3'); assert.equal(await perf(), ''); await t.hb('(g)=>{g.drawEvery=1e9}');
     await t.pick('Settings'); await t.screen('settings'); await t.shot('settings'); await t.page.keyboard.press('Escape'); await t.screen('title'); await t.pick('Credits'); await t.screen('credits'); await t.page.keyboard.press('Escape'); await t.screen('title'); await use(t, 'kael', 'camp_secured');
     for (const [k, s] of [['KeyM', 'map'], ['KeyJ', 'journal'], ['KeyI', 'inventory']]) { await t.page.keyboard.press(k); await t.screen(s); await t.sleep(250); await t.page.keyboard.press('KeyE'); await t.sleep(150); await t.page.keyboard.press('KeyQ'); await t.sleep(150); await t.shot(s); const a = await t.st(); await t.sleep(400); assert.deepEqual((await t.st()).h, a.h, 'the world waits'); await t.page.keyboard.press('Escape'); await t.screen('play'); }
     await t.page.keyboard.press('KeyM'); await t.screen('map'); await t.page.keyboard.press('Enter'); await t.sleep(200); assert.equal(await t.hb('(g)=>g.sim.markers.length'), 1, 'a mark is placed'); await t.page.keyboard.press('Escape'); await t.screen('play');

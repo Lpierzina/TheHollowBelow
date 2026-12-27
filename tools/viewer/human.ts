@@ -5,6 +5,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { STRIDE, loadHumanClips, phaseTime, sample } from '../../src/render/anim/human_clips.ts';
 import { createHumanAnimator, type HumanStyle } from '../../src/render/anim/human.ts';
 import { HumanRig } from '../../src/render/anim/human_rig.ts';
+import { layered } from '../../src/render/layers.ts';
 import { standInGear } from './human.gear.ts';
 import { SCENARIOS, Sim } from './human.scn.ts';
 
@@ -20,9 +21,9 @@ const ft = new THREE.CanvasTexture(cv); ft.wrapS = ft.wrapT = THREE.RepeatWrappi
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(100, 100), new THREE.MeshStandardMaterial({ map: ft, roughness: 0.9 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 const cam = new THREE.PerspectiveCamera(30, 1, 0.05, 200);
 
-const lib = await loadHumanClips(q.get('lib') ?? '/assets/anim/human.bin');
+const lib = await loadHumanClips('/assets/anim/human.bin'); if (q.get('lib')) Object.assign(lib.clips, (await loadHumanClips(q.get('lib')!)).clips); // ?lib= adds or replaces clips
 const gltf = await new GLTFLoader().loadAsync(q.get('glb') ?? '/assets/chars/kael.glb');
-const actor = gltf.scene; actor.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } });
+const actor = gltf.scene; actor.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; const m = o as THREE.Mesh; if (!q.has('nolayers')) layered(m.material as THREE.Material, m.geometry); } });
 const holder = new THREE.Group(); holder.add(actor); scene.add(holder);
 
 // --- raw clip playback (no animator) -------------------------------------------------------------------------------------
@@ -40,11 +41,11 @@ function rawGear(clip: string): void {
   for (const n in held) for (const o of held[n]) o.visible = n === k;
 }
 
-interface Cell { clip?: string; t?: number; phase?: number; az?: number; el?: number; dist?: number; ty?: number; label?: string }
+interface Cell { clip?: string; t?: number; phase?: number; az?: number; el?: number; dist?: number; ty?: number; head?: boolean; label?: string }
 declare global { interface Window { strip: (cells: Cell[][], w: number, h: number) => string; scenario: (s: string, w: number, h: number, a: Record<string, string>) => string; metrics: (s: string, fps: number) => unknown; READY: boolean; clipInfo: () => unknown } }
 const over = document.createElement('canvas'), octx = over.getContext('2d')!;
 function shoot(c: Cell, px: number, py: number, w: number, h: number, H: number): void {
-  const az = ((c.az ?? 30) * Math.PI) / 180, el = ((c.el ?? 10) * Math.PI) / 180, d = c.dist ?? 5, p = holder.position, y = p.y + (c.ty ?? 0.95);
+  const az = ((c.az ?? 30) * Math.PI) / 180, el = ((c.el ?? 10) * Math.PI) / 180, d = c.dist ?? 5, hd = c.head ? actor.getObjectByName('head') : undefined, p = hd ? hd.getWorldPosition(new THREE.Vector3()) : holder.position, y = p.y + (hd ? 0.07 : c.ty ?? 0.95);
   cam.aspect = w / h; cam.updateProjectionMatrix();
   cam.position.set(p.x + Math.sin(az) * Math.cos(el) * d, y + Math.sin(el) * d, p.z + Math.cos(az) * Math.cos(el) * d); cam.lookAt(p.x, y, p.z);
   drawSheets(); key.position.set(p.x + 2.5, p.y + 6, p.z + 3.5); key.target.position.copy(p); key.target.updateMatrixWorld();
@@ -90,7 +91,7 @@ window.scenario = (spec, w, h, a) => {
   const labels: [string, number, number][] = [];
   rows.forEach((r, j) => {
     const m = /^(\w+)(?:@(-?\d+))?(?::([\d.]+)-([\d.]+))?$/.exec(r)!, sim = begin(m[1]), t0 = Number(m[3] ?? 0), t1 = Number(m[4] ?? SCENARIOS[m[1]].dur); let i = 0;
-    while (i < n) { frame(sim, 1 / fps); const want = t0 + ((t1 - t0) * i) / Math.max(n - 1, 1); if (sim.t >= want) { shoot({ az: Number(m[2] ?? a.az ?? 40), el: Number(a.el ?? 8), dist: Number(a.dist ?? 5), ty: Number(a.ty ?? 0.95) }, i * w, j * h, w, h, H); labels.push([`${m[1]} ${sim.t.toFixed(2)} ${sim.v.action}${sim.v.action ? ' ' + sim.v.phase.toFixed(2) : ''}`, i * w + 4, j * h + 13]); i++; } }
+    while (i < n) { frame(sim, 1 / fps); const want = t0 + ((t1 - t0) * i) / Math.max(n - 1, 1); if (sim.t >= want) { shoot({ az: Number(m[2] ?? a.az ?? 40), el: Number(a.el ?? 8), dist: Number(a.dist ?? 5), ty: Number(a.ty ?? 0.95), head: !!a.head }, i * w, j * h, w, h, H); labels.push([`${m[1]} ${sim.t.toFixed(2)} ${sim.v.action}${sim.v.action ? ' ' + sim.v.phase.toFixed(2) : ''}`, i * w + 4, j * h + 13]); i++; } }
   });
   octx.drawImage(renderer.domElement, 0, 0); octx.fillStyle = '#ffe9b0'; for (const [s, x, y] of labels) octx.fillText(s, x, y); return over.toDataURL('image/png');
 };

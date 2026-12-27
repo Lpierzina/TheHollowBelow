@@ -26,7 +26,11 @@ Reference paintings supplied by the client guide mood only. They are never copie
 `chest > clavicle_x > upperarm_x > forearm_x > hand_x > (thumb1_x > thumb2_x, index1_x > index2_x, grip1_x > grip2_x)`
 (`grip` drives middle+ring+little); `hips > thigh_x > calf_x > foot_x > toe_x`.
 Cloth chains, present only when worn: `cloak_c1..c4, cloak_l1..l4, cloak_r1..r4` (parent `chest`), `coat_f_l1..2, coat_f_r1..2,
-coat_b_l1..2, coat_b_r1..2` (parent `hips`), `hair1..3`. Simulated at runtime with springs.
+coat_b_l1..2, coat_b_r1..2` (parent `hips`), `hair1..3`. Simulated at runtime with springs that keep clear of the body
+(`src/render/anim/cloth_body.ts`).
+The body and head meshes carry `_LAYER`, one byte per vertex: how many layers of clothing cover this point, 60 to a layer, written by
+`tools/assets/heroes/tuck.py`. `src/render/layers.ts` draws covered points a little further away, so that a shirt never comes through the
+coat over it. Faces stay 0.
 Sockets (bones with no weights): `sock_hand_r, sock_hand_l` (grip: weapon handle along local +Y, palm centre),
 `sock_back` (between shoulder blades), `sock_hip_l, sock_hip_r, sock_lantern` (belt, left hip).
 
@@ -68,7 +72,7 @@ only pose bones. Attack `phase`: 0..1 wind-up, 1..2 active, 2..3 recovery, so po
 timings are tuned. Other timed actions use 0..1; looping actions receive seconds.
 
 Human actions: `light1 light2 light3 heavy shoot cast bash dodge hit stagger downed revive interact lever crank kneel_aid
-drink command jump land mantle talk cheer sit`. Hold states: `guard`, `aim`. `dodge` is a different clip for each adventurer
+drink command jump land mantle talk cheer sit work`. Hold states: `guard`, `aim`. `dodge` is a different clip for each adventurer
 (`kael_roll nyra_dive bram_ram elara_blink`), always keyed straight ahead: the simulation turns the body into the direction of travel.
 Quadruped actions: `bite claw pounce slam howl dig sniff interact dodge hit downed revive shake sit rest brace nuzzle climb land`.
 Raven actions: `peck dive caw grab drop interact hit downed revive preen perch takeoff land`.

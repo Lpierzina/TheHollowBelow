@@ -14,6 +14,7 @@ Windows SmartScreen asks first because the build is not signed: **More info › 
 | | |
 | --- | --- |
 | Full screen | F11 or Alt+Enter, or Settings. The first start fills the screen; afterwards it opens the way it was closed |
+| Performance | F3 shows frame rate, frame times and the graphics card. Load, temperature, power, clock and memory appear for NVIDIA cards (Windows and Linux) and for AMD cards on Linux, the Steam Deck included; other cards show frame times only. The card is asked once a second and only while the display is open |
 | Saves and settings | `%APPDATA%\Hollowbound\saves`, on Linux `~/.config/Hollowbound/saves`. Browser saves are separate |
 | Log | `logs/main.log` beside the saves folder. The `[gpu]` line names the graphics chips and the one in use |
 | Pausing | The game pauses when another window comes to the front, when the Steam overlay opens and when the machine sleeps |
@@ -28,6 +29,7 @@ The number in the corner of the title names the build.
 | `electron/main.cjs` | The window, full screen, log, pausing, one copy at a time |
 | `electron/serve.cjs` | Hands the build to the page at `app://hollowbound/`, and nothing outside `dist/` |
 | `electron/files.cjs` | Saves as files, written to a temporary file first and then renamed |
+| `electron/gpu.cjs` | Asks the graphics card for its load and temperature, for F3: `nvidia-smi`, which comes with NVIDIA's driver, or the files AMD's driver keeps under `/sys` |
 | `electron/preload.cjs` | The few things the page may ask for: `DesktopHost` in `src/platform/platform.ts` |
 | `electron/steam.cjs`, `steamAppId.cjs` | Steam: achievements, the overlay, starting again through Steam. Off until there is an App ID |
 | `electron-builder.yml` | What goes into the package |

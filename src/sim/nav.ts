@@ -57,6 +57,7 @@ export class Nav {
 export class PathFollower {
   pts: Vec3[] = []; i = 0; complete = false; blocked: string | null = null;
   private timer = 0; private goal: Vec3 = { x: 1e9, y: 0, z: 0 };
+  private readonly tip: Vec3 = { x: 0, y: 0, z: 0 };
   clear(): void { this.pts = []; this.i = 0; this.timer = 0; this.goal.x = 1e9; }
   /** Returns the current corner to steer toward, or null when there is nowhere to go. */
   update(nav: Nav, k: 'human' | 'small', from: Vec3, to: Vec3, dt: number, refresh = 0.6): Vec3 | null {
@@ -67,6 +68,9 @@ export class PathFollower {
       this.goal.x = to.x; this.goal.y = to.y; this.goal.z = to.z; this.timer = refresh * (0.8 + Math.random() * 0.4);
     }
     while (this.i < this.pts.length - 1 && Math.hypot(this.pts[this.i].x - from.x, this.pts[this.i].z - from.z) < 0.45 && Math.abs(this.pts[this.i].y - from.y) < 1.6) this.i++;
-    return this.pts[this.i] ?? null;
+    const c = this.pts[this.i] ?? null;
+    // on the last stretch, follow the goal as it moves instead of running to where it was
+    if (c && this.complete && this.i === this.pts.length - 1) { this.tip.x = c.x + to.x - this.goal.x; this.tip.y = c.y; this.tip.z = c.z + to.z - this.goal.z; return this.tip; }
+    return c;
   }
 }

@@ -11,6 +11,7 @@ const DUR: Record<string, number[]> = { light1: [.16, .12, .26], light2: [.14, .
 const run = (c: Ctl, x: number, z: number, face = true) => { c.vx = x; c.vz = z; if (face && Math.hypot(x, z) > .1) c.yaw = Math.atan2(x, z); };
 
 export const SCENARIOS: Record<string, Scenario> = {
+  stand: { dur: 8, step() { /* nothing at all */ } },
   startstop: { dur: 7, step(t, c) { run(c, 0, t < .6 ? 0 : t < 2 ? 1.5 : t < 3.4 ? 4 : t < 4.8 ? 5.9 : 0); } },
   turn: { dur: 5, step(t, c) { if (t < 1.4) run(c, 0, 4.4); else if (t < 2.6) run(c, 4.4, 0); else if (t < 3.8) run(c, -4.4, 0); else run(c, 0, 0); } },
   spin: { dur: 4, step(t, c) { c.turn = 5; c.yaw = t < .5 ? 0 : t < 2 ? 1.6 : t < 3 ? -1.4 : -1.4; c.alert = t > 1.9 ? 1 : 0; } },
@@ -36,6 +37,7 @@ export const SCENARIOS: Record<string, Scenario> = {
   talk: { dur: 8, step(t, c) { c.act = t < 7 ? 'talk' : ''; c.look = { x: .6, y: 1.7, z: 3 }; } },
   work: { dur: 9, step(t, c, at) { if (at(.3)) c.act = 'interact'; if (at(1.4)) c.act = 'lever'; if (t > 2.8 && t < 4.4) c.act = 'crank'; else if (t > 4.6 && t < 6.4) c.act = 'kneel_aid'; else if (at(4.4) || at(6.4)) c.act = ''; if (at(6.8)) c.act = 'drink'; if (at(8.2)) c.act = 'cheer'; } },
   command: { dur: 2.4, step(t, c, at) { run(c, 0, t > 1.4 ? 2 : 0); if (at(.4)) c.act = 'command'; } },
+  lids: { dur: 4, step(t, c) { c.extra.lids = Math.min(1, t / 3); c.look = { x: 0, y: 1.72, z: 6 }; } },
   climb: { dur: 3, step(t, c) { c.mode = t > .5 && t < 2.4 ? 'climb' : 'ground'; } },
   mash: { dur: 12, step(t, c) { // random inputs, deterministic
     const k = Math.floor(t / .23), r = (n: number) => { const s = Math.sin(k * 127.1 + n * 311.7) * 43758.5453; return s - Math.floor(s); };

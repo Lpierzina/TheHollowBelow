@@ -22,8 +22,10 @@ export interface Intent {
   light: boolean; heavy: boolean; guard: boolean; signature: boolean; ability: boolean;
   aimYaw: number; aimPitch: number;
   face: number | null;
+  /** Wanted speed in m/s, for whoever keeps pace with someone; null = as fast as the gait allows. */
+  pace: number | null;
 }
-export const idle = (): Intent => ({ mx: 0, mz: 0, sprint: false, walk: false, crouch: false, jump: false, jumpHeld: false, dodge: false, dodgeHeld: false, light: false, heavy: false, guard: false, signature: false, ability: false, aimYaw: 0, aimPitch: 0, face: null });
+export const idle = (): Intent => ({ mx: 0, mz: 0, sprint: false, walk: false, crouch: false, jump: false, jumpHeld: false, dodge: false, dodgeHeld: false, light: false, heavy: false, guard: false, signature: false, ability: false, aimYaw: 0, aimPitch: 0, face: null, pace: null });
 
 let nextId = 1;
 export abstract class Actor {

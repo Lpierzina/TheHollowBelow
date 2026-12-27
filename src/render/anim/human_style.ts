@@ -51,25 +51,29 @@ const SHARED: Record<string, Row> = {
   interact: ['interact', 'auto', 'free', 0, 0, 14], lever: ['lever', 'own', 'free', 1, 0, 14], crank: ['crank', 'own', 'free', 1, 0, 12, 'loop'], kneel_aid: ['kneel_aid', 'own', 'free', 1, 0, 11, 'loop'],
   drink: ['drink', 'auto', 'free', 0, 0, 13], command: ['command', 'auto', 'auto', 1, 0.4, 15], jump: ['jump', 'own', 'auto', 0, 0, 24], land: ['land', 'auto', 'auto', 0, 0, 26],
   mantle: ['mantle_high', 'own', 'free', 1, 0, 26],
-  talk: ['talk', 'auto', 'free', 1, 0, 9, 'loop'], cheer: ['cheer', 'auto', 'free', 1, 0, 14], sit: ['sit', 'own', 'free', 1, 0, 9, 'loop'],
+  talk: ['talk', 'auto', 'free', 1, 0, 9, 'loop'], work: ['work', 'own', 'weapon', 1, 0, 8, 'loop'], cheer: ['cheer', 'auto', 'free', 1, 0, 14], sit: ['sit', 'own', 'free', 1, 0, 9, 'loop'], hurt: ['sit', 'own', 'free', 1, 0, 9, 'loop'],
 };
 const OWN: Record<HumanStyle, Record<string, Row>> = {
   kael: {
+    mood: ['kael_mood', 'auto', 'free', 0, 0, 7],
     dodge: ['kael_roll', 'own', 'auto', 1, 0, 36],
     light1: ['kael_light1', 'auto', 'weapon', 0, 0.35, 30], light2: ['kael_light2', 'auto', 'weapon', 0, 0.35, 30], light3: ['kael_light3', 'auto', 'weapon', 0, 0.35, 28], heavy: ['kael_heavy', 'own', 'weapon', 1, 0.2, 22],
     shoot: ['kael_shoot', 'auto', 'bow', 1, 1, 20], aim: ['kael_aim', 'auto', 'bow', 1, 1, 18, 'hold'], guard: ['kael_guard', 'auto', 'weapon', 0, 0.2, 24, 'hold'], cast: ['kael_light3', 'auto', 'weapon', 0, 0.35, 28], bash: ['kael_light2', 'auto', 'weapon', 0, 0.2, 28],
   },
   nyra: {
+    mood: ['nyra_mood', 'auto', 'free', 0, 0, 7],
     dodge: ['nyra_dive', 'own', 'auto', 1, 0, 34],
     light1: ['nyra_light1', 'auto', 'weapon', 1, 0.3, 36], light2: ['nyra_light2', 'auto', 'weapon', 1, 0.3, 36], light3: ['nyra_light3', 'own', 'weapon', 1, 0, 32], heavy: ['nyra_heavy', 'own', 'weapon', 1, 0, 24],
     shoot: ['nyra_shoot', 'auto', 'knives', 1, 0.8, 26], aim: ['nyra_aim', 'auto', 'knives', 1, 0.8, 22, 'hold'], guard: ['nyra_guard', 'auto', 'weapon', 1, 0, 24, 'hold'], cast: ['nyra_shoot', 'auto', 'knives', 1, 0.8, 26], bash: ['nyra_light2', 'auto', 'weapon', 1, 0.3, 32],
   },
   bram: {
+    mood: ['bram_mood', 'auto', 'free', 0, 0, 7],
     dodge: ['bram_ram', 'own', 'weapon', 1, 0, 30],
     light1: ['bram_light1', 'auto', 'weapon', 1, 0.2, 18], light2: ['bram_light2', 'auto', 'weapon', 1, 0.2, 20], light3: ['bram_light3', 'own', 'weapon', 1, 0.2, 20], heavy: ['bram_heavy', 'own', 'weapon', 1, 0, 16], bash: ['bram_bash', 'auto', 'weapon', 1, 0.2, 24],
     guard: ['bram_guard', 'auto', 'weapon', 1, 0.3, 20, 'hold'], aim: ['bram_guard', 'auto', 'weapon', 1, 0.3, 20, 'hold'], cast: ['bram_cast', 'own', 'weapon', 1, 0, 18], shoot: ['bram_cast', 'own', 'weapon', 1, 0, 18],
   },
   elara: {
+    mood: ['elara_mood', 'auto', 'weapon', 1, 0, 7],
     dodge: ['elara_blink', 'own', 'weapon', 1, 0, 32],
     light1: ['elara_light1', 'auto', 'weapon', 1, 0.8, 26], light2: ['elara_light2', 'auto', 'weapon', 1, 0.8, 26], light3: ['elara_light3', 'auto', 'weapon', 1, 0.7, 24], heavy: ['elara_heavy', 'auto', 'weapon', 1, 0.4, 20], cast: ['elara_cast', 'auto', 'weapon', 1, 0, 18],
     guard: ['elara_guard', 'auto', 'weapon', 1, 0.4, 20, 'hold'], aim: ['elara_aim', 'auto', 'weapon', 1, 0.8, 18, 'hold'], shoot: ['elara_light1', 'auto', 'weapon', 1, 0.8, 26], bash: ['elara_light3', 'auto', 'weapon', 1, 0.5, 24],
@@ -78,6 +82,14 @@ const OWN: Record<HumanStyle, Record<string, Row>> = {
 };
 OWN.npc = OWN.kael;
 
+/** What a speaker does with the hands, in order: [clip, seconds]. Everyone starts somewhere else in their own list. */
+export const TALKS: Record<string, [string, number][]> = {
+  elder: [['talk_think', 4.6], ['talk', 5], ['talk_point', 4.2], ['talk', 4]],
+  smith: [['talk_beat', 4.4], ['talk', 4.5], ['talk_point', 4.2]],
+  merchant: [['talk_tell', 5.5], ['talk_beat', 4.4], ['talk_show', 6.1], ['talk_think', 4.6]],
+  miner: [['talk_show', 6.1], ['talk_point', 4.2], ['talk_tell', 5.5], ['talk_beat', 4.4]],
+  hero: [['talk', 5], ['talk_point', 4.2], ['talk_beat', 4.4]],
+};
 export interface ActionTable { get(action: string): ActionDef | undefined; mantleLow: HumanClip; dead: ActionDef; air: HumanClip; climb: HumanClip }
 
 export function buildActions(style: HumanStyle, lib: HumanClipLibrary): ActionTable {
@@ -92,3 +104,6 @@ export function buildActions(style: HumanStyle, lib: HumanClipLibrary): ActionTa
     dead: def('dead', ['dead', 'own', 'auto', 1, 0, 12]), air: lib.clips.air, climb: lib.clips.climb,
   };
 }
+
+/** Phases of the "work" clip at which the hammer lands, and its length in seconds (tools/assets/anim/moves_shared.py). */
+export const BLOWS = [0.155, 0.345, 0.535], WORK = 6.4;

@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('hollowboundHost', {
   version: info.version, steam: info.steam, deck: info.deck,
   storage: { read: (k) => ipcRenderer.invoke('store:read', k), write: (k, t) => ipcRenderer.invoke('store:write', k, t), remove: (k) => ipcRenderer.invoke('store:remove', k) },
   achievements: { unlock: (id) => ipcRenderer.send('steam:achievement', id) },
+  /** Load, temperature and so on, null where nothing reports them. */ gpu: () => ipcRenderer.invoke('app:gpu'),
   quit: () => ipcRenderer.send('app:quit'), setFullscreen: (on) => ipcRenderer.send('app:setFullscreen', on), isFullscreen: () => full,
   /** Another window came to the front, the Steam overlay opened, or the machine is going to sleep. */ onPause: (f) => { onPause = f; },
 });

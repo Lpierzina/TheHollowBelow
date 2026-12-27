@@ -8,7 +8,8 @@
  *   each frame: place anim.root from the view (x, y, z, yaw), then anim.update(dt, view)
  *
  * Extras read from ActorView.extra (all optional): lantern (0/1), aimPitch (rad, + = up), hitX / hitZ (direction the blow travels, local:
- * x = right, z = forward), windX / windZ (m/s, world), groundY (world floor height for cloth).
+ * x = right, z = forward), windX / windZ (m/s, world), groundY (world floor height for cloth), listen (0/1, nods along to a speaker), speak (0/1, moves mouth and head without the gestures),
+ * lids (0..1, holds the eyelids; for the viewer).
  */
 import type { Object3D } from 'three';
 import { createClothSim, type ClothOpts, type ClothSim } from './cloth.ts';
@@ -16,7 +17,8 @@ import { BONES, C_CONTACT_L, C_FINGERS, C_HANDDIST, C_LOCK, C_LOOK, C_TWOHAND, C
 import { HumanGear } from './human_gear.ts';
 import { approach, clamp, clamp01, damp, len2, len3, mix, qbetween, qcopy, qexpmul, qinvmul, qlog, qmul, qmulinv, qnlerp, qrot, qscale, qypr, smooth01, wrapPi, type Arr } from './human_math.ts';
 import { HumanRig } from './human_rig.ts';
-import { TUNING, buildActions, type ActionDef, type ActionTable, type HandUse, type HumanStyle, type StyleTuning } from './human_style.ts';
+import { TALKS, TUNING, buildActions, type ActionDef, type ActionTable, type HandUse, type HumanStyle, type StyleTuning } from './human_style.ts';
+import { addEyelids } from './eyelids.ts';
 import type { ActorView, Animator } from './types.ts';
 
 export { decodeHumanClips, loadHumanClips };
@@ -74,7 +76,8 @@ class Impl implements HumanAnimator {
   private readonly tune: StyleTuning;
   private readonly actions: ActionTable;
   private readonly c: Record<'idle' | 'walk' | 'run' | 'sprint' | 'crouch' | 'crouchIdle' | 'back' | 'left' | 'right' | 'sway' | 'ready' | 'carry' | 'lantern' | 'draw', HumanClip>;
-  private readonly idles: HumanClip[];
+  private readonly idles: HumanClip[]; private readonly lib: HumanClipLibrary;
+  private talks: { clip: HumanClip; time: number }[] = []; private talkI = 0; private talkT = 0; private wasTalk = -9; private talkW = 0; private listenW = 0;
   private gear: HumanGear | null = null;
 
   // poses
@@ -96,7 +99,7 @@ class Impl implements HumanAnimator {
   private phase = 0; private deadT = 0;
   private first = true;
   private sm = 0; private slow = 0; private dx = 0; private dz = 1; private cyc = 0.1; private moveW = 0; private wl = 1; private psi = 0; private crouchW = 0; private readyW = 0; private armedW = 0; private lanternW = 0; private aimW = 0;
-  private combat = 0; private drawT = -1; private drawTo = false;
+  private combat = 0; private tall = 0; private drawT = -1; private drawTo = false;
   private ledge = 1; private ledgeY = 0; private time = 0; private idleT = 0;
   private idleA = 0; private idleB = 0; private idleMix = 0; private idleNext = 9; private seed: number;
   private lvx = 0; private lvz = 0; private leanP = 0; private leanR = 0;
@@ -107,17 +110,17 @@ class Impl implements HumanAnimator {
   private readonly feet = [foot(true), foot(false)];
   private readonly q = new Float64Array(16); private readonly v = new Float64Array(12); private readonly goal = new Float64Array(6);
   private readonly wind: ClothOpts = { windX: 0, windY: 0, windZ: 0, groundY: undefined };
-  private readonly blink: { mesh: { morphTargetInfluences?: number[] }; i: number }[] = []; private blinkT = 2;
+  private readonly blink: { mesh: { morphTargetInfluences?: number[] }; i: number }[] = []; private blinkT = 2; private lid = 0; private gazeP = 0;
 
   constructor(readonly root: Object3D, readonly style: HumanStyle, lib: HumanClipLibrary) {
     this.rig = new HumanRig(root); this.cloth = createClothSim(root); this.tune = TUNING[style]; this.actions = buildActions(style, lib);
     const hero = style === 'npc' ? 'kael' : style, k = lib.clips;
     this.c = { idle: k.idle, walk: k.walk, run: k.run, sprint: k.sprint, crouch: k.crouch_walk, crouchIdle: k.crouch_idle, back: k.back, left: k.strafe_l, right: k.strafe_r, sway: k.sway, ready: k[hero + '_ready'], carry: k[hero + '_carry'], lantern: k.lantern, draw: style === 'kael' || style === 'nyra' ? k.draw_hip : k.draw_back };
-    this.idles = style === 'npc' ? [k.idle, k.idle_folded, k.idle, k.idle_hips] : [k.idle];
+    this.idles = style === 'npc' ? [k.idle, k.idle_folded, k.idle_shift, k.idle_hips] : [k.idle, k.idle_shift]; this.lib = lib;
     const pose = (c: HumanClip) => { const p = new Float64Array(STRIDE); sample(p, c, 0); return p; };
     this.ready = pose(this.c.ready); this.carry = pose(this.c.carry); this.lantern = pose(this.c.lantern);
     let h = 7; for (const ch of root.uuid) h = (h * 31 + ch.charCodeAt(0)) % 9973; this.seed = h / 9973; this.idleT = this.seed * 6; this.breath = this.seed * 6; this.idleA = this.idleB = Math.floor(this.seed * this.idles.length);
-    root.traverse((o) => { const d = (o as { morphTargetDictionary?: Record<string, number> }).morphTargetDictionary; if (d) for (const n in d) if (/blink|eyes?_?clos/i.test(n)) this.blink.push({ mesh: o as never, i: d[n] }); });
+    addEyelids(root); root.traverse((o) => { const d = (o as { morphTargetDictionary?: Record<string, number> }).morphTargetDictionary; if (d) for (const n in d) if (/blink|eyes?_?clos/i.test(n)) this.blink.push({ mesh: o as never, i: d[n] }); });
     this.armed = style === 'elara'; this.armedW = this.armed ? 1 : 0;
   }
 
@@ -267,7 +270,7 @@ class Impl implements HumanAnimator {
     this.idleT += dt; this.updateIdles(dt, v);
 
     // ---- sample action, base, compose
-    if (def) sample(this.A, def.clip, def.loop ? phase + (def.name === 'talk' ? this.seed * 7 : 0) : def.hold ? 0 : phaseTime(def.clip, phase));
+    if (def?.name === 'talk') this.speak(dt, v.kind); else if (def) sample(this.A, def.clip, def.loop ? phase : def.hold ? 0 : phaseTime(def.clip, phase));
     if (mantle && def) { // the ledge height shows in how far the root has come along its known path; blend the low and the high climb by it
       if (this.def !== def) { this.ledge = 1; this.ledgeY = v.y; } const u = smooth01(phase / 0.68); if (u > 0.04) this.ledge += (clamp((v.y - this.ledgeY) / u, 0.5, 1.6) - this.ledge) * damp(30, dt);
       const w = clamp01((1.4 - this.ledge) / 0.8), X = this.X; sample(X, this.actions.mantleLow, phaseTime(def.clip, phase)); for (let j = 0; j < HIPS; j += 4) qnlerp(this.A, j, this.A, j, X, j, w); for (let j = HIPS; j < STRIDE; j++) this.A[j] = mix(this.A[j], X[j], w); this.fall = 0;
@@ -311,7 +314,7 @@ class Impl implements HumanAnimator {
     let nx = 0, nz = 0; if (grounded && v.ny > 0.3) { nx = (v.nx * cy - v.nz * sy) / v.ny; nz = (v.nx * sy + v.nz * cy) / v.ny; const l = len2(nx, nz); if (l > 0.9) { nx *= 0.9 / l; nz *= 0.9 / l; } }
     const gl = this.ground(0, nx, nz), gr = this.ground(1, nx, nz), up = this.wl;
     this.hipG = approach(this.hipG, grounded ? Math.min(gl, gr) : 0, 12, dt);
-    const holdDrop = def && auto && base === 0 ? Math.max(0, -this.A[HIPS + 1]) * 0.7 * up * leg : 0, drop = (tune.drop * leg * (def ? up * 0.5 : 1) * (grounded ? 1 : 0)) + holdDrop;
+    const holdDrop = def && auto && base === 0 ? Math.max(0, -this.A[HIPS + 1]) * 0.7 * up * leg : 0, coil = Math.max(this.readyW, this.moveW * 0.8), /* the fighter's bent knees belong to moving and fighting; at ease everybody stands up straight */ drop = (tune.drop * leg * (def ? up * 0.5 : coil) * (grounded ? 1 : 0)) + holdDrop - 0.013 * leg * (this.tall = approach(this.tall, grounded && !attack && !def?.hold ? (1 - coil) * (1 - this.crouchW) : 0, 6, dt));
     const h1 = Math.sin(this.leanP), h2 = Math.sin(this.leanR); let ox = this.feet[0].ox + this.feet[1].ox, oz = this.feet[0].oz + this.feet[1].oz; { const wx = ox * cy - oz * sy; oz = ox * sy + oz * cy; ox = wx; }
     this.shiftX = approach(this.shiftX, clamp(ox * 0.32 / S, -0.14, 0.14), 12, dt); this.shiftZ = approach(this.shiftZ, clamp(oz * 0.32 / S, -0.14, 0.14), 12, dt);
     F[HIPS] += (-h2 * 0.6 * leg + this.shiftX) / leg; F[HIPS + 1] += (this.hipG - drop) / leg + this.imp; F[HIPS + 2] += (h1 * 0.6 * leg + this.shiftZ) / leg;
@@ -319,7 +322,7 @@ class Impl implements HumanAnimator {
     // ---- spine: leans, breathing, flinch, aim
     const hw = this.flinch(dt, v, act, fresh, def); this.exert = approach(this.exert, clamp01((this.sm - 2.5) / 3.5) + (attack ? 0.5 : 0), this.exert < 0.5 ? 0.5 : 0.25, dt);
     const ex = clamp01(this.exert) * 0.8 + (v.mode === 'downed' ? 0.8 : 0) + (1 - clamp01(v.hp * 2.5)) * 0.5; this.breath += dt * (1.5 + ex * 3.2); const br = Math.sin(this.breath) * (0.012 + ex * 0.024) * (v.mode === 'dead' ? 0 : 1);
-    const aim = clamp((v.extra.aimPitch ?? 0), -1.1, 1.1) * this.aimW, hy = this.hitYaw * hw, hp = this.hitPitch * hw, tp = tune.pitch * (def ? up * 0.4 : 1) * (1 - this.runW * 0.5) - nz * 0.16 * this.moveW, sw = (tune.sway - 1) * this.moveW * up;
+    const aim = clamp((v.extra.aimPitch ?? 0), -1.1, 1.1) * this.aimW, hy = this.hitYaw * hw, hp = this.hitPitch * hw, tp = tune.pitch * (def ? up * 0.4 : tune.pitch > 0 ? 0.25 + 0.75 * coil : 1) * (1 - this.runW * 0.5) - nz * 0.16 * this.moveW, sw = (tune.sway - 1) * this.moveW * up;
     const legs = this.moveW * up; const roll = Math.sin(this.cyc * 2 * PI + 0.6) * 0.045 * sw;
     P[0] = rig.hipX + F[HIPS] * leg; P[1] = rig.hipY + F[HIPS + 1] * leg; P[2] = rig.hipZ + F[HIPS + 2] * leg;
     qcopy(D, 0, F, 0); this.twist(0, 0, this.leanP + hp * 0.2, this.leanR + roll);
@@ -461,6 +464,15 @@ class Impl implements HumanAnimator {
     if (t > 0.6 || t < 0) return 0; const u = t / 0.055; return k * u * Math.exp(1 - u) * (def && def.legs === 'own' ? 0.45 : 1) * (t < 0.6 ? 1 : 0);
   }
 
+  /** Hands of a speaker: works through the gestures of the character, each blending into the next. */
+  private speak(dt: number, kind: string): void {
+    if (!this.talks.length) { this.talks = (TALKS[kind] ?? TALKS.hero).map(([n, time]) => ({ clip: this.lib.clips[n], time })); this.talkI = this.talks.length - 1; }
+    if (this.time - this.wasTalk > 0.5) { this.talkI = (this.talkI + 1) % this.talks.length; this.talkT = 0; } this.wasTalk = this.time; this.talkT += dt;
+    const FADE = 0.7, at = (g: { clip: HumanClip; time: number }, t: number): number => (g.clip.loop ? t : Math.min(t, g.clip.dur)); let g = this.talks[this.talkI], n = this.talks[(this.talkI + 1) % this.talks.length];
+    if (this.talkT > g.time) { this.talkI = (this.talkI + 1) % this.talks.length; this.talkT -= g.time - FADE; g = n; n = this.talks[(this.talkI + 1) % this.talks.length]; }
+    const k = smooth01((this.talkT - (g.time - FADE)) / FADE); beginBlend(this.A); addSample(this.A, g.clip, at(g, this.talkT), 1 - k); if (k > 0) addSample(this.A, n.clip, at(n, this.talkT - (g.time - FADE)), k); endBlend(this.A);
+  }
+
   private lookAt(dt: number, v: ActorView, cy: number, sy: number, allow: number, hp: number): void {
     const { rig, v: t, q } = this, { D, P } = rig; qrot(t, 0, D, 20, 0, 0, 1); const hy = Math.atan2(t[0], t[2]), hpi = -Math.asin(clamp(t[1], -1, 1)); qrot(t, 0, D, 12, 0, 0, 1); const chest = Math.atan2(t[0], t[2]), S = this.root.scale.y || 1;
     let wy = 0, wp = 0, w = 0;
@@ -468,22 +480,29 @@ class Impl implements HumanAnimator {
       const dx = v.look.x - v.x, dz = v.look.z - v.z, x = (dx * cy - dz * sy) / S - P[15], z = (dx * sy + dz * cy) / S - P[17], y = (v.look.y - v.y) / S - P[16] - 0.08, r = len2(x, z);
       if (r > 0.15) { const a = wrapPi(Math.atan2(x, z) - chest); w = smooth01((2.3 - Math.abs(a)) / 0.5); wy = chest + clamp(a, -1.2, 1.2); wp = clamp(-Math.atan2(y, r), -0.75, 0.75); }
     } else if (allow > 0.8 && !v.action && this.moveW < 0.3 && this.readyW < 0.3) { // idle glances
-      this.glanceT -= dt; if (this.glanceT < 0) { const r = Math.sin(this.time * 91.7 + this.seed * 50); this.glanceT = 1.6 + 2.4 * Math.abs(r); this.glanceY = r * 0.42 * (Math.abs(r) > 0.3 ? 1 : 0); this.glanceP = Math.sin(this.time * 37.3) * 0.08; }
+      this.glanceT -= dt; if (this.glanceT < 0) { const r = Math.sin(this.time * 91.7 + this.seed * 50); this.glanceT = 1.6 + 2.4 * Math.abs(r); this.glanceY = r * 0.42 * (Math.abs(r) > 0.3 ? 1 : 0); this.glanceP = Math.sin(this.time * 37.3) * 0.08; if (Math.abs(r) > 0.45 && this.blinkT > 0.05) this.blinkT = 0.05; }
       w = 0.7; wy = chest + this.glanceY; wp = hpi + this.glanceP;
     }
     w *= allow; this.lookW = w; const ty = wrapPi(wy - hy) * w, tp = (wp - hpi) * w, k = damp(v.look ? 8 : 4.5, dt); if (this.first) { this.lookY = ty; this.lookP = tp; }
     this.lookY += (ty - this.lookY) * k; this.lookP += (tp - this.lookP) * k; const y = this.lookY, p = this.lookP - hp * 0.35;
+    // speech lives in the head: small nods on the stress, a tilt that drifts; a listener nods now and then
+    const talking = v.action === 'talk' || !!v.extra.speak, t0 = this.time + this.seed * 40; this.talkW = approach(this.talkW, talking ? 1 : 0, 5, dt); this.listenW = approach(this.listenW, v.extra.listen && !talking ? 1 : 0, 4, dt); const nod = (t0 / 3.1) % 1, tw = this.talkW, lw = this.listenW;
+    const np = tw * (0.055 * Math.sin(t0 * 3.3) * Math.sin(t0 * 0.83) + 0.10 * this.jaw * Math.max(0, Math.sin(t0 * 5.1))) + lw * (nod < 0.26 ? 0.10 * Math.sin((nod / 0.26) * PI * 2) ** 2 : 0), ny = tw * (0.10 * Math.sin(t0 * 0.77) + 0.045 * Math.sin(t0 * 2.1)), nr = tw * 0.075 * Math.sin(t0 * 0.59) + lw * 0.06 * Math.sin(t0 * 0.31);
     qypr(q, 8, -hy, 0, 0); qypr(q, 4, hy + y * 0.42, p * 0.35, 0); qmul(q, 0, q, 4, q, 8); this.rotG(4, 0); rig.fkBone(this.F, 5);
-    qypr(q, 8, -hy, 0, 0); qypr(q, 4, hy + y * 0.58, p * 0.65, 0); qmul(q, 0, q, 4, q, 8); this.rotG(5, 0);
+    qypr(q, 8, -hy, 0, 0); qypr(q, 4, hy + y * 0.58 + ny, p * 0.65 + np, nr); qmul(q, 0, q, 4, q, 8); this.rotG(5, 0);
     // eyes cover what the head has not reached yet, plus small saccades
     this.sacT -= dt; if (this.sacT < 0) { this.sacT = 0.5 + 1.6 * Math.abs(Math.sin(this.time * 53.1)); this.sacY = Math.sin(this.time * 17.7) * 0.07; this.sacP = Math.sin(this.time * 29.3) * 0.035; }
-    const ey = clamp((w > 0 ? wrapPi(wy - hy) - y : 0) + this.sacY, -0.42, 0.42), ep = clamp((w > 0 ? wp - hpi - this.lookP : 0) + this.sacP, -0.3, 0.3), ke = damp(30, dt); this.eyeY += (ey - this.eyeY) * ke; this.eyeP += (ep - this.eyeP) * ke;
+    const ey = clamp((w > 0 ? wrapPi(wy - hy) - y : 0) + this.sacY - ny, -0.42, 0.42), ep = clamp((w > 0 ? wp - hpi - this.lookP : 0) + this.sacP - np, -0.3, 0.3), ke = damp(30, dt); this.eyeY += (ey - this.eyeY) * ke; this.eyeP += (ep - this.eyeP) * ke;
   }
 
   private faceUpdate(dt: number, v: ActorView, act: string): void {
-    let j = 0; if (act === 'talk') j = clamp01(Math.sin(this.time * 17) * 0.5 + Math.sin(this.time * 9.3) * 0.5) * (Math.sin(this.time * 1.9 + this.seed * 9) > -0.55 ? 0.6 : 0); else if (act === 'cheer') j = 0.7; else if (v.hurt < 0.35 || act === 'stagger') j = 0.45; else if (this.exert > 0.6) j = 0.2;
+    let j = 0; if (act === 'talk' || v.extra.speak) j = clamp01(Math.sin(this.time * 17) * 0.5 + Math.sin(this.time * 9.3) * 0.5) * (Math.sin(this.time * 1.9 + this.seed * 9) > -0.55 ? 0.6 : 0); else if (act === 'cheer') j = 0.7; else if (v.hurt < 0.35 || act === 'stagger') j = 0.45; else if (this.exert > 0.6) j = 0.2;
     this.jaw += (j - this.jaw) * damp(18, dt); this.rig.face(this.eyeY, this.eyeP, this.jaw);
-    if (this.blink.length) { this.blinkT -= dt; if (this.blinkT < -0.16) this.blinkT = 1.6 + 3.2 * Math.abs(Math.sin(this.time * 71.3)); const b = v.mode === 'dead' || v.mode === 'downed' ? 0.9 : this.blinkT < 0 ? Math.sin((-this.blinkT / 0.16) * PI) : 0; for (const m of this.blink) if (m.mesh.morphTargetInfluences) m.mesh.morphTargetInfluences[m.i] = b; }
+    if (!this.blink.length) return;
+    // lids: shut within 70 ms, open again within 150; every few seconds, sometimes twice, and with most big glances. Between blinks the upper lid follows the gaze
+    this.blinkT -= dt; const t = -this.blinkT; if (t > 0.24) { const r = Math.abs(Math.sin(this.time * 71.3 + this.seed * 40)); this.blinkT = r > 0.86 ? 0.12 : 1.4 + 3.4 * r; }
+    this.gazeP += (this.eyeP - this.gazeP) * damp(12, dt); const shut = v.mode === 'dead' || v.mode === 'downed' ? 0.92 : t > 0 ? (t < 0.07 ? smooth01(t / 0.07) : 1 - smooth01((t - 0.09) / 0.15)) : 0, rest = clamp(0.05 + this.gazeP * 0.9, 0, 0.35) + (v.hurt < 0.25 || act === 'stagger' ? 0.55 : 0);
+    const want = v.extra.lids ?? clamp01(rest + shut * (1 - rest)); this.lid += (want - this.lid) * (this.first || t > 0 ? 1 : damp(14, dt)); for (const m of this.blink) if (m.mesh.morphTargetInfluences) m.mesh.morphTargetInfluences[m.i] = this.lid;
   }
 
   private fingers(def: ActionDef | null, base: number): void {

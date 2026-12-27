@@ -73,6 +73,7 @@ Each pair gets through the mine by its own routes and opens the Warden's core in
 | Lock on, heal, lantern | Q, H, F | R3, D-pad up, D-pad down |
 | Map, journal, inventory | M, J, I | View for the map; all three from the pause menu |
 | Pause | Esc | Menu |
+| Performance display | F3 | |
 
 Everyone rolls in their own way. Kael tumbles low and is up again at once. Nyra dives flat and rolls out of the landing. Bram rams with his
 shield shoulder, which hurts and staggers whoever is in the way, and rolls on. Elara blinks a few strides ahead, through creatures but never
@@ -122,8 +123,9 @@ The simulation runs without a browser, which is how the tests play the whole cha
 `npm run world:bake` rebuilds terrain, lighting, navigation and the map after changing `src/world/`. Asset generators need Python; each
 one is described in [docs/licenses](docs/licenses).
 
-Add `?dev` to the address for the performance overlay, and `&quality=low|medium|high|ultra` to force a preset. Neither is
-mentioned or shown in the game itself.
+F3 shows frame rate, frame times, what is holding them back, the graphics card and the size of the picture. A browser does not tell a page how
+busy or how hot the card is; the desktop version does ([docs/DESKTOP.md](docs/DESKTOP.md)). It is off until F3 is pressed. Add
+`?quality=low|medium|high|ultra` to the address to force a preset, or `?dev` to start with the display open.
 
 ## Tests
 

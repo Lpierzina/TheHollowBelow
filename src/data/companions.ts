@@ -8,7 +8,7 @@ export interface CompanionDef {
   flies?: boolean; climbs?: boolean;
   light: AttackDef; heavy: AttackDef;
   /** Taunt or stun used on command or with the ability button. */
-  distract: { anim: string; time: number; radius: number; stun: number; cooldown: number; name: string; sfx: string };
+  distract: { anim: string; /** Seconds until the voice breaks out and the call takes effect. */ delay?: number; time: number; radius: number; stun: number; cooldown: number; name: string; sfx: string };
   sense: { name: string; text: string };
   abilities: { name: string; text: string }[];
   blurb: string;
@@ -19,16 +19,16 @@ export const COMPANIONS: Record<CompanionId, CompanionDef> = {
     id: 'fen', name: 'Fen', species: 'Gray wolf', hero: 'kael', hp: 80, walk: 1.7, run: 5.2, sprint: 9, accel: 30, jump: 5.8, leapSpeed: 8.4, radius: 0.33, height: 0.84, noise: 0.6,
     light: { anim: 'bite', windup: 0.18, active: 0.12, recover: 0.26, dmg: 11, poise: 9, range: 1.75, arc: 110, lunge: 4, push: 1.6, sfx: 'bite' },
     heavy: { anim: 'pounce', windup: 0.32, active: 0.24, recover: 0.42, dmg: 22, poise: 34, range: 2, arc: 120, lunge: 11, push: 4, stamina: 24, sfx: 'pounce' },
-    distract: { anim: 'howl', time: 1.1, radius: 11, stun: 1.6, cooldown: 9, name: 'Rallying howl', sfx: 'howl' },
+    distract: { anim: 'howl', delay: 0.34, time: 2.3, radius: 11, stun: 1.6, cooldown: 9, name: 'Rallying howl', sfx: 'howl' },
     sense: { name: 'Scent', text: 'The world dims and every trail lights up: people, prey, and things left behind.' },
     abilities: [{ name: 'Scent trails', text: 'Follow the living and the missing.' }, { name: 'Debris digging', text: 'Clear loose rubble and slip through low passages.' }, { name: 'Rallying howl', text: 'Stagger and distract enemies.' }],
     blurb: 'Patient, watchful, and never quite off duty.', cam: { dist: 2.35, height: 0.92, fov: 64 },
   },
   onyx: {
     id: 'onyx', name: 'Onyx', species: 'Black panther', hero: 'nyra', hp: 85, walk: 1.5, run: 5, sprint: 9.4, accel: 32, jump: 7.4, leapSpeed: 10.6, radius: 0.33, height: 0.82, noise: 0.25, climbs: true,
-    light: { anim: 'claw', windup: 0.16, active: 0.12, recover: 0.24, dmg: 13, poise: 9, range: 1.8, arc: 130, lunge: 4, push: 1.6, sfx: 'claw' },
+    light: { anim: 'claw', windup: 0.16, active: 0.12, recover: 0.24, dmg: 13, poise: 9, range: 1.8, arc: 130, lunge: 4, push: 1.6, sfx: 'swipe_cat' },
     heavy: { anim: 'pounce', windup: 0.36, active: 0.26, recover: 0.44, dmg: 30, poise: 42, range: 2.1, arc: 120, lunge: 13, push: 5, stamina: 26, sfx: 'pounce' },
-    distract: { anim: 'howl', time: 0.9, radius: 8, stun: 1.8, cooldown: 9, name: 'Panther roar', sfx: 'roar_cat' },
+    distract: { anim: 'howl', delay: 0.32, time: 1.7, radius: 8, stun: 1.8, cooldown: 9, name: 'Panther roar', sfx: 'roar_cat' },
     sense: { name: 'Night eyes', text: 'Darkness opens. Climbable faces and high paths stand out in silver.' },
     abilities: [{ name: 'Climbing', text: 'Scale rough timber and clawed rock.' }, { name: 'Great leap', text: 'Sprint and jump to clear chasms no one else can.' }, { name: 'Stalk', text: 'Move unseen, then pounce for heavy damage.' }],
     blurb: 'Chooses her company carefully. She chose Nyra.', cam: { dist: 2.4, height: 0.86, fov: 64 },

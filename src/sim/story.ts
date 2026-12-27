@@ -8,7 +8,9 @@ import type { Sim } from './sim.ts';
 
 export interface Prompt { id: string; kind: 'interact' | 'dig' | 'rest' | 'revive' | 'info'; label: string; p: Vec3; def?: InteractDef }
 export interface Objective { id: string; title: string; text: string; hint: string; at: Vec3; who: 'human' | 'companion' | 'any' }
-export interface NpcView { id: string; kind: string; p: Vec3; yaw: number; anim: 'idle' | 'talk' | 'sit' | 'hurt' | 'work' }
+export interface NpcView { id: string; kind: string; p: Vec3; yaw: number; anim: 'idle' | 'talk' | 'sit' | 'hurt' | 'work'; speaks?: boolean }
+/** Behind the anvil, with the hearth at her back; and against the rock where the injured miner is found. */
+const SMITH: Vec3 = { x: 21.565, y: 0.03, z: 48.2 }, JOSS: Vec3 = { x: 70.2, y: -10, z: -65.5 };
 const D = Math.PI / 180;
 
 /** Quest logic: interactions, triggers, dialogue and objectives. All progress is stored as named flags. */
@@ -133,15 +135,18 @@ export class Story {
     const q = this.step; if (q.id !== this.stepId) { const first = this.stepId === ''; this.stepId = q.id; s.emit({ t: 'quest', step: q.id, title: q.title }); if (!first) { s.requestSave(true); s.refreshTrail(); } }
     for (const h of this.hintQ) h.t -= dt;
   }
+  /** Height of the ground under everybody who stands somewhere, by place. */
+  private readonly feet = new Map<number, number>();
   npcs(): NpcView[] {
     const s = this.sim, busy = s.dialogue?.lines[s.dialogue.i]?.who ?? '';
     const n: NpcView[] = [
       { id: 'elder', kind: 'elder', p: { x: 3.2, y: 0, z: 57.5 }, yaw: 200 * D, anim: busy === 'Elder Maren' ? 'talk' : 'idle' },
       { id: 'merchant', kind: 'merchant', p: { x: 16.2, y: 0, z: 67 }, yaw: 250 * D, anim: busy === 'Tobin' ? 'talk' : 'idle' },
-      { id: 'smith', kind: 'smith', p: { x: 18.5, y: 0, z: 50 }, yaw: 250 * D, anim: busy === 'Hesta' ? 'talk' : 'work' },
+      { id: 'smith', kind: 'smith', p: SMITH, yaw: 288 * D, anim: busy === 'Hesta' ? 'talk' : 'work', speaks: busy === 'Hesta' },
     ];
     if (s.has('joss_home')) n.push({ id: 'miner', kind: 'miner', p: { x: -9.5, y: 0, z: 71 }, yaw: 120 * D, anim: busy === 'Joss' ? 'talk' : 'idle' });
-    else n.push({ id: 'miner', kind: 'miner', p: { x: 70.2, y: -10, z: -63.6 }, yaw: (s.has('camp_secured') ? 340 : 160) * D, anim: s.has('camp_secured') ? (busy === 'Joss' ? 'talk' : 'idle') : 'hurt' });
+    else n.push({ id: 'miner', kind: 'miner', p: JOSS, yaw: 0, anim: s.has('camp_secured') ? (busy === 'Joss' ? 'talk' : 'idle') : 'hurt', speaks: busy === 'Joss' });
+    for (const p of n) { let y = this.feet.get(p.p.x); if (y === undefined) { const g = s.phys.ground(p.p.x, p.p.y + 0.8, p.p.z, 0.1, 3); y = Number.isFinite(g) ? g : p.p.y; this.feet.set(p.p.x, y); } p.p = { x: p.p.x, y, z: p.p.z }; }
     return n;
   }
   reset(): void { this.stepId = this.step.id; this.inside.clear(); this.hintQ = []; }

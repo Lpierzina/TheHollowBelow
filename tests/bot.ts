@@ -67,6 +67,7 @@ export class Bot {
         if (s.inputLocked) this.settle(); if (s.control !== 'companion') { this.wait(1); this.as('companion'); }
         const air = c.mode === 'fly', d = distXZ(c.p, p), dy = p.y - c.p.y; if (d < (c.def.flies ? 1 : i === pts.length - 1 ? 0.8 : 0.75) && Math.abs(dy) < (c.def.flies ? 1.1 : 1.6)) break;
         const q = pts[i + 1]; if (q && c.body.grounded && dist(c.p, q) < dist(p, q) * 0.85) break;
+        if (n === Math.round(6 / DT) && !air && Math.abs(dy) < 1.6 && s.nav.path('small', c.p, p).complete) { n++; this.go(p, 0.7, { max: 15 }); continue; } // something is in the way: walk round it, as anybody would
         if (n++ > 25 / DT) throw new BotError(`${c.def.name} stuck on route ${id} point ${i} (${p.x},${p.y},${p.z}) at ${c.p.x.toFixed(1)},${c.p.y.toFixed(1)},${c.p.z.toFixed(1)} ${c.mode}`);
         if (s.prompt?.kind === 'dig' && !c.busy) { this.tick({ interact: true }); continue; } if (c.action?.name === 'dig' || (c.action?.name === 'claw' && s.digging)) { this.tick(); continue; }
         const f = this.threat(); if (f && dist(f.p, c.p) < 3.2 && !c.def.flies && c.mode !== 'climb') { this.fight(f); continue; }

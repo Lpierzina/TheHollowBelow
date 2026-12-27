@@ -13,7 +13,7 @@ export class PartnerAI {
   readonly path = new PathFollower();
   /** Why the partner is standing still, shown on the HUD. */
   status: 'follow' | 'wait' | 'stay' | 'fight' | 'help' = 'follow';
-  private stuck = 0; private last: Vec3 = { x: 0, y: 0, z: 0 }; private atkCd = 1; private strafe = 1; private strafeT = 0; private dodgeCd = 0; private react = 0; private reacted: object | null = null; private voice = 6; private far = 0; private side = 1; private perchT = 0;
+  private stuck = 0; private last: Vec3 = { x: 0, y: 0, z: 0 }; private atkCd = 1; private strafe = 1; private strafeT = 0; private dodgeCd = 0; private react = 0; private reacted: object | null = null; private voice = 6; private far = 0; private side = 1; private perchT = 0; private settled = false; private pace = 0; private head: number | null = null;
   /** Leading the player to a place (scent trail, recall). */
   goal: Vec3 | null = null;
 
@@ -23,6 +23,7 @@ export class PartnerAI {
     if (!me.alive) return it;
     if (lead.mode === 'downed') { this.status = 'help'; this.goTo(sim, me, lead.p, it, 1.3, true, dt); return it; }
     const foe = this.pickFoe(sim, me, lead);
+    if (foe || sim.order === 'stay') { this.pace = me.speed; this.head = null; }
     if (foe) { this.status = 'fight'; this.fight(sim, me, lead, foe, it, dt); this.safe(sim, me, it); return it; }
     if (me instanceof Companion) this.curiosity(sim, me);
     if (sim.order === 'stay') { this.status = 'stay'; if (me instanceof Companion && me.flying) it.dodgeHeld = true; return it; }
@@ -32,16 +33,25 @@ export class PartnerAI {
   private follow(sim: Sim, me: Hero | Companion, lead: Hero | Companion, it: Intent, dt: number): void {
     const d = distXZ(me.p, lead.p), dy = Math.abs(me.p.y - lead.p.y), bird = me instanceof Companion && me.def.flies, start = bird ? 5.5 : 3.4, stop = 2.1;
     this.status = 'follow';
-    const moving = lead.speed > 1; if (this.strafeT <= 0) { this.strafeT = 4; this.side = Math.random() < 0.5 ? -1 : 1; }
-    if (d < stop || (d < start && !moving && dy < 1.4)) { this.far = 0; this.path.clear(); if (bird) this.settle(sim, me as Companion, lead, it, dt); else if (d < 1 && me.speed < 0.1 && lead.speed > 0.6) { const y = yawTo(lead.p, me.p); it.mx = Math.sin(y); it.mz = Math.cos(y); it.walk = true; } return; }
+    const moving = lead.speed > 0.6, s = Math.sin(lead.yaw), c = Math.cos(lead.yaw), lat = (me.p.x - lead.p.x) * c - (me.p.z - lead.p.z) * s; if (this.strafeT <= 0 && Math.abs(lat) > 0.5) { this.strafeT = 1.5; this.side = Math.sign(lat); } // stay on the side one is on already
+    // somewhere beside and behind the leader rather than at their heels
+    const t = { x: lead.p.x - s * 1.3 + c * 1.1 * this.side, y: lead.p.y, z: lead.p.z - c * 1.3 - s * 1.1 * this.side }, gap = distXZ(me.p, t);
+    if (moving && (d > stop || gap > 1)) this.settled = false; else if (d < stop && lead.speed < 0.4) this.settled = true;
+    if ((this.settled && d < start) || (d < start && !moving && dy < 1.4 && this.pace < 0.8) || (d < 0.8 && gap < 1.2)) { this.far = 0; this.pace = Math.min(this.pace, lead.speed); this.head = null; this.path.clear(); if (bird) this.settle(sim, me as Companion, lead, it, dt); else if (d < 1 && me.speed < 0.1 && lead.speed > 0.6) { const y = yawTo(lead.p, me.p); it.mx = Math.sin(y); it.mz = Math.cos(y); it.walk = true; } return; }
     if (bird && sim.phys.sees(me.chest(), { x: lead.p.x, y: lead.p.y + 1.5, z: lead.p.z })) { this.flyTo(me as Companion, { x: lead.p.x - Math.sin(lead.yaw) * 1.4 + Math.cos(lead.yaw) * 1.2 * this.side, y: lead.p.y + 1.9, z: lead.p.z - Math.cos(lead.yaw) * 1.4 - Math.sin(lead.yaw) * 1.2 * this.side }, it, d > 9); this.far = 0; return; }
-    // aim for a spot beside and behind the leader rather than their heels
-    const s = Math.sin(lead.yaw), c = Math.cos(lead.yaw), t = { x: lead.p.x - s * 1.3 + c * 1.1 * this.side, y: lead.p.y, z: lead.p.z - c * 1.3 - s * 1.1 * this.side };
-    const ok = this.goTo(sim, me, d > 5 ? lead.p : t, it, 0.7, d > 8 || lead.speed > 5.4, dt);
+    const ok = this.goTo(sim, me, d > 5 ? lead.p : t, it, 0.3, d > 8 || lead.speed > 5.4, dt);
+    if (ok && !bird) this.keepPace(me, lead, it, d > 5 ? d - 1.7 : gap, dt);
     if (!ok) { this.status = 'wait'; it.mx = it.mz = 0; it.face = yawTo(me.p, lead.p); this.far += dt; if (me instanceof Companion) { if (me.flying) it.dodgeHeld = true; /* animals know their own way back */ if (this.far > 5 && !lead.busy && sim.combatT <= 0 && sim.bringPartner(true)) { this.far = 0; sim.sfx(me.def.id + '_soft', me.p, 0.5); } } }
     else {
       if (d > 26 || this.stuck > 3.2) { this.far += dt; if (this.far > 2 || this.stuck > 3.2) { if (sim.bringPartner(true)) { this.stuck = 0; this.far = 0; } else this.stuck = 1; } } else this.far = 0;
     }
+  }
+  /** Speed that closes the gap and then matches the leader, changed gently, and a heading without corners: animals flow, they do not stutter. */
+  private keepPace(me: Hero | Companion, lead: Actor, it: Intent, gap: number, dt: number): void {
+    const l = Math.hypot(it.mx, it.mz); if (it.jump || l < 0.05) { if (l < 0.05) this.pace = Math.max(0, this.pace - 8 * dt); it.pace = it.jump ? null : this.pace; if (l < 0.05 && this.pace > 0.4 && this.head !== null) { it.mx = Math.sin(this.head); it.mz = Math.cos(this.head); } return; }
+    const d = me.def, want = clamp(lead.speed * 0.98 + 1.15 * (gap - 0.35), gap > 0.45 ? 0.7 : 0, gap > 5 || lead.speed > d.run ? d.sprint : d.run * 1.12), up = want > this.pace;
+    this.pace += clamp((want - this.pace) * (1 - Math.exp(-dt * (up ? 4.5 : 3.2))), -9 * dt, 12 * dt); it.pace = this.pace; it.sprint = this.pace > d.run * 1.02;
+    const y = Math.atan2(it.mx, it.mz); this.head = this.head === null ? y : this.head + angDiff(y, this.head) * (1 - Math.exp(-dt * 9)); it.mx = Math.sin(this.head); it.mz = Math.cos(this.head);
   }
   private settle(sim: Sim, me: Companion, lead: Actor, it: Intent, dt: number): void {
     if (!me.flying) { it.face = yawTo(me.p, lead.p) + 0.7; return; }

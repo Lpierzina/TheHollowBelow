@@ -2,6 +2,7 @@ import type { Action, Device, PadStyle } from '../input/actions.ts';
 import { InputManager } from '../input/input.ts';
 import { createPlatform, type Platform } from '../platform/platform.ts';
 import { buffer, hbz, json, preload } from '../render/files.ts';
+import { cardOf, GpuTimer } from '../render/gpu_timer.ts';
 import { Stage } from '../render/stage.ts';
 import { HEROES } from '../data/heroes.ts';
 import { emptyInput, type PlayerInput } from '../sim/input.ts';
@@ -32,7 +33,7 @@ export class Game implements UIHost {
   private world!: SimWorld; private readonly canvas: HTMLCanvasElement; private mode: 'boot' | 'title' | 'hall' | 'play' = 'boot'; private slot = 0; private acc = 0; private last = 0; private due = 0; private errors = 0; private perf: PerfOverlay | null = null; private busy = false; private stop = 0; private pending: Screen | null = null; private readonly heroes: HeroId[] = ['kael', 'nyra', 'bram', 'elara'];
   /** Development and test hook: simulated seconds per real second. */
   speed = 1; paused = false; /** Test hook: draw only every nth frame, for machines without a graphics card. */ drawEvery = 1; drawn = 0; private free = 0;
-  constructor(canvas: HTMLCanvasElement) { this.canvas = canvas; this.saves = new SaveSlots(this.platform); this.input = new InputManager(canvas, this.settings.input); this.audio = new Soundscape((name) => buffer('audio/' + name)); this.sound = (id) => this.audio.ui(id); }
+  constructor(canvas: HTMLCanvasElement) { window.addEventListener('keydown', (e) => { if (e.code !== 'F3') return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) this.togglePerf(); }, { capture: true }); this.canvas = canvas; this.saves = new SaveSlots(this.platform); this.input = new InputManager(canvas, this.settings.input); this.audio = new Soundscape((name) => buffer('audio/' + name)); this.sound = (id) => this.audio.ui(id); }
 
   async boot(root: HTMLElement): Promise<void> {
     const stored = await this.platform.storage.read('settings').catch(() => null), first = !stored; this.settings = parseSettings(stored); this.input.settings = this.settings.input; const u = new URLSearchParams(location.search), forced = u.get('quality'); if (this.dev && forced) this.settings.video.quality = forced as Settings['video']['quality'];
@@ -41,14 +42,14 @@ export class Game implements UIHost {
     this.platform.onPause(() => { if (this.mode === 'play' && this.ui.screen === 'play' && !this.dev) this.open('pause'); }); if (this.platform.name === 'desktop') this.audio.unlock();
     window.addEventListener('resize', () => this.stage?.resize(innerWidth, innerHeight)); this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.paused = true; }); this.canvas.addEventListener('webglcontextrestored', () => { this.paused = false; });
     if (first && !forced) this.settings.video.quality = suggestQuality(adapter());
-    try { this.stage = new Stage(this.canvas, this.stageOptions()); } catch (e) { console.error(e); this.ui.fail('This device cannot draw the Hollow', 'Hollowbound needs WebGL 2. Try a current version of Chrome, Edge, Firefox or Safari with hardware acceleration turned on.'); return; }
+    try { this.stage = new Stage(this.canvas, this.stageOptions()); this.stage.heard = (e) => this.audio.event(e); } catch (e) { console.error(e); this.ui.fail('This device cannot draw the Hollow', 'Hollowbound needs WebGL 2. Try a current version of Chrome, Edge, Firefox or Safari with hardware acceleration turned on.'); return; }
     this.stage.resize(innerWidth, innerHeight);
     try {
       const wake = (f: number): void => this.ui.progress('Waking the mountain', 0.03 + f * 0.62); wake(0); const PHYS = initPhysics(), NAV = initNav(); await preload(wake); const [, , terrain, placed, cols, nh, ns, map] = await Promise.all([PHYS, NAV, hbz('world/terrain.hbz'), json<Placed[]>('world/placed.json'), json<PropTable>('world/colliders.json'), hbz('world/nav_human.hbz'), hbz('world/nav_small.hbz'), hbz('world/map.hbz'), this.saves.refresh()]);
       const chunks = decodeTerrain(terrain); this.world = { phys: new Physics(chunks, placed, cols), nav: new Nav(nh, ns), map: decodeMap(map) };
       const chars = this.stage.chars.load(['kael', 'fen']); await this.stage.load(chunks, placed, this.world.phys, (l, f) => this.ui.progress(l, 0.65 + f * 0.3)); await chars; this.ui.progress('Calling the others', 0.96); void this.stage.chars.load(['nyra', 'onyx', 'bram', 'bristle', 'elara', 'rune', 'elder', 'smith', 'merchant', 'miner', 'skitterer', 'stalker', 'crawler', 'goblin', 'orc', 'warden']); void this.audio.load(); this.audio.volumes(this.settings.audio);
     } catch (e) { console.error(e); this.ui.fail('The way down is blocked', 'Some of the game files did not arrive. Check the connection and reload the page.'); return; }
-    if (this.dev) { this.perf = new PerfOverlay(); (window as unknown as { __hb: Game }).__hb = this; } this.toTitle(); this.last = performance.now(); requestAnimationFrame(this.frame);
+    if (this.dev) { (window as unknown as { __hb: Game }).__hb = this; } this.toTitle(); this.last = performance.now(); requestAnimationFrame(this.frame);
   }
 
   // ---- loop --------------------------------------------------------------------------------------------------
@@ -56,19 +57,22 @@ export class Game implements UIHost {
     requestAnimationFrame(this.frame); const cap = this.settings.video.fpsCap; if (cap && now < this.due - 1) return; this.due = Math.max(now, this.due + 1000 / (cap || 1000)); const raw = now - this.last, dt = Math.min(0.1, raw / 1000); this.last = now; if (this.paused) return;
     try { this.step(dt, raw); this.errors = 0; } catch (e) { console.error(e); if (++this.errors === 5) { this.paused = true; this.ui.fail('Something gave way', 'The game ran into a problem it could not climb out of. Your last save is safe. Reload the page to continue.'); } }
   };
+  /** F3: the performance display, on every screen once the picture is there. */
+  private togglePerf(): void { if (!this.stage) return; if (!this.perf) { const gl = this.stage.gl.getContext() as WebGL2RenderingContext; this.timer = new GpuTimer(gl); this.perf = new PerfOverlay(cardOf(gl), this.timer.available, this.platform.gpu); } this.perf.toggle(); }
+  private timer: GpuTimer | null = null;
   private step(dt: number, raw: number): void {
     this.input.poll(dt); const ui = this.ui, scr = ui.screen; this.route(scr); const t0 = performance.now(), sim = this.sim, live = this.mode === 'play' && scr === 'play'; let t1 = t0;
     // browsers sometimes refuse to capture the mouse, for instance right after Escape; say how to get it back
     this.free = live && this.input.device === 'keyboard' && !this.input.locked && !sim?.cine && !sim?.dialogue ? this.free + dt : 0; if (this.free > 1.2 !== !!document.documentElement.dataset.free) { if (this.free > 1.2) document.documentElement.dataset.free = '1'; else delete document.documentElement.dataset.free; }
     if (this.stage && this.dev) this.stage.skip = ++this.drawn % this.drawEvery !== 0;
-    if (this.mode === 'hall') { const turn = this.input.turn; if (turn) this.stage.hall.turn(turn * dt * 2.6); this.stage.renderHall(dt); }
+    if (this.mode === 'hall') { const turn = this.input.turn; if (turn) this.stage.hall.turn(turn * dt * 2.6); if (this.perf?.on) this.timer?.begin(); this.stage.renderHall(dt); this.timer?.end(); }
     else if (sim) {
       const running = live || this.mode === 'title'; if (this.input.playing !== live) this.input.setPlaying(live); this.stop = Math.max(0, this.stop - dt); const rig = this.stage.rig, look = live ? this.input.look(dt) : IDLE;
       if (running) { this.acc += Math.min(0.1, dt) * (this.stop > 0 ? 0.06 : 1) * this.speed; let n = 0; while (this.acc >= DT && n < 6 * Math.max(1, this.speed)) { this.acc -= DT; n++; sim.tick(live ? this.input.sample(rig.yaw, rig.pitch) : IDLE_INPUT); this.pump(sim, live); if (this.sim !== sim || this.ui.screen !== scr) { this.acc = 0; break; } } if (this.acc > DT) this.acc = 0; }
       if (live && !sim.cine) this.govern(raw);
-      t1 = performance.now(); if (this.sim === sim) this.stage.render(sim, running ? this.acc / DT : 1, dt, look, !running);
+      t1 = performance.now(); if (this.sim === sim) { if (this.perf?.on) this.timer?.begin(); this.stage.render(sim, running ? this.acc / DT : 1, dt, look, !running); this.timer?.end(); }
     }
-    ui.update(dt); if (this.stage) this.audio.update(dt, this.mode, scr, this.sim, this.stage); if (this.perf) { this.perf.add(raw, t1 - t0, performance.now() - t1); this.perf.show(dt, this.stage.stats, this.sim ? `${this.sim.region.id}  foes ${this.sim.foes.length}  ${this.settings.video.quality}` : ''); }
+    ui.update(dt); if (this.stage) this.audio.update(dt, this.mode, scr, this.sim, this.stage); if (this.perf?.on && this.stage) { const st = this.stage, v = this.settings.video, buf = st.pixels; this.perf.add(raw, t1 - t0, performance.now() - t1, this.timer?.read() ?? null); this.perf.show(raw / 1000, { stats: st.stats, width: buf.w, height: buf.h, scale: v.scale * st.dynamic, quality: v.quality, cap: v.fpsCap, place: this.sim && this.mode === 'play' ? this.sim.region.id : '' }); }
   }
   private readonly governor = new Governor();
   private govern(ms: number): void { const v = this.settings.video; if (!v.adaptive) { this.stage.setDynamic(1); return; } if (this.governor.add(ms, v.fpsCap === 30 ? 33.3 : 16.7)) this.stage.setDynamic(this.governor.scale); }

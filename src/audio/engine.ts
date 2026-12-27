@@ -90,7 +90,9 @@ export class AudioEngine {
 
   // ------------------------------------------------------------------------------------------------------------------
   private build(): void {
-    const C = window.AudioContext; if (!C) throw new Error('no Web Audio'); const c = new C({ latencyHint: 'interactive' }), gain = (to: AudioNode, v = 1): GainNode => { const g = c.createGain(); g.gain.value = v; g.connect(to); return g; };
+    const C = window.AudioContext; if (!C) throw new Error('no Web Audio');
+    // The shortest possible buffer runs dry when the machine is busy drawing, and every gap is a crackle. 40 ms is still well under what a hand notices.
+    const c = new C({ latencyHint: 0.04 }), gain = (to: AudioNode, v = 1): GainNode => { const g = c.createGain(); g.gain.value = v; g.connect(to); return g; };
     // Safety: a compressor for the big moments, then a curve that cannot pass 0.96. By the spec's own formula these settings add 6.3 dB of make-up.
     const top = c.createWaveShaper(), n = 4097, k = new Float32Array(n); for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 4 - 2, a = Math.abs(x); k[i] = Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.26 * Math.tanh((a - 0.7) / 0.26)); } top.curve = k; const half = c.createGain(); half.gain.value = 0.5; half.connect(top).connect(c.destination);
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -12; comp.knee.value = 0; comp.ratio.value = 8; comp.attack.value = 0.004; comp.release.value = 0.22; comp.connect(half); this.out = gain(comp, 0);

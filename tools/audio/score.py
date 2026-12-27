@@ -315,5 +315,9 @@ def _():
     return d, -17
 
 
+EDGY = {'combat_a', 'combat_b', 'boss_1', 'boss_2', 'boss_3', 'defeat'}
+
+
 def render_track(id):
+    import instruments; instruments.GRIT = .6 if id in EDGY else 0.0
     Desk.TRIM = TRIM.get(id, {}); d, target = (TRACKS.get(id) or STINGS[id])['fn'](); lp_ = TRACKS.get(id, {}).get('loop', False); return d.finish(target, loop=lp_, end=1.2 if id in STINGS else 2.5, warm=.12), getattr(d, 'notes', [])

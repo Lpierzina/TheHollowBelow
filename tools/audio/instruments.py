@@ -2,6 +2,9 @@
 from bank import *
 
 N = 8192
+# How much rosin and edge the strings carry: 0 for the calm pieces, 1 for fights. Low strings with open highs flutter and read as
+# scratching through small speakers, so calm pieces also roll their highs off sooner. Set per piece by score.render_track.
+GRIT = 0.0
 _tables = {}
 
 
@@ -39,14 +42,14 @@ BOWS = {'vln': ([(290, 90, .8), (480, 140, 1), (1000, 350, .6), (2600, 900, .55)
 
 def bow(note, dur, vel=.6, r=None, kind='vla', a=.25, rel=.45, desks=4, spread=.35, at=0.0, trem=0, sw=.25, vib=1.0, dark=0.0):
     """A small section. vel opens the tone as well as the level; trem = strokes per second."""
-    r = r or rng('bow', note); f0 = hz(note); eq, vr, vc = BOWS[kind]; n = ns(dur + rel); K = int(min(150, 11000 / f0)); k = np.arange(1, K + 1); f = k * f0
-    base = k ** -.95 * (.16 + lor(f, eq) + .22 * lor(f, [(3100, 1100, 1)])); lo = table((kind, round(f0, 2), 'lo'), base * np.exp(-f / 1900)); hi = table((kind, round(f0, 2), 'hi'), base * np.exp(-f / 7500))
-    e = asr(n, a, rel, dur, sw=sw); out = np.zeros((2, n + 24)); t = tt(n); m = np.clip((vel * (1 - dark)) ** 1.1 * (.35 + .65 * e), 0, 1); nz = lp(hp(white(r, n), 1800, 1), 7500, 1) * .02 * (.4 + vel)
+    r = r or rng('bow', note); f0 = hz(note); eq, vr, vc = BOWS[kind]; n = ns(dur + rel); g_ = GRIT; K = int(min(150, (6500 + 4500 * g_) / f0)); k = np.arange(1, K + 1); f = k * f0; top = {'cb': 1100, 'vc': 1900, 'vla': 2900, 'vln': 3600}[kind] * (1 - g_) + 7500 * g_
+    base = k ** -.95 * (.16 + lor(f, eq) + .22 * g_ * lor(f, [(3100, 1100, 1)])); lo = table((kind, round(f0, 2), 'lo', g_), base * np.exp(-f / (900 * (1 - g_) + 1900 * g_))); hi = table((kind, round(f0, 2), 'hi', g_), base * np.exp(-f / top))
+    e = asr(n, a, rel, dur, sw=sw); out = np.zeros((2, n + 24)); t = tt(n); m = np.clip((vel * (1 - dark)) ** 1.1 * (.35 + .65 * e), 0, 1); nz = lp(hp(white(r, n), 1800, 1), 7500, 1) * (.0015 + .0185 * g_) * (.4 + vel)
     for j in range(desks):
-        lead = 1 if j == 0 else .5; c = r.normal(0, 1 if j == 0 else 5) + 2.2 * wander(r, n, 1.2) + vib * vc * (.75 + .5 * r.random()) * np.sin(TAU * vr * r.uniform(.93, 1.07) * t + r.uniform(0, 6)) * np.clip((t - .18) / .5, 0, 1)
+        lead = 1 if j == 0 else .5; c = r.normal(0, 1 if j == 0 else 3 + 2 * g_) + 2.2 * wander(r, n, 1.2) + vib * vc * (.75 + .5 * r.random()) * np.sin(TAU * vr * r.uniform(.93, 1.07) * t + r.uniform(0, 6)) * np.clip((t - .18) / .5, 0, 1)
         ph = np.cumsum(f0 * 2 ** (c / 1200)) / SR + r.random(); x = osc(lo, ph) * (1 - m) + osc(hi, ph) * m; late = ns(abs(r.normal(0, .012))); q = np.roll(e, late); q[:late] = 0
         if trem: q = q * (.35 + .65 * np.abs(np.sin(np.pi * trem * r.uniform(.95, 1.05) * t + r.uniform(0, 3))) ** .7)
-        out += lead * pan((x + nz) * q * (1 + .06 * wander(r, n, 5)), np.clip(at + (0 if j == 0 else spread * (-1) ** j * (.4 + .6 * j / desks)), -1, 1))
+        out += lead * pan((x + nz) * q * (1 + (.03 + .03 * g_) * wander(r, n, 5)), np.clip(at + (0 if j == 0 else spread * (-1) ** j * (.4 + .6 * j / desks)), -1, 1))
     return out * vel ** 1.2 / (1 + .25 * (desks - 1)) ** .5 * .75
 
 
@@ -54,12 +57,12 @@ def bow(note, dur, vel=.6, r=None, kind='vla', a=.25, rel=.45, desks=4, spread=.
 VOWEL = {'oo': [(330, 90, 1), (780, 120, .3), (2300, 300, .06), (3000, 400, .05)], 'ah': [(680, 130, 1), (1120, 160, .65), (2600, 300, .24), (3300, 450, .2)], 'mm': [(250, 80, 1), (1000, 200, .05), (2200, 300, .02)]}
 
 
-def choir(note, dur, vel=.5, r=None, vowel='oo', a=.7, rel=.9, n_=6, at=0.0, spread=.7, to=None, breathy=.05):
+def choir(note, dur, vel=.5, r=None, vowel='oo', a=.7, rel=.9, n_=6, at=0.0, spread=.7, to=None, breathy=.015):
     r = r or rng('ch', note); f0 = hz(note); n = ns(dur + rel); K = int(min(90, 6500 / f0)); k = np.arange(1, K + 1); f = k * f0; g = k ** -.95 * np.exp(-f / 6000); up = 1 + .12 * (f0 > 300)
     tb = lambda v: table(('ch', v, round(f0, 2)), g * (.012 + lor(f, [(c * up, w, q) for c, w, q in VOWEL[v]]))); A, B = tb(vowel), tb(to or vowel); e = asr(n, a, rel, dur, sw=.3); t = tt(n); mo = np.clip(t / max(dur, .1), 0, 1); mo = mo * mo * (3 - 2 * mo); out = np.zeros((2, n + 24)); air = np.zeros(n)
     for c, w, q in VOWEL[to or vowel][:3]: air += q * bp(white(r, n), max(80, c - w), c + w, 1)
     for j in range(n_):
-        lead = 1 if j == 0 else .6; c = r.normal(0, 1.5 if j == 0 else 7) + 3 * wander(r, n, 1.5) + 14 * r.uniform(.6, 1.2) * np.sin(TAU * r.uniform(4.7, 5.6) * t + r.uniform(0, 6)) * np.clip((t - .3) / .8, 0, 1) - 25 * np.exp(-t / .09) * r.random()
+        lead = 1 if j == 0 else .6; c = r.normal(0, 1.5 if j == 0 else 4.5 + 2.5 * GRIT) + 3 * wander(r, n, 1.5) + 14 * r.uniform(.6, 1.2) * np.sin(TAU * r.uniform(4.7, 5.6) * t + r.uniform(0, 6)) * np.clip((t - .3) / .8, 0, 1) - 25 * np.exp(-t / .09) * r.random()
         ph = np.cumsum(f0 * 2 ** (c / 1200)) / SR + r.random(); late = ns(r.uniform(0, .06)); q = np.roll(e, late); q[:late] = 0; out += lead * pan((osc(A, ph) * (1 - mo) + (osc(B, ph) * mo if to else osc(A, ph) * mo) + breathy * air) * q * (1 + .08 * wander(r, n, 3)), np.clip(at + (0 if j == 0 else spread * (-1) ** j * (.4 + .6 * j / n_)), -1, 1))
     return out * vel / (1 + .36 * (n_ - 1)) ** .5 * .75
 
@@ -108,7 +111,7 @@ def whistle_line(notes, r, dur, vel=.6, at=0.0, air=1.0, vib=1.0):
     v5 = np.sin(TAU * np.cumsum(5.1 + .35 * wander(r, n, 1)) / SR); f = 440 * 2 ** ((c + vib * 11 * vb * v5 + 2.5 * wander(r, n, 3) - 6900) / 1200); ph = np.cumsum(f) / SR; bl = amp / (amp.max() + 1e-9); q = amp * (1 + .1 * vib * vb * v5 + .035 * wander(r, n, 6))
     y = np.sin(TAU * ph) + (.12 + .2 * bl) * np.sin(TAU * 2 * ph + .4) + (.04 + .13 * bl ** 1.5) * np.sin(TAU * 3 * ph + 1) + .03 * bl ** 2 * np.sin(TAU * 4 * ph + 2) + .012 * bl ** 2 * np.sin(TAU * 5 * ph)
     st = f[::128]; g = lambda tm, fq: (lambda ft: .9 / (1 + ((fq - ft) / 90) ** 2) + .45 / (1 + ((fq - 2 * ft) / 160) ** 2) + .05 * (fq > 1500) / (1 + (fq / 5200) ** 4))(np.interp(tm, np.arange(len(st)) * 128 / SR, st)); z = shape(r, n, g); z /= z.std() + 1e-9
-    y = y * q + z * air * (.075 * np.maximum(q, 0) ** .8 * (amp.max() + 1e-9) ** .2 + .16 * chiff); return pan(y * vel, at)
+    y = y * q + z * air * (.03 * np.maximum(q, 0) ** .8 * (amp.max() + 1e-9) ** .2 + .10 * chiff); return pan(y * vel, at)
 
 
 # ---------------------------------------------------------------- glass, bells, bronze
@@ -178,7 +181,7 @@ class Desk:
         self.add(whistle_line([(a - t0, b, c, v, o) for a, b, c, v, o in notes], self._r('w'), end - t0, vel, at, **kw), t0, g + self.TRIM.get('whistle', 0), send)
     def finish(self, target, loop=True, ceil=.66, wet=1.0, low=34, warm=0.0, air=12500, end=1.5):
         y = self.dry + wet * convolve(self.wet, hall(self.space))[:, :self.dry.shape[1]]; y = signal.sosfiltfilt(signal.butter(2, low / (SR / 2), 'highpass', output='sos'), y, axis=1); y = lp(y, air, 1)
-        lowmid = lp(y.mean(0), 140, 2); side = (y[0] - y[1]) / 2; side = side - lp(side, 110, 2); m = y.mean(0) + warm * lowmid; y = np.array([m + .85 * side, m - .85 * side]); y = y + .55 * hp(y, 2200, 1)
+        lowmid = lp(y.mean(0), 140, 2); side = (y[0] - y[1]) / 2; side = side - lp(side, 110, 2); m = y.mean(0) + warm * lowmid; y = np.array([m + .85 * side, m - .85 * side]); y = y + (.12 + .43 * GRIT) * hp(y, 2200, 1)
         if loop:
             z = y[:, self.pre:self.pre + self.n].copy(); z[:, -self.pre:] += y[:, :self.pre]; T = y[:, self.pre + self.n:]; c = min(T.shape[1], self.n); z[:, :c] += T[:, :c]; z *= db(target - lufs(z)); w = np.concatenate([z, z, z], 1); return limit(w, ceil, .005, .25)[:, self.n:2 * self.n]
         y = y[:, self.pre:]; e = np.sqrt(signal.fftconvolve(y.mean(0) ** 2, np.ones(4410) / 4410, 'same').clip(0)); on = np.flatnonzero(e > e.max() * .0025); y = fade(y[:, :min(y.shape[1], on[-1] + ns(.3))], .004, end); y *= db(target - lufs(y)); return limit(y, ceil, .005, .25)

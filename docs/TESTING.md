@@ -1,19 +1,19 @@
 # What was tested, and what was not
 
 Last full run: 27 December 2026. The browser suites ran against the committed build in `site/`, the one Shadw.cloud serves.
-Machine: a 2-core Linux container **without a graphics card**. Chromium drew everything in software.
+Machine: a 4-core Linux container **without a graphics card**. Chromium drew everything in software.
 
 ## Results
 
 | Suite | What it covers | Result |
 | --- | --- | --- |
-| `npm test` | 138 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, the desktop shell, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, the four rolls, the goblin archers, the orc guards and their vault, waiting beside the lift | 138 passed |
-| `npm run test:play` | A scripted player finishes the chapter without a browser. It saves and reloads at 17 points and finds the secrets | 4 of 4 pairs, 7.0 to 14.1 minutes of direct play, no defeats. It does not visit the orc vault |
+| `npm test` | 163 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, the desktop shell, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, the four rolls, the goblin archers, the orc guards and their vault, waiting beside the lift, capes and coats against the body, clothing layers in the right order, how the animals walk and trot, how steadily they follow, villagers standing on the ground, the smith hitting her anvil, the F3 display and its graphics card readings | 163 passed |
+| `npm run test:play` | A scripted player finishes the chapter without a browser. It saves and reloads at 17 points and finds the secrets | 4 of 4 pairs, 6.5 to 10.0 minutes of direct play. In 20 runs one defeat, and one run in which the scripted player pushed Fen against a plinth instead of walking round it; a person would not, and now it does not either. It does not visit the orc vault |
 | `npm run test:browser`, `pairs` | Every pair from title to play in the production build with real key and mouse events: previews, opening scene, walk, sprint, jump, roll, lantern, switch, companion movement, Rune's flight, pause, leave | passed |
 | ... `gamepad` | A simulated Xbox controller: menus, both sticks, dead zone, jump, roll, switch, button symbols, map, pause, unplugging and reconnecting | passed |
 | ... `saves` | Four stages of the story: load, save from the pause menu, reload the page, Continue; damaged save falls back to its backup; garbage is reported; deletion | passed |
-| ... `menus` | Mouse capture refused by the browser, settings, credits, map and marks, journal, inventory, world paused behind menus, rebinding, settings kept across a reload, four window sizes, lost focus | passed |
-| ... `hosting` | A stand-in for Shadw.cloud's limits (100 requests in 10 seconds, its file types, headers and caching): a first visit, five quick reloads, and a host that refuses or cuts off every asset download once | passed: 24 requests for a visit, 22 for five quick reloads, none refused |
+| ... `menus` | Mouse capture refused by the browser, settings, credits, map and marks, journal, inventory, world paused behind menus, rebinding, settings kept across a reload, four window sizes, lost focus, F3 opening and closing the performance display | passed |
+| ... `hosting` | A stand-in for Shadw.cloud's limits (100 requests in 10 seconds, its file types, headers and caching): a first visit, five quick reloads, and a host that refuses or cuts off every asset download once | passed: 25 requests for a visit, 24 for five quick reloads, none refused |
 | `npm run test:chapter` | The whole chapter in the page of the production build, once per pair, with save, leave, Continue at every stage and the secrets | 4 of 4 pairs passed, 0 defeats, 7.8 to 9.9 minutes of play |
 
 The raw picture was searched for broken pixels (negative, infinite or absurdly bright), which bloom turns into a coloured burst, in 42 views
@@ -44,6 +44,19 @@ The unusual sequences in `npm test` include rapid switching, saving at each stag
 downed companion, recall, falling into the chasm, landing on a ledge with no way out, approaching the seal alone, collecting an item twice, forging twice, leaving and
 restarting the boss, creature return, and mashing buttons through dialogue.
 
+## How the characters move
+
+Three measuring tools replace looking at still pictures alone; their limits are part of `npm test`.
+
+| Tool | Measures | Before this round | Now |
+| --- | --- | --- | --- |
+| `tools/check/cloth.ts` | Body points that come through a cape or coat, standing | Nyra 46 %, Kael 25 % | 0.6 %, 2.2 % |
+| `tools/check/layers.ts` | Outer clothing that something worn underneath shows through, mean of seven moves | Kael 5.2 %, Nyra 4.6 %, Bram 3.3 %, Elara 1.8 % | 1.0 %, 0.8 %, 0.3 %, 0.3 % |
+| `tools/check/gait.ts` | Largest hitch of a leg joint in one frame, walk and trot | Fen 74 and 122 mm, Onyx 84 and 87 mm | 50 and 51 mm, 36 and 57 mm |
+| `tests/unit/bodies.test.ts` | Changes of gait, Fen behind a running adventurer | 248 a minute | 45 a minute |
+
+`npx tsx tools/check/cloth.ts`, `layers.ts` and `gait.ts` print the numbers for every character and move.
+
 ## Load on the machine
 
 | Measured | Value |
@@ -55,26 +68,30 @@ restarting the boss, creature return, and mashing buttons through dialogue.
 | Warden's hall, medium / high | 512 calls, 2.3 million / 536 calls, 2.4 million |
 | Cost of the December visual upgrade, drawn in software | Village up to a fifth slower than before (medium 1.8 to 2.1 s a frame here, low 1.1 to 1.3 s); underground 0 to 14 percent. On a graphics card this is not measured |
 | Page memory during play | about 250 MB of buffers and 280 MB of textures before mipmaps; decoded sound is estimated at 170 to 185 MB |
-| Build | 80 MB in 23 requests; title after about 48 MB |
+| Build | 87 MB; title after about 40 MB |
 
 ## Not verified
 
 - **Frame rate.** 60 frames per second at 1080p is the design target, not a measurement. There was no graphics card to measure on. The game picks a
   preset from the graphics card's name on first run and lowers its resolution when frames take too long; both need checking on real
-  hardware. Add `?dev` to the address to see frame times.
+  hardware: press F3.
 - **Real people.** The scripted player knows the way. The 25 to 40 minute estimate for a first visit, the difficulty and the clarity of the
   hints need human playtests.
-- **Sound by ear.** Levels, loops, clipping and tuning were measured. Nobody has listened to the mix yet.
+- **Sound by ear.** The first listener found the music on the title and the choice of pairs scratchy. Its coding errors were measured, the
+  instruments and the files were made again, and the errors in the high range are now 5 to 16 dB lower than before. Whether it sounds clean
+  is for ears to say.
 - **Real controllers.** Tested with a simulated standard gamepad only. Vibration and PlayStation controllers were never felt or seen
   on a device.
 - **Firefox and Safari.** Only Chromium was available.
-- **Shadw.cloud itself.** The limits above were reproduced in a local test server. The deployment and the live address have not been tried
-  from here.
+- **Shadw.cloud itself.** The limits above were reproduced in a local test server. The game is deployed and has been played there, but the
+  live address cannot be reached from here.
+- **Readings from a real graphics card.** Load, temperature and the rest were checked in the packaged game with a stand-in for `nvidia-smi`,
+  and AMD's files with copies in a test folder.
 - **Long sessions.** The longest continuous run in one page was about five minutes of real time, or eight minutes of play.
 
 ## Known imperfections
 
-- Elara's thigh can show through her robe in deep crouches and long strides, and Kael's front skirt plates sink into his legs when he
-  crouches.
-- Bristle's hind leg can jerk once when he goes from standing to a full run in an instant.
+- A cape or coat still touches the body for moments in fast moves: on average 0 to 2.5 percent of the covered points, by the check in
+  `tools/check/cloth.ts`.
+- Bristle's paws slide a little in a full gallop.
 - The camera sits close behind the character in the narrowest tunnels. It fades the character rather than passing through rock.
