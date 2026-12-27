@@ -1,0 +1,50 @@
+# The desktop version (npm run dist:win, npm run dist:linux). The result in release/ is a plain folder, win-unpacked or
+# linux-unpacked: unzip and play, and the same folder is what goes up to Steam.
+appId: com.hollowbound.game
+productName: Hollowbound
+copyright: Copyright © 2026
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**
+  - electron/**
+  - build/icon.png
+  - package.json
+  - "!**/*.map"
+  # already inside dist/
+  - "!node_modules/{three,@dimforge,@recast-navigation,@fontsource}{,/**}"
+  # only needed to compile the Steam library's native part from source, never run
+  - "!node_modules/{node-gyp,node-addon-api,abbrev,env-paths,exponential-backoff,fdir,graceful-fs,isexe,nopt,picomatch,proc-log,semver,tar,tinyglobby,undici,which}{,/**}"
+asar: true
+beforePack: tools/desktop/check-native.cjs
+# native code cannot be loaded from inside the archive
+asarUnpack:
+  - node_modules/steamworks-ffi-node/**
+  - node_modules/koffi/**
+  - node_modules/@koromix/**
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+# each build takes the Steamworks library for its platform when it is in steamworks_sdk/ (see docs/DESKTOP.md)
+win:
+  target: [dir]
+  icon: build/icon.png
+  executableName: Hollowbound
+  extraResources:
+    - from: steamworks_sdk/redistributable_bin/win64
+      to: steamworks_sdk/redistributable_bin/win64
+      filter: ["steam_api64.dll"]
+linux:
+  target: [dir]
+  icon: build/icon.png
+  executableName: hollowbound
+  category: Game
+  extraResources:
+    - from: steamworks_sdk/redistributable_bin/linux64
+      to: steamworks_sdk/redistributable_bin/linux64
+      filter: ["libsteam_api.so"]
+electronLanguages: [en-US]
+publish: null

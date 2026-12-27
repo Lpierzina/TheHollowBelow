@@ -5,3 +5,5 @@ dist/
 tools/**/__pycache__/
 tests/artifacts/
 tools/assets/**/.pv
+release/
+steamworks_sdk/

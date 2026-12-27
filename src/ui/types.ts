@@ -18,7 +18,7 @@ export interface UIHost {
   slots(): SlotInfo[]; newGame(slot: number, hero: HeroId): void; loadGame(slot: number): void; deleteSlot(slot: number): void;
   /** Writes the current game to its slot. Resolves false when saving is not possible right now, with a reason. */
   save(): Promise<{ ok: boolean; reason?: string }>;
-  resume(): void; toTitle(): void; lastWaylight(): void; quit(): void; setFullscreen(on: boolean): void; readonly fullscreen: boolean;
+  resume(): void; toTitle(): void; lastWaylight(): void; quit(): void; setFullscreen(on: boolean): void; readonly fullscreen: boolean; readonly version: string;
   /** Expedition hall behind the character select screen. */
   hall: { focus(i: number): void; turn(radians: number): void; play(action: 'attack' | 'guard' | 'signature' | 'companion' | 'sense'): void };
   /** Starts listening for a rebind; null when cancelled. */

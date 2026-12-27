@@ -30,7 +30,7 @@ export function loadingView(p: Progress, arg?: string): View {
 const item = (label: string, sub = ''): HTMLElement => make('mi', `<span>${esc(label)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}`);
 const saves = (ui: UI): SlotInfo[] => ui.host.slots().filter((s) => s.data).sort((a, b) => b.data!.savedAt - a.data!.savedAt);
 export function titleView(ui: UI): View {
-  const host = ui.host, last = saves(ui)[0], full = host.slots(), el = make('v title', `<header class="t-head"><h1>Hollowbound</h1><p>Neither shall open the deep alone</p></header><nav class="menu" data-g="menu"></nav>${host.persistent ? '' : '<p class="t-warn">This browser is not keeping data for this page. Your progress will be lost when it closes.</p>'}`), m = $(el, '.menu');
+  const host = ui.host, last = saves(ui)[0], full = host.slots(), el = make('v title', `<header class="t-head"><h1>Hollowbound</h1><p>Neither shall open the deep alone</p></header><nav class="menu" data-g="menu"></nav>${host.persistent ? '' : '<p class="t-warn">This browser is not keeping data for this page. Your progress will be lost when it closes.</p>'}${host.version ? `<p class="t-ver">${esc(host.version)}</p>` : ''}`), m = $(el, '.menu');
   if (last) m.append(ui.act(item('Continue', `${pair(last.data!.hero)}, ${last.data!.meta.region}`), 'continue', { on: () => { host.sound('begin'); host.loadGame(last.slot); } }));
   m.append(ui.act(item('New game'), 'new', { on: () => ui.go('slots-new') }));
   if (full.some((s) => s.data || s.error)) m.append(ui.act(item('Load'), 'load', { on: () => ui.go('slots-load') }));

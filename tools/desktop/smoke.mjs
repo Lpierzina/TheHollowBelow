@@ -1,0 +1,37 @@
+/**
+ * Starts the packaged desktop version and plays its first minute: node tools/desktop/smoke.mjs [folder] [--shots DIR]
+ * It must reach the title with saves on disk, start a game, save, close, start again and offer Continue. Runs on a machine
+ * without a graphics card (Chromium draws in software) and needs nothing installed but Node. On Linux: xvfb-run -a node …
+ */
+import { spawn } from 'node:child_process'; import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+const args = process.argv.slice(2), at = args.indexOf('--shots'), shots = at >= 0 ? args.splice(at, 2)[1] : '', win = process.platform === 'win32', dir = path.resolve(args[0] ?? `release/${win ? 'win' : 'linux'}-unpacked`), exe = path.join(dir, win ? 'Hollowbound.exe' : 'hollowbound');
+if (!existsSync(exe)) { console.error(`no game at ${exe}`); process.exit(2); } if (shots) mkdirSync(shots, { recursive: true });
+const data = mkdtempSync(path.join(os.tmpdir(), 'hollowbound-')), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), t0 = Date.now(), say = (t) => console.log(`${((Date.now() - t0) / 1000).toFixed(1).padStart(6)} s  ${t}`), bad = [];
+
+async function start(port) {
+  const p = spawn(exe, [`--user-data-dir=${data}`, `--remote-debugging-port=${port}`, '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', ...(win ? [] : ['--no-sandbox'])], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, SteamAppId: '', STEAM_APP_ID: '' } });
+  let out = ''; p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d)); const gone = new Promise((r) => p.on('exit', (c) => r(c ?? -1))); let left = false; void gone.then(() => (left = true));
+  let page; for (let i = 0; i < 240 && !page; i++) { if (left) throw new Error('the game closed at once\n' + out.slice(-1500)); await sleep(250); page = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json()).then((l) => l.find((x) => x.type === 'page' && x.url.startsWith('app:'))).catch(() => null); }
+  if (!page) throw new Error('no window came up\n' + out.slice(-1500));
+  const ws = new WebSocket(page.webSocketDebuggerUrl), wait = new Map(); let n = 0; await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
+  ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) { wait.get(d.id)?.(d); wait.delete(d.id); } else if (d.method === 'Runtime.exceptionThrown') bad.push(d.params.exceptionDetails.exception?.description ?? d.params.exceptionDetails.text); else if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') bad.push(d.params.args.map((a) => a.value ?? a.description).join(' ')); };
+  const cdp = (method, params = {}) => new Promise((ok) => { wait.set(++n, ok); ws.send(JSON.stringify({ id: n, method, params })); }); await cdp('Runtime.enable'); await cdp('Page.enable');
+  const js = async (code) => { const r = await cdp('Runtime.evaluate', { expression: code, awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? 'page error'); return r.result?.result?.value; };
+  const until = async (what, code, ms = 240000) => { const end = Date.now() + ms; while (Date.now() < end) { if (left) throw new Error(`the game closed while waiting for ${what}\n${out.slice(-1500)}`); if (await js(code)) { say(what); return; } await sleep(400); } await shot('failed'); throw new Error(`gave up waiting for ${what}`); };
+  const shot = async (name) => { if (!shots) return; const r = await cdp('Page.captureScreenshot', { format: 'jpeg', quality: 85 }); if (r.result?.data) writeFileSync(path.join(shots, `${name}.jpg`), Buffer.from(r.result.data, 'base64')); };
+  const key = async (code, k = code) => { const vk = { Enter: 13, Escape: 27 }[code] ?? 0; for (const type of ['keyDown', 'keyUp']) { await cdp('Input.dispatchKeyEvent', { type, code, key: k, windowsVirtualKeyCode: vk, ...(code === 'Enter' && type === 'keyDown' ? { text: '\r' } : {}) }); await sleep(120); } };
+  return { js, until, shot, key, close: async () => { ws.close(); const t = setTimeout(() => p.kill('SIGKILL'), 20000); p.kill(); await gone; clearTimeout(t); }, quit: async (code) => { void js(code); const c = await Promise.race([gone, sleep(20000).then(() => null)]); ws.close(); if (c === null) { p.kill('SIGKILL'); throw new Error('Quit did not close the game'); } return c; } };
+}
+const TITLE = `!!document.querySelector('.title .mi')`, item = (t) => `[...document.querySelectorAll('.mi, .btn, button, [role=button], .slot')].find((e) => e.textContent.trim().startsWith(${JSON.stringify(t)}))`;
+let g; try {
+  g = await start(9371); say('window open'); await g.until('title screen', TITLE); await sleep(1500); await g.shot('1-title');
+  const host = await g.js(`(() => { const h = window.hollowboundHost; return { version: h?.version, steam: h?.steam, node: typeof process, req: typeof require, url: location.href, gl: !!document.querySelector('canvas') }; })()`); say(JSON.stringify(host)); if (!host.version || host.node !== 'undefined' || host.req !== 'undefined') throw new Error('the bridge to the desktop is wrong');
+  await g.js(`${item('Quit')} ? 1 : (() => { throw new Error('no Quit on the title') })()`);
+  await g.js(`${item('Settings')}.click()`); await g.until('settings', `document.querySelectorAll('[role=slider]').length > 2`, 30000); await g.key('Escape'); await g.until('title again', TITLE, 30000);
+  await g.js(`${item('New game')}.click()`); await g.until('save pages', `document.querySelectorAll('.slot').length === 4`, 30000); await sleep(600); await g.js(`document.querySelector('.slot').click()`); await sleep(2500);
+  await g.until('choice of pairs', `!!${item('Begin the descent')}`, 60000); await sleep(1500); await g.shot('2-choose'); await g.js(`${item('Begin the descent')}.click()`); await g.until('the mountain', `!${item('Begin the descent')} && !!document.querySelector('.hudroot')`, 120000);
+  const saves = path.join(data, 'saves'); for (let i = 0; i < 60 && !existsSync(path.join(saves, 'slot1.json')); i++) { if (i % 6 === 5) await g.key('Enter'); await sleep(1000); } if (!existsSync(path.join(saves, 'slot1.json'))) throw new Error(`no save on disk, only ${existsSync(saves) ? readdirSync(saves) : 'nothing'}`); JSON.parse(readFileSync(path.join(saves, 'slot1.json'), 'utf8')); say(`on disk: ${readdirSync(saves).join(', ')}`); await sleep(1500); await g.shot('3-play'); await g.close();
+  g = await start(9372); await g.until('title, second start', TITLE); await sleep(1200); await g.shot('4-continue'); if (!(await g.js(`!!${item('Continue')}`))) throw new Error('no Continue after a restart'); const c = await g.quit(`${item('Quit')}.click()`); say(`Quit closed the game (code ${c})`); g = null;
+  const log = readFileSync(path.join(data, 'logs', 'main.log'), 'utf8'); console.log(log.trim().split('\n').map((l) => '   log ' + l.slice(25)).join('\n'));
+  if (bad.length) throw new Error('errors in the page:\n' + bad.slice(0, 5).join('\n')); say('PASS desktop');
+} catch (e) { console.error(`FAIL desktop: ${e.message}`); try { console.error(readFileSync(path.join(data, 'logs', 'main.log'), 'utf8').slice(-1500)); } catch { /* no log */ } await g?.close().catch(() => {}); process.exitCode = 1; } finally { rmSync(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 }); }

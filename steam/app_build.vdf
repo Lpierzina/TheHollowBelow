@@ -1,0 +1,21 @@
+// SteamPipe: uploads the Windows and Linux builds. Replace 1000, 1001 and 1002 with the App ID and the two depot ids, put
+// win-unpacked and linux-unpacked into release/ with the Steamworks library added (docs/DESKTOP.md), then:
+//   steamcmd +login <account> +run_app_build <full path to this file> +quit
+"AppBuild"
+{
+	"AppID"			"1000"
+	"Desc"			"Hollowbound desktop build"
+	"ContentRoot"	"../release/"
+	"BuildOutput"	"../release/steampipe-output/"
+	"Depots"
+	{
+		"1001"
+		{
+			"FileMapping" { "LocalPath" "win-unpacked/*" "DepotPath" "." "recursive" "1" }
+		}
+		"1002"
+		{
+			"FileMapping" { "LocalPath" "linux-unpacked/*" "DepotPath" "." "recursive" "1" }
+		}
+	}
+}

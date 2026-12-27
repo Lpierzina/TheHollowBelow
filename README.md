@@ -29,6 +29,9 @@ npm run preview      # serves dist/ at http://localhost:4173
 
 `dist/` is self-contained, uses relative paths only and needs no server code.
 
+**Desktop version** (Windows, Linux, Steam Deck): `npm run desktop` starts it in its own window. To test without building anything, download it from
+**Actions › Desktop builds** on GitHub. See [docs/DESKTOP.md](docs/DESKTOP.md).
+
 The hosted game on Shadw.cloud is the prebuilt copy in `site/`; `fluid.json` points there and no build runs on the host. After changing
 the game, run this and commit `site/`:
 
