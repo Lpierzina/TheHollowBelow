@@ -37,7 +37,7 @@ describe('a goblin archer', () => {
     expect(got.shots).toBeGreaterThanOrEqual(3); expect(hides).toBeGreaterThanOrEqual(3); expect(seen / hid).toBeLessThan(0.25); expect(far).toBeLessThan(28); expect(got.sfx).toContain('goblin_windup');
   });
   it('never looses an arrow without a clear line, and always gives a second of warning', () => {
-    const s = at(PLACES[3][1]); s.god = true; const e = goblin(s, PLACES[3][2]); let t = 0; run(s, 40, {}, () => { const a = e.action; if (a?.name === 'attack2' && !a.fired) { if (t === 0) expect(world.phys.sees({ x: e.p.x, y: e.p.y + e.height * 0.8, z: e.p.z }, s.hero.chest())).toBe(true); t++; } else { if (t) expect(t / 60).toBeGreaterThan(0.9); t = 0; } });
+    const s = at(PLACES[3][1]); s.god = true; const e = goblin(s, PLACES[3][2]); let t = 0; run(s, 40, {}, () => { const a = e.action; if (a?.name === 'attack2' && !a.fired) { if (t === 0) expect(world.phys.sees({ x: e.p.x, y: e.p.y + e.height * 0.8, z: e.p.z }, e.target!.chest())).toBe(true); t++; } else { if (t) expect(t / 60).toBeGreaterThan(0.9); t = 0; } });
   });
   const line = (): [Sim, Archer] => { const s = at(PLACES[4][1]), e = goblin(s, PLACES[4][2]); s.hero.hp = s.hero.maxHp; s.hero.yaw = s.hero.prevYaw = yawTo(s.hero.p, e.p); return [s, e]; };
   it('hurts whoever stands still, less so behind a guard, and not at all through a roll', () => {

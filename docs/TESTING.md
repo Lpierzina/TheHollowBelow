@@ -7,14 +7,14 @@ Machine: a 4-core Linux container **without a graphics card**. Chromium drew eve
 
 | Suite | What it covers | Result |
 | --- | --- | --- |
-| `npm test` | 200 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, the desktop shell, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, the four rolls, the goblin archers, the orc guards and their vault, how varied and how fair the fighting is, waiting beside the lift, capes and coats against the body, clothing layers in the right order, how the animals walk and trot, how steadily they follow, villagers standing on the ground, the smith hitting her anvil, the F3 display and its graphics card readings | 163 passed |
+| `npm test` | 220 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, the desktop shell, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, the four rolls, the goblin archers, the orc guards and their vault, how varied and how fair the fighting is, that no closed door can be walked round, waiting beside the lift, capes and coats against the body, clothing layers in the right order, how the animals walk and trot, how steadily they follow, villagers standing on the ground, the smith hitting her anvil, the F3 display and its graphics card readings | 163 passed |
 | `npm run test:play` | A scripted player finishes the chapter without a browser. It saves and reloads at 17 points and finds the secrets | 4 of 4 pairs, 6.5 to 10.0 minutes of direct play. In 20 runs one defeat, and one run in which the scripted player pushed Fen against a plinth instead of walking round it; a person would not, and now it does not either. It does not visit the orc vault |
 | `npm run test:browser`, `pairs` | Every pair from title to play in the production build with real key and mouse events: previews, opening scene, walk, sprint, jump, roll, lantern, switch, companion movement, Rune's flight, pause, leave | passed |
 | ... `gamepad` | A simulated Xbox controller: menus, both sticks, dead zone, jump, roll, switch, button symbols, map, pause, unplugging and reconnecting | passed |
 | ... `saves` | Four stages of the story: load, save from the pause menu, reload the page, Continue; damaged save falls back to its backup; garbage is reported; deletion | passed |
 | ... `menus` | Mouse capture refused by the browser, settings, credits, map and marks, journal, inventory, world paused behind menus, rebinding, settings kept across a reload, four window sizes, lost focus, F3 opening and closing the performance display | passed |
 | ... `hosting` | A stand-in for Shadw.cloud's limits (100 requests in 10 seconds, its file types, headers and caching): a first visit, five quick reloads, and a host that refuses or cuts off every asset download once | passed: 25 requests for a visit, 24 for five quick reloads, none refused |
-| `npm run test:chapter` | The whole chapter in the page of the production build, once per pair, with save, leave, Continue at every stage and the secrets | 4 of 4 pairs passed, 0 defeats, 7.5 to 9.6 minutes of play |
+| `npm run test:chapter` | The whole chapter in the page of the production build, once per pair, with save, leave, Continue at every stage and the secrets | 4 of 4 pairs passed, 0 defeats, 7.5 to 9.6 minutes of play. In one run Kael's scripted player ran out of its own time limit at the lift, because a goblin had led it away; that limit no longer counts the chase |
 
 The raw picture was searched for broken pixels (negative, infinite or absurdly bright), which bloom turns into a coloured burst, in 42 views
 of the title and all regions at the high preset: none found. Before the fix of 27 December, 40 of the 42 had some.
@@ -46,6 +46,9 @@ on; every blow, also in the middle of a string, is announced for at least a quar
 land and fewer than half are even answered; a heavy blow goes through a block; nothing is dodged from behind; heroes alternate between two strings, strike out
 of a run and answer out of a guard; companions mix their attacks. No kind walks into the mill race of the waterworks to get at somebody, and each climbs
 out again when it is knocked in. The new moves were looked at in still frames, in the viewer and in the running game.
+
+`tests/unit/doors.test.ts` floods the floor in front of every closed door and looks for a way past it. It was written on 28 December, after the scripted player had
+strolled round the gate to the chasm. Three more doors had such a gap, the Warden's among them; all four were turned or moved into their openings.
 
 The unusual sequences in `npm test` include rapid switching, saving at each stage and saving again, defeat and return to the last waylight, a
 downed companion, recall, falling into the chasm, landing on a ledge with no way out, approaching the seal alone, collecting an item twice, forging twice, leaving and

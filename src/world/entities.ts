@@ -19,14 +19,14 @@ export interface DoorDef {
 export const DOORS: DoorDef[] = [
   { id: 'gate1', prop: 'mine_gate', part: 'mine_gate_door', p: [0, -2.2, -8.8], yaw: 0, flag: 'gate1_open', motion: { kind: 'up', dist: 2.75 }, half: [1.9, 1.7, 0.22], lift: 1.5, time: 2.6, sound: 'gate' },
   { id: 'gate2', prop: 'portcullis', part: 'portcullis_grate', p: [29.0, -6.95, -38.6], yaw: 6, flag: 'gate2_open', motion: { kind: 'up', dist: 2.75 }, half: [1.9, 1.7, 0.2], lift: 1.5, time: 2.2, sound: 'gate' },
-  { id: 'store_door', prop: 'survivor_door', part: 'survivor_door_leaf', p: [66.7, -10, -56.4], yaw: -27, flag: 'miner_found', motion: { kind: 'hinge', angle: 105 }, half: [1.3, 1.4, 0.2], lift: 1.3, time: 1.4, sound: 'door' },
+  { id: 'store_door', prop: 'survivor_door', part: 'survivor_door_leaf', p: [67.6, -10, -58.2], yaw: -26.6, flag: 'miner_found', motion: { kind: 'hinge', angle: 105 }, half: [1.3, 1.4, 0.2], lift: 1.3, time: 1.4, sound: 'door' },
   { id: 'gate3', prop: 'portcullis', part: 'portcullis_grate', p: [59.4, -9.85, -38.6], yaw: 14, flag: 'return_open', motion: { kind: 'up', dist: 2.75 }, half: [1.9, 1.7, 0.2], lift: 1.5, time: 2.2, sound: 'gate' },
   { id: 'sluice', prop: 'sluice_gate', part: 'sluice_gate_panel', p: [-9, -28.2, -116.4], yaw: 0, flag: 'ww_flow', motion: { kind: 'up', dist: 2.4 }, half: [1.6, 1.5, 0.3], lift: 1.5, time: 4, sound: 'stone' },
-  { id: 'chasm_gate', prop: 'portcullis', part: 'portcullis_grate', p: [-38.7, -28, -76.4], yaw: -28, flag: 'lift_on', motion: { kind: 'up', dist: 2.75 }, half: [2.3, 1.9, 0.2], lift: 1.6, time: 2.4, sound: 'gate' },
+  { id: 'chasm_gate', prop: 'portcullis', part: 'portcullis_grate', p: [-39.85, -28.1, -76.4], yaw: 28.6, flag: 'lift_on', motion: { kind: 'up', dist: 2.75 }, half: [2.3, 1.9, 0.2], lift: 1.6, time: 2.4, sound: 'gate' },
   { id: 'vault_gate', prop: 'portcullis', part: 'portcullis_grate', p: [-69.3, -28.5, -79.5], yaw: 90, flag: 'vault_open', motion: { kind: 'up', dist: 2.75 }, half: [1.9, 1.7, 0.2], lift: 1.5, time: 2.4, sound: 'gate' },
   { id: 'bridge_a', prop: 'bridge_deck', p: [-52, -29.1, -114.2], yaw: 0, flag: 'chasm_bridge', motion: { kind: 'extend', from: [0, -7, 0] }, half: [2, 0.3, 2.05], lift: -0.3, time: 5, sound: 'stone', bridge: true },
   { id: 'bridge_b', prop: 'bridge_deck', p: [-52, -29.1, -118.2], yaw: 0, flag: 'chasm_bridge', motion: { kind: 'extend', from: [0, -11, 0] }, half: [2, 0.3, 2.05], lift: -0.3, time: 5.6, sound: 'stone', bridge: true },
-  { id: 'hidden_panel', prop: 'wall_panel_glyph', p: [-16.2, -33, -148.9], yaw: 48, flag: 'ws_hidden', motion: { kind: 'up', dist: 3.1 }, half: [1.7, 1.6, 0.3], lift: 1.5, time: 4, sound: 'stone' },
+  { id: 'hidden_panel', prop: 'wall_panel_glyph', p: [-17.26, -33, -147.61], yaw: 138.4, flag: 'ws_hidden', motion: { kind: 'up', dist: 3.1 }, half: [1.7, 1.6, 0.3], lift: 1.5, time: 4, sound: 'stone' },
   { id: 'arena_gate', prop: 'sluice_gate', part: 'sluice_gate_panel', p: [-52, -31.45, -171], yaw: 0, flag: 'warden_gate', motion: { kind: 'up', dist: 2.9 }, half: [2.6, 2.4, 0.35], lift: 2, time: 3.4, sound: 'stone' },
   { id: 'warden_door', prop: 'warden_gate', part: 'warden_gate_door', p: [-52, -32, -213.4], yaw: 0, flag: 'warden_dead', motion: { kind: 'split', dist: 2.6 }, half: [2.8, 3.4, 0.6], lift: 3.3, time: 7, sound: 'stone_big' },
 ];

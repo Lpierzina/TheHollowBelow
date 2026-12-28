@@ -261,7 +261,8 @@ put('block_a', 3.2, -33, -166.6, 10); put('block_b', -11.6, -33, -167, 60); put(
 
 // ---- Warden's Gate ------------------------------------------------------------------------------------------
 region = 'warden';
-put('warden_gate', -52, -32, -214.4, 0, { id: 'warden_gate', fix: true, solid: false }); put('floor_ring', -52, -32, -196, 0, { fix: true, solid: false, s: 1.5, id: 'ring' });
+put('warden_gate', -52, -32, -214.4, 0, { id: 'warden_gate', fix: true }); // the stones left and right of the leaves are solid, or one could walk round the closed door
+ put('floor_ring', -52, -32, -196, 0, { fix: true, solid: false, s: 1.5, id: 'ring' });
 for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8; put('pillar', -52 + Math.sin(a) * 17, -32, -196 + Math.cos(a) * 16, (a * 180) / Math.PI + 180, { s: 1.7 }); }
 for (const [x, z] of [[-60, -180.6], [-44, -180.6], [-67.6, -188], [-67.6, -204.6], [-40.4, -186.4]]) put('brazier_ancient', x, -32, z, 0);
 put('statue_pair', -60.4, -32, -211.6, 20, { s: 1.4 }); put('statue_pair', -43.6, -32, -211.6, -20, { s: 1.4 });
