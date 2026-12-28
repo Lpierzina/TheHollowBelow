@@ -30,7 +30,7 @@ export class Hero extends Actor {
     super(def.id, phys, 0.34, STAND, 0.42);
     this.def = def; this.hp = this.maxHp = def.hp; this.stamina = this.maxStamina = def.stamina;
   }
-  get busy(): boolean { return !!this.action && !this.action.soft; }
+  get busy(): boolean { return (!!this.action && !this.action.soft) || !!this.errand; }
 
   update(sim: Sim, it: Intent, dt: number): void {
     const d = this.def, regen = d.staminaRegen * (1 + sim.bonus('stamina'));
@@ -39,8 +39,9 @@ export class Hero extends Actor {
     this.coyote = this.body.grounded ? 0.12 : this.coyote - dt;
     this.mantleCd -= dt; if (this.mantle) { this.pull(sim, dt); return; }
     if (this.action?.name !== 'dodge') this.solid = 1;
-    if (this.mode === 'downed' || this.mode === 'dead') { this.guarding = false; this.walkMove(0, 0, 30, dt); return; }
-    if (this.stagger > 0) { this.stagger -= dt; this.guarding = false; this.walkMove(0, 0, 22, dt); this.recover(regen * 0.5, dt); return; }
+    if (this.mode === 'downed' || this.mode === 'dead') { this.guarding = false; this.errand = null; this.walkMove(0, 0, 30, dt); return; }
+    if (this.stagger > 0) { this.stagger -= dt; this.guarding = false; this.errand = null; this.walkMove(0, 0, 22, dt); this.recover(regen * 0.5, dt); return; }
+    if (this.errand || this.action?.job) { this.guarding = false; this.queued = null; this.crouch = this.setCrouch(false, sim); const a = this.action; if (this.errand) this.approach(dt, d.run); else if (this.labour(dt)) a!.done?.(); this.recover(regen, dt); return; }
 
     // ---- actions
     if (it.light) { this.queued = 'light'; this.queueT = 0.35; }

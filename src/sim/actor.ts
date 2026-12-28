@@ -1,13 +1,16 @@
 import type { Defence } from '../data/enemies.ts';
 import type { AttackDef } from '../data/heroes.ts';
 import type { Body, Physics } from './physics.ts';
-import { clamp, copy, turnTo, v3, type Vec3 } from './math.ts';
+import { clamp, copy, lerp, turnTo, v3, type Vec3 } from './math.ts';
+import { travel, type Errand, type Job, type Place } from './work.ts';
 
 export type Mode = 'ground' | 'air' | 'climb' | 'fly' | 'perch' | 'downed' | 'dead';
 export interface Action {
   name: string; t: number; dur: number;
   atk?: AttackDef; hits: Set<Actor>; fired: boolean;
   dirX: number; dirZ: number; aimY: number;
+  /** Working a mechanism: the body goes along with it, starting from where it stood. */
+  job?: Job; x0?: number; y0?: number; z0?: number;
   /** Phase reported in seconds rather than 0..1. */
   loop?: boolean;
   /** Interruptible by movement. */
@@ -51,6 +54,8 @@ export abstract class Actor {
   /** Scales incoming motion for hit reactions. */
   readonly push: Vec3 = v3();
   extra: Record<string, number> = {};
+  /** On the way to something that is about to be used. */
+  errand: Errand | null = null;
   abstract readonly foe: boolean;
   protected readonly phys: Physics;
   constructor(kind: string, phys: Physics, r: number, h: number, step: number) { this.kind = kind; this.phys = phys; this.body = phys.body(r, h, step); }
@@ -62,6 +67,7 @@ export abstract class Actor {
   chest(): Vec3 { return { x: this.p.x, y: this.p.y + this.height * 0.62, z: this.p.z }; }
 
   begin(name: string, dur: number, o: Partial<Action> = {}): Action {
+    this.errand = null;
     this.action = { name, t: 0, dur, hits: new Set(), fired: false, beat: 0, dirX: Math.sin(this.yaw), dirZ: Math.cos(this.yaw), aimY: 0, ...o };
     return this.action;
   }
@@ -82,6 +88,19 @@ export abstract class Actor {
     const k = a.atk!, b = k.beats, n = b?.length ?? 1; if (a.beat >= n || a.t < k.windup + (b ? b[a.beat] * k.active : 0)) return false;
     if (a.beat++) a.hits = new Set(); a.fired = true; return true;
   }
+  /** Walks up to a mechanism. Gives up after a moment if something is in the way. */
+  protected approach(dt: number, run: number): void {
+    const e = this.errand!, p = this.p, left = Math.hypot(e.x - p.x, e.z - p.z); e.t += dt; let c = e.via?.[0]; while (c && (Math.hypot(c.x - p.x, c.z - p.z) < 0.25 || (e.via!.length === 1 && left < 0.24))) { e.via!.shift(); c = e.via![0]; }
+    if ((!c && left < 0.24) || (left < 0.5 && e.t > 0.2 && Math.hypot(p.x - this.prev.x, p.z - this.prev.z) < 0.004) || e.t > 1 + e.far * 0.5) { this.errand = null; e.go(left < 0.55); return; } // the last bit goes into taking hold of it
+    const dx = (c ?? e).x - p.x, dz = (c ?? e).z - p.z, d = Math.hypot(dx, dz) || 1, v = clamp(e.far / 0.45, 1.7, run); this.walkMove((dx / d) * v, (dz / d) * v, 40, dt); this.face(left > 0.6 ? Math.atan2(dx, dz) : e.yaw, 13, dt); this.mode = 'ground';
+  }
+  /** One tick of working a mechanism: the body is where the moving part wants it. True when the work is done. */
+  protected labour(dt: number): boolean {
+    const a = this.action!, j = a.job!, q = Actor.spot, p = this.p; a.t += dt; a.x0 ??= p.x; a.y0 ??= p.y; a.z0 ??= p.z; j.path(travel(a.t / a.dur, j.jam), q); const on = clamp(a.t / 0.28, 0, 1), s = on * on * (3 - 2 * on), x = lerp(a.x0, q.x, s), z = lerp(a.z0, q.z, s), g = Number.isNaN(q.y) ? this.phys.ground(x, p.y, z, 0.4, 0.8) : lerp(a.y0, q.y, s), y = Number.isNaN(q.y) ? p.y + clamp((Number.isFinite(g) ? g : p.y) - p.y, -0.03, 0.03) : g;
+    this.vel.x = (x - p.x) / dt; this.vel.z = (z - p.z) / dt; this.vel.y = 0; this.body.teleport(x, y, z); this.body.grounded = true; this.airT = 0; this.groundN.x = this.groundN.z = 0; this.groundN.y = 1; this.face(q.yaw, 11, dt); this.push.x = this.push.z = 0;
+    if (a.t < a.dur) return false; this.vel.x = this.vel.z = 0; if (this.action === a) this.action = null; return true;
+  }
+  private static readonly spot: Place = { x: 0, y: 0, z: 0, yaw: 0 };
   beginTick(): void { copy(this.prev, this.p); this.prevYaw = this.yaw; this.hurt += 1 / 60; }
   face(yaw: number, rate: number, dt: number): void { this.yaw = turnTo(this.yaw, yaw, rate * dt); }
 

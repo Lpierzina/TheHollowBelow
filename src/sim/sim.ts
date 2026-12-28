@@ -22,6 +22,7 @@ import { newStats, SAVE_VERSION, type SaveData, type Stats } from './save.ts';
 import { Story, type NpcView, type Objective, type Prompt } from './story.ts';
 import { Warden, WARDEN_HP } from './warden.ts';
 import { Orc } from './orc.ts';
+import type { Mech } from './work.ts';
 
 export const DT = 1 / 60;
 export interface SimWorld { phys: Physics; nav: Nav; map: WorldMap }
@@ -43,7 +44,7 @@ export class Sim {
   xp = 0; stats: Stats = newStats(); markers: SaveData['markers'] = []; readonly hints = new Set<string>(); readonly readDocs = new Set<string>();
   prompt: Prompt | null = null; dialogue: Dialogue | null = null; cine: { id: string; t: number; dur: number; then?: () => void } | null = null;
   digging: { id: string; t: number; dur: number } | null = null; beamFx: { from: Vec3; t: number } | null = null;
-  readonly doorT = new Map<string, number>(); readonly mech = new Map<string, { t: number; dur: number; done: boolean }>();
+  readonly doorT = new Map<string, number>(); readonly mech = new Map<string, Mech>();
   liftY: number = LIFT.bottom; private liftGoal: number = LIFT.bottom; private liftHold = 0; private liftWait = 0; private slain = new Map<string, number>();
   readonly timers: { t: number; f: () => void }[] = []; private events: SimEvent[] = [];
   waylight = 'wl_village'; region: Region = REGIONS[0]; wind = false; private windT = 0; private heroDownT = 0; private fadeT = 0; private defeatT = 0;
@@ -93,13 +94,13 @@ export class Sim {
   private syncWorld(instant: boolean): void {
     for (const d of DOORS) { const open = this.doorOpen(d.id); if (instant) this.doorT.set(d.id, open ? 1 : 0); this.phys.setBlocked(d.id, d.bridge ? open : !open); }
     for (const d of DIGS) this.phys.setBlocked(d.id, !this.flags.has(d.id)); this.phys.setFlags((f) => this.flags.has(f)); this.phys.setLift(this.liftY); this.phys.setBlocked('lift_gate', !this.liftAt('top'));
-    for (const i of INTERACTS) if (i.motion && i.id !== 'lift_call_top' && ((i.set?.length && i.set.every((f) => this.flags.has(f))) || (i.id === 'ww_crank' && this.has('ww_flow')) || (i.id === 'ww_lever' && this.has('ww_power')))) this.mech.set(i.id, { t: 1, dur: 1, done: true });
+    for (const i of INTERACTS) if (i.motion && !i.spring && ((i.set?.length && i.set.every((f) => this.flags.has(f))) || (i.id === 'ww_crank' && this.has('ww_flow')) || (i.id === 'ww_lever' && this.has('ww_power')))) this.mech.set(i.id, { t: 1, dur: 1, done: true });
     this.phys.step();
   }
   flagsChanged(f: string): void {
     this.phys.setFlags((x) => this.flags.has(x)); for (const d of DIGS) if (d.id === f) this.phys.setBlocked(f, false);
     for (const d of DOORS) if (d.flag === f) { this.sfx('door_' + d.sound, fromA(d.p), 1); if (d.sound !== 'door') this.emit({ t: 'shake', amt: 0.22, x: d.p[0], y: d.p[1], z: d.p[2] }); }
-    if (f === 'chasm_bridge') this.story.play('bridge'); if (f === 'learned_switch' || f === 'gate1_open' || f === 'gate2_open') this.addXp(10); this.trailT = 0;
+    if (f === 'chasm_bridge') this.story.play('bridge'); /* gates that open out of sight of what opens them */ if (f === 'gate2_open') this.story.play('gate2'); if (f === 'lift_on') this.story.play('chasm_gate'); if (f === 'learned_switch' || f === 'gate1_open' || f === 'gate2_open') this.addXp(10); this.trailT = 0;
   }
   private doorOpen(id: string): boolean { const d = DOORS.find((x) => x.id === id)!; if (id === 'arena_gate' && this.temp.has('boss_on')) return false; return this.flags.has(d.flag); }
   private passable(id: string): boolean { if (id.startsWith('dug_')) return this.flags.has(id); if (id.startsWith('lift_')) return this.liftAt(id.slice(5) as 'top' | 'bottom'); const d = DOORS.find((x) => x.id === id); if (!d) return true; return this.doorOpen(id) && (this.doorT.get(id) ?? 0) > (d.bridge ? 0.98 : 0.62); }
@@ -302,8 +303,16 @@ export class Sim {
     // ---- the world
     this.lift(dt); this.doors(dt); if (!hold) { for (const f of this.foes) { f.update(this, dt); f.yawRate = angDiff(f.yaw, f.prevYaw) / dt; } this.combat.update(dt); }
     if (this.digging) { this.digging.t += dt; if (c.action === null || c.mode === 'downed') this.digging = null; else if (Math.random() < 0.2) { const g = DIGS.find((x) => x.id === this.digging!.id)!; this.fx(g.prop === 'mineral_wall' ? 'crystal' : 'dig', { x: g.p[0], y: g.p[1] + 0.3, z: g.p[2] }, 0.4); } }
-    if (this.beamFx && (this.beamFx.t -= dt) <= 0) this.beamFx = null; for (const m of this.mech.values()) if (!m.done) { m.t += dt / m.dur; if (m.t >= 1) { m.t = 1; m.done = true; } }
+    if (this.beamFx && (this.beamFx.t -= dt) <= 0) this.beamFx = null; this.gear(dt);
     this.story.update(dt); this.falls(dt); this.spawner(dt); this.survey(dt); this.phys.step();
+  }
+  /** Moving parts: along with whoever works them, and back again when let go of too soon, when stuck, or when a spring pulls. */
+  private gear(dt: number): void {
+    for (const [id, m] of this.mech) {
+      if (m.back) { m.t -= (dt / m.dur) * 1.6; if (m.t <= 0) this.mech.delete(id); continue; }
+      if (m.done) { if (m.jam) this.mech.delete(id); else if (m.spring) { m.back = true; } continue; }
+      if (m.by && !m.by()) { m.back = true; continue; } m.t = Math.min(1, m.t + dt / m.dur); if (m.t >= 1) m.done = true;
+    }
   }
   private wedge = new Map<Actor, number>();
   /** Frees a character that is trying to move but cannot, so no seam in the rock can end a game. */

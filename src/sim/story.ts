@@ -1,10 +1,11 @@
 import { cineTime } from '../data/cinematics.ts';
 import { BARKS, DIALOGUE, DOCS, HINTS, QUEST, WATER_STAGES, type Line, type QuestStep } from '../data/quest.ts';
 import { RECIPES, VAULT } from '../data/items.ts';
-import { ARENA, DIGS, INTERACTS, LIFT, PICKUPS, ROUTES, TRIGGERS, WAYLIGHTS, type InteractDef } from '../world/entities.ts';
+import { ARENA, DIGS, INTERACTS, LIFT, PICKUPS, ROUTES, TRIGGERS, WAYLIGHTS, type DigDef, type InteractDef } from '../world/entities.ts';
 import type { Actor } from './actor.ts';
 import { dist, distXZ, fromA, inBox, type Vec3 } from './math.ts';
 import type { Sim } from './sim.ts';
+import { jobAt, type Errand, type Place } from './work.ts';
 
 export interface Prompt { id: string; kind: 'interact' | 'dig' | 'rest' | 'revive' | 'info'; label: string; p: Vec3; def?: InteractDef }
 export interface Objective { id: string; title: string; text: string; hint: string; at: Vec3; who: 'human' | 'companion' | 'any' }
@@ -60,19 +61,35 @@ export class Story {
   }
   use(a: Actor, q: Prompt): void {
     const s = this.sim, human = a === s.hero; if (q.kind === 'info') { s.sfx('denied', a.p, 0.4); return; }
-    if (a.mode === 'fly' && !['relic', 'conduit_rune'].includes(q.id) && s.phys.ground(a.p.x, a.p.y, a.p.z, 0.2, 2) > -1e9) { /* the bird works mechanisms on the wing */ }
-    a.yaw = Math.atan2(q.p.x - a.p.x, q.p.z - a.p.z); a.vel.x = a.vel.z = 0;
+    const turn = (): void => { a.yaw = Math.atan2(q.p.x - a.p.x, q.p.z - a.p.z); a.vel.x = a.vel.z = 0; }; if (q.kind !== 'dig' && !q.def?.time) turn();
     if (q.kind === 'revive') { a.begin(human ? 'kneel_aid' : 'nuzzle', 1.6, { loop: human, done: () => s.revive(a === s.hero ? s.comp : s.hero, 0.5) }); return; }
     if (q.kind === 'rest') { s.rest(q.id); return; }
-    if (q.kind === 'dig') {
+    if (q.kind === 'dig') { this.atPlug(a, DIGS.find((d) => d.id === q.id)!, () => {
       const g = DIGS.find((d) => d.id === q.id)!, time = g.prop === 'mineral_wall' ? 2 : 2.4; s.sfx('dig', a.p, 0.9); s.digging = { id: g.id, t: 0, dur: time };
-      a.begin(g.prop === 'mineral_wall' ? 'claw' : 'dig', time, { loop: g.prop !== 'mineral_wall', done: () => { s.digging = null; this.set(g.id); s.sfx(g.prop === 'mineral_wall' ? 'crystal_break' : 'dig_done', q.p, 1); s.fx(g.prop === 'mineral_wall' ? 'crystal' : 'dig_burst', q.p, 1.6); s.hintDone('dig'); s.addXp(4); if (g.id === 'dug_arena_b') s.sfx('conduit_hum', q.p, 0.8); } });
-      return;
-    }
+      a.begin(g.prop === 'mineral_wall' ? 'scrabble' : 'dig', time, { loop: true, done: () => { s.digging = null; this.set(g.id); s.sfx(g.prop === 'mineral_wall' ? 'crystal_break' : 'dig_done', q.p, 1); s.fx(g.prop === 'mineral_wall' ? 'crystal' : 'dig_burst', q.p, 1.6); s.hintDone('dig'); s.addXp(4); if (g.id === 'dug_arena_b') s.sfx('conduit_hum', q.p, 0.8); } });
+    }); return; }
     if (q.id === 'lift_down') { s.rideLift('bottom'); return; }
     const i = q.def!; const go = () => { for (const f of i.set ?? []) this.set(f); if (i.script) this.run(i.script, i); };
-    if (i.prop && i.motion) s.mech.set(i.id, { t: 0, dur: i.time ?? 1.4, done: false });
-    if (i.time) { const loop = i.anim === 'crank' || i.anim === 'kneel_aid'; s.sfx(i.sfx ?? (i.motion === 'spin' ? 'winch' : i.motion === 'pull' ? 'lever' : 'rustle'), a.p, 0.8); a.begin(i.anim ?? 'interact', i.time, { loop, done: go }); } else go();
+    if (!i.time) { go(); return; }
+    const jam = this.jammed(i.id), time = jam ? 1.5 : i.time, w = jobAt(i, a.kind, a.p, s.phys, jam), job = w?.job;
+    const start = (there: boolean): void => {
+      if (!this.avail(i)) return; const up = a.kind === 'bristle' && i.anim === 'interact' && i.prop !== 'pressure_drum', loop = up || i.anim === 'crank' || i.anim === 'kneel_aid', act = a.begin(up ? 'scrabble' : i.anim ?? 'interact', time, { loop, job: there && job ? job : undefined, done: () => { if (m) { m.t = 1; m.done = true; } go(); } });
+      const m = i.motion ? { t: 0, dur: time, done: false, jam, spring: i.spring || jam, by: () => a.action === act } : null; if (m) s.mech.set(i.mech ?? i.id, m); s.sfx(jam ? 'stuck' : i.sfx ?? (i.motion === 'spin' ? 'winch' : i.motion === 'pull' ? 'lever' : 'rustle'), a.p, 0.8);
+    };
+    if (!job) { turn(); start(false); return; } const o = this.spot; job.path(0, o); this.sendTo(a, { ...o, t: 0, far: 0, via: w!.via, go: start });
+  }
+  private readonly spot: Place = { x: 0, y: 0, z: 0, yaw: 0 };
+  /** Off to a spot close by, or straight there on the wing. */
+  private sendTo(a: Actor, e: Errand): void {
+    const fly = a.kind === 'rune'; if (fly && Number.isNaN(e.y)) e.y = this.sim.phys.ground(e.x, a.p.y, e.z, 0.4, 4); const air = !Number.isNaN(e.y); let l = 0, p: Vec3 = a.p; for (const q of e.via ?? []) { l += Math.hypot(q.x - p.x, q.z - p.z); p = q; }
+    e.far = l + Math.hypot(e.x - p.x, e.z - p.z, air ? e.y - p.y : 0); a.action = null; a.errand = e;
+  }
+  /** Pinned or braked: it gives a little and no more. */
+  private jammed(id: string): boolean { const s = this.sim; return (id === 'ww_crank' && !s.has('ww_pin')) || (id === 'ww_lever' && (!s.has('ww_flow') || !s.has('ww_brake'))); }
+  /** Digging starts with the paws on the earth, not a body's length away from it. */
+  private atPlug(a: Actor, g: DigDef, go: () => void): void {
+    const c = Math.cos(g.yaw * D), n = Math.sin(g.yaw * D), dx = a.p.x - g.p[0], dz = a.p.z - g.p[2], side = dx * n + dz * c < 0 ? -1 : 1, lat = Math.max(-0.35, Math.min(0.35, dx * c - dz * n)), f = side * (0.5 + a.radius + (a.kind === 'fen' ? 0.32 : 0.1)), x = g.p[0] + lat * c + f * n, z = g.p[2] - lat * n + f * c;
+    this.sendTo(a, { x, y: NaN, z, yaw: Math.atan2(g.p[0] - x, g.p[2] - z), t: 0, far: 0, go });
   }
   set(f: string): void { const s = this.sim; if (s.flags.has(f)) return; s.flags.add(f); s.flagsChanged(f); }
 
@@ -96,8 +113,8 @@ export class Story {
       case 'rest': s.rest('wl_village'); break;
       case 'find_miner': this.say('joss_found', () => { this.set('miner_found'); s.addXp(25); }); break;
       case 'aid_miner': this.say('joss_aid', () => { this.set('miner_rescued'); s.addXp(30); this.set('ambush'); s.sfx('stalker_alert', { x: 52, y: -10, z: -50 }, 1); s.emit({ t: 'shake', amt: 0.25 }); s.hint('combat'); s.emit({ t: 'achievement', id: 'ACH_FIRST_RESCUE' }); }); break;
-      case 'ww_crank': if (!has('ww_pin')) { s.sfx('stuck', s.actor.p); s.mech.delete('ww_crank'); s.emit({ t: 'bark', who: this.fill('{h}'), text: 'It will not budge. Something is pinning it from the far side of that wall.' }); break; } this.set('ww_flow'); this.play('water_flow'); break;
-      case 'ww_lever': if (!has('ww_flow') || !has('ww_brake')) { s.sfx('stuck', s.actor.p); s.mech.delete('ww_lever'); s.emit({ t: 'bark', who: this.fill('{h}'), text: has('ww_flow') ? 'The wheel wants to turn. There is a brake holding it, up in that loft.' : 'No water, no wheel. The sluice comes first.' }); break; } this.set('ww_power'); s.addXp(40); this.play('gears'); break;
+      case 'ww_crank': if (!has('ww_pin')) { s.emit({ t: 'bark', who: this.fill('{h}'), text: 'It will not budge. Something is pinning it from the far side of that wall.' }); break; } this.set('ww_flow'); this.play('water_flow'); break;
+      case 'ww_lever': if (!has('ww_flow') || !has('ww_brake')) { s.emit({ t: 'bark', who: this.fill('{h}'), text: has('ww_flow') ? 'The wheel wants to turn. There is a brake holding it, up in that loft.' : 'No water, no wheel. The sluice comes first.' }); break; } this.set('ww_power'); s.addXp(40); this.play('gears'); break;
       case 'lift_ride': s.rideLift('top'); break;
       case 'lift_call_top': s.callLift('top'); break;
       case 'lift_call_bottom': s.callLift('bottom'); break;

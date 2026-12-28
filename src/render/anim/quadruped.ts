@@ -179,7 +179,7 @@ class Noise {
 }
 
 /** Poses that tuck the legs under the body on purpose. */
-const LOW = new Set(['sit', 'rest', 'downed', 'revive', 'climb', 'dig', 'slam', 'barrel']);
+const LOW = new Set(['sit', 'rest', 'downed', 'revive', 'climb', 'dig', 'scrabble', 'slam', 'barrel']);
 /** Actions that leave the forelimbs alone. */
 const CALM = new Set(['howl', 'shake', 'shakeoff', 'hit', 'stagger', 'sniff', 'nuzzle', 'brace']);
 /** One-sided moves: every second one is done on the other side. */
@@ -1046,6 +1046,16 @@ export function commonSpecial(q: Quadruped, a: string, v: ActorView): boolean {
       }
       q.setFoot(2, on, 0.05 * H, 0, -0.05 * H); q.setFoot(3, on, -0.05 * H, 0, -0.05 * H);
       return true;
+    }
+    case 'scrabble': { // looping seconds: up on the hind legs, forepaws hauling at something in front in turns
+      const r = 1.5, on = smooth(0, 0.3, t), s = Math.sin(t * TAU * r);
+      q.add(Ch.PITCH, (0.66 + 0.03 * s) * on); q.add(Ch.BY, 0.16 * H * on); q.add(Ch.BZ, 0.10 * H * on); q.add(Ch.FLEX, -0.12 * on); q.add(Ch.ROLL, 0.05 * s * on); q.add(Ch.YAW, 0.05 * s * on);
+      q.add(Ch.NECKP, -0.30 * on + 0.04 * Math.sin(t * TAU * r * 2)); q.add(Ch.HEADP, -0.16 * on); q.add(Ch.HEADR, 0.08 * s * on); q.add(Ch.EARP, 0.3 * on); q.add(Ch.JAW, 0.12 * on); q.add(Ch.TAILP, 0.15 * on);
+      for (let i = 0; i < 2; i++) {
+        const u = fract(t * r + (i ? 0.5 : 0)), pull = smooth(0.40, 0.95, u), back = 1 - smooth(0, 0.40, u), y = u < 0.40 ? mix(1.45, 0.78, back) : mix(1.45, 0.78, pull), z = u < 0.40 ? mix(0.62, 0.42, back) + -0.16 * Math.sin((u / 0.40) * Math.PI) : mix(0.62, 0.42, pull);
+        q.setFoot(i, on, 0, y * H, z * H, 0.9 - 0.5 * pull, 0.7 + 0.5 * pull);
+      }
+      q.setFoot(2, on, 0.07 * H, 0, 0.02 * H); q.setFoot(3, on, -0.07 * H, 0, 0.10 * H); return true;
     }
     case 'sniff': { // looping seconds
       const on = smooth(0, 0.4, t), s = Math.sin(t * 1.7), sn = Math.max(0, Math.sin(t * TAU * 2.6)) * (Math.sin(t * 2.3) > -0.3 ? 1 : 0);

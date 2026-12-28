@@ -104,10 +104,10 @@ export const ROUTES: Record<RouteId, Record<CompanionId, V3[]>> = {
     rune: [[1.6, -15.8, -113], [1.4, -16.1, -116.4], [0.8, -16.5, -120], [-1, -17.5, -122.6], [-3.4, -18.6, -123.8]],
   },
   brake: {
-    fen: [[-17.4, -26, -98.6], [-19.8, -25.7, -98.1], [-22.5, -25, -97], [-26.6, -22.6, -100], [-25, -21.4, -104.6], [-23, -21.4, -106]],
-    bristle: [[-17.4, -26, -113], [-19.8, -25.7, -113.4], [-22.5, -24.9, -114.4], [-26.6, -22.6, -111.6], [-25, -21.4, -107.4], [-23, -21.4, -106]],
-    onyx: [[-17.2, -26, -106], [-20.4, -21.4, -106], [-22.6, -21.4, -106]],
-    rune: [[-15, -20, -106], [-18.6, -20.2, -106], [-22, -20.6, -106]],
+    fen: [[-17.4, -26, -98.6], [-19.8, -25.7, -98.1], [-22.5, -25, -97], [-26.6, -22.6, -100], [-25, -21.4, -104.6], [-24.7, -21.4, -105.4]],
+    bristle: [[-17.4, -26, -113], [-19.8, -25.7, -113.4], [-22.5, -24.9, -114.4], [-26.6, -22.6, -111.6], [-25, -21.4, -107.4], [-24.7, -21.4, -106.6]],
+    onyx: [[-17.2, -26, -106], [-20.4, -21.4, -106], [-22.6, -21.4, -106], [-24.7, -21.4, -106]],
+    rune: [[-15, -20, -106], [-18.6, -20.2, -106], [-22, -20.6, -106], [-24.6, -20.5, -106]],
   },
   chasm: {
     fen: [[-57.6, -29, -100.4], [-58.2, -29, -97], [-59.4, -29.1, -94.4], [-70, -29.8, -93.6], [-81, -31.2, -99], [-85.6, -32.4, -111], [-84.6, -33, -119], [-78.6, -33, -122.2], [-70.4, -33, -125.6], [-57, -29.3, -129], [-53, -29.2, -130.4]],
@@ -143,6 +143,10 @@ export interface InteractDef {
   prop?: string; part?: string; motion?: 'pull' | 'spin';
   /** Sound of the action, when it is not the usual one for its motion. */
   sfx?: string;
+  /** The part that moves belongs to another entry; and it goes back by itself afterwards. */
+  mech?: string; spring?: boolean;
+  /** How it is worked, when that is not told by the prop; around which point; or a fixed spot [x, z, heading] with something to put a hand on. */
+  work?: string; at?: V3; stand?: [number, number, number]; touch?: V3;
   /** Scripted behaviour handled in quest logic. */
   script?: string;
   /** Hint shown when the wrong partner stands here. */
@@ -166,33 +170,33 @@ export const INTERACTS: InteractDef[] = [
   I({ id: 'gate2_release', region: 'collapsed', p: [47.2, -8.1, -42.8], yaw: 200, r: 1.7, who: 'companion', label: 'Drag the lever down', not: ['gate2_open'], set: ['gate2_open'], time: 1.4, anim: 'interact', prop: 'lever', part: 'lever_handle', motion: 'pull' }),
   // Camp
   I({ id: 'camp_journal', region: 'camp', p: [58.6, -10, -47.4], r: 1.7, who: 'human', label: "Read Joss's journal", not: ['camp_journal'], set: ['camp_journal'], script: 'read:journal' }),
-  I({ id: 'survivor', region: 'camp', p: [70.2, -10, -64.4], yaw: 0, r: 2.2, who: 'companion', label: 'Comfort the survivor', not: ['miner_found'], script: 'find_miner', time: 1.8, anim: 'nuzzle' }),
-  I({ id: 'aid_miner', region: 'camp', p: [70.2, -10, -64.6], r: 2.3, who: 'human', label: 'Tend to Joss', need: ['miner_found'], not: ['miner_rescued'], script: 'aid_miner', time: 3, anim: 'kneel_aid', wrong: 'Joss needs hands, not paws' }),
+  I({ id: 'survivor', region: 'camp', p: [70.2, -10, -64.4], yaw: 0, r: 2.2, who: 'companion', label: 'Comfort the survivor', work: 'joss', at: [70.2, -10, -65.5], not: ['miner_found'], script: 'find_miner', time: 1.8, anim: 'nuzzle' }),
+  I({ id: 'aid_miner', region: 'camp', p: [70.2, -10, -64.6], r: 2.3, who: 'human', label: 'Tend to Joss', work: 'joss', at: [70.2, -10, -65.5], need: ['miner_found'], not: ['miner_rescued'], script: 'aid_miner', time: 3, anim: 'kneel_aid', wrong: 'Joss needs hands, not paws' }),
   I({ id: 'gate3_lever', region: 'camp', p: [62.8, -10, -41], yaw: 180, r: 1.8, who: 'any', label: 'Raise the return gate', need: ['miner_rescued'], not: ['return_open'], set: ['return_open'], time: 1.2, anim: 'lever', prop: 'lever', part: 'lever_handle', motion: 'pull' }),
   // Waterworks: companion, adventurer, companion, adventurer
   I({ id: 'ww_pin', region: 'waterworks', p: [-4, -20, -125], yaw: 0, r: 1.8, who: 'companion', label: 'Free the locking pin', not: ['ww_pin'], set: ['ww_pin'], time: 1.6, anim: 'interact', prop: 'pressure_drum', part: 'pressure_drum_plate', motion: 'pull' }),
   I({ id: 'ww_crank', region: 'waterworks', p: [-4.4, -26, -112.4], yaw: 0, r: 1.9, who: 'human', label: 'Turn the sluice capstan', not: ['ww_flow'], script: 'ww_crank', time: 3.2, anim: 'crank', prop: 'crank_wheel', part: 'crank_wheel_rotor', motion: 'spin', wrong: 'The capstan needs human hands' }),
-  I({ id: 'ww_brake', region: 'waterworks', p: [-23.6, -21.4, -106], yaw: 90, r: 1.8, who: 'companion', label: 'Release the wheel brake', need: ['ww_flow'], not: ['ww_brake'], set: ['ww_brake'], time: 1.6, anim: 'interact', prop: 'perch_lever', part: 'perch_lever_arm', motion: 'pull' }),
+  I({ id: 'ww_brake', region: 'waterworks', p: [-25.96, -20.72, -106], yaw: 90, r: 2.1, who: 'companion', label: 'Release the wheel brake', need: ['ww_flow'], not: ['ww_brake'], set: ['ww_brake'], time: 1.6, anim: 'interact', prop: 'perch_lever', part: 'perch_lever_arm', motion: 'pull' }),
   I({ id: 'ww_lever', region: 'waterworks', p: [-15.6, -26, -101.4], yaw: 90, r: 1.8, who: 'human', label: 'Engage the great gears', not: ['ww_power'], script: 'ww_lever', time: 1.6, anim: 'lever', prop: 'lever', part: 'lever_handle', motion: 'pull', wrong: 'The gear lever needs human hands' }),
   // Lift
-  I({ id: 'lift_start', region: 'lift', p: [-32.4, -28, -63.4], yaw: 250, r: 1.9, who: 'human', label: 'Reactivate the lift', need: ['ww_power'], not: ['lift_on'], set: ['lift_on'], time: 1.6, anim: 'lever', prop: 'lever', part: 'lever_handle', motion: 'pull' }),
+  I({ id: 'lift_start', region: 'lift', p: [-32.4, -28, -63.4], yaw: 250, r: 1.9, who: 'human', label: 'Reactivate the lift', need: ['ww_power'], not: ['lift_on'], set: ['lift_on'], time: 1.6, anim: 'lever', prop: 'lever', part: 'lever_handle', motion: 'pull', spring: true }),
   I({ id: 'lift_dead', region: 'lift', p: [-32.4, -28, -63.4], r: 1.9, who: 'human', label: 'Examine the lift controls', not: ['ww_power'], script: 'read:lift' }),
   I({ id: 'lift_ride', region: 'lift', p: [-36.4, -28, -63.6], r: 1.7, who: 'any', label: 'Ride the lift', need: ['lift_on'], script: 'lift_ride' }),
-  I({ id: 'lift_call_top', region: 'lift', p: [-34.6, -6, -57.6], yaw: 200, r: 1.7, who: 'any', label: 'Call the lift', need: ['lift_on'], script: 'lift_call_top', prop: 'lever', part: 'lever_handle', motion: 'pull' }),
-  I({ id: 'lift_call_bottom', region: 'lift', p: [-32.4, -28, -63.4], r: 1.9, who: 'any', label: 'Call the lift', need: ['lift_on'], script: 'lift_call_bottom' }),
+  I({ id: 'lift_call_top', region: 'lift', p: [-34.6, -6, -57.6], yaw: 200, r: 1.7, who: 'any', label: 'Call the lift', need: ['lift_on'], script: 'lift_call_top', time: 1.3, anim: 'lever', prop: 'lever', part: 'lever_handle', motion: 'pull', spring: true }),
+  I({ id: 'lift_call_bottom', region: 'lift', p: [-32.4, -28, -63.4], yaw: 250, r: 1.9, who: 'any', label: 'Call the lift', need: ['lift_on'], script: 'lift_call_bottom', time: 1.3, anim: 'lever', work: 'lever', mech: 'lift_start', motion: 'pull', spring: true }),
   // The guarded vault
   I({ id: 'vault_locked', region: 'lift', p: [-68.3, -28.5, -79.5], r: 2.2, who: 'any', label: 'Try the gate', not: ['vault_open', 'vault_key'], script: 'vault_locked' }),
-  I({ id: 'vault_unlock', region: 'lift', p: [-68.3, -28.5, -79.5], r: 2.4, who: 'human', label: 'Unlock the vault', need: ['vault_key'], not: ['vault_open'], set: ['vault_open'], script: 'vault_unlock', time: 1.3, anim: 'interact', sfx: 'vault_locked', wrong: 'The key needs human hands' }),
+  I({ id: 'vault_unlock', region: 'lift', p: [-68.3, -28.5, -79.5], r: 2.4, who: 'human', label: 'Unlock the vault', need: ['vault_key'], not: ['vault_open'], set: ['vault_open'], script: 'vault_unlock', time: 1.3, anim: 'interact', sfx: 'vault_locked', stand: [-68.5, -79.5, -90], touch: [-69.2, -27.34, -79.6], wrong: 'The key needs human hands' }),
   I({ id: 'vault_chest', region: 'lift', p: [-76.2, -28.5, -79.5], yaw: 90, r: 2.2, who: 'human', label: 'Open the chest', need: ['vault_open'], not: ['vault_looted'], set: ['vault_looted'], script: 'vault_chest', time: 1.7, anim: 'interact', prop: 'vault_chest', part: 'vault_chest_lid', motion: 'pull', sfx: 'chest_open', wrong: 'The lid needs human hands' }),
   // Chasm
   I({ id: 'chasm_mech', region: 'chasm', p: [-54.6, -29.2, -132.2], yaw: 30, r: 1.9, who: 'companion', label: 'Wake the bridge mechanism', not: ['chasm_bridge'], set: ['chasm_bridge'], time: 1.8, anim: 'interact', prop: 'conduit', part: 'conduit_drum', motion: 'spin' }),
   // Workshop
-  I({ id: 'relic', region: 'workshop', p: [-4, -28, -174.6], r: 1.8, who: 'companion', label: 'Take the relic', not: ['relic_taken'], set: ['relic_taken'], script: 'take_relic', time: 0.9, anim: 'interact' }),
-  I({ id: 'relic_install', region: 'workshop', p: [-4, -33, -155.2], r: 2.6, who: 'human', label: 'Set the relic in the machine', need: ['relic_taken'], not: ['warden_gate'], script: 'install_relic', time: 2.4, anim: 'interact', wrong: 'Your partner must set the relic' }),
+  I({ id: 'relic', region: 'workshop', p: [-4, -28, -174.6], r: 1.8, who: 'companion', label: 'Take the relic', work: 'pedestal', not: ['relic_taken'], set: ['relic_taken'], script: 'take_relic', time: 0.9, anim: 'interact' }),
+  I({ id: 'relic_install', region: 'workshop', p: [-4, -33, -155.2], r: 2.6, who: 'human', label: 'Set the relic in the machine', need: ['relic_taken'], not: ['warden_gate'], script: 'install_relic', time: 2.4, anim: 'interact', stand: [-4, -156.55, 180], wrong: 'Your partner must set the relic' }),
   I({ id: 'machine_look', region: 'workshop', p: [-4, -33, -155.2], r: 2.6, who: 'human', label: 'Study the machine', not: ['relic_taken', 'machine_seen'], set: ['machine_seen'], script: 'read:machine' }),
   I({ id: 'tablet_1', region: 'workshop', p: [7, -33, -149.8], yaw: 200, r: 1.8, who: 'human', label: 'Read the tablet', script: 'read:tablet1', prop: 'tablet' }),
   I({ id: 'tablet_2', region: 'workshop', p: [-13.6, -33, -160.6], yaw: 90, r: 1.8, who: 'human', label: 'Read the tablet', script: 'read:tablet2', prop: 'tablet' }),
-  I({ id: 'hidden_switch', region: 'workshop', p: [-12.4, -33, -148.4], yaw: 180, r: 1.8, who: 'any', label: 'Press the lit glyph', need: ['warden_gate'], not: ['ws_hidden'], set: ['ws_hidden'], time: 0.8, anim: 'interact', prop: 'pedestal' }),
+  I({ id: 'hidden_switch', region: 'workshop', p: [-12.4, -33, -148.4], yaw: 180, r: 1.8, who: 'any', label: 'Press the lit glyph', need: ['warden_gate'], not: ['ws_hidden'], set: ['ws_hidden'], time: 1, anim: 'interact', prop: 'pedestal', motion: 'pull', sfx: 'rune_note' }),
   // Arena conduits: only the one your companion can reach is ever offered
   I({ id: 'conduit_fen', region: 'warden', p: [-76.6, -32, -195.6], yaw: 90, r: 1.9, who: 'companion', only: ['fen'], label: 'Trigger the conduit', script: 'conduit', time: 1, anim: 'interact', prop: 'conduit', part: 'conduit_drum', motion: 'spin' }),
   I({ id: 'conduit_onyx', region: 'warden', p: [-33.6, -25.6, -196], yaw: -90, r: 1.9, who: 'companion', only: ['onyx'], label: 'Trigger the conduit', script: 'conduit', time: 1, anim: 'interact', prop: 'conduit', part: 'conduit_drum', motion: 'spin' }),

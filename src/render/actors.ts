@@ -5,6 +5,7 @@ import { Companion } from '../sim/companion.ts';
 import { Enemy } from '../sim/enemy.ts';
 import { Hero } from '../sim/hero.ts';
 import { angDiff } from '../sim/math.ts';
+import { travel } from '../sim/work.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { NpcView } from '../sim/story.ts';
 import { createBristleAnimator } from './anim/bristle.ts';
@@ -97,9 +98,17 @@ export class ActorsView {
   private fill(v: ActorView, a: Actor, k: number, sim: Sim): void {
     const p = a.p, q = a.prev, far = Math.abs(p.x - q.x) + Math.abs(p.z - q.z) > 2.5, t = far ? 1 : k; v.x = q.x + (p.x - q.x) * t; v.y = q.y + (p.y - q.y) * t; v.z = q.z + (p.z - q.z) * t; v.yaw = a.prevYaw + angDiff(a.yaw, a.prevYaw) * k; v.pitch = a.pitch; v.roll = a.roll;
     v.vx = a.vel.x; v.vy = a.mode === 'ground' ? 0 : a.vel.y; v.vz = a.vel.z; v.speed = Math.hypot(v.vx, v.vz); v.turnRate = a.yawRate; if (v.speed > 0.05) { const s = Math.sin(a.yaw), c = Math.cos(a.yaw); v.localMoveZ = (v.vx * s + v.vz * c) / v.speed; v.localMoveX = (-v.vx * c + v.vz * s) / v.speed; } else v.localMoveX = v.localMoveZ = 0;
-    v.mode = a.mode; v.crouch = a.crouch; v.action = a.action?.name ?? ''; v.phase = a.phase; v.hurt = a.hurt; v.guard = a.guarding; v.alert = a.alert; v.look = a.look; v.nx = a.groundN.x; v.ny = a.groundN.y; v.nz = a.groundN.z; v.hp = a.hp / a.maxHp; Object.assign(v.extra, a.extra);
+    v.mode = a.mode; v.crouch = a.crouch; v.action = a.action?.name ?? ''; v.phase = a.phase; v.hurt = a.hurt; v.guard = a.guarding; v.alert = a.alert; v.look = a.look; v.nx = a.groundN.x; v.ny = a.groundN.y; v.nz = a.groundN.z; v.hp = a.hp / a.maxHp; Object.assign(v.extra, a.extra); this.hands(v, a, k);
     const h = Math.hypot(a.push.x, a.push.z); if (h > 0.2) { v.extra.hitX = a.push.x / h; v.extra.hitZ = a.push.z / h; } const out = sim.region.level === 0; v.extra.windX = out ? 0.9 : 0.12; v.extra.windZ = out ? 0.6 : 0.06;
   }
+  /** Hands on the mechanism somebody works; animals keep their eyes and muzzle on it. */
+  private hands(v: ActorView, a: Actor, k: number): void {
+    const c = a.action, j = c?.job; if (!c || !j) { v.grip = null; return; } const g = (this.grips.get(a.uid) ?? this.grips.set(a.uid, new Float32Array(11)).get(a.uid)!), t = travel(Math.max(0, c.t - (1 - k) / 60) / c.dur, j.jam);
+    if (!j.hands) { j.grip(t, 0, this.at); v.look = { x: this.at.x, y: this.at.y, z: this.at.z }; v.grip = null; return; }
+    for (const s of [0, 1] as const) { const w = j.grip(t, s, this.at); g[s * 4] = this.at.x; g[s * 4 + 1] = this.at.y; g[s * 4 + 2] = this.at.z; g[s * 4 + 3] = j.hands & (1 << s) ? w * (c.dur - c.t < 0.14 ? 0 : 1) : 0; if (j.hands & (1 << s)) v.look = { x: this.at.x, y: this.at.y, z: this.at.z }; }
+    j.bar(t, this.at); g[8] = this.at.x; g[9] = this.at.y; g[10] = this.at.z; v.grip = g;
+  }
+  private readonly grips = new Map<number, Float32Array>(); private readonly at = { x: 0, y: 0, z: 0 };
   update(sim: Sim, alpha: number, dt: number, input: { camPitch: number }, show: { npcs: boolean }): void {
     const live = new Set<number | string>(), tier = sim.items.weapon_t2 ? 2 : 1, near = sim.actor.p; let nb = 0;
     if (tier !== this.tier) { this.tier = tier; const m = this.models.get(sim.hero.uid); if (m) { m.dispose(); this.models.delete(sim.hero.uid); } }

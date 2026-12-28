@@ -18,7 +18,7 @@ export class Companion extends Actor {
   private jumpBuf = 0; private stepD = 0; private coyote = 0; private landT = 0; private flapT = 0;
   idleT = 0; private readonly did = new Repertoire();
   constructor(def: CompanionDef, phys: Physics) { super(def.id, phys, def.radius, def.height, 0.4); this.def = def; this.hp = this.maxHp = def.hp; }
-  get busy(): boolean { return !!this.action && !this.action.soft; }
+  get busy(): boolean { return (!!this.action && !this.action.soft) || !!this.errand; }
   get flying(): boolean { return this.mode === 'fly'; }
 
   update(sim: Sim, it: Intent, dt: number): void {
@@ -28,11 +28,13 @@ export class Companion extends Actor {
     if (this.wait <= 0) this.stamina = Math.min(this.maxStamina, this.stamina + 24 * dt);
     this.sensing = it.guard && this.alive; this.senseAmt = damp(this.senseAmt, this.sensing ? 1 : 0, 7, dt);
     if (this.mode === 'downed') {
+      this.errand = null;
       this.downT -= dt * (sim.has('den_token') ? 2 : 1); this.walkMove(0, 0, 30, dt); this.mode = 'downed';
       if (this.downT <= 0) this.rise(sim, 0.5);
       return;
     }
-    if (this.stagger > 0) { this.stagger -= dt; if (this.mode === 'fly') this.fly(sim, it, dt, true); else this.walkMove(0, 0, 24, dt); return; }
+    if (this.stagger > 0) { this.stagger -= dt; this.errand = null; if (this.mode === 'fly') this.fly(sim, it, dt, true); else this.walkMove(0, 0, 24, dt); return; }
+    if (this.errand || this.action?.job) { this.toil(sim, dt); return; }
     if (it.jump) this.jumpBuf = 0.15;
     const wish = Math.hypot(it.mx, it.mz), a = this.action;
     const free = !a || a.soft || (a.atk && a.t > a.atk.windup + a.atk.active + a.atk.recover * 0.4);
@@ -81,6 +83,19 @@ export class Companion extends Actor {
     this.pitch = damp(this.pitch, 0, 10, dt); this.roll = damp(this.roll, 0, 10, dt);
     this.clock(sim, dt);
     if (this.body.grounded) { this.stepD += this.speed * dt; const s = d.id === 'rune' ? 0.5 : sprint ? 1.9 : 0.95; if (this.stepD > s) { this.stepD = 0; sim.step_(this, (this.crouch ? 0.2 : 0.5) * d.noise * 1.4); sim.noise(this.p, (this.crouch ? 0.6 : sprint ? 7 : 4) * d.noise, this); } }
+  }
+
+  /** Goes to a mechanism and works it. The raven flies there and settles on it. */
+  private toil(sim: Sim, dt: number): void {
+    const e = this.errand, a = this.action; this.crouch = false; this.jumpBuf = 0; this.pitch = damp(this.pitch, 0, 8, dt); this.roll = damp(this.roll, 0, 8, dt);
+    if (e && !Number.isNaN(e.y)) { // on the wing
+      const dx = e.x - this.p.x, dy = e.y - this.p.y, dz = e.z - this.p.z, h = Math.hypot(dx, dz), d = Math.hypot(h, dy); e.t += dt; if (d < 0.1 || e.t > 1.5) { this.errand = null; e.go(d < 0.6); return; }
+      const v = Math.min(d / dt, clamp(d / 0.2, 0.9, clamp(e.far / 0.5, 2.4, 7))), arc = Math.min(1, h) * 0.9 * (d > 0.4 ? 1 : 0), k = 1 - Math.exp(-14 * dt); if (this.mode !== 'fly') { this.mode = 'fly'; sim.sfx('wing', this.p, 0.7); } this.body.grounded = false; this.airT = 0;
+      this.vel.x += ((dx / d) * v - this.vel.x) * k; this.vel.y += ((dy / d) * v + arc - this.vel.y) * k; this.vel.z += ((dz / d) * v - this.vel.z) * k; this.body.teleport(this.p.x + this.vel.x * dt, this.p.y + this.vel.y * dt, this.p.z + this.vel.z * dt); this.face(h > 0.5 ? Math.atan2(dx, dz) : e.yaw, 11, dt); return;
+    }
+    if (e) { this.approach(dt, this.def.run); return; }
+    const sits = this.def.flies; this.mode = sits ? 'perch' : 'ground'; if (!this.labour(dt)) return;
+    if (sits && !(this.p.y - sim.phys.ground(this.p.x, this.p.y, this.p.z, 0.1, 0.6) < 0.3)) { this.takeOff(sim); } a!.done?.();
   }
 
   // ---- raven flight ------------------------------------------------------------------------------------------

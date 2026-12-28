@@ -29,6 +29,8 @@ export interface ActorView {
   alert: number;
   /** World-space point of interest for head tracking, if any. */
   look: { x: number; y: number; z: number } | null;
+  /** What the hands hold on to, in the world: left x y z and how firmly 0..1, right the same, then the direction of the bar in them, 0 0 0 when there is none. */
+  grip?: Float32Array | null;
   /** Ground normal under the actor. */
   nx: number; ny: number; nz: number;
   /** Health 0..1, and free-form numeric extras (boss core exposure, shell crack amount, ...). */

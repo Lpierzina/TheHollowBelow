@@ -50,7 +50,7 @@ export const TUNING: Record<HumanStyle, StyleTuning> = {
 type Row = [clip: string, legs: 'own' | 'auto', hands: HandUse, left: 0 | 1, aim: number, blend: number, flags?: string];
 const SHARED: Record<string, Row> = {
   stagger: ['stagger', 'own', 'auto', 1, 0, 30], stagger2: ['stagger2', 'own', 'auto', 1, 0, 30], downed: ['downed', 'own', 'auto', 1, 0, 22], revive: ['revive', 'own', 'auto', 1, 0, 16],
-  interact: ['interact', 'auto', 'free', 0, 0, 14], lever: ['lever', 'own', 'free', 1, 0, 14], crank: ['crank', 'own', 'free', 1, 0, 12, 'loop'], kneel_aid: ['kneel_aid', 'own', 'free', 1, 0, 11, 'loop'],
+  interact: ['interact', 'auto', 'free', 0, 0, 14], lever: ['lever', 'auto', 'free', 1, 0, 14], crank: ['crank', 'auto', 'free', 1, 0, 12, 'loop'], kneel_aid: ['kneel_aid', 'own', 'free', 1, 0, 11, 'loop'],
   drink: ['drink', 'auto', 'free', 0, 0, 13], command: ['command', 'auto', 'auto', 1, 0.4, 15], jump: ['jump', 'own', 'auto', 0, 0, 24], land: ['land', 'auto', 'auto', 0, 0, 26],
   mantle: ['mantle_high', 'own', 'free', 1, 0, 26],
   talk: ['talk', 'auto', 'free', 1, 0, 9, 'loop'], work: ['work', 'own', 'weapon', 1, 0, 8, 'loop'], cheer: ['cheer', 'auto', 'free', 1, 0, 14], sit: ['sit', 'own', 'free', 1, 0, 9, 'loop'], hurt: ['sit', 'own', 'free', 1, 0, 9, 'loop'],

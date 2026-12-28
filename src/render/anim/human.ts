@@ -268,7 +268,7 @@ class Impl implements HumanAnimator {
     if (fighting || v.alert > 0.35) this.combat = 4; else this.combat = Math.max(0, this.combat - dt); if (v.mode !== 'ground' && v.mode !== 'air') this.combat = 0;
     this.readyW = approach(this.readyW, this.combat > 0 && this.style !== 'npc' ? 1 : 0, 6, dt); this.crouchW = approach(this.crouchW, v.crouch ? 1 : 0, 9, dt); this.aimW = approach(this.aimW, def ? def.aim : 0, 12, dt);
     this.updateArmed(dt, def, fighting);
-    const leftBusy = (!!def && def.left && !(def.hands === 'auto' && def.name === 'jump')) || (this.armed && (this.style === 'nyra' || this.style === 'bram')) || v.mode === 'downed' || v.mode === 'dead' || base === 2;
+    const leftBusy = (!!def && def.left && !(def.hands === 'auto' && def.name === 'jump') && !(v.grip && !v.grip[3])) || (this.armed && (this.style === 'nyra' || this.style === 'bram')) || v.mode === 'downed' || v.mode === 'dead' || base === 2;
     this.lanternInHand = !!v.extra.lantern && !leftBusy; this.lanternW = approach(this.lanternW, this.lanternInHand ? 1 : 0, 10, dt);
     this.idleT += dt; this.updateIdles(dt, v);
 
@@ -289,6 +289,7 @@ class Impl implements HumanAnimator {
     if (attack && want > this.wl && phase > 0.85 && phase < 2.2) want = this.wl; // a lunge inside a cut is not a run
     this.wl = changed || this.first ? want : approach(this.wl, want, 9, dt);
     if (!def) T.set(this.L); else this.compose(this.wl);
+    if (def && v.grip) for (let s = 0; s < 2; s++) if (!v.grip[s * 4 + 3] && v.grip[(1 - s) * 4 + 3]) for (let j = 6 + s * 4; j < 10 + s * 4; j++) qnlerp(T, j * 4, T, j * 4, this.L, j * 4, 0.85); // the hand that has nothing to do hangs at ease
     this.overlayArms(!def ? 1 : 0, base);
     if (this.drawT >= 0) { // draw / stow gesture; part of the target pose, so an interrupting action cross-fades out of it
       const X = this.X, w = smooth01(Math.sin(PI * clamp01(this.drawT / 0.5)) * 1.5); sample(X, this.c.draw, (this.drawT / 0.5) * this.c.draw.dur); for (let j = 10; j < 14; j++) qnlerp(T, j * 4, T, j * 4, X, j * 4, w); if (this.style === 'nyra') this.mirrorArm(X, w);
@@ -346,6 +347,8 @@ class Impl implements HumanAnimator {
       rig.fkBone(F, a + 2); if (in_ || tw) this.twist(a + 2, 0, in_ * -1.2 + tw * 0.07 * this.readyW, 0); rig.fkBone(F, a + 3);
     }
     const two = F[C_TWOHAND]; if (two > 0.02) this.gripLeft(dt, clamp01(two), F[C_HANDDIST] * (rig.arm / REF_ARM)); else this.gripSg = 0;
+
+    this.holdOn(dt, v, cy, sy, S);
 
     // ---- legs
     this.solveLegs(dt, v, cy, sy, S, grounded, nx, nz, def);
@@ -469,6 +472,23 @@ class Impl implements HumanAnimator {
     const g = this.goal; g[0] = nx; g[1] = ny; g[2] = nz; g[3] = t[0]; g[4] = t[1]; g[5] = t[2]; this.ik(7, 8, 9, rig.upperLen, rig.foreLen);
     D[36] = hx; D[37] = hy; D[38] = hz; D[39] = hw; qinvmul(F, 28, D, 24, D, 28); qinvmul(F, 32, D, 28, D, 32); qinvmul(F, 36, D, 32, D, 36);
   }
+
+  /** Puts the hands on what is being worked, palm to the bar and fingers round it, and takes them off again without a jump. */
+  private holdOn(dt: number, v: ActorView, cy: number, sy: number, S: number): void {
+    const { rig, q, v: t, F, goal: g, held: H } = this, { D, P } = rig, G = v.grip ?? null;
+    for (let s = 0; s < 2; s++) {
+      const o = s * 7, want = G ? G[s * 4 + 3] : 0, w0 = this.holdW[s] = approach(this.holdW[s], want, want ? 11 : 9, dt); if (w0 < 0.01) { this.holdW[s] = 0; continue; }
+      if (G) { const x = G[s * 4] - v.x, z = G[s * 4 + 2] - v.z; H[o] = (x * cy - z * sy) / S; H[o + 1] = (G[s * 4 + 1] - v.y) / S; H[o + 2] = (x * sy + z * cy) / S; H[o + 3] = G[8] * cy - G[10] * sy; H[o + 4] = G[9]; H[o + 5] = G[8] * sy + G[10] * cy; }
+      const w = smooth01(w0), a = s ? 11 : 7, h = a + 2, K = s ? rig.sockR : rig.sockL, i = h * 3, sh = a * 3, el = sh + 3, up = a - 1;
+      const ex = P[el] - (P[sh] + P[i]) / 2, ey = P[el + 1] - (P[sh + 1] + P[i + 1]) / 2 - 0.02, ez = P[el + 2] - (P[sh + 2] + P[i + 2]) / 2; q[4] = -D[a * 4]; q[5] = -D[a * 4 + 1]; q[6] = -D[a * 4 + 2]; q[7] = D[a * 4 + 3]; qrot(t, 0, q, 4, ex, ey, ez); g[3] = t[0]; g[4] = t[1]; g[5] = t[2];
+      qcopy(q, 12, D, h * 4); const bar = Math.abs(H[o + 3]) + Math.abs(H[o + 4]) + Math.abs(H[o + 5]) > 0.1;
+      if (bar) { qmul(q, 0, D, h * 4, K.q, 0); qrot(t, 6, q, 0, 0, 1, 0); const l = Math.hypot(H[o + 3], H[o + 4], H[o + 5]), sg = (t[6] * H[o + 3] + t[7] * H[o + 4] + t[8] * H[o + 5] < 0 ? -1 : 1) / l; qbetween(q, 0, t[6], t[7], t[8], H[o + 3] * sg, H[o + 4] * sg, H[o + 5] * sg); qscale(q, 0, q, 0, w); qmul(q, 12, q, 0, D, h * 4); }
+      qrot(t, 6, q, 12, K.ox, K.oy, K.oz); g[0] = mix(P[i], H[o] - t[6], w); g[1] = mix(P[i + 1], H[o + 1] - t[7], w); g[2] = mix(P[i + 2], H[o + 2] - t[8], w);
+      const hx = q[12], hy = q[13], hz = q[14], hw = q[15]; this.ik(a, a + 1, h, rig.upperLen, rig.foreLen); D[h * 4] = hx; D[h * 4 + 1] = hy; D[h * 4 + 2] = hz; D[h * 4 + 3] = hw;
+      qinvmul(F, a * 4, D, up * 4, D, a * 4); qinvmul(F, a * 4 + 4, D, a * 4, D, a * 4 + 4); qinvmul(F, h * 4, D, a * 4 + 4, D, h * 4); for (let j = 0; j < 3; j++) F[C_FINGERS + s * 3 + j] = mix(F[C_FINGERS + s * 3 + j], bar ? 0.95 : 0.4, w);
+    }
+  }
+  private readonly holdW = [0, 0]; private readonly held = new Float64Array(14);
 
   /** How far the guard is driven in right now: a sprung mass that every blow kicks. Runs past zero on the way out, so that the arms push back. */
   private recoil(dt: number, v: ActorView, def: ActionDef | null): number {
