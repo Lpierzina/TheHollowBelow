@@ -109,5 +109,6 @@ export const HINTS: Record<string, string> = {
   switch: '{switch} to see through {c}\'s eyes', recall: 'Hold {command} to call your partner back', command: 'Tap {command}: stay or follow', sense: 'Hold {guard} to use {c}\'s senses',
   combat: '{light} strike, {heavy} heavy strike, {dodge} roll, {guard} guard', lock: '{lock} locks on to an enemy', signature: 'Hold {guard} and press {heavy}: signature attack', heal: '{heal} to drink a draught',
   fly: '{jump} to rise, {dodge} to descend, move to glide', climb: 'Walk into rough timber to climb', leap: 'Sprint and {jump} to make a great leap', dig: '{interact} to dig', approach: 'Stay low with {crouch} to move unseen', waylight: 'Waylights keep your place. Rest at one to recover', wait: '{c} cannot follow here and will wait. Hold {command} to call', distract: '{ability} draws enemies away', archer: 'Arrows can be rolled through with {dodge} or caught on a guard with {guard}',
+  aim: 'Hold {guard} to take aim and {light} to loose at the crosshair. Keep {light} held for a harder shot, and go for the head',
   guarded: 'It guards itself. A heavy strike with {heavy} breaks through', counter: 'Stop a blow on your guard, then {light} at once to strike back', chain: '{light} out of a sprint or a roll strikes on the run. {heavy} right after a quick strike sweeps wide',
 };

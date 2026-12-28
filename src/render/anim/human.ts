@@ -38,6 +38,8 @@ export interface HumanAnimator extends Animator {
   onStep: ((foot: 0 | 1, x: number, y: number, z: number, strength: number) => void) | null;
   /** Clones the weapons this hero uses out of the gear scene and keeps them on the right sockets. tier 2 uses `*_t2` nodes when present. */
   equip(gear: Object3D, tier?: number): void;
+  /** A copy of something carried, for when it leaves the hand. */
+  spare(key: string): Object3D | null;
   /** Diagnostics: contact weight 0..1 and lock mode (0 free, 1 planted, 2 stepping, 3 gait stance) of the left (0) / right (1) foot. */
   footState(i: number): { readonly contact: number; readonly mode: number };
   /** Forget all history (teleport, respawn, cut). */
@@ -127,6 +129,7 @@ class Impl implements HumanAnimator {
     this.armed = style === 'elara'; this.armedW = this.armed ? 1 : 0;
   }
 
+  spare(key: string): Object3D | null { return this.gear?.copy(key) ?? null; }
   equip(gear: Object3D, tier = 1): void { this.gear?.dispose(); this.gear = new HumanGear(this.rig, this.style, gear, tier); }
 
   footState(i: number): Foot { return this.feet[i]; }
@@ -259,7 +262,7 @@ class Impl implements HumanAnimator {
     else if (act) def = this.actions.get(act) ?? null;
     if (def && base === 1 && def.name === 'jump') { if (phase > 0.97) def = null; else phase = 0.45 + phase * 0.55; }
     if (def && base === 1 && def.name === 'land') def = null;
-    if (!def && v.guard && base === 0 && v.mode === 'ground') def = this.actions.get(v.extra.stance === 1 ? 'guard2' : 'guard') ?? null;
+    if (!def && v.guard && base === 0 && v.mode === 'ground') def = this.actions.get(v.extra.ready ? 'aim' : v.extra.stance === 1 ? 'guard2' : 'guard') ?? null;
     const changed = def !== this.def || base !== this.base || (!!def && !def.loop && !def.hold && phase < this.phase - 0.25);
 
     // ---- slow state variables

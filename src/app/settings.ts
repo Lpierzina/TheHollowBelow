@@ -5,12 +5,12 @@ import type { QualityName } from '../render/quality.ts';
 export interface Settings {
   video: { quality: QualityName; scale: number; brightness: number; fov: number; shake: number; fpsCap: 0 | 30 | 60 | 120; /** Lowers the internal resolution for a while when frames run long. */ adaptive: boolean };
   audio: { master: number; music: number; sfx: number; ambience: number };
-  game: { difficulty: 'story' | 'standard' | 'hard'; subtitles: boolean; textScale: number; hints: boolean; damageNumbers: boolean; markers: boolean; autoCamera: boolean };
+  game: { difficulty: 'story' | 'standard' | 'hard'; subtitles: boolean; textScale: number; hints: boolean; damageNumbers: boolean; markers: boolean; autoCamera: boolean; crosshair: boolean; /** Camera over the left shoulder instead of the right. */ leftShoulder: boolean };
   input: InputSettings;
 }
 export const defaults = (): Settings => ({
   video: { quality: 'medium', scale: 1, brightness: 1, fov: 62, shake: 1, fpsCap: 0, adaptive: true }, audio: { master: 0.8, music: 0.6, sfx: 0.9, ambience: 0.7 },
-  game: { difficulty: 'standard', subtitles: true, textScale: 1, hints: true, damageNumbers: true, markers: true, autoCamera: true }, input: defaultInput(),
+  game: { difficulty: 'standard', subtitles: true, textScale: 1, hints: true, damageNumbers: true, markers: true, autoCamera: true, crosshair: true, leftShoulder: false }, input: defaultInput(),
 });
 const RANGE: Record<string, [number, number]> = { scale: [0.5, 1.25], brightness: [0.7, 1.5], fov: [50, 85], shake: [0, 1], master: [0, 1], music: [0, 1], sfx: [0, 1], ambience: [0, 1], textScale: [0.85, 1.4], mouse: [0.2, 3], stick: [0.3, 2.5], deadzone: [0.05, 0.4] };
 /** Reads stored settings, keeping only known keys of the right type and range. */

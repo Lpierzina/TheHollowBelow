@@ -17,6 +17,10 @@ export interface Action {
   soft?: boolean;
   done?: () => void;
   mult?: number;
+  /** Goes where the player's crosshair is, and how far it was drawn (0..1). */
+  aimed?: boolean; drawn?: number;
+  /** Struck the head. */
+  head?: boolean;
   /** Strikes made so far. */
   beat: number;
   /** Set while getting out of the way of something, or stopping it; `stopped` once it has worked. */
@@ -29,11 +33,13 @@ export interface Intent {
   jump: boolean; jumpHeld: boolean; dodge: boolean; dodgeHeld: boolean;
   light: boolean; heavy: boolean; guard: boolean; signature: boolean; ability: boolean;
   aimYaw: number; aimPitch: number;
+  /** Taking aim along the camera, and keeping the string drawn. */
+  aiming: boolean; hold: boolean;
   face: number | null;
   /** Wanted speed in m/s, for whoever keeps pace with someone; null = as fast as the gait allows. */
   pace: number | null;
 }
-export const idle = (): Intent => ({ mx: 0, mz: 0, sprint: false, walk: false, crouch: false, jump: false, jumpHeld: false, dodge: false, dodgeHeld: false, light: false, heavy: false, guard: false, signature: false, ability: false, aimYaw: 0, aimPitch: 0, face: null, pace: null });
+export const idle = (): Intent => ({ mx: 0, mz: 0, sprint: false, walk: false, crouch: false, jump: false, jumpHeld: false, dodge: false, dodgeHeld: false, light: false, heavy: false, guard: false, signature: false, ability: false, aimYaw: 0, aimPitch: 0, aiming: false, hold: false, face: null, pace: null });
 
 let nextId = 1;
 export abstract class Actor {

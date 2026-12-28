@@ -30,7 +30,7 @@ export class Stage {
     this.world = new WorldView(this.q); this.actors = new ActorsView(this.chars, this.q); this.pipe = new Pipeline(gl, this.q);
   }
   async load(terrain: TerrainChunk[], placed: Placed[], phys: Physics, step: (label: string, f: number) => void): Promise<void> {
-    await this.world.load(terrain, placed, step); const s = this.world.scene; this.dyn = new Dynamics(this.world, placed); this.fx = new Effects(this.q.particles, spriteSheet(), this.world.kit, 3); this.rig = new CameraRig(phys, this.w / this.h); this.hall = new Hall(this.world, this.chars, this.q); this.vista = new FungalVista(this.world); s.add(this.vista.disc);
+    await this.world.load(terrain, placed, step); const s = this.world.scene; this.dyn = new Dynamics(this.world, placed); this.fx = new Effects(this.q.particles, spriteSheet(), this.world.kit, 3); this.fx.shield = (a) => this.actors.shield(a); this.rig = new CameraRig(phys, this.w / this.h); this.hall = new Hall(this.world, this.chars, this.q); this.vista = new FungalVista(this.world); s.add(this.vista.disc);
     const l = this.lantern; l.castShadow = this.q.lantern > 0; l.shadow.mapSize.set(this.q.lantern || 128, this.q.lantern || 128); l.shadow.bias = -0.003; l.shadow.normalBias = 0.06; l.shadow.radius = 2; l.shadow.camera.near = 0.12; l.shadow.autoUpdate = false; s.add(l, this.fill, this.actors.group, this.dyn.group, this.fx.group);
     this.setOptions(this.opt); this.resize(this.w, this.h);
   }

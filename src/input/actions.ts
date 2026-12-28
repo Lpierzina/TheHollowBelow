@@ -2,7 +2,7 @@
 export const ACTIONS = ['forward', 'back', 'left', 'right', 'jump', 'dodge', 'interact', 'switch', 'light', 'heavy', 'guard', 'command', 'ability', 'sprint', 'crouch', 'lock', 'heal', 'lantern', 'map', 'journal', 'inventory', 'pause'] as const;
 export type Action = (typeof ACTIONS)[number];
 export const ACTION_LABEL: Record<Action, string> = {
-  forward: 'Move forward', back: 'Move back', left: 'Move left', right: 'Move right', jump: 'Jump / fly up', dodge: 'Roll / fly down', interact: 'Interact / dig', switch: 'Switch character', light: 'Light attack', heavy: 'Heavy attack', guard: 'Guard / companion senses',
+  forward: 'Move forward', back: 'Move back', left: 'Move left', right: 'Move right', jump: 'Jump / fly up', dodge: 'Roll / fly down', interact: 'Interact / dig', switch: 'Switch character', light: 'Light attack', heavy: 'Heavy attack', guard: 'Guard and aim / companion senses',
   command: 'Companion: tap stay or follow, hold recall', ability: "Companion's call", sprint: 'Sprint', crouch: 'Crouch', lock: 'Lock on', heal: 'Drink a draught', lantern: 'Lantern', map: 'World map', journal: 'Quest journal', inventory: 'Inventory', pause: 'Pause',
 };
 /** KeyboardEvent.code values, or Mouse0..4, WheelUp, WheelDown. */

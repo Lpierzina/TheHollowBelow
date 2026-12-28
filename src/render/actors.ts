@@ -116,7 +116,7 @@ export class ActorsView {
     for (const a of [sim.hero, sim.comp, ...sim.foes] as Actor[]) {
       const pal = a instanceof Hero || a instanceof Companion, d = Math.hypot(a.p.x - near.x, a.p.z - near.z); if (!pal && (d > 62 || (a instanceof Enemy && a.state === 'dead' && a.deadT > 5.9))) continue;
       const m = this.ensure(a.uid, a.kind, tier, pal); if (!m) continue; live.add(a.uid); const v = m.view; this.fill(v, a, alpha, sim);
-      if (a instanceof Hero) m.shadows(sim.region.level === 0); if (a instanceof Hero) { v.extra.lantern = sim.lantern ? 1 : 0; v.extra.aimPitch = sim.control === 'human' ? input.camPitch : 0; m.dissolve.value = Math.max(a.veil * 0.62, 1 - a.solid); this.converse(v, a, sim, dt); }
+      if (a instanceof Hero) m.shadows(sim.region.level === 0); if (a instanceof Hero) { v.extra.lantern = sim.lantern ? 1 : 0; const m_ = a === sim.actor ? sim.aim : null; v.extra.aimPitch = m_ && m_.far > 1.2 ? Math.atan2(m_.y - a.p.y - a.height * 0.8, Math.hypot(m_.x - a.p.x, m_.z - a.p.z)) : sim.control === 'human' ? input.camPitch : 0; v.extra.ready = a.ready ? 1 : 0; m.dissolve.value = Math.max(a === sim.actor ? 0 : a.veil * 0.62, 1 - a.solid); this.converse(v, a, sim, dt); }
       if (a instanceof Companion) v.extra.carry = a.carrying ? 1 : 0;
       if (a instanceof Enemy && a.kind !== 'warden') m.root.children[0].scale.setScalar(0.93 + 0.14 * (a.extra.build ?? 0.5));   // no two the same size
       if (a instanceof Enemy) m.dissolve.value = a.state === 'dead' ? Math.max(0, (a.deadT - 3.2) / 2.6) : 0;
@@ -150,6 +150,7 @@ export class ActorsView {
   clearView(sim: Sim, cam: Vector3, dt: number): void {
     const a = sim.actor, b = sim.partner, free = !sim.cine && !sim.dialogue, k = 1 - Math.exp(-dt * 9), ma = this.models.get(a.uid); if (ma) ma.near.value = a === sim.hero ? 1.15 : 0.8;
     const dx = a.p.x - cam.x, dy = a.p.y + a.height * 0.8 - cam.y, dz = a.p.z - cam.z, l = Math.hypot(dx, dy, dz) || 1;
+    if (ma && a === sim.hero && sim.hero.veil > 0) ma.near.value = Math.max(1.15, 1.15 + (l / 0.74 - 1.15) * sim.hero.veil); // under the veil the player still sees the ghost of her
     const fade = (m: Model | undefined, p: { x: number; y: number; z: number }, h: number, r: number): void => {
       if (!m) return; let want = 1.15;
       if (free) { const px = p.x - cam.x, py = Math.max(-0.1, Math.min(h, cam.y - p.y)) + p.y - cam.y, pz = p.z - cam.z, t = (px * dx + py * dy + pz * dz) / l, off = Math.hypot(px - (dx / l) * t, pz - (dz / l) * t); if (t > -0.4 && t < l + 0.1 && off < r + 0.55) want = Math.min(8, (Math.max(0, t) + 0.55) / 0.4); }
@@ -159,6 +160,8 @@ export class ActorsView {
   }
   reset(): void { for (const m of this.models.values()) m.human?.reset(); }
   clear(): void { for (const m of this.models.values()) m.dispose(); this.models.clear(); this.blobs.count = 0; }
+  /** Bram's shield as he carries it, for the flight. */
+  shield(a: Actor): Object3D | null { return this.models.get(a.uid)?.human?.spare('off') ?? null; }
   /** World position of a named node of an actor, or null. */
   node(a: Actor, name: string, out: Vector3): Vector3 | null { const o = this.models.get(a.uid)?.bone(name); if (!o) return null; o.updateWorldMatrix(true, false); return out.setFromMatrixPosition(o.matrixWorld); }
   /** Where the edge that does the damage is: its near end and its point. `side` is the hand. False when that hand holds nothing of the kind. */

@@ -76,7 +76,7 @@ const OWN: Record<HumanStyle, Record<string, Row>> = {
     mood: ['bram_mood', 'auto', 'free', 0, 0, 7],
     dodge: ['bram_ram', 'own', 'weapon', 1, 0, 30],
     light1: ['bram_light1', 'auto', 'weapon', 1, 0.2, 18], light2: ['bram_light2', 'auto', 'weapon', 1, 0.2, 20], light3: ['bram_light3', 'own', 'weapon', 1, 0.2, 20], heavy: ['bram_heavy', 'own', 'weapon', 1, 0, 16], bash: ['bram_bash', 'auto', 'weapon', 1, 0.2, 24],
-    guard: ['bram_guard', 'auto', 'weapon', 1, 0.3, 20, 'hold'], aim: ['bram_guard', 'auto', 'weapon', 1, 0.3, 20, 'hold'], cast: ['bram_cast', 'own', 'weapon', 1, 0, 18], shoot: ['bram_cast', 'own', 'weapon', 1, 0, 18],
+    guard: ['bram_guard', 'auto', 'weapon', 1, 0.3, 20, 'hold'], aim: ['bram_guard2', 'auto', 'weapon', 1, 0.3, 18, 'hold'], hurl: ['bram_light5', 'auto', 'weapon', 1, 0.4, 24], cast: ['bram_cast', 'own', 'weapon', 1, 0, 18], shoot: ['bram_cast', 'own', 'weapon', 1, 0, 18],
     light4: ['bram_light4', 'auto', 'weapon', 1, 0.2, 20], light5: ['bram_light5', 'auto', 'weapon', 1, 0.2, 24], light6: ['bram_light6', 'own', 'weapon', 1, 0, 20], heavy2: ['bram_heavy2', 'own', 'weapon', 1, 0, 17],
     dash: ['bram_dash', 'auto', 'weapon', 1, 0.2, 22], riposte: ['bram_riposte', 'auto', 'weapon', 1, 0.2, 28], guard2: ['bram_guard2', 'auto', 'weapon', 1, 0.3, 18, 'hold'],
   },

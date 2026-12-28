@@ -6,6 +6,7 @@ import type { Line } from '../data/quest.ts';
 import { ARENA, DIGS, DOORS, FALL_LIMITS, INTERACTS, LIFT, PICKUPS, SPAWN_POINT, SPAWNS, WAYLIGHTS, type HeroId } from '../world/entities.ts';
 import { REGIONS, regionAt, WATERS, type Region } from '../world/layout.ts';
 import { Discovery, type WorldMap } from '../world/map.ts';
+import { sight, type Aim } from './aim.ts';
 import { idle, type Actor, type Intent } from './actor.ts';
 import { PartnerAI } from './ai.ts';
 import { Combat, type HitOpts } from './combat.ts';
@@ -40,6 +41,8 @@ export class Sim {
   foes: Foe[] = []; warden: Warden | null = null;
   control: 'human' | 'companion' = 'human'; order: 'follow' | 'stay' = 'follow'; lantern = true;
   readonly combat: Combat; readonly story: Story; readonly aiHero = new PartnerAI(); readonly aiComp = new PartnerAI(); readonly disc: Discovery;
+  /** What the player's crosshair is on, while there is one; and the last thing a shot of theirs struck. */
+  aim: Aim | null = null; mark = { t: 0, crit: false };
   assistId = 0; lockId = 0; combatT = 0; difficulty = 1; god = false;
   xp = 0; stats: Stats = newStats(); markers: SaveData['markers'] = []; readonly hints = new Set<string>(); readonly readDocs = new Set<string>();
   prompt: Prompt | null = null; dialogue: Dialogue | null = null; cine: { id: string; t: number; dur: number; then?: () => void } | null = null;
@@ -125,10 +128,11 @@ export class Sim {
   /** Few enough others are striking at the same target. Archers take turns among themselves. */
   mayAttack(f: Foe): boolean { const t = f.target; let n = 0; for (const o of this.foes) if (o !== f && o.alive && o.target === t && o instanceof Archer === f instanceof Archer && o.action?.atk && o.action.t < o.action.atk.windup + o.action.atk.active) n++; return n < (t === this.actor ? 1 : 2); }
   ambushCleared(): boolean { return SPAWNS.filter((s) => s.group === 'ambush').every((s) => this.slain.has(s.id)); }
+  visible(f: Foe): boolean { return f.alive && !(f instanceof Enemy && f.state === 'hidden' && f.revealed <= 0) && !(f instanceof Warden && f.asleep); }
   pickTarget(a: Actor, aimYaw: number, mx: number, mz: number, range: number): Foe | null {
     const l = this.foeById(this.lockId); if (l && a === this.actor && dist(l.p, a.p) < range * 1.6 + l.radius) return l;
     const yaw = Math.hypot(mx, mz) > 0.2 ? Math.atan2(mx, mz) : range > 12 ? aimYaw : a.yaw; let best: Foe | null = null, bs = 1e9;
-    for (const f of this.foes) { if (!f.alive || (f instanceof Enemy && f.state === 'hidden' && f.revealed <= 0) || (f instanceof Warden && f.asleep)) continue; const d = dist(f.p, a.p) - f.radius; if (d > range || Math.abs(f.p.y - a.p.y) > (range > 12 ? 14 : 3.4)) continue; const off = Math.abs(angDiff(yawTo(a.p, f.p), yaw)); if (off > (range > 12 ? 0.55 : d < 1.6 ? 2.6 : 1.3)) continue; const s = d + off * (range > 12 ? 14 : 3); if (s < bs && this.phys.sees(a.chest(), f instanceof Warden ? { x: f.p.x, y: f.p.y + 2.6, z: f.p.z } : f.chest())) { bs = s; best = f; } }
+    for (const f of this.foes) { if (!this.visible(f)) continue; const d = dist(f.p, a.p) - f.radius; if (d > range || Math.abs(f.p.y - a.p.y) > (range > 12 ? 14 : 3.4)) continue; const off = Math.abs(angDiff(yawTo(a.p, f.p), yaw)); if (off > (range > 12 ? 0.55 : d < 1.6 ? 2.6 : 1.3)) continue; const s = d + off * (range > 12 ? 14 : 3); if (s < bs && this.phys.sees(a.chest(), f instanceof Warden ? { x: f.p.x, y: f.p.y + 2.6, z: f.p.z } : f.chest())) { bs = s; best = f; } }
     return best;
   }
 
@@ -266,8 +270,8 @@ export class Sim {
   // ---- the tick ----------------------------------------------------------------------------------------------
   private intent(input: PlayerInput, a: Hero | Companion): Intent {
     const it = idle(), s = Math.sin(input.camYaw), c = Math.cos(input.camYaw), l = Math.hypot(input.mx, input.my), k = l > 1 ? 1 / l : 1; it.mx = (s * input.my - c * input.mx) * k; it.mz = (c * input.my + s * input.mx) * k;
-    it.sprint = input.sprint; it.walk = l < 0.5 && l > 0.05; it.crouch = input.crouch; it.jump = input.jump; it.jumpHeld = input.jumpHeld; it.dodge = input.dodge; it.dodgeHeld = input.dodgeHeld; it.light = input.light; it.guard = input.guard; it.signature = input.signature || (input.heavy && input.guard && a instanceof Hero); it.heavy = input.heavy && !it.signature; it.ability = input.ability; it.aimYaw = input.camYaw; it.aimPitch = input.camPitch;
-    const lock = this.foeById(this.lockId); if (lock) { const y = yawTo(a.p, lock.p); it.aimYaw = y; if (!input.sprint || a.guarding) it.face = y; } else if (input.guard && a instanceof Hero) it.face = input.camYaw;
+    it.sprint = input.sprint; it.walk = l < 0.5 && l > 0.05; it.crouch = input.crouch; it.jump = input.jump; it.jumpHeld = input.jumpHeld; it.dodge = input.dodge; it.dodgeHeld = input.dodgeHeld; it.light = input.light; it.guard = input.guard; it.signature = input.signature || (input.heavy && input.guard && a instanceof Hero); it.heavy = input.heavy && !it.signature; it.ability = input.ability; it.aimYaw = input.camYaw; it.aimPitch = input.camPitch; it.hold = input.lightHeld; it.aiming = input.guard && a instanceof Hero && !!input.eye;
+    const lock = this.foeById(this.lockId); if (lock) { const y = yawTo(a.p, lock.p); it.aimYaw = y; if (!input.sprint || a.guarding) it.face = y; } else if (input.guard && a instanceof Hero) it.face = this.aim && this.aim.far > 1.2 ? yawTo(a.p, this.aim) : input.camYaw;
     return it;
   }
   tick(input: PlayerInput, dt = DT): void {
@@ -291,6 +295,7 @@ export class Sim {
     }
     this.prompt = locked ? null : this.story.prompt(this.actor);
     if (input.interact && this.prompt && !this.actor.busy && !locked && this.dialogue === null) this.story.use(this.actor, this.prompt);
+    this.mark.t = Math.max(0, this.mark.t - dt); this.aim = input.eye && this.actor === h && h.alive && !locked && !this.lockId ? sight(this, h, input.eye, input.camYaw, input.camPitch, input.help * (input.guard ? 1 : 2.5)) : null;
     // ---- partners
     const none = idle(); none.aimYaw = input.camYaw; const mine = locked ? none : this.intent(input, this.actor); const lead = this.actor, mate = this.partner;
     const theirs = hold || this.fadeT > 0 || this.temp.has('riding') ? idle() : (mate === h ? this.aiHero : this.aiComp).think(this, mate, lead, dt); if (locked && !hold) theirs.light = theirs.heavy = false;
@@ -358,7 +363,7 @@ export class Sim {
     if (this.mapT <= 0) { this.mapT = 0.25; for (const q of this.party) { const r = q === a ? this.region : regionAt(q.p.x, q.p.y + 0.5, q.p.z); this.disc.mark(r.level, q.p.x, q.p.z, q.p.y, r.level === 0 ? 14 : r.id === 'chasm' || r.id === 'warden' ? 12 : 9); }
       const r = regionAt(a.p.x, a.p.y + 0.5, a.p.z); if (r !== this.region) { this.region = r; const first = !this.flags.has('visited_' + r.id); this.flags.add('visited_' + r.id); if (first || this.time - (this.lastRegion.get(r.id) ?? -1e9) > 240) this.emit({ t: 'region', id: r.id, name: r.name }); if (first) { this.addXp(8); if (r.id !== 'chasm' && r.id !== 'warden') this.requestSave(true); if (r.id === 'den') this.emit({ t: 'achievement', id: 'ACH_HIDDEN_DEN' }); } this.lastRegion.set(r.id, this.time); } }
     if (this.lightT <= 0) { this.lightT = 0.3; if (!this.temp.has('boss_on')) for (const w of WAYLIGHTS) { if (w.need && !this.has(w.need)) continue; if (dist(a.p, fromA(w.p)) < 2.9 && this.waylight !== w.id && a === this.hero) this.kindle(w.id); }
-      if (this.combatT > 0) { this.hint('combat'); if (a.hp < a.maxHp * 0.55) this.hint('heal'); if (this.stats.kills > 0) this.hint('lock'); if (this.stats.kills > 2) this.hint('signature'); if (this.stats.kills > 3 && this.control === 'human') this.hint('chain'); if (this.stats.kills > 4) this.hint('distract'); }
+      if (this.combatT > 0) { this.hint('combat'); if (a.hp < a.maxHp * 0.55) this.hint('heal'); if (this.stats.kills > 0) this.hint('lock'); if (this.stats.kills > 0 && a === this.hero && this.foes.some((f) => f.alive && f.engaged && dist(f.p, a.p) > 6)) this.hint('aim'); if (this.stats.kills > 2) this.hint('signature'); if (this.stats.kills > 3 && this.control === 'human') this.hint('chain'); if (this.stats.kills > 4) this.hint('distract'); }
       if (a === this.hero && this.hero.p.z < 17 && this.hero.p.z > 12) this.hint('jump'); if (this.control === 'companion' && this.aiHero.status === 'wait' && this.flags.has('gate1_open')) this.hint('recall'); if (this.region.id === 'upper_works' && this.has('visited_upper_works')) this.hint('approach'); }
     if (this.comp.sensing) { if (this.trailT <= 0) { this.trailT = 1.2; this.trail = this.story.trail(); for (const f of this.foes) if (f.alive && dist(f.p, this.comp.p) < 26) f.revealed = Math.max(f.revealed, 2.4); } } else this.trailT = Math.min(this.trailT, 0);
   }

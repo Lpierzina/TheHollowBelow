@@ -64,8 +64,8 @@ export class InputManager {
     if (!this.playing) { const d: NavEvent | null = now[12] || ly < -0.6 ? 'up' : now[13] || ly > 0.6 ? 'down' : now[14] || lx < -0.6 ? 'left' : now[15] || lx > 0.6 ? 'right' : null; if (d !== this.navDir) { if (d && !(now[12] || now[13] || now[14] || now[15])) this.onNav(d); this.navDir = d; this.navT = 0.4; } else if (d && (this.navT -= dt) <= 0) { this.navT = 0.11; this.onNav(d); } }
   }
   /** Camera movement since the last call, in radians. */
-  look(dt: number): { dx: number; dy: number; busy: boolean; zoom: number } {
-    const s = this.settings, inv = s.invertY ? -1 : 1, m = 0.0022 * s.mouse; let dx = -this.mdx * m, dy = -this.mdy * m * inv; this.mdx = this.mdy = 0; const [, , rx, ry] = this.ax, c = (v: number): number => Math.sign(v) * Math.abs(v) ** 1.7; if (this.playing) { dx -= c(rx) * 3.4 * s.stick * dt; dy -= c(ry) * 2.3 * s.stick * dt * inv; } const z = this.wheel * 0.08; this.wheel = 0; return { dx, dy, busy: this.lookT < 0.9, zoom: z };
+  look(dt: number): { dx: number; dy: number; busy: boolean; zoom: number; pad: boolean } {
+    const s = this.settings, inv = s.invertY ? -1 : 1, m = 0.0022 * s.mouse; let dx = -this.mdx * m, dy = -this.mdy * m * inv; this.mdx = this.mdy = 0; const [, , rx, ry] = this.ax, c = (v: number): number => Math.sign(v) * Math.abs(v) ** 1.7; if (this.playing) { dx -= c(rx) * 3.4 * s.stick * dt; dy -= c(ry) * 2.3 * s.stick * dt * inv; } const z = this.wheel * 0.08; this.wheel = 0; return { dx, dy, busy: this.lookT < 0.9, zoom: z, pad: this.device === 'gamepad' };
   }
   /** Raw right stick, for turntables in menus. */
   get turn(): number { return this.ax[2]; }
@@ -74,7 +74,7 @@ export class InputManager {
     const i = emptyInput(), h = (a: Action): boolean => this.held.has(a), take = (a: Action): boolean => this.edge.delete(a); i.camYaw = camYaw; i.camPitch = camPitch; if (!this.playing) { this.edge.clear(); return i; }
     i.mx = clamp((h('right') ? 1 : 0) - (h('left') ? 1 : 0) + this.ax[0], -1, 1); i.my = clamp((h('forward') ? 1 : 0) - (h('back') ? 1 : 0) - this.ax[1], -1, 1); const l = Math.hypot(i.mx, i.my); if (l > 1) { i.mx /= l; i.my /= l; }
     i.sprint = (this.settings.toggleSprint ? this.sprint : h('sprint') && this.device === 'keyboard') || this.sprintPad; if (this.settings.toggleSprint && l < 0.1) this.sprint = false; if (i.sprint) this.crouch = false; i.guard = this.settings.toggleGuard ? this.guard : h('guard'); i.crouch = this.crouch; i.jumpHeld = h('jump'); i.dodgeHeld = h('dodge');
-    i.light = take('light'); const hv = take('heavy'); i.signature = hv && i.guard; i.heavy = hv && !i.guard; i.dodge = take('dodge'); i.jump = take('jump'); i.skip = i.interact = take('interact'); i.switch = take('switch'); i.heal = take('heal'); i.lock = take('lock'); i.ability = take('ability'); i.lantern = take('lantern');
+    i.light = take('light'); i.lightHeld = h('light'); i.help = this.device === 'gamepad' ? 0.035 : 0.012; const hv = take('heavy'); i.signature = hv && i.guard; i.heavy = hv && !i.guard; i.dodge = take('dodge'); i.jump = take('jump'); i.skip = i.interact = take('interact'); i.switch = take('switch'); i.heal = take('heal'); i.lock = take('lock'); i.ability = take('ability'); i.lantern = take('lantern');
     // tap toggles stay/follow on release, a hold recalls at once
     const t = (performance.now() - (this.heldT.get('command') ?? 0)) / 1000; if (h('command')) { this.edge.delete('command'); this.pendingCommand = true; if (t > HOLD && !this.commandDone) { this.commandDone = true; i.recall = true; } } else if (this.pendingCommand || take('command')) { this.pendingCommand = false; if (!this.commandDone) i.command = true; this.commandDone = false; }
     return i;

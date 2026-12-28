@@ -68,7 +68,7 @@ export class Game implements UIHost {
     if (this.mode === 'hall') { const turn = this.input.turn; if (turn) this.stage.hall.turn(turn * dt * 2.6); if (this.perf?.on) this.timer?.begin(); this.stage.renderHall(dt); this.timer?.end(); }
     else if (sim) {
       const running = live || this.mode === 'title'; if (this.input.playing !== live) this.input.setPlaying(live); this.stop = Math.max(0, this.stop - dt); const rig = this.stage.rig, look = live ? this.input.look(dt) : IDLE;
-      if (running) { this.acc += Math.min(0.1, dt) * (this.stop > 0 ? 0.06 : 1) * this.speed; let n = 0; while (this.acc >= DT && n < 6 * Math.max(1, this.speed)) { this.acc -= DT; n++; sim.tick(live ? this.input.sample(rig.yaw, rig.pitch) : IDLE_INPUT); this.pump(sim, live); if (this.sim !== sim || this.ui.screen !== scr) { this.acc = 0; break; } } if (this.acc > DT) this.acc = 0; }
+      if (running) { this.acc += Math.min(0.1, dt) * (this.stop > 0 ? 0.06 : 1) * this.speed; let n = 0; while (this.acc >= DT && n < 6 * Math.max(1, this.speed)) { this.acc -= DT; n++; sim.tick(live ? { ...this.input.sample(rig.yaw, rig.pitch), eye: rig.eye } : IDLE_INPUT); this.pump(sim, live); if (this.sim !== sim || this.ui.screen !== scr) { this.acc = 0; break; } } if (this.acc > DT) this.acc = 0; }
       if (live && !sim.cine) this.govern(raw);
       t1 = performance.now(); if (this.sim === sim) { if (this.perf?.on) this.timer?.begin(); this.stage.render(sim, running ? this.acc / DT : 1, dt, look, !running); this.timer?.end(); }
     }
@@ -78,7 +78,7 @@ export class Game implements UIHost {
   private govern(ms: number): void { const v = this.settings.video; if (!v.adaptive) { this.stage.setDynamic(1); return; } if (this.governor.add(ms, v.fpsCap === 30 ? 33.3 : 16.7)) this.stage.setDynamic(this.governor.scale); }
   /** Test hook: advances play by one tick with the given input while the loop is paused, and draws a frame when asked. */
   pilot(i: Partial<PlayerInput>, frame = 0): void {
-    const sim = this.sim; if (!sim || this.mode !== 'play') return; if (this.ui.screen === 'play') { sim.tick({ ...IDLE_INPUT, camYaw: this.stage.rig.yaw, ...i }); this.pump(sim, true); this.route(this.ui.screen); }
+    const sim = this.sim; if (!sim || this.mode !== 'play') return; if (this.ui.screen === 'play') { sim.tick({ ...IDLE_INPUT, camYaw: this.stage.rig.yaw, camPitch: this.stage.rig.pitch, eye: this.stage.rig.eye, ...i }); this.pump(sim, true); this.route(this.ui.screen); }
     if (frame) { this.stage.skip = false; if (this.sim === sim) this.stage.render(sim, 1, frame, IDLE); this.ui.update(frame); this.audio.update(frame, this.mode, this.ui.screen, this.sim, this.stage); }
   }
   /** Handles everything the simulation reported this tick. */
@@ -127,7 +127,7 @@ export class Game implements UIHost {
   setFullscreen(on: boolean): void { void this.platform.display.setFullscreen(on); }
   get fullscreen(): boolean { return this.platform.display.fullscreen; } get canQuit(): boolean { return this.platform.display.canQuit; } get persistent(): boolean { return this.platform.persistent; } get version(): string { return this.platform.version; } get device(): Device { return this.input.device; } get padStyle(): PadStyle { return this.input.padStyle; }
   private stageOptions() { const v = this.settings.video; return { quality: v.quality, scale: v.scale, brightness: v.brightness, fov: v.fov, shake: v.shake }; }
-  applySettings(): void { this.input.settings = this.settings.input; this.stage?.setOptions(this.stageOptions()); if (this.stage?.rig) this.stage.rig.autoFollow = this.settings.game.autoCamera; this.audio.volumes(this.settings.audio); if (this.sim) this.sim.difficulty = DIFFICULTY[this.settings.game.difficulty]; void this.platform.storage.write('settings', JSON.stringify(this.settings)).catch(() => {}); }
+  applySettings(): void { this.input.settings = this.settings.input; this.stage?.setOptions(this.stageOptions()); if (this.stage?.rig) { this.stage.rig.autoFollow = this.settings.game.autoCamera; this.stage.rig.hand = this.settings.game.leftShoulder ? -1 : 1; } this.audio.volumes(this.settings.audio); if (this.sim) this.sim.difficulty = DIFFICULTY[this.settings.game.difficulty]; void this.platform.storage.write('settings', JSON.stringify(this.settings)).catch(() => {}); }
   resetSettings(g: 'video' | 'audio' | 'game' | 'keys' | 'pad'): void { const d = defaults(); if (g === 'keys') this.settings.input.keys = d.input.keys; else if (g === 'pad') this.settings.input.pad = d.input.pad; else Object.assign(this.settings[g], d[g]); this.applySettings(); }
   readonly hall = { focus: (i: number): void => { this.stage.hall.focus(i); }, turn: (r: number): void => { this.stage.hall.turn(r); }, play: (a: 'attack' | 'guard' | 'signature' | 'companion' | 'sense'): void => { this.stage.hall.play(a); this.audio.preview(this.heroes[this.stage.hall.index], a); } };
   rebind(a: Action, pad: boolean, done: (ok: boolean) => void): void {

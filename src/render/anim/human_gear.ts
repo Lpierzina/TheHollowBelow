@@ -37,6 +37,8 @@ export class HumanGear {
     if (at) { const s = this.socks[at]; if (s) s.add(it.node); }
   }
 
+  /** A copy of something carried, for when it leaves the hand. */
+  copy(key: string): Object3D | null { return this.items[key]?.node.clone(true) ?? null; }
   reset(): void { this.fresh = true; }
   dispose(): void { for (const k in this.items) this.items[k].node.removeFromParent(); }
 
@@ -44,7 +46,7 @@ export class HumanGear {
     const bow = def?.hands === 'bow', knives = def?.hands === 'knives', armed = s.armed && !bow && !knives;
     const shield = !!this.items.off && !!this.socks.sock_hand_l && !this.items.knifeR; // bram
     this.put('main', armed ? 'sock_hand_r' : shield || (!this.items.bow && !this.items.off) ? 'sock_back' : 'sock_hip_l');
-    this.put('off', armed ? 'sock_hand_l' : shield ? 'sock_back' : 'sock_hip_r');
+    this.put('off', v.extra.bare ? '' : armed ? 'sock_hand_l' : shield ? 'sock_back' : 'sock_hip_r');
     this.put('bow', bow ? 'sock_hand_l' : 'sock_back');
     this.put('arrow', bow && (def!.hold || (phase > 0.2 && phase < 1.02)) ? 'sock_hand_r' : '');
     const kn = knives && (def!.hold || phase < 1.35); this.put('knifeR', kn ? 'sock_hand_r' : ''); this.put('knifeL', kn ? 'sock_hand_l' : '');

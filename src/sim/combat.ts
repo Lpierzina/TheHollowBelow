@@ -7,7 +7,7 @@ import { angDiff, clamp, copy, dist, distXZ, yawTo, type Vec3 } from './math.ts'
 import type { Sim } from './sim.ts';
 import { Warden } from './warden.ts';
 
-export interface Projectile { id: number; kind: string; p: Vec3; prev: Vec3; v: Vec3; owner: Actor; k: AttackDef; mult: number; life: number; g: number; home: Actor | null; hits: Set<Actor>; dead: number }
+export interface Projectile { id: number; kind: string; p: Vec3; prev: Vec3; v: Vec3; owner: Actor; k: AttackDef; mult: number; life: number; g: number; home: Actor | null; hits: Set<Actor>; dead: number; /** Sent by the player's own aim: where on the body it lands counts. `up` is the height it was meant for. */ aimed?: boolean; up?: number; /** On its way home to the arm it came from. */ back?: boolean }
 export interface HitOpts { poise?: number; push?: number; env?: boolean; from?: Vec3; armorBreak?: number; kind?: string; light?: boolean }
 
 /** Hit detection, damage rules and projectiles. */
@@ -43,7 +43,7 @@ export class Combat {
   private apply(src: Actor, t: Actor, k: AttackDef, dmg: number, a: Action | null, from: Vec3 = src.p): void {
     const s = this.sim;
     if (t instanceof Foe) {
-      const r = t.take(s, dmg, (k.poise ?? 8) * (a?.mult && a.mult > 1.5 ? 2 : 1), k.armorBreak ?? 0, src, from); const at = this.contact(src, t, k);
+      const r = t.take(s, dmg, (k.poise ?? 8) * (a?.mult && a.mult > 1.5 ? 2 : 1), k.armorBreak ?? 0, src, from); if (a?.head && !r.blocked) r.crit = true; const at = this.contact(src, t, k);
       t.hp -= r.dmg; if (!(r.blocked && t.guarding)) t.hurt = 0; if (r.dmg > 0.5) s.stats.damage += r.dmg;
       const yaw = yawTo(from, t.p), P = (k.push ?? 2) * (t instanceof Warden ? 0 : t.radius > 0.6 ? 0.35 : 1); t.push.x += Math.sin(yaw) * P; t.push.z += Math.cos(yaw) * P;
       s.fx(r.blocked ? 'spark' : r.crit ? 'hit_crit' : 'hit', at, clamp(dmg / 22, 0.5, 1.8), t.kind); s.sfx(r.blocked ? 'hit_stone' : r.crit ? 'hit_crit' : 'hit_flesh', at, 0.9); s.damageText(at, r.dmg, r.crit, r.blocked);
@@ -83,22 +83,33 @@ export class Combat {
     for (const t of this.targets(src)) { if (!t.alive || a?.hits.has(t)) continue; if (distXZ(t.p, at) - t.radius > k.blast! || Math.abs(t.p.y - at.y) > 2.6) continue; if (!s.phys.sees({ x: at.x, y: at.y + 0.9, z: at.z }, t.chest())) continue; a?.hits.add(t); if (this.missed(t, k)) continue; this.apply(src, t, k, this.scale(src, k, a), a, at); }
   }
   shoot(src: Actor, k: AttackDef, a: Action): void {
-    const s = this.sim, n = k.count ?? 1, tgt = src.foe ? (src as Foe).target : s.foeById(s.assistId);
+    const s = this.sim, n = k.count ?? 1, aim = a.aimed && src === s.actor ? s.aim : null, tgt = src.foe ? (src as Foe).target : aim ? aim.foe : s.foeById(s.assistId);
     const o = { x: src.p.x + a.dirX * 0.55, y: src.p.y + src.height * 0.74, z: src.p.z + a.dirZ * 0.55 };
     // keep the muzzle out of walls
     if (!s.phys.sees(src.chest(), o)) { o.x = src.p.x; o.z = src.p.z; }
-    let yaw = Math.atan2(a.dirX, a.dirZ), pitch = src.foe ? 0 : a.aimY; const sp = k.speed ?? 20, g = k.proj === 'arrow' ? 3 : k.proj === 'knife' ? 4 : k.proj === 'shard' ? 5 : 0;
-    if (tgt?.alive) { const c = tgt instanceof Warden ? { x: tgt.p.x, y: tgt.p.y + 3, z: tgt.p.z } : tgt.chest(), d = Math.hypot(c.x - o.x, c.z - o.z), t = d / sp, lead = src.foe ? 0.35 : 0.75; const X = c.x + tgt.vel.x * t * lead, Z = c.z + tgt.vel.z * t * lead; if (!src.foe || d < (k.proj === 'arrow' ? 24 : 14)) { if (!src.foe) yaw = Math.atan2(X - o.x, Z - o.z); pitch = Math.atan2(c.y - o.y + 0.5 * g * t * t, Math.max(d, 0.5)); } }
+    let yaw = Math.atan2(a.dirX, a.dirZ), pitch = src.foe ? 0 : a.aimY; const sp = (k.speed ?? 20) * (1 + (a.drawn ?? 0) * 0.35), g = k.proj === 'arrow' ? 3 : k.proj === 'knife' ? 4 : k.proj === 'shard' ? 5 : 0;
+    if (aim) { // to the very spot, allowing for the drop, and for most of the way a creature gets meanwhile
+      const t = Math.hypot(aim.x - o.x, aim.y - o.y, aim.z - o.z) / sp, v = aim.foe?.vel, X = aim.x + (v ? v.x * t * 0.8 : 0) - o.x, Z = aim.z + (v ? v.z * t * 0.8 : 0) - o.z, d = Math.hypot(X, Z); if (d > 0.4) { yaw = Math.atan2(X, Z); pitch = Math.atan2(aim.y - o.y + 0.5 * g * t * t, d); }
+    } else if (tgt?.alive) { const c = tgt instanceof Warden ? { x: tgt.p.x, y: tgt.p.y + 3, z: tgt.p.z } : tgt.chest(), d = Math.hypot(c.x - o.x, c.z - o.z), t = d / sp, lead = src.foe ? 0.35 : 0.75; const X = c.x + tgt.vel.x * t * lead, Z = c.z + tgt.vel.z * t * lead; if (!src.foe || d < (k.proj === 'arrow' ? 24 : 14)) { if (!src.foe) yaw = Math.atan2(X - o.x, Z - o.z); pitch = Math.atan2(c.y - o.y + 0.5 * g * t * t, Math.max(d, 0.5)); } }
     for (let i = 0; i < n; i++) {
       const y = yaw + (n > 1 ? (i - (n - 1) / 2) * (k.spread ?? 0.1) : 0), c = Math.cos(pitch);
-      this.projectiles.push({ id: this.pid++, kind: k.proj!, p: { ...o }, prev: { ...o }, v: { x: Math.sin(y) * c * sp, y: Math.sin(pitch) * sp, z: Math.cos(y) * c * sp }, owner: src, k, mult: a.mult ?? 1, life: 2.4, g, home: k.proj === 'bolt' || k.proj === 'ember' ? tgt ?? null : null, hits: new Set(), dead: 0 });
+      this.projectiles.push({ id: this.pid++, kind: k.proj!, p: { ...o }, prev: { ...o }, v: { x: Math.sin(y) * c * sp, y: Math.sin(pitch) * sp, z: Math.cos(y) * c * sp }, owner: src, k, mult: a.mult ?? 1, life: k.proj === 'shield' ? 0.5 + 0.35 * (a.drawn ?? 0) : 2.4, g, home: k.proj === 'bolt' || k.proj === 'ember' ? tgt ?? null : null, hits: new Set(), dead: 0, aimed: !!aim, up: aim?.foe ? aim.y - aim.foe.p.y : undefined });
     }
+  }
+  /** Whether somebody's shield is in the air. */
+  away(a: Actor): boolean { return this.projectiles.some((q) => q.kind === 'shield' && q.owner === a); }
+  /** A thrown shield turns round when it has struck something or has gone far enough, and flies straight back to his arm. */
+  private home(q: Projectile, dt: number): void {
+    const s = this.sim, a = q.owner, c = a.chest(), dx = c.x - q.p.x, dy = c.y - q.p.y, dz = c.z - q.p.z, l = Math.hypot(dx, dy, dz) || 1, sp = Math.min(24, 9 + (q.life += dt) * 60); copy(q.prev, q.p);
+    if (l < 0.6 + sp * dt || q.life > 3) { q.dead = 1; if (a.alive) { s.sfx('block_shield', a.p, 0.35); if (a === s.actor) s.emit({ t: 'rumble', strong: 0.15, weak: 0.25, time: 0.08 }); } return; }
+    q.v.x = (dx / l) * sp; q.v.y = (dy / l) * sp; q.v.z = (dz / l) * sp; q.p.x += q.v.x * dt; q.p.y += q.v.y * dt; q.p.z += q.v.z * dt;
   }
   update(dt: number): void {
     const s = this.sim;
     for (const q of this.projectiles) {
-      copy(q.prev, q.p); if (q.dead > 0) { q.dead += dt; continue; } q.life -= dt; if (q.life <= 0) { q.dead = 0.01; continue; }
-      if (q.home?.alive) { const c = q.home instanceof Warden ? { x: q.home.p.x, y: q.home.p.y + 3, z: q.home.p.z } : q.home.chest(), sp = Math.hypot(q.v.x, q.v.y, q.v.z), dx = c.x - q.p.x, dy = c.y - q.p.y, dz = c.z - q.p.z, l = Math.hypot(dx, dy, dz) || 1, r = Math.min(1, dt * 5); q.v.x += ((dx / l) * sp - q.v.x) * r; q.v.y += ((dy / l) * sp - q.v.y) * r; q.v.z += ((dz / l) * sp - q.v.z) * r; }
+      if (q.back) { this.home(q, dt); continue; }
+      copy(q.prev, q.p); if (q.dead > 0) { q.dead += dt; continue; } q.life -= dt; if (q.life <= 0) { if (q.kind === 'shield') { q.back = true; q.life = 0; } else q.dead = 0.01; continue; }
+      if (q.home?.alive) { const c = q.up !== undefined ? { x: q.home.p.x, y: q.home.p.y + q.up, z: q.home.p.z } : q.home instanceof Warden ? { x: q.home.p.x, y: q.home.p.y + 3, z: q.home.p.z } : q.home.chest(), sp = Math.hypot(q.v.x, q.v.y, q.v.z), dx = c.x - q.p.x, dy = c.y - q.p.y, dz = c.z - q.p.z, l = Math.hypot(dx, dy, dz) || 1, r = Math.min(1, dt * 5); q.v.x += ((dx / l) * sp - q.v.x) * r; q.v.y += ((dy / l) * sp - q.v.y) * r; q.v.z += ((dz / l) * sp - q.v.z) * r; }
       q.v.y -= q.g * dt; const sp = Math.hypot(q.v.x, q.v.y, q.v.z), step = sp * dt, dx = q.v.x / sp, dy = q.v.y / sp, dz = q.v.z / sp, wall = s.phys.cast(q.p.x, q.p.y, q.p.z, dx, dy, dz, step + 0.05); const reach = wall >= 0 ? wall : step;
       let hit: Actor | null = null, hd = reach;
       for (const t of this.targets(q.owner)) { if (!t.alive || q.hits.has(t)) continue; const R = t.radius + (q.kind === 'ember' ? 0.3 : 0.16), cx = t.p.x - q.p.x, cz = t.p.z - q.p.z, along = clamp(cx * dx + cz * dz, 0, reach); const ex = q.p.x + dx * along - t.p.x, ez = q.p.z + dz * along - t.p.z, ey = q.p.y + dy * along; if (ex * ex + ez * ez < R * R && ey > t.p.y - 0.1 && ey < t.p.y + t.height + 0.15 && along <= hd) { hit = t; hd = along; } }
@@ -107,10 +118,11 @@ export class Combat {
         const src = q.owner, fake = { mult: q.mult, hits: q.hits } as unknown as Action;
         if (q.k.blast) { s.sfx('ember_burst', q.p, 1); s.fx('ember_burst', q.p, 1.4); this.blast(src, { x: q.p.x, y: q.p.y - 0.8, z: q.p.z }, q.k, fake); q.dead = 0.01; }
         else if (hit && this.missed(hit, q.k)) { q.hits.add(hit); }
-        else if (hit) { q.hits.add(hit); this.apply(src, hit, q.k, this.scale(src, q.k, fake), fake, src.p); q.dead = 0.01; if (q.kind === 'bolt') s.fx('bolt_hit', q.p, 0.7); else if (q.kind === 'spit') s.fx('spit_hit', q.p, 0.9); }
-        else { q.dead = 0.01; s.fx(q.kind === 'bolt' ? 'bolt_hit' : q.kind === 'spit' ? 'spit_hit' : 'spark', q.p, 0.5); s.sfx(q.kind + '_wall', q.p, 0.5); s.noise(q.p, 6, src); if (q.kind === 'arrow' || q.kind === 'knife') s.emit({ t: 'fx', id: 'stuck_' + q.kind, x: q.p.x, y: q.p.y, z: q.p.z, dx, dy, dz, kind: src.kind }); }
+        else if (hit) { q.hits.add(hit); fake.head = !!q.aimed && hit instanceof Enemy && q.p.y > hit.p.y + hit.height * 0.76; if (fake.head) fake.mult = q.mult * 1.5; if (src === s.actor && hit instanceof Foe) { s.mark.t = 0.28; s.mark.crit = fake.head; } this.apply(src, hit, q.k, this.scale(src, q.k, fake), fake, src.p); q.dead = 0.01; if (q.kind === 'bolt') s.fx('bolt_hit', q.p, 0.7); else if (q.kind === 'spit') s.fx('spit_hit', q.p, 0.9); }
+        else { q.dead = 0.01; s.fx(q.kind === 'bolt' ? 'bolt_hit' : q.kind === 'spit' ? 'spit_hit' : 'spark', q.p, 0.5); if (q.kind !== 'shield') s.sfx(q.kind + '_wall', q.p, 0.5); s.noise(q.p, 6, src); if (q.kind === 'arrow' || q.kind === 'knife') s.emit({ t: 'fx', id: 'stuck_' + q.kind, x: q.p.x, y: q.p.y, z: q.p.z, dx, dy, dz, kind: src.kind }); }
       }
     }
+    for (const q of this.projectiles) if (q.kind === 'shield' && q.dead > 0 && !q.back) { q.dead = 0; q.back = true; q.life = 0; s.sfx('block_shield', q.p, 0.9); s.fx('spark', q.p, 0.8); }
     this.projectiles = this.projectiles.filter((q) => q.dead < 0.12);
   }
 }

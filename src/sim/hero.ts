@@ -12,7 +12,7 @@ export class Hero extends Actor {
   readonly def: HeroDef;
   stamina: number; maxStamina: number; staminaWait = 0; exhausted = false;
   focus = 3; focusMeter = 0;
-  combo = 0; comboT = 0; private queued: 'light' | 'heavy' | 'signature' | null = null; private queueT = 0;
+  combo = 0; comboT = 0; private queued: 'light' | 'heavy' | 'signature' | 'shot' | null = null; private queueT = 0;
   /** Which of the two quick strings this is, and what was done before it. */
   private string = 0; private last = 0; private opened = 0;
   /** Seconds left in which a blow that was just stopped can be answered, and seconds since a roll during which a strike carries on out of it. */
@@ -22,6 +22,8 @@ export class Hero extends Actor {
   private coyote = 0; private jumpBuf = 0; private rollBuf = 0; private stepD = 0;
   /** How much of Elara is there while she blinks: 1 whole, 0 gone. */
   solid = 1;
+  /** Looking along the camera; and with something in hand to loose, because nobody is at arm's length. */
+  aiming = false; ready = false;
   /** The last place on her way with firm ground under it. She comes back there and nowhere else. */
   private readonly foot = { x: 0, y: 0, z: 0 };
   /** Pulling up onto a ledge: start, end and progress. */
@@ -38,23 +40,23 @@ export class Hero extends Actor {
     const e = this.extra; e.jolt = Math.max(0, (e.jolt ?? 0) - dt / 0.3); e.tired = clamp((e.tired ?? 0) + (Math.max(1 - this.stamina / (this.maxStamina * 0.4), this.hp < this.maxHp * 0.3 ? 0.7 : 0) - (e.tired ?? 0)) * Math.min(1, dt * 2.5), 0, 1);
     this.coyote = this.body.grounded ? 0.12 : this.coyote - dt;
     this.mantleCd -= dt; if (this.mantle) { this.pull(sim, dt); return; }
-    if (this.action?.name !== 'dodge') this.solid = 1;
+    if (this.action?.name !== 'dodge') this.solid = 1; this.sights(sim, it);
     if (this.mode === 'downed' || this.mode === 'dead') { this.guarding = false; this.errand = null; this.walkMove(0, 0, 30, dt); return; }
     if (this.stagger > 0) { this.stagger -= dt; this.guarding = false; this.errand = null; this.walkMove(0, 0, 22, dt); this.recover(regen * 0.5, dt); return; }
     if (this.errand || this.action?.job) { this.guarding = false; this.queued = null; this.crouch = this.setCrouch(false, sim); const a = this.action; if (this.errand) this.approach(dt, d.run); else if (this.labour(dt)) a!.done?.(); this.recover(regen, dt); return; }
 
     // ---- actions
-    if (it.light) { this.queued = 'light'; this.queueT = 0.35; }
+    if (it.light) { this.queued = this.ready && this.counterT <= 0 ? 'shot' : 'light'; this.queueT = 0.35; }
     if (it.heavy) { this.queued = 'heavy'; this.queueT = 0.35; }
     if (it.signature) { this.queued = 'signature'; this.queueT = 0.35; }
     if (it.jump) this.jumpBuf = 0.14; if (it.dodge) this.rollBuf = 0.2;
     const a = this.action, wish = Math.hypot(it.mx, it.mz);
-    const cancel = !a || a.soft || (a.atk && a.t > a.atk.windup + a.atk.active + a.atk.recover * 0.35);
+    const cancel = !a || a.soft || (a.atk === d.shot && this.rollBuf > 0 && !a.fired) || (a.atk && a.t > a.atk.windup + a.atk.active + a.atk.recover * 0.35);
     if (this.rollBuf > 0 && cancel && this.body.grounded && this.stamina > 4) this.evade(sim, it, wish);
     else if (this.queued && this.queueT > 0 && cancel && (this.body.grounded || this.queued === 'light')) this.swing(sim, it);
     if (d.roll.kind === 'blink' && this.action?.name === 'dodge') { this.blink(sim, it, dt); this.recover(regen, dt); return; }
     // ---- guard
-    const wantGuard = it.guard && !this.busy && this.body.grounded && !this.exhausted;
+    const wantGuard = it.guard && !this.extra.bare && !this.busy && this.body.grounded && !this.exhausted;
     if (wantGuard && !this.guarding) { this.guardT = 0; if (Math.random() < 0.7) e.stance = 1 - (e.stance ?? 0); sim.sfx('guard_' + d.guard.kind, this.p); }
     this.guarding = wantGuard; this.guardT += dt;
     if (this.guarding && (d.guard.kind === 'veil' || d.guard.kind === 'barrier')) this.spend(d.guard.drain * dt, 0.35);
@@ -73,7 +75,9 @@ export class Hero extends Actor {
     if (it.pace !== null && !this.crouch) speed = Math.min(it.pace, sprint ? d.sprint : d.run * 1.05);
     if (wish > 0.05) { wx = (it.mx / wish) * speed; wz = (it.mz / wish) * speed; }
     if (cur && !cur.soft) {
-      if (cur.name === 'dodge') { const s = this.pace(cur.t / cur.dur); wx = cur.dirX * s; wz = cur.dirZ * s; accel = 90; }
+      if (cur.atk && cur.aimed && !cur.fired) { const y = this.bearing(sim, it); this.face(y, 16, dt); cur.dirX = Math.sin(y); cur.dirZ = Math.cos(y); cur.aimY = it.aimPitch; }
+      if (cur.atk && cur.atk === d.shot) { const s = Math.min(speed, 2.3); if (wish > 0.05) { wx = (it.mx / wish) * s; wz = (it.mz / wish) * s; } }
+      else if (cur.name === 'dodge') { const s = this.pace(cur.t / cur.dur); wx = cur.dirX * s; wz = cur.dirZ * s; accel = 90; }
       else if (cur.atk) {
         const t = cur.t, k = cur.atk, drive = t > k.windup * 0.55 && t < k.windup + k.active ? (k.lunge ?? 0) : 0;
         const tgt = sim.foeById(sim.assistId);
@@ -98,7 +102,7 @@ export class Hero extends Actor {
     }
     else if (cur?.name === 'dodge') this.turnInto(cur, it, dt);
     // ---- action clock
-    if (cur && this.action === cur) { if (cur.name === 'dodge') this.tumble(sim, cur); this.tick(sim, dt); }
+    if (cur && this.action === cur) { if (cur.name === 'dodge') this.tumble(sim, cur); this.tick(sim, dt, it); }
     this.recover(regen, dt);
     // ---- footsteps
     if (this.body.grounded) { this.stepD += this.speed * dt; const stride = this.crouch ? 1.1 : sprint ? 2.1 : 1.45; if (this.stepD > stride) { this.stepD = 0; sim.step_(this, (this.crouch ? 0.25 : sprint ? 1 : 0.6)); sim.noise(this.p, (this.crouch ? 1.2 : sprint ? 11 : it.walk ? 3 : 6.5) * d.noise, this); } }
@@ -198,23 +202,35 @@ export class Hero extends Actor {
         if (!this.combo) { this.string = Math.random() < (this.opened > 1 ? 0.95 : 0.7) ? 1 - this.string : this.string; this.opened = this.string === this.last ? this.opened + 1 : 1; this.last = this.string; }
         k = (this.combo === 2 && Math.random() < 0.4 ? this.string : !this.string) ? d.lights[this.combo] : d.others[this.combo];
       }
+    } else if (q === 'shot' && d.shot) { k = d.shot; this.combo = -1; if (!this.spend(k.stamina ?? 8, 0.5)) return; if (d.guard.kind === 'veil' && this.ambush > 0) mult = 1.5;
     } else if (q === 'heavy') { k = this.comboT > 0 && this.combo >= 0 ? d.swing : d.heavy; this.combo = -1; if (!this.spend(k.stamina ?? 20)) return; }
     else { k = d.signature; this.combo = -1; if (this.focus < 1) { sim.sfx('denied', this.p, 0.5); sim.emit({ t: 'toast', text: 'Not enough focus', sub: 'Land hits or rest to restore it' }); return; } this.focus--; }
     this.counterT = this.rolledT = 0;
     if (stealth && !k.proj) { mult = d.guard.kind === 'veil' ? (k === d.riposte ? 2.2 : 3) : 1.8; }
     this.ambush = 0;
-    const tgt = sim.pickTarget(this, it.aimYaw, it.mx, it.mz, k.proj ? 26 : 5.5);
+    const aimed = !!k.proj && !!sim.aim && sim.actor === this, tgt = aimed ? null : sim.pickTarget(this, it.aimYaw, it.mx, it.mz, k.proj ? 26 : 5.5);
     sim.assistId = tgt?.uid ?? 0;
-    const yaw = tgt ? yawTo(this.p, tgt.p) : k.proj ? it.aimYaw : Math.hypot(it.mx, it.mz) > 0.1 ? Math.atan2(it.mx, it.mz) : it.face ?? this.yaw;
+    const yaw = aimed ? this.bearing(sim, it) : tgt ? yawTo(this.p, tgt.p) : k.proj ? it.aimYaw : Math.hypot(it.mx, it.mz) > 0.1 ? Math.atan2(it.mx, it.mz) : it.face ?? this.yaw;
     this.yaw += clamp(angDiff(yaw, this.yaw), -2.6, 2.6);
-    const a = this.attack(k, { dirX: Math.sin(yaw), dirZ: Math.cos(yaw), aimY: it.aimPitch, mult: mult * (this.body.grounded ? 1 : 0.9) });
+    const a = this.attack(k, { dirX: Math.sin(yaw), dirZ: Math.cos(yaw), aimY: it.aimPitch, mult: mult * (this.body.grounded ? 1 : 0.9), aimed, drawn: 0 });
     this.comboT = k === d.signature || k === d.heavy || k === d.swing ? 0 : a.dur + 0.5;
     if (k.proj || k.windup > 0.4) sim.sfx('ready_' + d.id, this.p, 0.35);
   }
-  private tick(sim: Sim, dt: number): void {
+  private bearing(sim: Sim, it: Intent): number { const m = sim.aim; return m && m.far > 1.2 ? yawTo(this.p, m) : it.aimYaw; }
+  /** Whether there is a bow, a knife or a spark ready: it goes away when somebody comes close, and back up once they are gone. */
+  private sights(sim: Sim, it: Intent): void {
+    const k = this.def.shot, a = this.action, loosing = !!a?.atk && a.atk === k; this.aiming = it.aiming && this.mode === 'ground' && a?.name !== 'dodge' && !this.errand && !a?.job || loosing;
+    this.extra.bare = sim.combat.away(this) ? 1 : 0;
+    if (!this.aiming || !k || this.extra.bare) this.ready = false; else if (!loosing) { const near = this.ready ? 1.9 : 2.7; this.ready = sim.aim || sim.lockId ? !sim.foes.some((f) => sim.visible(f) && Math.abs(f.p.y - this.p.y) < 2 && Math.hypot(f.p.x - this.p.x, f.p.z - this.p.z) - f.radius < near) : false; }
+  }
+  private tick(sim: Sim, dt: number, it: Intent): void {
     const a = this.action!, k = a.atk;
+    if (k?.draw && !a.fired && it.hold && a.t + dt >= k.windup * 0.94 && this.stamina > 1 && a.t < k.windup) { // drawn and held: the longer, the harder it flies
+      const was = a.drawn ?? 0; a.drawn = Math.min(1, was + dt / k.draw); a.t = k.windup * 0.94; this.spend(dt * 5, 0.4); if (was < 1 && a.drawn === 1) { sim.sfx('ready_' + this.def.id, this.p, 0.5); if (sim.actor === this) sim.emit({ t: 'rumble', strong: 0, weak: 0.35, time: 0.08 }); } return;
+    }
     a.t += dt;
     if (k) {
+      if (k.draw && a.drawn && !a.fired && a.t >= k.windup) a.mult = (a.mult ?? 1) * (1 + a.drawn * (k.gain ?? 1));
       if (this.strikes(a)) {
         sim.sfx(k.sfx, this.p, 0.8); sim.noise(this.p, 9 * this.def.noise, this);
         if (k.proj) sim.shoot(this, k, a);

@@ -9,8 +9,10 @@ export interface AttackDef {
   /** Forward drive during the swing (m/s) and hit push. */
   lunge?: number; push?: number;
   stamina?: number; focus?: number;
-  proj?: 'arrow' | 'knife' | 'bolt' | 'ember' | 'shard' | 'spit';
+  proj?: 'arrow' | 'knife' | 'bolt' | 'ember' | 'shard' | 'spit' | 'shield';
   count?: number; spread?: number; speed?: number;
+  /** Seconds the attack may be held back for more, and how much more that is (1 = twice as hard). */
+  draw?: number; gain?: number;
   /** Radial blast at the feet or impact. */
   blast?: number;
   armorBreak?: number;
@@ -33,6 +35,8 @@ export interface HeroDef {
   /** Footstep loudness multiplier. */
   noise: number;
   /** The quick string, and another that takes turns with it. */
+  /** Loosed at the crosshair while taking aim. */
+  shot?: AttackDef;
   lights: AttackDef[]; others: AttackDef[]; heavy: AttackDef; signature: AttackDef;
   /** A heavy blow that follows straight on from a quick one, a strike out of a sprint or a roll, and the answer to a blow that was stopped. */
   swing: AttackDef; dash: AttackDef; riposte: AttackDef;
@@ -62,9 +66,10 @@ export const HEROES: Record<HeroId, HeroDef> = {
     swing: A({ anim: 'heavy2', windup: 0.42, active: 0.22, recover: 0.5, dmg: 33, poise: 34, range: 2.65, arc: 320, lunge: 2.6, push: 5, stamina: 20, armorBreak: 0.3, sfx: 'swing_heavy', shake: 0.25 }),
     dash: A({ anim: 'dash', windup: 0.16, active: 0.18, recover: 0.36, dmg: 20, poise: 20, range: 2.5, arc: 150, lunge: 7.5, push: 4, stamina: 8, sfx: 'swing_sword' }),
     riposte: A({ anim: 'riposte', windup: 0.13, active: 0.14, recover: 0.34, dmg: 30, poise: 30, range: 2.5, arc: 120, lunge: 3.4, push: 4.5, armorBreak: 0.2, sfx: 'swing_sword', shake: 0.2 }),
-    signature: A({ anim: 'shoot', windup: 0.46, active: 0.08, recover: 0.36, dmg: 34, poise: 18, proj: 'arrow', speed: 34, focus: 1, armorBreak: 0.2, sfx: 'bow' }),
-    signatureName: 'Longshot', signatureText: 'Draw and loose an arrow at the target. Piercing at close range.',
-    guard: { kind: 'parry', block: 0.65, drain: 15, arc: 150, name: 'Sword guard', text: 'Turn blades aside. A guard raised at the last moment staggers the attacker.' },
+    signature: A({ anim: 'shoot', windup: 0.46, active: 0.08, recover: 0.36, dmg: 40, poise: 26, proj: 'arrow', speed: 44, focus: 1, armorBreak: 0.25, sfx: 'bow' }),
+    shot: A({ anim: 'shoot', windup: 0.4, active: 0.07, recover: 0.3, dmg: 15, poise: 10, proj: 'arrow', speed: 34, stamina: 9, draw: 0.75, gain: 1, armorBreak: 0.08, sfx: 'bow' }),
+    signatureName: 'Longshot', signatureText: 'A heavy arrow, loosed in a heartbeat and without drawing for long. Breaks armour.',
+    guard: { kind: 'parry', block: 0.65, drain: 15, arc: 150, name: 'Sword guard', text: 'Turn blades aside. A guard raised at the last moment staggers the attacker. With nobody at arm\'s length, he takes up the bow instead.' },
     roll: { kind: 'roll', name: 'Quick roll', text: 'Tumbles low and is back up at once, ready to roll or strike again.', time: 0.42, speed: 9.4, iframes: 0.3, cost: 14 },
     weapon: 'kael_sword', weaponName: 'Wayfinder blade', weaponT2: 'Thornsong blade',
     style: 'Balanced sword and bow', blurb: 'A tracker who has never lost a trail, and has never walked one without Fen.',
@@ -88,8 +93,9 @@ export const HEROES: Record<HeroId, HeroDef> = {
     dash: A({ anim: 'dash', windup: 0.12, active: 0.2, recover: 0.32, dmg: 17, poise: 12, range: 2.1, arc: 200, lunge: 10.5, push: 2, stamina: 7, sfx: 'swing_dagger' }),
     riposte: A({ anim: 'riposte', windup: 0.16, active: 0.16, recover: 0.34, dmg: 14, poise: 14, range: 2.2, arc: 90, lunge: 6, push: 2, armorBreak: 0.12, beats: [0, 0.5], sfx: 'swing_dagger', shake: 0.15 }),
     signature: A({ anim: 'shoot', windup: 0.24, active: 0.08, recover: 0.3, dmg: 13, poise: 9, proj: 'knife', count: 3, spread: 0.12, speed: 27, focus: 1, armorBreak: 0.08, sfx: 'knives' }),
+    shot: A({ anim: 'shoot', windup: 0.22, active: 0.07, recover: 0.26, dmg: 13, poise: 8, proj: 'knife', speed: 27, stamina: 8, draw: 0.5, gain: 0.6, armorBreak: 0.05, sfx: 'knives' }),
     signatureName: 'Fan of knives', signatureText: 'Throw three knives in a tight fan.',
-    guard: { kind: 'veil', block: 0.35, drain: 26, arc: 360, name: 'Shadow veil', text: 'Fade from sight while stamina lasts. Strikes from the veil hit for triple damage.' },
+    guard: { kind: 'veil', block: 0.35, drain: 26, arc: 360, name: 'Shadow veil', text: 'Fade from sight while stamina lasts. Strikes from the veil hit for triple damage, thrown knives half as hard again.' },
     roll: { kind: 'dive', name: 'Diving roll', text: 'Throws herself flat through the air and rolls out of the landing. The longest of the leaps aside.', time: 0.76, speed: 9.2, iframes: 0.5, cost: 18 },
     weapon: 'nyra_blade', weaponName: 'Twin duskfangs', weaponT2: 'Twin nightglass fangs',
     style: 'Fast twin blades and ambush', blurb: 'She learned silence from a panther. The panther learned patience from her.',
@@ -113,8 +119,9 @@ export const HEROES: Record<HeroId, HeroDef> = {
     dash: A({ anim: 'dash', windup: 0.24, active: 0.17, recover: 0.46, dmg: 29, poise: 40, range: 2.4, arc: 110, lunge: 6, push: 7, stamina: 10, armorBreak: 0.2, sfx: 'swing_hammer', shake: 0.3 }),
     riposte: A({ anim: 'riposte', windup: 0.15, active: 0.12, recover: 0.36, dmg: 18, poise: 55, range: 2.05, arc: 120, lunge: 4.5, push: 8, armorBreak: 0.15, sfx: 'shield_punch', shake: 0.3 }),
     signature: A({ anim: 'cast', windup: 0.5, active: 0.12, recover: 0.55, dmg: 26, poise: 80, focus: 1, blast: 5, push: 9, armorBreak: 0.5, sfx: 'quake', shake: 0.8 }),
+    shot: A({ anim: 'hurl', windup: 0.32, active: 0.08, recover: 0.34, dmg: 19, poise: 46, proj: 'shield', speed: 22, stamina: 13, draw: 0.7, gain: 0.7, push: 6, armorBreak: 0.15, sfx: 'swing_hammer' }),
     signatureName: 'Deepquake', signatureText: 'Strike the ground. Everything nearby is thrown back and staggered.',
-    guard: { kind: 'shield', block: 0.92, drain: 9, arc: 170, name: 'Shield wall', text: 'Brace behind the shield. Almost nothing gets through from the front.' },
+    guard: { kind: 'shield', block: 0.92, drain: 9, arc: 170, name: 'Shield wall', text: 'Brace behind the shield. Almost nothing gets through from the front. With nobody at arm\'s length he can hurl it, and it comes back to his arm.' },
     roll: { kind: 'ram', name: 'Ram and roll', text: 'Drives his shield shoulder through whatever is in the way, then rolls on over it.', time: 0.9, speed: 8.4, iframes: 0.6, cost: 26,
       ram: A({ anim: 'dodge', windup: 0.07, active: 0.32, recover: 0.51, dmg: 16, poise: 42, range: 1.05, arc: 150, push: 7.5, armorBreak: 0.2, sfx: 'ram', shake: 0.3 }) },
     weapon: 'bram_hammer', weaponName: 'Lodebreaker', weaponT2: 'Lodebreaker, rune-bound',
@@ -139,6 +146,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     dash: A({ anim: 'dash', windup: 0.18, active: 0.16, recover: 0.34, dmg: 15, poise: 24, range: 2.4, arc: 170, lunge: 5, push: 6, stamina: 7, sfx: 'swing_staff' }),
     riposte: A({ anim: 'riposte', windup: 0.15, active: 0.12, recover: 0.36, dmg: 17, poise: 45, blast: 2.8, push: 9, armorBreak: 0.1, sfx: 'barrier_burst', shake: 0.25 }),
     signature: A({ anim: 'cast', windup: 0.52, active: 0.1, recover: 0.42, dmg: 38, poise: 44, proj: 'ember', speed: 20, blast: 2.8, focus: 1, armorBreak: 0.45, sfx: 'ember', shake: 0.4 }),
+    shot: A({ anim: 'shoot', windup: 0.24, active: 0.06, recover: 0.26, dmg: 14, poise: 10, proj: 'bolt', speed: 30, stamina: 6, draw: 0.8, gain: 1.2, armorBreak: 0.05, sfx: 'bolt' }),
     signatureName: 'Ember lance', signatureText: 'Hurl a lance of old fire that bursts on impact.',
     guard: { kind: 'barrier', block: 0.85, drain: 13, arc: 360, name: 'Moonveil barrier', text: 'A shell of light that absorbs blows from every side.' },
     roll: { kind: 'blink', name: 'Blink', text: 'Is not there any more, and is a few strides on. Passes through creatures, never through stone.', time: 0.52, speed: 5.4, iframes: 0.42, cost: 22 },
