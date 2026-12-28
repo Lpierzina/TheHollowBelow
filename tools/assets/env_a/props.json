@@ -979,6 +979,341 @@
    "colliders": [
     {"c": [0.0, 0.28, 0.0], "h": [0.89, 0.28, 0.34], "yaw": 0}
    ]
+  },
+  "wall_pegs": {
+   "kit": "detail",
+   "tris": 1740,
+   "aabb": {"min": [-0.951, -1.151, 0.001], "max": [0.85, 0.088, 0.315]},
+   "colliders": [],
+   "mount": "wall plane is z=0; rail at y=0, hang it 1.75 m up"
+  },
+  "wall_tools": {
+   "kit": "detail",
+   "tris": 1270,
+   "aabb": {"min": [-0.997, -0.525, -0.013], "max": [0.999, 0.525, 0.095]},
+   "colliders": [],
+   "mount": "wall plane is z=0; centre at 1.5 m"
+  },
+  "wall_shelf": {
+   "kit": "detail",
+   "tris": 1334,
+   "aabb": {"min": [-0.575, -0.29, -0.003], "max": [0.575, 0.241, 0.286]},
+   "colliders": [],
+   "light": [0.2, 0.15, 0.16],
+   "mount": "wall plane is z=0; shelf at y=0"
+  },
+  "wall_lagging": {
+   "kit": "detail",
+   "tris": 2062,
+   "aabb": {"min": [-1.75, -0.056, -0.115], "max": [1.693, 2.603, 0.285]},
+   "colliders": [],
+   "mount": "wall plane is z=0, stands on the floor"
+  },
+  "ceiling_tackle": {
+   "kit": "detail",
+   "tris": 1194,
+   "aabb": {"min": [-0.176, -2.08, -0.173], "max": [0.261, 0.0, 0.17]},
+   "colliders": [],
+   "mount": "hangs from its origin"
+  },
+  "ceiling_ropes": {
+   "kit": "detail",
+   "tris": 1800,
+   "aabb": {"min": [-2.095, -1.502, -0.103], "max": [2.06, 0.02, 0.103]},
+   "colliders": [],
+   "mount": "hangs from its origin, runs along X"
+  },
+  "drop_rope": {
+   "kit": "detail",
+   "tris": 20,
+   "aabb": {"min": [-0.011, -0.0, -0.01], "max": [0.015, 1.0, 0.015]},
+   "colliders": []
+  },
+  "drop_rod": {
+   "kit": "detail",
+   "tris": 92,
+   "aabb": {"min": [-0.043, 0.0, -0.013], "max": [0.043, 1.013, 0.013]},
+   "colliders": []
+  },
+  "candles": {
+   "kit": "detail",
+   "tris": 1076,
+   "aabb": {"min": [-0.14, 0.004, -0.123], "max": [0.16, 0.236, 0.145]},
+   "colliders": [],
+   "light": [0, 0.24, 0]
+  },
+  "lamp_crate": {
+   "kit": "detail",
+   "tris": 1647,
+   "aabb": {"min": [-0.345, 0.0, -0.265], "max": [0.345, 1.016, 0.265]},
+   "colliders": [
+    {"c": [0.0, 0.25, 0.0], "h": [0.33, 0.26, 0.25], "yaw": 0}
+   ],
+   "light": [0.1, 0.72, 0]
+  },
+  "bunk": {
+   "kit": "detail",
+   "tris": 2932,
+   "aabb": {"min": [-1.008, 0.0, -0.419], "max": [1.04, 1.85, 0.492]},
+   "colliders": [
+    {"c": [0.0, 0.75, 0.0], "h": [1.0, 0.75, 0.41], "yaw": 0}
+   ]
+  },
+  "table_meal": {
+   "kit": "detail",
+   "tris": 1828,
+   "aabb": {"min": [-0.755, -0.002, -0.371], "max": [0.746, 0.922, 0.367]},
+   "colliders": [
+    {"c": [0.0, 0.37, 0.0], "h": [0.725, 0.37, 0.37], "yaw": 0, "walk": true}
+   ],
+   "light": [-0.16, 0.96, -0.03]
+  },
+  "desk_ledger": {
+   "kit": "detail",
+   "tris": 4758,
+   "aabb": {"min": [-0.705, 0.0, -0.331], "max": [0.705, 1.222, 0.333]},
+   "colliders": [
+    {"c": [0.0, 0.61, 0.0], "h": [0.695, 0.61, 0.33], "yaw": 0}
+   ],
+   "light": [-0.52, 1.04, 0.1]
+  },
+  "water_butt": {
+   "kit": "detail",
+   "tris": 718,
+   "aabb": {"min": [-0.395, 0.0, -0.386], "max": [0.468, 1.138, 0.386]},
+   "colliders": [
+    {"c": [0.0, 0.48, 0.0], "h": [0.34, 0.48, 0.34], "yaw": 0}
+   ]
+  },
+  "bottle_crate": {
+   "kit": "detail",
+   "tris": 1860,
+   "aabb": {"min": [-0.345, 0.0, -0.245], "max": [0.495, 0.343, 0.344]},
+   "colliders": [
+    {"c": [0.0, 0.14, 0.0], "h": [0.33, 0.15, 0.23], "yaw": 0}
+   ]
+  },
+  "tarp_pile": {
+   "kit": "detail",
+   "tris": 4092,
+   "aabb": {"min": [-1.027, -0.014, -0.654], "max": [0.872, 0.768, 0.601]},
+   "colliders": [
+    {"c": [-0.1, 0.33, -0.02], "h": [0.82, 0.34, 0.38], "yaw": 0}
+   ]
+  },
+  "grindstone": {
+   "kit": "detail",
+   "tris": 842,
+   "aabb": {"min": [-0.456, -0.022, -0.24], "max": [0.455, 0.948, 0.56]},
+   "colliders": [
+    {"c": [0.0, 0.47, 0.0], "h": [0.36, 0.48, 0.22], "yaw": 0}
+   ]
+  },
+  "ore_washer": {
+   "kit": "detail",
+   "tris": 964,
+   "aabb": {"min": [-0.64, -0.007, -0.303], "max": [0.64, 0.905, 0.823]},
+   "colliders": [
+    {"c": [0.0, 0.36, 0.02], "h": [0.64, 0.38, 0.34], "yaw": 0}
+   ]
+  },
+  "scatter_papers": {
+   "kit": "detail",
+   "tris": 368,
+   "aabb": {"min": [-0.565, -0.0, -0.496], "max": [0.657, 0.046, 0.38]},
+   "colliders": []
+  },
+  "pilaster": {
+   "kit": "detail",
+   "tris": 1142,
+   "aabb": {"min": [-0.56, -0.005, -0.097], "max": [0.56, 3.323, 0.435]},
+   "colliders": [
+    {"c": [0.0, 1.5, 0.18], "h": [0.52, 1.5, 0.2], "yaw": 0}
+   ],
+   "mount": "wall plane is z=0, stands on the floor"
+  },
+  "frieze": {
+   "kit": "detail",
+   "tris": 884,
+   "aabb": {"min": [-1.72, -0.554, -0.032], "max": [1.716, 0.59, 0.189]},
+   "colliders": [],
+   "mount": "wall plane is z=0; centre about 2.3 m up"
+  },
+  "shrine_niche": {
+   "kit": "detail",
+   "tris": 1107,
+   "aabb": {"min": [-0.706, -0.251, -0.033], "max": [0.709, 1.874, 0.393]},
+   "colliders": [],
+   "light": [0, 0.5, 0.5],
+   "mount": "wall plane is z=0; ledge about 0.95 m up"
+  },
+  "urn_tall": {
+   "kit": "detail",
+   "tris": 746,
+   "aabb": {"min": [-0.286, 0.0, -0.241], "max": [0.286, 1.12, 0.241]},
+   "colliders": [
+    {"c": [0.0, 0.55, 0.0], "h": [0.24, 0.55, 0.24], "yaw": 0}
+   ]
+  },
+  "urn_squat": {
+   "kit": "detail",
+   "tris": 598,
+   "aabb": {"min": [-0.315, 0.0, -0.31], "max": [0.315, 0.754, 0.308]},
+   "colliders": [
+    {"c": [0.0, 0.34, 0.0], "h": [0.3, 0.34, 0.3], "yaw": 0}
+   ]
+  },
+  "urn_shards": {
+   "kit": "detail",
+   "tris": 408,
+   "aabb": {"min": [-0.363, 0.0, -0.449], "max": [0.705, 0.36, 0.641]},
+   "colliders": []
+  },
+  "urn_group": {
+   "kit": "detail",
+   "tris": 1216,
+   "aabb": {"min": [-0.547, 0.0, -0.341], "max": [0.562, 1.12, 0.573]},
+   "colliders": [
+    {"c": [-0.3, 0.5, -0.1], "h": [0.24, 0.5, 0.24], "yaw": 0},
+    {"c": [0.28, 0.28, -0.06], "h": [0.27, 0.28, 0.27], "yaw": 0}
+   ]
+  },
+  "tablet_shelf": {
+   "kit": "detail",
+   "tris": 3884,
+   "aabb": {"min": [-1.1, -0.011, -0.273], "max": [1.1, 2.219, 0.673]},
+   "colliders": [
+    {"c": [0.0, 1.05, 0.0], "h": [1.01, 1.05, 0.23], "yaw": 0}
+   ]
+  },
+  "bench_stone": {
+   "kit": "detail",
+   "tris": 720,
+   "aabb": {"min": [-0.88, -0.002, -0.273], "max": [0.88, 0.51, 0.283]},
+   "colliders": [
+    {"c": [0.0, 0.25, 0.0], "h": [0.88, 0.255, 0.27], "yaw": 0, "walk": true}
+   ]
+  },
+  "lantern_ancient": {
+   "kit": "detail",
+   "tris": 2532,
+   "aabb": {"min": [-0.226, -1.605, -0.22], "max": [0.233, 0.0, 0.22]},
+   "colliders": [],
+   "light": [0, -1.3, 0],
+   "mount": "hangs from its origin"
+  },
+  "banner_ancient": {
+   "kit": "detail",
+   "tris": 1924,
+   "aabb": {"min": [-0.68, -2.7, 0.0], "max": [0.68, 0.061, 0.168]},
+   "colliders": [],
+   "mount": "wall plane is z=0, rod at y=0"
+  },
+  "offerings": {
+   "kit": "detail",
+   "tris": 1216,
+   "aabb": {"min": [-0.38, -0.001, -0.299], "max": [0.39, 0.19, 0.488]},
+   "colliders": [],
+   "light": [0, 0.22, -0.1]
+  },
+  "wall_chains": {
+   "kit": "detail",
+   "tris": 2670,
+   "aabb": {"min": [-0.31, -1.801, -0.014], "max": [0.31, 0.314, 0.226]},
+   "colliders": [],
+   "mount": "wall plane is z=0; plate about 2.4 m up"
+  },
+  "gauge_board": {
+   "kit": "detail",
+   "tris": 1222,
+   "aabb": {"min": [-1.014, -1.5, -0.032], "max": [1.014, 0.603, 0.233]},
+   "colliders": [],
+   "mount": "wall plane is z=0; centre about 1.75 m up"
+  },
+  "fallen_bricks": {
+   "kit": "detail",
+   "tris": 1392,
+   "aabb": {"min": [-1.074, -0.056, -0.058], "max": [1.045, 0.432, 1.27]},
+   "colliders": [
+    {"c": [0.0, 0.2, 0.3], "h": [0.7, 0.2, 0.28], "yaw": 0}
+   ]
+  },
+  "vein_crystal": {
+   "kit": "detail",
+   "tris": 774,
+   "aabb": {"min": [-0.935, -0.465, -0.181], "max": [0.948, 0.409, 0.318]},
+   "colliders": [],
+   "light": [0, 0, 0.5],
+   "mount": "wall plane is z=0"
+  },
+  "vein_crystal_b": {
+   "kit": "detail",
+   "tris": 774,
+   "aabb": {"min": [-0.932, -0.287, -0.159], "max": [0.95, 0.375, 0.375]},
+   "colliders": [],
+   "light": [0, 0, 0.5],
+   "mount": "wall plane is z=0"
+  },
+  "vein_ore": {
+   "kit": "detail",
+   "tris": 636,
+   "aabb": {"min": [-0.819, -0.332, -0.145], "max": [0.849, 0.426, 0.152]},
+   "colliders": [],
+   "mount": "wall plane is z=0"
+  },
+  "glow_strings": {
+   "kit": "detail",
+   "tris": 1380,
+   "aabb": {"min": [-0.698, -2.508, -0.69], "max": [0.814, 0.1, 0.738]},
+   "colliders": [],
+   "light": [0, -1.4, 0],
+   "mount": "hangs from its origin"
+  },
+  "wall_growth": {
+   "kit": "detail",
+   "tris": 1864,
+   "aabb": {"min": [-0.891, -0.503, -0.148], "max": [0.84, 0.542, 0.137]},
+   "colliders": [],
+   "mount": "wall plane is z=0"
+  },
+  "wall_growth_b": {
+   "kit": "detail",
+   "tris": 1864,
+   "aabb": {"min": [-0.758, -0.615, -0.167], "max": [0.655, 0.504, 0.13]},
+   "colliders": [],
+   "mount": "wall plane is z=0"
+  },
+  "nest": {
+   "kit": "detail",
+   "tris": 752,
+   "aabb": {"min": [-0.625, 0.019, -0.665], "max": [0.624, 0.229, 0.625]},
+   "colliders": []
+  },
+  "clothes_line": {
+   "kit": "detail",
+   "tris": 1216,
+   "aabb": {"min": [-2.286, -0.053, -0.22], "max": [2.285, 2.153, 0.22]},
+   "colliders": [
+    {"c": [-2.22, 1.05, 0.0], "h": [0.07, 1.05, 0.07], "yaw": 0},
+    {"c": [2.22, 1.05, 0.0], "h": [0.07, 1.05, 0.07], "yaw": 0}
+   ]
+  },
+  "market_stall": {
+   "kit": "detail",
+   "tris": 3008,
+   "aabb": {"min": [-1.17, 0.0, -0.562], "max": [1.17, 2.466, 0.875]},
+   "colliders": [
+    {"c": [0.0, 0.45, 0.0], "h": [1.1, 0.45, 0.5], "yaw": 0},
+    {"c": [0.0, 1.6, -0.45], "h": [1.05, 0.8, 0.06], "yaw": 0}
+   ]
+  },
+  "chopping_block": {
+   "kit": "detail",
+   "tris": 388,
+   "aabb": {"min": [-0.714, -0.046, -0.707], "max": [0.771, 1.093, 0.85]},
+   "colliders": [
+    {"c": [0.0, 0.25, 0.0], "h": [0.27, 0.25, 0.27], "yaw": 0}
+   ]
   }
  }
 }

@@ -25,7 +25,7 @@ const SEES: Record<RegionId, RegionId[]> = {
 };
 export const gltf = (() => { const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder); return l; })();
 export const glb = async (path: string): Promise<GLTF> => gltf.parseAsync(await buffer(path), '');
-export const KITS = ['mine', 'camp', 'village', 'cave', 'ancient', 'machines'];
+export const KITS = ['mine', 'camp', 'village', 'cave', 'ancient', 'machines', 'detail'];
 
 /** Everything that never changes: rock, dressing, water, sky, sun, and the rules for what is worth drawing. */
 export class WorldView {

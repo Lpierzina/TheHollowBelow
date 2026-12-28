@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from scipy.spatial import ConvexHull
 
 LIB = {  # fallback factors so the file reads sensibly in viewers that do not bind the tiling sets
+    'glyph': (.24, .24, .23, .85, 0), 'rock_cave': (.16, .16, .17, .95, 0), 'shroom_cap': (.10, .50, .45, .6, 0), 'shroom_stem': (.45, .50, .45, .7, 0),
     'wood_aged': (.24, .16, .10, .85, 0), 'wood_planks': (.25, .17, .11, .85, 0), 'iron_worn': (.18, .15, .13, .5, .8), 'canvas': (.45, .35, .22, .9, 0),
     'roof_shingle': (.18, .14, .12, .9, 0), 'plaster': (.50, .40, .27, .9, 0), 'straw': (.46, .29, .10, .85, 0), 'rope': (.34, .22, .11, .9, 0),
     'leaf': (.10, .15, .05, .75, 0), 'bark': (.15, .10, .07, .95, 0), 'rock': (.18, .18, .18, .9, 0), 'masonry': (.22, .20, .18, .9, 0),

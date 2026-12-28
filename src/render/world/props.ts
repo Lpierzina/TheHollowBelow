@@ -51,7 +51,7 @@ export function merge(items: { part: PropPart; m: Matrix4 }[], origin: Vector3):
 }
 
 /** Props that only matter up close; hidden beyond the detail distance. */
-const SMALL = new Set(['pebbles', 'fern_cave', 'fern', 'glow_moss', 'bones_small', 'bucket', 'pickaxe', 'shovel', 'rope_coil', 'miner_helmet', 'lantern_broken', 'bandage_box', 'journal', 'stool', 'cookpot', 'backpack', 'bedroll', 'grass_tuft', 'shroom_a']);
+const SMALL = new Set(['pebbles', 'fern_cave', 'fern', 'glow_moss', 'bones_small', 'bucket', 'pickaxe', 'shovel', 'rope_coil', 'miner_helmet', 'lantern_broken', 'bandage_box', 'journal', 'stool', 'cookpot', 'backpack', 'bedroll', 'grass_tuft', 'shroom_a', 'candles', 'scatter_papers', 'bottle_crate', 'offerings', 'urn_shards', 'nest', 'drop_rope', 'drop_rod']);
 const CELL = 22;
 /** Placed props that move or glow on their own. */
 const LIVE = new Set(['wheel', 'gears', 'cw', 'machine', 'warden_gate', 'overhead', 'seal', 'ring']);

@@ -54,6 +54,17 @@ The unusual sequences in `npm test` include rapid switching, saving at each stag
 downed companion, recall, falling into the chasm, landing on a ledge with no way out, approaching the seal alone, collecting an item twice, forging twice, leaving and
 restarting the boss, creature return, and mashing buttons through dialogue.
 
+`tests/unit/mechanisms.test.ts` has 94 checks and works every lever, winch, wheel, switch, lock and chest from up to six sides, for each adventurer and animal that can use it: the
+character walks up, stays within reach of the handle, moves smoothly, sets what it should set and ends up on the floor. Every door has something that opens it; a lever let go halfway
+falls back and can be tried again; one that is held fast gives a little and no more; a reload remembers what was worked. The mechanisms were also looked at in still frames.
+
+`tests/unit/aim.test.ts` covers aiming for all four: the shot goes to the crosshair and not to the nearest creature, a full draw hits harder, a hit on the head
+counts half as much again, Bram is without his shield until it is back, a roll or a blow lets go of the string, and somebody at arm's length gets a blow instead of an arrow.
+
+`tests/unit/walk.test.ts` walks a person and the wolf between spots round every solid piece of furniture, without a single jump. It was written after two of four scripted
+players had stopped for good at a plank pile and a crate in the lost camp; the cause was a step that the physics engine sometimes refused. A few places ask for a jump on purpose, and
+the stream in the grotto has one steep bank.
+
 ## How the characters move
 
 Three measuring tools replace looking at still pictures alone; their limits are part of `npm test`.
@@ -108,4 +119,4 @@ Three measuring tools replace looking at still pictures alone; their limits are 
 - Bristle's paws slide a little in a full gallop, and he curls up and uncurls very quickly.
 - In the follow-through of Nyra's answering blow the blade grazes her chest, and in two of Elara's new blows the staff grazes her hip.
 - A creature knocked over an edge waits for about a second before it climbs back out.
-- The camera sits close behind the character in the narrowest tunnels. It fades the character rather than passing through rock.
+- In the narrowest tunnels the camera leaves the shoulder and sits close behind the character. It fades the character rather than passing through rock.

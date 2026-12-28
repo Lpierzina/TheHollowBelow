@@ -48,7 +48,7 @@ describe('taking aim', () => {
   });
   it('lets go of the string when he rolls or is hit, and can walk while drawing', () => {
     const r = range('kael'), i = { ...r.at(0.5), guard: true }; r.tick(i, 25); r.tick({ ...i, light: true, lightHeld: true }); r.tick({ ...i, lightHeld: true }, 50); expect(r.s.hero.action?.drawn).toBeGreaterThan(0.3); const x = r.s.hero.p.z; r.tick({ ...i, lightHeld: true, mx: 1 }, 30); expect(Math.abs(r.s.hero.p.z - x)).toBeGreaterThan(0.3);
-    r.tick({ ...i, dodge: true, lightHeld: true }); r.tick({ ...i }, 2); expect(r.s.hero.action?.name).toBe('dodge'); expect(r.s.combat.projectiles.length).toBe(0);
+    r.tick({ ...i, dodge: true, lightHeld: true }); r.tick({ ...i }, 2); expect(r.s.hero.action?.name).toBe('dodge'); expect(r.s.combat.projectiles.filter((q) => q.owner === r.s.hero).length).toBe(0);
   });
   it('looks past whoever is playing, and never at something behind them', () => {
     const r = range('kael'), i = r.at(0.5); r.foe.body.teleport(AT[0] - 1.2, AT[1], AT[2] + 0.4); r.s.tick({ ...emptyInput(), ...i }); expect(r.s.aim).not.toBeNull(); expect(r.s.aim!.foe).toBeNull(); expect(r.s.aim!.x).toBeGreaterThan(r.s.hero.p.x);

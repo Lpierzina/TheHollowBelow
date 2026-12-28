@@ -5,8 +5,9 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '../../..'))
 SETS = 'wood_aged wood_planks iron_worn canvas roof_shingle plaster straw rope leaf bark dirt_path gravel grass cobble'.split()
-LIBRARY = set(SETS) | set('rock masonry stone_carved moss crystal shroom_cap shroom_stem glow bronze water_plain rock_cave rock_cliff paving'.split())
+LIBRARY = set(SETS) | set('rock masonry stone_carved moss crystal shroom_cap shroom_stem glow bronze glyph water_plain rock_cave rock_cliff paving'.split())
 WANT = dict(
+    detail='wall_pegs wall_tools wall_shelf wall_lagging ceiling_tackle ceiling_ropes drop_rope drop_rod candles lamp_crate bunk table_meal desk_ledger water_butt bottle_crate tarp_pile grindstone ore_washer scatter_papers pilaster frieze shrine_niche urn_tall urn_squat urn_shards urn_group tablet_shelf bench_stone lantern_ancient banner_ancient offerings wall_chains gauge_board fallen_bricks vein_crystal vein_crystal_b vein_ore glow_strings wall_growth wall_growth_b nest clothes_line market_stall chopping_block',
     mine='timber_frame_a timber_frame_b timber_frame_broken timber_frame_large timber_post timber_beam plank_walkway plank_walkway_broken trestle rail_straight rail_end minecart minecart_full hanging_lamp wall_lamp crate_a crate_b crate_broken barrel barrel_broken sack_pile tool_rack pickaxe shovel rope_coil bucket shelf workbench ore_pile plank_pile barricade mine_gate portcullis drawbridge winch lever counterweight lift_platform lift_headframe lift_rail climb_timbers vent_frame crawl_frame waylight ladder sign_board wheelbarrow claw_marks',
     camp='tent_a tent_torn bedroll bedroll_bloody_none campfire cookpot journal backpack miner_helmet lantern_broken bandage_box camp_table map_crate stool survivor_door vault_chest fire_basket orc_banner',
     village='house_a house_b house_c lodge smithy shop elder_house quarters mine_portal well fence_wood stone_wall lamp_post notice_board hand_cart hay_pile firewood banner rest_shelter pine_a pine_b pine_small bush grass_tuft fern steps_stone bench trough')

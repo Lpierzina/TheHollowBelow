@@ -1,5 +1,5 @@
 """Build prop kits.
-python build.py mine|camp|village OUT.glb OUT.json [only,these,props]   one kit, for iteration
+python build.py mine|camp|village|detail OUT.glb OUT.json [only,these,props]   one kit, for iteration
 python build.py all                                                    final kits into public/assets/props plus props.json"""
 import importlib, json, os, sys, time
 import common
@@ -47,7 +47,7 @@ if sys.argv[1] == 'all':
     root = os.path.join(HERE, '../../../public/assets/props')
     os.makedirs(root, exist_ok=True)
     info = {}
-    for kit in ('mine', 'camp', 'village'):
+    for kit in ('mine', 'camp', 'village', 'detail'):
         info.update(build(kit, os.path.join(root, f'{kit}.glb')))
     dump(dict(conventions=NOTE, props=info), os.path.join(HERE, 'props.json'))
 else:

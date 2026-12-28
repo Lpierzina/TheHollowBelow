@@ -16,6 +16,8 @@ export interface Placement {
   /** Sink into the ground. */
   sink?: number;
   id?: string;
+  /** Let the bake fit it: flat on the wall behind it, on the floor with its back to that wall, or up under the roof. */
+  seat?: 'wall' | 'by' | 'roof';
 }
 
 /** Lights carried by props: offset, linear colour, intensity (candela-like), range. */
@@ -36,6 +38,10 @@ export const PROP_LIGHTS: Record<string, PropLight> = {
   shroom_shelf: { o: [0, 0.2, 0.5], c: GREEN, i: 2, r: 4.5 },
   tulip_glow: { o: [0, 1.5, 0], c: BLUE, i: 4.4, r: 7 },
   glow_moss: { o: [0, 0.3, 0], c: GREEN, i: 1.2, r: 3.6 },
+  candles: { o: [0, 0.35, 0], c: AMBER, i: 1.9, r: 4.5, flicker: 0.25 }, wall_shelf: { o: [0.2, 0.25, 0.35], c: AMBER, i: 1.5, r: 4.2, flicker: 0.25 },
+  lamp_crate: { o: [0.1, 0.95, 0], c: AMBER, i: 6.5, r: 8.5, flicker: 0.12 }, table_meal: { o: [-0.16, 1.05, 0], c: AMBER, i: 1.9, r: 4.6, flicker: 0.25 }, desk_ledger: { o: [-0.52, 1.15, 0.2], c: AMBER, i: 2.2, r: 5, flicker: 0.25 },
+  lantern_ancient: { o: [0, -1.25, 0], c: TEAL, i: 9, r: 10 }, shrine_niche: { o: [0, 0.35, 0.6], c: [0.9, 0.72, 0.4], i: 3, r: 5.5, flicker: 0.2 }, offerings: { o: [0, 0.3, -0.1], c: AMBER, i: 1.8, r: 4.4, flicker: 0.25 },
+  vein_crystal: { o: [0, 0, 0.6], c: TEAL, i: 4, r: 7 }, vein_crystal_b: { o: [0, 0, 0.6], c: TEAL, i: 4, r: 7 }, glow_strings: { o: [0, -1.5, 0], c: TEAL, i: 2.6, r: 6 },
   machine_core: { o: [0, 2.6, 0], c: TEAL, i: 20, r: 15 },
   first_seal: { o: [0, 6, 1.5], c: [0.2, 1, 0.72], i: 34, r: 24 },
   pillar: { o: [0, 3.2, 1.1], c: [0.18, 0.9, 0.66], i: 1.6, r: 5 },
@@ -66,6 +72,15 @@ function put(prop: string, x: number, y: number, z: number, yaw = 0, o: Partial<
   return q;
 }
 const hang = (prop: string, x: number, y: number, z: number, yaw = 0, o: Partial<Placement> = {}) => put(prop, x, y, z, yaw, { fix: true, ...o });
+/** Compass for wall pieces: the way one looks when facing that wall. */
+const N = 180, S = 0, E = 90, W = 270;
+/** Hangs a piece on the wall seen from (x, y, z) in the direction `dir`; the bake finds the rock and its slope. */
+let grown = 0;
+const wall = (prop: string, x: number, y: number, z: number, dir: number, o: Partial<Placement> = {}) => put((prop === 'wall_growth' || prop === 'vein_crystal') && grown++ % 2 ? `${prop}_b` : prop, x, y, z, dir + 180, { solid: false, seat: 'wall', ...o });
+/** Stands a piece on the floor with its back pushed against that wall. */
+const by = (prop: string, x: number, y: number, z: number, dir: number, o: Partial<Placement> = {}) => put(prop, x, y, z, dir + 180, { seat: 'by', ...o });
+/** Hangs a piece from the roof above (x, y, z). */
+const roof = (prop: string, x: number, y: number, z: number, yaw = 0, o: Partial<Placement> = {}) => put(prop, x, y, z, yaw, { solid: false, seat: 'roof', ...o });
 
 /** Props spaced along a floor polyline. */
 function along(pts: V3[], step: number, fn: (p: V3, yawDeg: number, i: number) => void, offset = 0): void {
@@ -113,6 +128,9 @@ along([[34.6, 0, 33], [35.4, 0, 48], [35.8, 0, 64], [35, 0, 80], [31, 0, 92], [2
 }
 rails([[0, 0, 34], [0, -0.1, 22], [0, -1.05, 14.4]]);
 
+// washing day, a stall, wood to split, a wheel to grind on
+put('market_stall', 11.8, 0, 69.2, -133); put('bottle_crate', 9.6, 0, 70.8, 30); put('clothes_line', 18.4, 0, 76.6, 8); put('clothes_line', -22.4, 0, 70, 97); put('chopping_block', -17.4, 0, 72.4, 20); put('chopping_block', 22.4, 0, 54.4, 140); put('grindstone', 16.9, 0, 47, 50); put('water_butt', 23.6, 0, 44, 0); put('tarp_pile', 6.4, 0, 32.6, 80);
+
 // ---- Entrance -----------------------------------------------------------------------------------------------
 region = 'entrance';
 frames([[0, -0.3, 21], [0, -1.6, 7.4]], 4.4, 1, 3.05, 1.2);
@@ -126,8 +144,13 @@ hang('vent_frame', 4.6, 1.95, -6.95, 0, { solid: false, sv: [1.5, 1.5, 1] });
 put('crawl_frame', -7.85, -2, -2.75, 70, { solid: false }); put('crawl_frame', 7.85, -2, -2.75, -70, { solid: false });
 put('timber_frame_large', 0, -2, 1.6, 0, { solid: false }); hang('hanging_lamp', 2.6, 3.4, 1.4, 0); hang('hanging_lamp', -4.4, 2.4, -3.6, 0, { s: 0.85 });
 put('sign_board', 3.1, -2, -5.4, 200); put('boulder_b', -7, -2, 5.2, 80, { s: 0.7 }); put('stalactite_a', -3, 0, 2, 0, { fix: true, off: '_never' }).p = [-3.4, 3.8, 3];
-put('timber_frame_a', 0, -3, -18.4, 0); put('crate_a', -4, -3, -12.4, 24); put('rope_coil', 3.8, -3, -16.6, 0, { solid: false }); put('shovel', 4.3, -3, -17.2, 200, { solid: false }); hang('hanging_lamp', 0, 1.3, -15.4, 0, { s: 0.9 });
+put('timber_frame_a', 0, -3, -18.4, 0); put('crate_a', 3.9, -3, -18.1, 24); put('rope_coil', 3.8, -3, -16.6, 0, { solid: false }); put('shovel', 4.3, -3, -17.2, 200, { solid: false }); hang('hanging_lamp', 0, 1.3, -15.4, 0, { s: 0.9 });
 put('counterweight', 1.9, 0.3, -12.1, 0, { fix: true, s: 0.7, solid: false });
+
+// where the shifts signed on: clerk's desk and pegs to the west, tools and goods to the east
+by('desk_ledger', -6.6, -2, 0.6, W); wall('wall_pegs', -6, -0.2, 3, W); put('stool', -6.6, -2, 0.8, 0); put('scatter_papers', -5.4, -2, 1.7, 30); wall('vein_ore', 6.4, 0.7, -5.4, E, { s: 1.1 });
+wall('wall_tools', 6, -0.35, -0.2, E); by('lamp_crate', -6.6, -2, 2, W); hang('hanging_lamp', 5.4, 2.2, 0.2, 0, { s: 0.95 }); by('grindstone', 6.6, -2, -0.3, E); by('tarp_pile', 5.2, -2, 5, S); roof('ceiling_ropes', -4.6, 0, -0.6, 90); hang('ceiling_tackle', 1.9, 2.9, 1.6); wall('vein_ore', -4, 0.4, -5.4, W, { s: 1.2 });
+by('bunk', -3.5, -3, -13, S); by('water_butt', 3.6, -3, -15.4, E); wall('wall_shelf', 3.4, -1.5, -16.8, E); hang('candles', 3.9, -2.13, -18.1, 0); put('miner_helmet', -2.2, -3, -12.6, 60, { solid: false });
 
 // ---- Upper Works --------------------------------------------------------------------------------------------
 region = 'upper_works';
@@ -137,13 +160,25 @@ rails([[-15.6, -6, -36.5], [-6, -6, -36.5], [1.6, -6, -33.4]], false);
 for (const [x, z, a] of [[-8, -31, 0], [8, -31, 0], [-8, -41, 0], [9.6, -45, 0]]) put('timber_frame_large', x, -6, z, a);
 for (const [x, y, z] of [[-6, 1.6, -31], [6.4, 1.6, -34.6], [-9, 1.8, -40.4], [11.6, 1.2, -43], [-1, 2.6, -47], [-14, 1.2, -36]]) hang('hanging_lamp', x, y, z, 0, { s: 1.1 });
 put('minecart_full', 3.6, -6, -36.6, 42); put('minecart', -9.6, -6, -36.5, 90); put('minecart', 12.6, -5.5, -37, 10, { tz: 82, solid: false });
-for (const [p, x, z, a] of [['ore_pile', 14.4, -36, 0], ['ore_pile', -15.6, -40, 80], ['plank_pile', -14, -29.6, 100], ['crate_a', -4.4, -27.6, 10], ['crate_b', -5.6, -28.4, 60], ['barrel', 5.2, -27.4, 0], ['barrel', 6.2, -27.9, 0], ['tool_rack', 15.8, -30.2, -70], ['workbench', 12.4, -27.6, 180], ['wheelbarrow', 2.6, -43.6, 130], ['rubble_small', -17, -46, 0], ['boulder_a', 16.6, -47, 30], ['boulder_c', -16.8, -28.2, 0], ['ladder', -9.6, -45.9, 0], ['winch', 10.8, -30.6, 200], ['barrel_broken', -2, -45, 0], ['stool', 11, -28.8, 30]] as [string, number, number, number][]) put(p, x, -6, z, a);
+for (const [p, x, z, a] of [['ore_pile', 14.4, -36, 0], ['ore_pile', -15.6, -40, 80], ['plank_pile', -14, -29.6, 100], ['crate_a', -4.4, -27.6, 10], ['crate_b', -5.6, -28.4, 60], ['barrel', 5.5, -27.6, 0], ['barrel', 6.2, -27.9, 0], ['tool_rack', 15.8, -30.2, -70], ['workbench', 12.4, -27.6, 180], ['wheelbarrow', 2.6, -43.6, 130], ['rubble_small', -17, -46, 0], ['boulder_a', 16.6, -47, 30], ['boulder_c', -16.8, -28.2, 0], ['ladder', -9.6, -45.9, 0], ['winch', 10.8, -30.6, 200], ['barrel_broken', -2, -45, 0], ['stool', 11, -28.8, 30]] as [string, number, number, number][]) put(p, x, -6, z, a);
 put('crate_a', -14.2, -2.9, -49.6, 30); put('barrel', -8.6, -2.9, -49.4, 0); put('rope_coil', -12, -2.9, -47.2, 0, { solid: false });
 // storage (west) and tool room (east)
 put('timber_frame_a', -20.4, -6, -33.8, 90); put('timber_frame_a', 20.4, -6, -31.9, 78);
 for (const [p, x, z, a] of [['shelf', -30.6, -33, 90], ['shelf', -26.4, -28.9, 180], ['crate_a', -23, -29.6, 0], ['crate_b', -29.4, -36.6, 40], ['barrel', -24, -37, 0], ['barrel', -25, -37.3, 0], ['workbench', -27.8, -35.4, 0], ['stool', -26.6, -33.6, 0], ['shelf', 25.6, -26.4, 180], ['tool_rack', 29.6, -29.4, -90], ['workbench', 24.2, -33.4, 0], ['crate_broken', 28.6, -33, 0], ['bucket', 22.8, -28, 0]] as [string, number, number, number][]) put(p, x, -6, z, a);
 hang('hanging_lamp', -26, -2.1, -33, 0, { s: 0.8 }); hang('hanging_lamp', 25.4, -2.3, -30, 0, { s: 0.8 });
 frames([[-18.4, -6, -43.9], [-32, -6, -50.8]], 4.6, 2, 3.05, 1.5);
+
+// hoists on the great frames, a crew's table, washing and sorting along the walls
+for (const [x, z, a] of [[8, -31, 0], [-8, -41, 0], [9.6, -45, 0]]) hang('ceiling_tackle', x + 0.9, -0.95, z, a, { s: 1.15 });
+put('table_meal', -9.4, -6, -28.8, 6); put('stool', -9.9, -6, -27.7, 0); put('stool', -8.8, -6, -29.9, 60); hang('hanging_lamp', -9.4, -1.6, -28.8, 0, { s: 0.95 }); put('bottle_crate', -7.6, -6, -28, 30);
+by('wall_lagging', -11.4, -6, -28.4, S, { solid: false }); by('wall_lagging', 8.1, -6, -28, S, { solid: false }); by('wall_lagging', 13.8, -6, -48, N, { solid: false }); wall('wall_tools', 10.9, -4.35, -27.6, S);
+put('ore_washer', -14.2, -6, -42.4, 70); wall('vein_ore', -15.6, -3.9, -40, W, { s: 1.5 }); wall('vein_ore', 16, -4.2, -48.2, E, { s: 1.1 });
+by('tarp_pile', 16.6, -6, -38.6, E); wall('wall_pegs', 16.6, -4.2, -35.2, E); put('grindstone', 15.2, -6, -28.2, -40); put('lamp_crate', 14, -6, -46.6, 200); put('water_butt', 6.9, -6, -28.7, 0);
+put('lamp_crate', -10.4, -2.9, -49.6, 160); wall('vein_ore', -13, -0.9, -49, N, { s: 1.3 });
+// storage
+wall('wall_pegs', -27, -4.2, -36.6, N); by('tarp_pile', -22.4, -6, -36.4, N); by('bottle_crate', -30, -6, -30.6, W); by('sack_pile', -29.2, -6, -30, S); wall('wall_shelf', -23, -4.4, -30, S); roof('ceiling_ropes', -26, -5, -35.4, 0); roof('ceiling_tackle', -23.6, -5, -31.6, 30); put('scatter_papers', -28.8, -6, -33.8, 60); by('lamp_crate', -22, -6, -29.9, E); put('candles', -25.6, -6, -36.3, 0);
+// tool room
+wall('wall_tools', 24.2, -4.35, -32.4, N); wall('wall_tools', 22.4, -4.35, -27.6, S); wall('wall_pegs', 27.4, -4.2, -32.4, N); by('grindstone', 28.6, -6, -27.4, S); by('water_butt', 22, -6, -27.4, S); by('bottle_crate', 27.3, -6, -27.4, S); by('lamp_crate', 22, -6, -28.7, W); roof('ceiling_tackle', 27.4, -5, -31.6, 60); roof('ceiling_ropes', 23.8, -5, -29.8, 80); put('scatter_papers', 26.6, -6, -28.2, 0);
 
 // ---- Collapsed Tunnel ---------------------------------------------------------------------------------------
 region = 'collapsed';
@@ -158,6 +193,9 @@ put('boulder_a', 42, -8, -47, 40, { s: 0.7 }); put('crate_broken', 48, -8.2, -46
 frames([[29.2, -7, -36.2], [36, -7.6, -33.6], [43.5, -8.2, -36.5]], 4.8, 2, 2.9, 3.2);
 put('timber_frame_a', 50.4, -9.2, -45.7, 74);
 
+by('wall_lagging', 32.6, -6.9, -45.6, N, { solid: false }); by('wall_lagging', 32.4, -6.9, -42.6, S, { solid: false }); put('rubble_small', 31.4, -6.9, -46.2, 80, { solid: false }); put('pickaxe', 30.6, -6.86, -42, 40, { tx: 84 }); wall('vein_ore', 27, -5.1, -46, N, { s: 1.2 });
+by('wall_lagging', 45.8, -8, -46.4, N, { solid: false }); by('lamp_crate', 41, -8, -44.4, W); wall('vein_ore', 41.6, -6.2, -42.8, W, { s: 1.2 }); put('backpack', 41.4, -8, -43.3, 70, { solid: false }); put('scatter_papers', 42.8, -8, -44.8, 0); roof('ceiling_ropes', 43.4, -7, -44, 70);
+
 // ---- Lost Camp ----------------------------------------------------------------------------------------------
 region = 'camp';
 put('campfire', 59.4, -10, -49.6); put('cookpot', 60.6, -10, -50.4, 0, { solid: false }); put('tent_a', 64.6, -10, -51.6, -60); put('tent_torn', 55.8, -10, -49.8, 70); put('tent_torn', 65.8, -10, -44.2, -120);
@@ -167,6 +205,12 @@ put('crawl_frame', 57.2, -10, -56.7, 0, { solid: false }); put('crawl_frame', 72
 hang('hanging_lamp', 65.6, -4.2, -47.4, 0, { s: 0.9 });
 put('barrel', 67.6, -10, -60.6, 0); put('barrel', 67.4, -10, -61.8, 0); put('crate_b', 72.6, -10, -64.2, 20); put('bedroll', 71, -10, -64.6, 95, { solid: false }); put('lantern_broken', 69, -10, -64.6, 0, { solid: false }); hang('wall_lamp', 73.4, -7.6, -62, -90);
 frames([[57.9, -9.55, -33], [45, -8.2, -22.5], [28, -7, -19], [14.5, -6, -22.5]], 6.2, 2, 2.95, 1);
+
+// the camp as they left it
+put('table_meal', 67.2, -10, -49.4, 82); put('stool', 66.1, -10, -49.6, 0); put('stool', 68.3, -10, -48.3, 40); hang('hanging_lamp', 67.2, -5.4, -49.4, 0, { s: 0.95 }); hang('hanging_lamp', 55.4, -5.2, -46.8, 0, { s: 0.95 }); hang('hanging_lamp', 60.2, -4.8, -53.6, 0, { s: 0.95 });
+put('lamp_crate', 62.7, -10, -53.6, 160); put('lamp_crate', 53.4, -10, -48.4, 60); put('scatter_papers', 58, -10, -45.6, 30); put('bottle_crate', 67.6, -10, -45.3, 50); hang('candles', 58.4, -9.26, -46.7, 0, { s: 0.8 });
+by('wall_lagging', 66.4, -10, -42, S, { solid: false }); by('water_butt', 70, -10, -42, S); wall('wall_pegs', 55.2, -8.2, -42, S); by('wall_lagging', 70, -10, -46, E, { solid: false }); by('tarp_pile', 69.6, -10, -54.6, N); wall('vein_crystal', 59.4, -7.6, -54.6, N, { s: 1.2 }); wall('vein_ore', 53.6, -7.8, -54.6, N, { s: 1.3 }); wall('wall_tools', 64.9, -8.35, -55, N, { s: 0.9 });
+wall('wall_pegs', 71.4, -8.2, -60.6, S); by('bottle_crate', 71.9, -10, -60.6, S); wall('wall_shelf', 72.6, -8.5, -64, E); put('candles', 69.2, -10, -65.4, 0); put('scatter_papers', 68.2, -10, -62.8, 100); by('wall_lagging', 70, -10, -64, N, { solid: false }); roof('ceiling_ropes', 70, -9, -62.4, 0);
 
 // ---- Crystal Grotto -----------------------------------------------------------------------------------------
 region = 'grotto';
@@ -186,6 +230,13 @@ region = 'grotto';
 region = 'den';
 put('shroom_c', 24.6, -17, -76.6, 0, { solid: false }); put('shroom_a', 31.4, -17, -76.4, 0, { solid: false }); put('tulip_glow', 25, -17, -72.6, 60, { solid: false }); put('crystal_small_b', 32, -17, -73.6, 0, { solid: false }); put('bones_small', 28.4, -17, -72, 30, { solid: false }); put('glow_moss', 27, -17, -76, 0, { solid: false }); put('root_b', 29, -17, -72, 80, { solid: false }); put('hay_pile', 26, -17, -73.4, 0, { s: 0.7, solid: false }); put('climb_timbers', 29.4, -17, -79.3, 0, { solid: false, sv: [0.9, 1.05, 1] });
 
+put('nest', 28.4, -17, -75.2, 0); wall('vein_crystal', 24, -15, -74, W, { s: 1.3 }); wall('vein_crystal', 29.6, -14.8, -73, S, { s: 1.2 }); wall('wall_growth', 31.4, -15, -75.4, E, { s: 1.3 }); wall('wall_growth', 26.6, -14.8, -77.6, N, { s: 1.3 }); roof('glow_strings', 27.4, -16, -73.6); roof('glow_strings', 30.8, -16, -76.8, 60); roof('glow_strings', 25.4, -16, -77.2, 120, { s: 0.8 });
+region = 'grotto';
+for (const [x, z, s] of [[36, -103.4, 2.4], [49.6, -91, 2.2], [58.4, -103, 2.4], [44.6, -97, 2.6], [30, -97.4, 2.2], [62.8, -105, 2.2], [38.4, -89, 2.4], [52.6, -106.4, 2]]) roof('glow_strings', x, -16, z, x * 40, { s });
+for (const [x, y, z, d, s] of [[30, -16.2, -92, W, 1.9], [47, -16, -107, N, 2.2], [36, -16.4, -108, N, 1.9], [64, -16, -101, E, 2], [52.4, -16.2, -90, E, 1.8]]) wall('vein_crystal', x, y, z, d, { s });
+for (const [x, y, z, d, s] of [[30, -16.6, -96.4, W, 2], [42, -16.4, -107, N, 2.2], [56.6, -16.4, -107, N, 2.2], [64, -16.4, -99.4, E, 1.8], [52.4, -16.6, -87, E, 1.8], [49.4, -16.4, -85, S, 2.2], [33.6, -16.6, -86, S, 1.9]]) wall('wall_growth', x, y, z, d, { s });
+put('offerings', 45.6, -19, -99.6, 40);
+
 // ---- Waterworks ---------------------------------------------------------------------------------------------
 region = 'waterworks';
 put('water_wheel', -9, -28.2, -104, 0, { id: 'wheel', sv: [1, 1, 1] });
@@ -201,6 +252,16 @@ put('brazier_ancient', 5, -23, -100.2, 0); put('brazier_ancient', -15.6, -26, -1
 put('root_a', 8.4, -26, -106, 80, { solid: false }); hang('root_curtain', 10.6, -14, -100, -90, { solid: false, id: 'ceil' }); hang('vine_hanging', -18.6, -14, -93, 90, { solid: false }); put('shroom_b', 9.6, -26, -91.8, 0, { solid: false }); put('shroom_a', -18, -26, -95.8, 0, { solid: false }); put('fern_cave', 1.6, -26, -91.6, 0, { solid: false });
 put('arch', -18.6, -26, -94, 74, { s: 0.72, solid: false });
 
+// the engineers' hall: half pillars, dials, animals over the doors, jars nobody came back for
+by('pilaster', 3.6, -26, -115.6, N, { s: 1.5 }); by('pilaster', 7.2, -26, -115.6, N, { s: 1.5 }); wall('frieze', 5.4, -22, -115.6, N); by('pilaster', -4.4, -26, -92.6, S, { s: 1.5 }); by('pilaster', 5, -26, -92.6, S, { s: 1.5 }); wall('frieze', -2, -21.6, -92.6, S); by('bench_stone', -2, -26, -92.6, S);
+wall('gauge_board', -5.7, -24.1, -115.6, N); wall('gauge_board', -16.6, -24.1, -108, W, { s: 0.95 }); by('tablet_shelf', 9.6, -26, -113.2, E); by('urn_group', 7, -26, -92.6, S); by('urn_group', 5.6, -26, -115.4, N); wall('wall_chains', -17, -22.6, -102.4, W, { s: 1.2 }); by('fallen_bricks', 9.6, -26, -110.6, E, { solid: false }); wall('wall_growth', 9.6, -23.2, -92.6, E, { s: 1.6 }); wall('wall_growth', -16.6, -22.6, -111.6, W, { s: 1.6 });
+wall('banner_ancient', 9.6, -17.6, -107.7, E, { s: 1.2 }); wall('banner_ancient', 9.6, -17.6, -99.9, E, { s: 1.2 }); by('urn_tall', 9.6, -23, -107.4, E); by('urn_squat', 9.6, -23, -99.6, E); put('offerings', 8.4, -23, -106.9, 90);
+hang('lantern_ancient', -4.4, -19.4, -98.4, 0, { s: 1.2 }); hang('lantern_ancient', -14.4, -19.8, -104, 0, { s: 1.2 }); hang('lantern_ancient', 6.4, -19.4, -112.4, 0, { s: 1.2 }); put('urn_shards', 6.8, -26, -100.4, 0); put('candles', 7.6, -26, -95.6, 0);
+// the pin room, the brake room
+for (const x of [-6.9, -1.1]) { by('pilaster', x, -20, -125.4, N); by('pilaster', x, -20, -122.4, S); }
+wall('frieze', -4, -17.4, -125, N); by('tablet_shelf', -4, -20, -122.6, S); by('urn_group', -0.8, -20, -126.2, E, { s: 0.9 }); by('urn_squat', -7.4, -20, -126.2, W); roof('lantern_ancient', -4, -19, -123.4, 0, { s: 0.8 }); put('offerings', -5.6, -20, -124, 0);
+by('pilaster', -21, -21.4, -107.6, N); by('pilaster', -24, -21.4, -107.6, N); by('pilaster', -21, -21.4, -104.4, S); by('pilaster', -24, -21.4, -104.4, S); wall('gauge_board', -22.5, -19.5, -104.4, S, { s: 0.9 }); wall('wall_chains', -22.5, -19.1, -107.6, N); by('bench_stone', -22.5, -21.4, -104.4, S, { s: 0.9 }); roof('lantern_ancient', -22.6, -20.4, -106, 0, { s: 0.75 });
+
 // ---- Lift station -------------------------------------------------------------------------------------------
 region = 'lift';
 put('lift_headframe', -38, -6, -62, 0, { solid: false, fix: true });
@@ -214,6 +275,11 @@ rails([[-31, -6, -50.8], [-38, -6, -53.6], [-38, -6, -58.6]]);
 frames([[-38.6, -28, -75], [-44, -28.4, -84], [-50, -29, -94]], 5, 2, 3.05, 4);
 along([[-41, -28.2, -79], [-50, -29, -94]], 5, (p, _y, i) => put(i % 2 ? 'shroom_a' : 'crystal_small_a', p[0] + (i % 2 ? 1.6 : -1.6), p[1], p[2], i * 77, { solid: false }));
 
+// the hoist crew's corner below, the winding house above
+by('desk_ledger', -45.4, -28, -65.4, W); put('stool', -45.7, -28, -65.2, 0); wall('wall_pegs', -45.4, -26.2, -72.2, W); by('wall_lagging', -44.2, -28, -72.6, N, { solid: false }); by('wall_lagging', -43.2, -28, -60.6, S, { solid: false }); by('wall_lagging', -33.4, -28, -60.6, S, { solid: false }); by('tarp_pile', -30.8, -28, -66, E); by('bunk', -30.8, -28, -68.8, E); wall('wall_tools', -30.8, -26.3, -62.6, E); wall('wall_shelf', -30.8, -26.4, -72.4, E);
+by('water_butt', -36.6, -28, -72.6, N); by('grindstone', -34.9, -28, -72.6, N); hang('ceiling_tackle', -44, -23, -66.2, 90, { s: 1.15 }); hang('ceiling_tackle', -31.6, -23, -67.8, 90, { s: 1.15 }); put('lamp_crate', -44.4, -28, -60.2, 30); put('scatter_papers', -44.6, -28, -66.8, 0); wall('wall_growth', -36, -24.8, -72.6, N, { s: 1.5 });
+by('desk_ledger', -39.8, -6, -51.4, S); put('stool', -39.6, -6, -51.8, 0); wall('wall_pegs', -37, -4.2, -51.4, S); by('bunk', -33, -6, -55, E); by('lamp_crate', -33, -6, -53.4, E); wall('wall_tools', -42.6, -4.3, -57.4, N); wall('wall_shelf', -43, -4.4, -52.8, W); roof('ceiling_tackle', -36.8, -5, -52.2, 40); roof('ceiling_ropes', -41.4, -5, -56, 0); put('scatter_papers', -38.6, -6, -52.4, 50); by('bottle_crate', -43.4, -6, -56.9, W);
+
 // the guarded vault. Firelight and a rag on a pole at the mouth say who lives here before anyone has to find out
 put('orc_banner', -47.5, -28.4, -84.8, 50, { tz: 4 }); put('bones_small', -47.4, -28.4, -81.7, 30, { solid: false }); put('miner_helmet', -49.6, -28.4, -83.3, 210, { solid: false });
 put('fire_basket', -51.6, -28.5, -79.6, 0); put('arch', -54.3, -28.5, -79.5, 90, { s: 0.84, solid: false });
@@ -225,6 +291,10 @@ put('barrel', -55.0, -28.5, -84.9, 0); put('barrel_broken', -56.2, -28.5, -85.2,
 hang('vine_hanging', -58.6, -22.6, -76.4, 30, { solid: false, id: 'ceil' }); hang('root_curtain', -63.4, -22.4, -82.6, 80, { solid: false, id: 'ceil' });
 put('wall_panel_glyph', -77.35, -26.9, -79.5, 90, { fix: true, solid: false }); put('brazier_ancient', -76.7, -28.5, -77.1, 0, { s: 0.62 }); put('brazier_ancient', -76.7, -28.5, -81.9, 0, { s: 0.62 });
 put('crate_b', -73.6, -28.5, -76.7, 6); put('barrel', -72.4, -28.5, -76.9, 0); put('ore_pile', -73.2, -28.5, -82.2, 40, { s: 0.8 }); put('crystal_small_a', -75.0, -28.5, -82.3, 0, { solid: false }); put('sack_pile', -71.9, -28.5, -82.2, 160, { s: 0.85 });
+
+// what the orcs could not carry off the walls
+wall('frieze', -64.6, -25.7, -83, N); wall('frieze', -64.6, -25.7, -76, S); wall('frieze', -57.2, -25.7, -83, N); by('fallen_bricks', -66, -28.5, -76.4, S, { solid: false }); by('water_butt', -55.6, -28.5, -83.2, E); put('urn_shards', -59.6, -28.5, -83.4, 0); put('bottle_crate', -58.9, -28.5, -76.6, 60); wall('wall_chains', -55.6, -25.4, -76, E);
+wall('frieze', -74.4, -26.1, -81, N); wall('banner_ancient', -75.6, -25.2, -78, S, { s: 0.95 }); by('urn_tall', -75, -28.5, -78, S); roof('lantern_ancient', -74.4, -27.5, -79.5, 0, { s: 0.75 });
 
 // ---- Chasm --------------------------------------------------------------------------------------------------
 region = 'chasm';
@@ -238,6 +308,9 @@ put('arch', -52, -30.6, -161.2, 0, { s: 1.05, solid: false }); put('arch', -39.4
 put('crystal_giant', -76.6, -33, -120.4, 30, { s: 0.7 }); put('shroom_b', -71, -33, -121, 0, { solid: false }); put('tulip_glow', -76, -33, -127, 0, { solid: false });
 put('crystal_c', -37.4, -35.5, -138.8, 0); put('shroom_c', -43, -35.5, -139, 0, { solid: false }); put('shroom_giant', -41.6, -35.5, -144, 0, { s: 0.6 });
 put('statue_pair', -30.4, -22, -131.6, -90, { s: 0.9 }); put('brazier_ancient', -34.6, -22, -120, 0); put('bench', -33.4, -22, -126, 90, { solid: false, off: '_never' });
+// the pilgrims' side: benches, cloths by the ways in, lights left behind
+by('bench_stone', -47.4, -29, -100.6, S); put('offerings', -46, -29, -101.2, 200); wall('vein_crystal', -61, -26, -100.6, S, { s: 1.7 }); wall('vein_crystal', -43, -25.6, -101.6, S, { s: 1.6 }); put('urn_group', -42.4, -29, -101.6, 200); wall('wall_growth', -56.6, -25.8, -101, S, { s: 1.7 }); put('urn_shards', -58.4, -29, -103.4, 0);
+wall('banner_ancient', -57, -25, -155.6, N, { s: 1.35 }); wall('banner_ancient', -47, -25, -155.6, N, { s: 1.35 }); by('bench_stone', -58.6, -30.6, -156, N); put('offerings', -60.4, -30.6, -156, 0); put('urn_group', -42.2, -30.6, -159.6, 20); wall('vein_crystal', -65, -27.4, -156, N, { s: 1.6 }); wall('vein_crystal', -40.6, -27, -158, N, { s: 1.6 }); by('bench_stone', -31, -22, -124, E); put('offerings', -32, -22, -122.4, 90);
 // the far city: colossal facades across the void, seen only from a distance
 for (const [x, y, z, s, a] of [[-140, -58, -140, 4.4, 80], [-141, -58, -124, 5, 92], [-134, -58, -149, 3.8, 50], [-132, -58, -114, 4, 118]]) hang('warden_gate', x, y, z, a, { s, solid: false, id: 'far' });
 for (let i = 0; i < 9; i++) hang('pillar', -118 - (i % 3) * 7, -62, -116 - i * 3.6, 0, { s: 4.4 + (i % 2) * 1.4, solid: false, id: 'far' });
@@ -259,23 +332,41 @@ put('brazier_ancient', 1.6, -33, -149.6, 0); put('brazier_ancient', -15.2, -33, 
 for (const [x, z, a] of [[7.85, -168.25, 0], [-15.85, -168.25, 0]]) put('crawl_frame', x, -33, z, a, { solid: false });
 put('block_a', 3.2, -33, -166.6, 10); put('block_b', -11.6, -33, -167, 60); put('statue_broken', 8.2, -33, -153.6, -130); put('pump_column', -15.6, -33, -160.6, 0, { solid: true }); hang('root_curtain', -10, -21.6, -147.6, 180, { solid: false, id: 'ceil' }); put('shroom_b', 0.4, -33, -168, 0, { solid: false }); put('arch', -17.2, -33, -157.6, 88, { s: 0.86, solid: false });
 
+// a place of work and learning, left in the middle of the day
+for (const x of [-7.4, -0.6]) by('pilaster', x, -33, -167, N, { s: 1.5 }); by('pilaster', 0.8, -33, -149, S, { s: 1.5 }); by('pilaster', 6.8, -33, -165, E, { s: 1.5 }); by('pilaster', -15, -33, -163.4, W, { s: 1.5 });
+by('tablet_shelf', 6.8, -33, -161.2, E); by('tablet_shelf', 3.9, -33, -149, S); by('bench_stone', -15, -33, -152.6, W); by('urn_group', -15, -33, -165.8, W); by('urn_tall', -5.4, -33, -167, N); by('urn_squat', -6.2, -33, -167, N); wall('gauge_board', -8.6, -31, -149, S); wall('gauge_board', 6.8, -31, -158, E, { s: 0.9 });
+wall('banner_ancient', -15, -27.6, -152.6, W, { s: 1.5 }); wall('banner_ancient', -7.4, -26.2, -149, S, { s: 1.5 }); wall('banner_ancient', -0.6, -26.2, -149, S, { s: 1.5 }); wall('frieze', -14, -29.4, -167, N); wall('frieze', 6, -29.4, -167, N);
+hang('lantern_ancient', -10, -26.4, -157, 0, { s: 1.3 }); hang('lantern_ancient', 2, -26.4, -157, 0, { s: 1.3 }); hang('lantern_ancient', -4, -26.4, -151, 0, { s: 1.3 }); hang('lantern_ancient', -4, -26.4, -165.4, 0, { s: 1.3 }); put('offerings', -10.4, -33, -167.6, 0); put('candles', 7.4, -33, -151.4, 0); put('urn_shards', 6.8, -33, -167.4, 0);
+// the relic chamber
+for (const x of [-6.7, -1.3]) by('pilaster', x, -28, -174.6, N); wall('frieze', -4, -25.3, -174.6, N); wall('banner_ancient', -7, -24.4, -173, S, { s: 1.05 }); wall('banner_ancient', -1, -24.4, -173, S, { s: 1.05 }); by('urn_group', -7, -28, -172.6, W, { s: 0.9 }); by('urn_tall', -1, -28, -176, E); roof('lantern_ancient', -4, -27, -173.4, 0, { s: 0.8 }); put('offerings', -5.4, -28, -175.8, 0); put('candles', -2.7, -28, -175.9, 0);
+
 // ---- Warden's Gate ------------------------------------------------------------------------------------------
 region = 'warden';
 put('warden_gate', -52, -32, -214.4, 0, { id: 'warden_gate', fix: true }); // the stones left and right of the leaves are solid, or one could walk round the closed door
  put('floor_ring', -52, -32, -196, 0, { fix: true, solid: false, s: 1.5, id: 'ring' });
 for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8; put('pillar', -52 + Math.sin(a) * 17, -32, -196 + Math.cos(a) * 16, (a * 180) / Math.PI + 180, { s: 1.7 }); }
-for (const [x, z] of [[-60, -180.6], [-44, -180.6], [-67.6, -188], [-67.6, -204.6], [-40.4, -186.4]]) put('brazier_ancient', x, -32, z, 0);
+for (const [x, z] of [[-61, -180.2], [-43, -180.2], [-67.6, -187.4], [-67.6, -204.6], [-40.4, -186.4]]) put('brazier_ancient', x, -32, z, 0);
 put('statue_pair', -60.4, -32, -211.6, 20, { s: 1.4 }); put('statue_pair', -43.6, -32, -211.6, -20, { s: 1.4 });
 put('climb_timbers', -38.1, -32, -196, -90, { solid: false, sv: [1.1, 1.6, 1] }); put('crawl_frame', -70.9, -32, -203.05, 90, { solid: false }); put('brazier_ancient', -73.8, -32, -193.8, 0, { s: 0.6 });
 put('pillar_fallen', -63, -32, -201, 40); put('block_a', -45.6, -32, -184.6, 0); put('block_b', -58.6, -32, -206.4, 45); put('block_c', -65.4, -32, -192.6, 10); put('arch', -52, -31.4, -176.6, 0, { s: 1.15, solid: false });
 put('brazier_ancient', -50, -30.8, -164, 0, { s: 0.8 }); put('wall_panel_glyph', -49.6, -31.4, -168, -90, { s: 0.8, solid: false }); put('wall_panel_glyph', -54.4, -31.4, -168, 90, { s: 0.8, solid: false });
 hang('gear_wall', -52, -15.4, -196, 0, { id: 'overhead', tx: 90, solid: false, s: 1.1 }); hang('perch_lever', -52, -19.4, -196, 0, { id: 'overhead', s: 1.4, solid: false }); hang('counterweight_ancient', -52, -16.6, -196, 0, { id: 'overhead', solid: false });
 
+// the long threshold, the walls of the ring, the wolf's chapel
+for (const d of [E, W]) by('pilaster', -52, -30.6, -160.6, d); wall('shrine_niche', -51.4, -30.2, -166.2, E); roof('lantern_ancient', -52, -30, -169.8, 0, { s: 0.9 }); roof('lantern_ancient', -52, -30, -163.4, 0, { s: 0.9 }); put('offerings', -53.6, -30.9, -167.4, 90);
+for (const a of [45, 135, 225, 247, 293, 315]) wall('banner_ancient', -52 + Math.sin(a * Math.PI / 180) * 13, -23.4, -196 + Math.cos(a * Math.PI / 180) * 12, a, { s: 2 }); for (const a of [38, 145, 214, 262, 322]) by('fallen_bricks', -52 + Math.sin(a * Math.PI / 180) * 13, -32, -196 + Math.cos(a * Math.PI / 180) * 12, a, { s: 1.3, solid: false });
+wall('shrine_niche', -76, -31, -197.4, W); wall('frieze', -76, -29.4, -195.6, E, { s: 0.95 }); by('urn_group', -76, -32, -194, W, { s: 0.85 }); by('bench_stone', -76, -32, -194.6, S, { s: 0.9 }); roof('lantern_ancient', -76, -31, -196.6, 0, { s: 0.7 }); by('urn_shards', -74, -32, -197.8, E, { solid: false });
+
 // ---- First Seal ---------------------------------------------------------------------------------------------
 region = 'seal';
 put('first_seal', -52, -33, -245.5, 0, { id: 'seal', s: 1.0, fix: true }); put('floor_ring', -52, -33, -236, 0, { solid: false, id: 'ring' });
 for (let i = 0; i < 6; i++) { const a = ((i + 0.5) / 6) * Math.PI * 2; put('pillar', -52 + Math.sin(a) * 14.4, -33, -238 + Math.cos(a) * 13, (a * 180) / Math.PI + 180, { s: 1.9 }); }
 for (const [x, z, s] of [[-64, -232, 1.1], [-40, -232, 1], [-63, -246, 1.3], [-41, -246.4, 1.2]]) put('shroom_giant', x, -33, z, x, { s });
-for (const [x, z] of [[-60, -229], [-44, -229], [-58.6, -249.6], [-45.4, -249.6]]) put('brazier_ancient', x, -33, z, 0);
+for (const [x, z] of [[-60, -229], [-44, -229], [-61.4, -244.2], [-42.6, -244.2]]) put('brazier_ancient', x, -33, z, 0);
 { const r = rng(77); for (let i = 0; i < 26; i++) { const a = r() * 6.28, d = 9.5 + r() * 6; put(['shroom_a', 'shroom_b', 'shroom_c', 'tulip_glow', 'glow_moss', 'fern_cave'][i % 6], -52 + Math.sin(a) * d, -33, -238 + Math.cos(a) * d * 0.9, r() * 360, { s: 0.8 + r() * 0.8, solid: false }); } }
 hang('root_curtain', -60, -17, -250, 20, { solid: false, id: 'ceil', s: 2 }); hang('root_curtain', -44, -17, -250, -20, { solid: false, id: 'ceil', s: 2 });
+// offerings round the steps, lights over the floor, cloths between the pillars
+for (const [x, z, a] of [[-55.4, -240.2, 20], [-48.4, -240, 200], [-52.4, -231.4, 100]]) put('offerings', x, -33, z, a, { s: 1.2 });
+for (const [x, z] of [[-59.4, -238], [-44.6, -238], [-52, -229.6]]) hang('lantern_ancient', x, -24.6, z, 0, { s: 1.6 });
+for (const a of [30, 90, 270, 330]) wall('banner_ancient', -52 + Math.sin(a * Math.PI / 180) * 12, -24.2, -238 + Math.cos(a * Math.PI / 180) * 11, a, { s: 2 });
+put('urn_group', -63.4, -33, -235.4, 60); put('urn_group', -40.6, -33, -235.4, -60); put('urn_shards', -61.4, -33, -241.4, 0); put('bench_stone', -57.4, -33, -228.6, 25); put('bench_stone', -46.6, -33, -228.6, -25);

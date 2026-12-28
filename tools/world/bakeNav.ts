@@ -19,7 +19,12 @@ function box(c: V3, h: V3, yaw: number): void {
   for (const f of [0, 4, 6, 0, 6, 2, 1, 3, 7, 1, 7, 5, 0, 1, 5, 0, 5, 4, 2, 6, 7, 2, 7, 3, 0, 2, 3, 0, 3, 1, 4, 5, 7, 4, 7, 6]) I.push(o + f);
 }
 const table = propTable();
-for (const q of placed()) for (const b of placedBoxes(q, table)) box(b.c, b.h, b.yaw);
+/** Low things that nobody clambers over when there is a way round: counted as taller than they are. */
+const ROUND = new Set(['stool', 'bottle_crate', 'sack_pile', 'lamp_crate', 'plank_pile', 'rope_coil', 'bucket', 'urn_squat', 'bench_stone', 'tarp_pile', 'map_crate', 'crate_b', 'chopping_block', 'ore_washer', 'wheelbarrow', 'trough', 'hay_pile', 'campfire', 'camp_table', 'table_meal', 'ore_pile']);
+for (const q of placed()) for (const b of placedBoxes(q, table)) { const up = ROUND.has(q.prop) ? 0.25 : 0; box([b.c[0], b.c[1] + up, b.c[2]], [b.h[0], b.h[1] + up, b.h[2]], b.yaw); }
+// what stands there because it can be used: the lights and the levers, as in physics.ts
+for (const l of WAYLIGHTS) box([l.p[0], l.p[1] + 0.6, l.p[2]], [0.34, 0.7, 0.34], 0);
+for (const i of INTERACTS) if (i.prop && table[i.prop] && !['claw_marks', 'pressure_drum'].includes(i.prop)) for (const b of placedBoxes({ prop: i.prop, p: i.p, r: [0, ((i.yaw ?? 0) * Math.PI) / 180, 0], s: [1, 1, 1], region: i.region, solid: true }, table)) box(b.c, b.h, b.yaw);
 for (const d of DOORS) if (d.bridge) box([d.p[0], d.p[1] + d.lift, d.p[2]], d.half, (d.yaw * Math.PI) / 180);
 for (const y of [LIFT.top, LIFT.bottom]) box([LIFT.x, y - 0.15, LIFT.z], [LIFT.half + 0.25, 0.15, LIFT.half + (y === LIFT.top ? 0.75 : 0.25)], 0);
 for (const y of [LIFT.top, LIFT.bottom]) for (const s of [-1, 1]) box([LIFT.x + s * LIFT.half, y + 0.6, LIFT.z], [0.08, 0.6, LIFT.half], 0); // its railings, as in physics.ts

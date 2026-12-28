@@ -24,9 +24,9 @@ export class Body {
   private kcc: RAPIER.KinematicCharacterController;
   private snap = true;
   private readonly w: RAPIER.World;
-  r: number; h: number;
+  r: number; h: number; private readonly up: number;
   constructor(w: RAPIER.World, r: number, h: number, step: number) {
-    this.w = w; this.r = r; this.h = h;
+    this.w = w; this.r = r; this.h = h; this.up = step;
     this.col = w.createCollider(RAPIER.ColliderDesc.capsule(Math.max(0.01, h / 2 - r), r).setCollisionGroups(groups(G.ACTOR, 0)));
     this.kcc = w.createCharacterController(0.025);
     this.kcc.setMaxSlopeClimbAngle((50 * Math.PI) / 180);
@@ -39,8 +39,27 @@ export class Body {
   setSnap(on: boolean): void { if (on === this.snap) return; this.snap = on; if (on) this.kcc.enableSnapToGround(0.32); else this.kcc.disableSnapToGround(); }
   private sync(): void { this.col.setTranslation({ x: this.p.x, y: this.p.y + this.h / 2, z: this.p.z }); }
   teleport(x: number, y: number, z: number): void { this.p.x = x; this.p.y = y; this.p.z = z; this.grounded = false; this.sync(); }
+  /** Sweeps from an offset and says how far it got. */
+  private sweep(ox: number, oy: number, oz: number, x: number, y: number, z: number, mask: number): RAPIER.Vector {
+    this.col.setTranslation({ x: this.p.x + ox, y: this.p.y + oy + this.h / 2, z: this.p.z + oz });
+    this.kcc.computeColliderMovement(this.col, { x, y, z }, undefined, query(mask)); return this.kcc.computedMovement();
+  }
+  /**
+   * Up, over and down again onto a low edge. The controller's own step now and then catches on one, above all where the ground
+   * before it is uneven, and whoever walks there would stand against a plank for good.
+   */
+  private stepUp(dx: number, dz: number, reach: number, mask: number): boolean {
+    const d = Math.hypot(dx, dz), f = Math.max(d, reach) / d, x = dx * f, z = dz * f, snap = this.snap;
+    this.setSnap(false);
+    try {
+      const u = this.sweep(0, 0, 0, 0, this.up, 0, mask).y; if (!(u > 0.05)) return false;
+      const m = this.sweep(0, u, 0, x, 0, z, mask); if (m.x * x + m.z * z < (x * x + z * z) * 0.8 || Math.abs(m.y) > 0.05) return false;
+      const n = this.sweep(m.x, u + m.y, m.z, 0, -u - m.y, 0, mask), gain = u + m.y + n.y; if (!this.kcc.computedGrounded() || gain < 0.04 || Math.hypot(n.x, n.z) > 0.03) return false;
+      this.p.x += m.x + n.x; this.p.y += gain; this.p.z += m.z + n.z; return true;
+    } finally { this.setSnap(snap); this.sync(); }
+  }
   move(dx: number, dy: number, dz: number, mask = SOLID | G.BOUND): void {
-    this.sync();
+    const stood = this.grounded; this.sync();
     this.kcc.computeColliderMovement(this.col, { x: dx, y: dy, z: dz }, undefined, query(mask));
     const m = this.kcc.computedMovement();
     this.grounded = this.kcc.computedGrounded();
@@ -51,6 +70,8 @@ export class Body {
       if (Math.abs(n.y) < 0.5) { this.wallX += n.x; this.wallZ += n.z; } else if (n.y < -0.5) this.headHit = true;
     }
     const l = Math.hypot(this.wallX, this.wallZ); if (l > 1) { this.wallX /= l; this.wallZ /= l; }
+    const want = dx * dx + dz * dz, ran = m.x * dx + m.z * dz;
+    if (stood && this.snap && l > 0.3 && want > 1e-4 && ran < want * 0.3 && m.y < 0.05 && (this.stepUp(dx, dz, this.r * 0.24 + 0.07, mask) || this.stepUp(dx, dz, 0.3, mask))) { this.grounded = true; this.wallX = this.wallZ = 0; return; }
     if (Number.isFinite(m.x + m.y + m.z)) { this.p.x += m.x; this.p.y += m.y; this.p.z += m.z; }
     this.sync();
   }

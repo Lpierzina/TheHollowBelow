@@ -65,7 +65,8 @@ Each pair gets through the mine by its own routes and opens the Warden's core in
 | Interact, dig | E | X |
 | **Switch character** | Tab | Y |
 | Light, heavy attack | Left button, R | RB, RT |
-| Guard; companion senses | Right button (hold) | LT |
+| Guard and aim; companion senses | Right button (hold) | LT |
+| Shoot at the crosshair | Guard + light, hold to draw further | LT + RB |
 | Signature move | Guard + heavy | LT + RT |
 | Companion: tap to stay or follow, hold to recall | C | LB |
 | Companion's call | G | D-pad left |
@@ -78,6 +79,11 @@ Each pair gets through the mine by its own routes and opens the Warden's core in
 Everyone rolls in their own way. Kael tumbles low and is up again at once. Nyra dives flat and rolls out of the landing. Bram rams with his
 shield shoulder, which hurts and staggers whoever is in the way, and rolls on. Elara blinks a few strides ahead, through creatures but never
 through walls or over an edge.
+
+**Aiming.** The camera looks over the right shoulder. Hold guard and it moves in: a light attack now goes to the crosshair instead of the nearest
+creature. Kael draws his bow, Nyra throws a knife, Bram throws his shield and gets it back, Elara looses a bolt. Hold the attack and the ring round the
+crosshair fills: a full draw flies faster and hits harder, and a hit on the head counts half as much again. With something at arm's length, guard is a guard and the attack is a
+blow, as ever. Settings has a switch for the left shoulder and one for the crosshair.
 
 **Fighting.** Repeated light attacks alternate between two strings of three. A light attack out of a sprint or a roll strikes on the run. A heavy
 attack straight after a light one is a wide, quicker blow. Stop something on your guard and attack at once, and the answer hits harder. Every companion
