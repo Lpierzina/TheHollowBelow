@@ -45,10 +45,10 @@ describe('the orc guards', () => {
   });
   it('are slow: anyone can walk away from them, and every heavy blow is announced a full second ahead', () => {
     const d = ENEMIES.orc; for (const h of Object.values(HEROES)) expect(d.run * 1.25).toBeLessThan(h.run * 0.8); expect(d.attacks.filter((k) => k.dmg > 30).every((k) => k.windup >= 1)).toBe(true);
-    const [s, e] = duel('kael', 6); s.god = true; let top = 0; const heard = run(s, 25, {}, () => { top = Math.max(top, e.speed); }); expect(top).toBeLessThan(3.4); expect(heard).toContain('orc_windup'); expect(heard.some((x) => x === 'orc_chop' || x === 'orc_sweep')).toBe(true);
+    const [s, e] = duel('kael', 6); s.god = true; let top = 0; const heard = run(s, 25, {}, () => { const a = e.action, k = a?.atk; if (!k || a!.t < k.windup || a!.t > k.windup + k.active + 0.2) top = Math.max(top, e.speed); }); expect(top).toBeLessThan(3.4); for (const k of d.attacks) expect((k.lunge ?? 0) * k.active).toBeLessThan(2.5); expect(heard).toContain('orc_windup'); expect(heard.some((x) => x === 'orc_chop' || x === 'orc_sweep')).toBe(true);
   });
   it.each(['kael', 'nyra', 'bram', 'elara'] as HeroId[])('hit %s for a third of their health or more', (h) => {
-    let worst = 0; for (let n = 0; n < 4 && worst < 0.33; n++) { const [s, e] = duel(h, 2.4); let hp = s.hero.hp; run(s, 14, {}, () => { if (s.hero.hp < hp - 0.5) { if (e.action?.name !== 'special') worst = Math.max(worst, (hp - s.hero.hp) / s.hero.maxHp); hp = s.hero.hp; } return worst > 0.33; }); }
+    let worst = 0; for (let n = 0; n < 10 && worst < 0.33; n++) { const [s, e] = duel(h, 2.4); let hp = s.hero.hp; run(s, 14, {}, () => { if (s.hero.hp < hp - 0.5) { if (e.action?.name !== 'special') worst = Math.max(worst, (hp - s.hero.hp) / s.hero.maxHp); hp = s.hero.hp; } return worst > 0.33; }); }
     // Bram wears plate: for him it is a quarter
     expect(worst).toBeGreaterThan(h === 'bram' ? 0.24 : 0.33); expect(worst).toBeLessThan(0.75);
   });

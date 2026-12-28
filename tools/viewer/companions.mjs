@@ -13,7 +13,7 @@ const server = await createServer({ root, configFile: false, logLevel: 'error', 
 await server.listen();
 const w = Number(a.w ?? 800), h = Number(a.h ?? 600);
 const browser = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const strips = a.strip ? a.strip.split(',') : null; // --strip gallop,bite [--cols 6 --rows 2 --from 1 --to 2 --az 90 --el 5 --dist 2.6 --y 0.45 --fps 60]
+const strips = a.strip ? a.strip.split(',') : null; // --strip gallop,bite [--cols 6 --rows 2 --from 1 --to 2 --az 90 --el 5 --dist 2.6 --y 0.45 --fps 60 --flip 1]; take:from:to:az overrides one of them
 const rows = (a.shots ?? '90;35;0;180').split('|').map((r) => r.split(';').map((s) => s.split(',').map(Number)));
 const page = await browser.newPage({ viewport: { width: w * Math.max(...rows.map((r) => r.length)), height: h * rows.length } });
 page.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && !m.text().includes('GPU stall'))) console.error(m.text().slice(0, 1500)); });

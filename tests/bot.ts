@@ -62,6 +62,7 @@ export class Bot {
   /** Steers straight through authored waypoints, using jump, climb, dig and flight as the species allows. */
   route(id: RouteId, from = 0): void {
     const s = this.s, pts = ROUTES[id][s.comp.def.id].map(fromA); this.as('companion'); const c = s.comp; if (from === 0 && !c.def.flies && dist(c.p, pts[0]) > 2.5 && s.nav.path('small', c.p, pts[0]).complete) this.go(pts[0], 0.9, { max: 40 });
+    if (from === 0 && c.def.flies && dist(c.p, s.hero.p) > 5 && dist(c.p, pts[0]) > 6) { this.as('human'); this.recall(); for (let n = 0; n < 12 / DT && dist(c.p, s.hero.p) > 4; n++) this.tick(); this.as('companion'); } // left behind in a fight: called back first, as anybody would
     for (let i = from; i < pts.length; i++) { const p = pts[i]; let n = 0, still = 0, last = { ...c.p }, leave = 0;
       for (;;) {
         if (s.inputLocked) this.settle(); if (s.control !== 'companion') { this.wait(1); this.as('companion'); }

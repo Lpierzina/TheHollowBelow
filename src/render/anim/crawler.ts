@@ -1,5 +1,5 @@
 import { Box3, Vector3, type Mesh, type Object3D } from 'three';
-import { channels, clamp, Clip, ease, Feet, glow, lerp, Limb, Motion, ownMaterials, qeuler, qrot, Rig, slope, smooth, Trail, twitch, wobble, type Gait } from './skitterer';
+import { channels, clamp, Clip, ease, Feet, glow, individual, lerp, Limb, Motion, ownMaterials, qeuler, qrot, Rig, slope, smooth, Trail, twitch, wobble, type Gait } from './skitterer';
 import type { ActorView, Animator } from './types';
 
 /*
@@ -7,14 +7,14 @@ import type { ActorView, Animator } from './types';
  * extra.armor 1..0 sheds the plates: shell_c below 2/3, shell_b below 1/3, shell_a at 0 (they tumble off and fade).
  * extra.glow multiplies the amber underside light.
  */
-const S = channels('x', 'y', 'z', 'pitch', 'yaw', 'roll', 'cp', 'cy', 'cr', 'np', 'ny', 'hp', 'hy', 'hr', 'jaw', 'tp', 'live', 'glow', 'cry', 'flare', 'burst', 'shake', 'limp',
+const S = channels('x', 'y', 'z', 'pitch', 'yaw', 'roll', 'cp', 'cy', 'cr', 'np', 'ny', 'hp', 'hy', 'hr', 'jaw', 'tp', 'live', 'glow', 'cry', 'flare', 'burst', 'shake', 'limp', 'spin', 'shy',
   'w0', 'w1', 'w2', 'w3', 'x0', 'x1', 'x2', 'x3', 'y0', 'y1', 'y2', 'y3', 'z0', 'z1', 'z2', 'z3');
 type P = Partial<Record<Exclude<keyof typeof S, 'count'>, number>>;
 const HOME = [[.590, 0, .460], [-.590, 0, .460], [.550, 0, -.545], [-.550, 0, -.545]], ANKLE = [.130, .130, .115, .115];
 /** Foot offsets from the stance, carried with the body: front pair, hind pair, or everything lifted at once. */
 const F = (w: number, x = 0, y = 0, z = 0): P => ({ w0: w, w1: w, x0: x, x1: x, y0: y, y1: y, z0: z, z1: z });
 const B = (w: number, x = 0, y = 0, z = 0): P => ({ w2: w, w3: w, x2: x, x3: x, y2: y, y3: y, z2: z, z3: z });
-const Z: P = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll: 0, cp: 0, cy: 0, cr: 0, np: 0, ny: 0, hp: 0, hy: 0, hr: 0, jaw: 0, tp: 0, live: 0, glow: 0, cry: 0, flare: 0, burst: 0, shake: 0, limp: 0, ...F(0), ...B(0) };
+const Z: P = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll: 0, cp: 0, cy: 0, cr: 0, np: 0, ny: 0, hp: 0, hy: 0, hr: 0, jaw: 0, tp: 0, live: 0, glow: 0, cry: 0, flare: 0, burst: 0, shake: 0, limp: 0, spin: 0, shy: 0, ...F(0), ...B(0) };
 
 const CR: Record<string, Clip> = {
   // tucks the ram behind the front plate, paws once, then everything goes forward
@@ -35,6 +35,15 @@ const CR: Record<string, Clip> = {
     [0, Z], [.35, { y: -.13, np: .08, hp: .12, tp: -.3, live: -.8, cry: .8, flare: .15, shake: .3 }], [.85, { y: -.19, cp: .04, np: .06, hp: .14, tp: -.4, cry: 2.2, flare: .45, shake: .9, live: -1 }], [1.0, { y: -.20, cry: 3, flare: .5, burst: 0, shake: 1 }],
     [1.10, { y: .07, cp: -.06, np: -.12, hp: -.15, jaw: .7, tp: .4, cry: 4, flare: 1.25, burst: 1, shake: 0 }], [1.30, { y: .02, flare: 1.0, cry: 1.6, burst: 1 }], [1.70, { y: -.06, np: .06, hp: .06, jaw: .3, flare: .35, cry: .1, burst: 1 }],
     [2.1, { y: -.10, cp: .02, np: .12, hp: .12, tp: -.1, flare: .05, cry: -.5, burst: .9, glow: .4 }], [2.6, { y: -.04, burst: .4, cry: -.2, live: -.3 }], [3, Z]]),
+  // plants itself, leans away, and brings the whole shell round
+  attack3: Clip.of(S, [
+    [0, Z], [.45, { y: -.09, cy: .22, hy: .25, np: .06, roll: .04, tp: -.2, spin: -.26, live: -.7, cry: .6, shake: .2 }], [1.0, { y: -.13, cy: .30, hy: .34, roll: .08, tp: -.35, spin: -.42, live: -.9, cry: 1.2, shake: .7, ...F(0), ...B(0) }],
+    [1.20, { y: .02, cy: .05, hy: .15, np: -.08, hp: -.1, jaw: .6, roll: -.10, tp: .4, spin: .55, shake: .2, flare: .3, ...F(1, .06, .05, .0), ...B(1, .06, .05, .0) }], [2.0, { y: .03, cy: -.18, hy: -.20, roll: -.16, spin: 4.6, flare: .45, cry: 1.6, ...F(1, .08, .04, .0), ...B(1, .08, .04, .0) }],
+    [2.42, { y: -.15, cy: -.10, hy: 0, np: .08, hp: .06, jaw: .2, roll: .10, tp: -.1, spin: 6.283, flare: .1, cry: .2, shake: .4, ...F(0), ...B(0) }], [2.62, { y: -.07, roll: -.04, cy: 0, shake: 0, live: -.4 }], [3, { ...Z, spin: 6.283 }]]),
+  // everything soft goes in under the shell
+  tuck: Clip.of(S, [
+    [0, Z], [.05, { y: .03 }], [.12, { y: -.27, z: -.03, pitch: .02, cp: .02, np: .06, hp: .16, jaw: 0, tp: -1.1, live: -1, cry: .7, shake: .3, shy: 1, ...F(1, .04, .0, -.24), ...B(1, .03, .0, .24) }], [.20, { y: -.255, shake: 0, cry: .3 }],
+    [.70, { y: -.26, cry: .5 }], [.84, { y: -.26, cry: 1.6, shake: .7, tp: -1, live: -1, np: .06, hp: .16, z: -.03, shy: 1, ...F(1, .04, .0, -.24), ...B(1, .03, .0, .24) }], [.93, { y: .02, np: -.08, hp: -.1, jaw: .5, flare: .4, tp: .2, shake: .3, ...F(0), ...B(0) }], [1, Z]]),
   taunt: Clip.of(S, [
     [0, Z], [.22, { y: -.07, z: -.06, np: .16, hp: .2, live: -.7 }], [.44, { y: .06, z: -.04, pitch: -.16, cp: -.10, np: -.26, hp: -.22, jaw: 1, tp: .5, cry: 1.6, flare: .35, shake: .5, glow: .5 }], [.58, { hr: .16, jaw: 1.1, shake: .7 }], [.74, { y: .05, pitch: -.15, np: -.26, hr: -.14, jaw: .9, cry: 1.4, flare: .3 }], [.88, { y: -.08, pitch: .05, np: .08, hp: .1, hr: 0, jaw: 0, flare: 0, shake: 0 }], [1, Z]]),
   hit: Clip.of(S, [[0, Z], [.14, { y: -.05, z: -.10, pitch: -.05, roll: .09, yaw: .08, np: -.10, hp: -.18, hr: .22, jaw: .7, flare: .4, cry: .8, glow: .9, tp: .3 }], [.42, { y: -.07, z: -.04, roll: -.03, np: .10, hp: .12, hr: -.06, jaw: .1, flare: 0, glow: .4 }], [1, Z]]),
@@ -68,7 +77,7 @@ export function createCrawlerAnimator(root: Object3D): Animator {
     return { node, crystal: node.children.find((x) => x.name.includes('crystal')), bone, at: [.001, .334, .667][k], state: 0, t: 0, base: new Float32Array(node.position.toArray()), c, out: o, p: new Float32Array(3), u: new Float32Array(3), q: new Float32Array([0, 0, 0, 1]), w: new Float32Array(3), r: Math.min(vv.x, vv.y, vv.z) * .42 };
   });
   const feet = new Feet(HOME, [.0, .5, .75, .25]), gait: Gait = { duty: .74, stride: .7, lift: .1, settle: .42, slack: .13 }, seed = Math.random() * 50;
-  let time = seed, lookY = 0, lookP = 0, turn = 0, lean = 0, last = 0, sP = 0, sR = 0, was = '', wasPh = 0, dir = 1, sway = 0, thud = 0, thudV = 0, bare = 0;
+  let time = seed, lookY = 0, lookP = 0, turn = 0, lean = 0, last = 0, sP = 0, sR = 0, was = '', wasPh = 0, dir = 1, sway = 0, thud = 0, thudV = 0, bare = 0, met = false; m.round = [S.spin];
 
   /** Loose plates are simulated in world space and written back into the bone's frame. */
   const shed = (s: Shell, dt: number, v: ActorView, k: number): void => {
@@ -94,20 +103,21 @@ export function createCrawlerAnimator(root: Object3D): Animator {
       if ((act === 'hit' || act === 'stagger') && (was !== act || ph < wasPh - .5)) dir = Math.random() < .5 ? -1 : 1; was = act; wasPh = ph;
       m.begin(); CR[act]?.add(T, ph);
       if (act === 'hit') { const s = lerp(1, .28, armor); for (let a = 0; a <= S.tp; a++) T[a] *= s; T[S.flare] *= armor; }
-      if ((act === 'hit' || act === 'stagger') && dir < 0) { for (const c of MIRROR) T[c] *= -1; for (let a = S.w0; a < S.count; a += 2) { const t = T[a]; T[a] = T[a + 1]; T[a + 1] = t; } }
-      m.resolve(dt, act, ph, act === 'hit' ? 20 : act ? 12 : 8, act === 'emerge'); const c = m.v, live = clamp(1 + c[S.live]), sp = v.speed, walk = smooth(.05, .4, sp), run = smooth(1.8, 4, sp), limp = clamp(c[S.limp]);
+      if ((act === 'hit' || act === 'stagger') && dir < 0) { for (const c of MIRROR) T[c] *= -1; for (let a = S.w0; a < S.z3; a += 2) { const t = T[a]; T[a] = T[a + 1]; T[a + 1] = t; } }
+      if (act === 'attack3' && v.extra.flip) for (const c of MIRROR) T[c] *= -1; if (!met) { met = true; individual(mats, 'crawler_body', v, .8); }
+      m.resolve(dt, act, ph, act === 'hit' ? 20 : act ? 12 : 8, act === 'emerge'); const c = m.v, spin = c[S.spin], jolt = v.extra.jolt ?? 0; v.yaw += spin; root.rotation.y = spin; const live = clamp(1 + c[S.live]), sp = v.speed, walk = smooth(.05, .4, sp), run = smooth(1.8, 4, sp), limp = clamp(c[S.limp]);
       gait.stride = lerp(clamp(.40 + sp * .14, .42, .60), .92 + sp * .06, run); gait.duty = lerp(.72, .36, run); gait.lift = lerp(.095, .13, run); const pp = feet.phase as number[]; pp[2] = lerp(.75, .55, run); pp[3] = lerp(.25, .05, run); feet.frame(v, k); feet.update(dt, v, gait, v.mode === 'air');
       if (feet.landed >= 0 && sp > .1) thudV -= .22 + .2 * run; { const w = 24, e = Math.exp(-w * .45 * dt), x = thud, u = thudV; thud = e * (x + (u + w * .45 * x) * dt); thudV = e * (u - (w * w * x + w * .45 * u) * dt); }
       const acc = dt > 0 ? clamp((sp - last) / dt, -12, 12) : 0; last = sp; lean += (clamp(acc * .012, -.10, .10) - lean) * ease(dt, .2); turn += (clamp(v.turnRate, -2, 2) - turn) * ease(dt, .2); slope(SL, v); sP += (SL[0] * .9 - sP) * ease(dt, .25); sR += (SL[1] * .9 - sR) * ease(dt, .25);
-      sway += ((feet.up[0] + feet.up[2] - feet.up[1] - feet.up[3]) * .5 - sway) * ease(dt, .16); const br = Math.sin(time * 1.1), cyc = feet.cycle * 6.2832, sh = c[S.shake], jx = Math.sin(time * 47) * .010 * sh, jy = Math.sin(time * 61 + 1) * .008 * sh, pull = Math.sin(cyc * 2) * walk * (1 - run);
+      sway += ((feet.up[0] + feet.up[2] - feet.up[1] - feet.up[3]) * .5 - sway) * ease(dt, .16); const br = Math.sin(time * 1.1), cyc = feet.cycle * 6.2832, sh = c[S.shake] + jolt * 1.6, jx = Math.sin(time * 47) * .010 * sh, jy = Math.sin(time * 61 + 1) * .008 * sh, pull = Math.sin(cyc * 2) * walk * (1 - run);
       const over = smooth(.7, 1.5, Math.abs(c[S.roll]));   // on its back it settles deeper as plates go missing
       // ---- the shell is the heaviest thing here: it sinks on every footfall and rolls toward the planted side
-      rig.reset(); rig.move(body, c[S.x] + jx - sway * .045 * live, c[S.y] + jy - over * (.10 + bare * .17) + (br * .008 + thud * .9 + Math.sin(cyc) * .05 * run) * live, c[S.z] + pull * .012);
+      rig.reset(); rig.move(body, c[S.x] + jx - sway * .045 * live, c[S.y] + jy - over * (.10 + bare * .17) + (br * .008 + thud * .9 + Math.sin(cyc) * .05 * run) * live, c[S.z] + pull * .012 - jolt * .05);
       rig.rot(body, c[S.pitch] + (sP - thud * .5 - lean + Math.sin(cyc + 1) * .06 * run) * live, c[S.yaw] + sway * .05 * live, c[S.roll] + (sR - sway * .075 + wobble(time * .5, 2) * .01) * live + jx * 1.5);
       rig.rot(chest, c[S.cp] + (br * .008 + pull * .012) * live, c[S.cy] + turn * .10 - sway * .04 * live, c[S.cr] + sway * .03 * live);
       let ly = 0, lp = 0; if (v.look) { const dx = v.look.x - v.x, dz = v.look.z - v.z, cy = Math.cos(v.yaw), sy = Math.sin(v.yaw), lx = dx * cy - dz * sy, lz = dx * sy + dz * cy; ly = clamp(Math.atan2(lx, Math.max(lz, .1)), -.7, .7); lp = clamp(-Math.atan2(v.look.y - v.y - .4, Math.hypot(lx, lz) + .4), -.3, .3); } else ly = wobble(time * .35, 4) * .35 * (1 - walk * .6);
       lookY += (ly * live - lookY) * ease(dt, .28); lookP += (lp * live - lookP) * ease(dt, .28);
-      rig.rot(neck, c[S.np] + (lookP * .5 + br * .015 - pull * .03 + thud * .8) * live, c[S.ny] + lookY * .5 + turn * .08, 0); rig.rot(head, c[S.hp] + (lookP * .5 + .03 * walk + thud) * live, c[S.hy] + lookY * .45 + turn * .08 + jx * 3, c[S.hr] + wobble(time * .4, 8) * .04 * live);
+      rig.rot(neck, c[S.np] + (lookP * .5 + br * .015 - pull * .03 + thud * .8) * live, c[S.ny] + lookY * .5 + turn * .08, 0); rig.move(neck, 0, -.02 * c[S.shy], -.15 * c[S.shy]); rig.rot(head, c[S.hp] + (lookP * .5 + .03 * walk + thud) * live, c[S.hy] + lookY * .45 + turn * .08 + jx * 3, c[S.hr] + wobble(time * .4, 8) * .04 * live);
       rig.rot(jaw, Math.max(0, c[S.jaw]) * .42 + (.02 + .02 * br) * live + Math.max(0, twitch(time * 1.3, 5)) * .10 * live, 0, 0); rig.rot(t1, -c[S.tp] * .5 + thud * live, sway * .10 * live, 0); rig.rot(t2, -c[S.tp] * .5, 0, 0);
       rig.fkAll(); for (const t of tails) t.update(dt, v, k, 0, 0, 0, .05);
       // ---- legs
@@ -129,11 +139,11 @@ export function createCrawlerAnimator(root: Object3D): Animator {
         else if (s.state < 2) shed(s, dt, v, k);
       }
       bare += ((3 - on) / 3 - bare) * ease(dt, .4);
-      glow(mats.get('crawler_body'), Math.max(0, .30 + bare * .55 + c[S.glow] * (.92 + .08 * Math.sin(time * 5.3))) * (v.extra.glow ?? 1)); glow(mats.get('crawler_crystal'), Math.max(.04, .85 + .12 * Math.sin(time * 1.7) + c[S.cry]));
+      glow(mats.get('crawler_body'), Math.max(0, .30 + bare * .55 + c[S.glow] * (.92 + .08 * Math.sin(time * 5.3))) * (v.extra.glow ?? 1)); glow(mats.get('crawler_crystal'), Math.max(.04, .85 + .12 * Math.sin(time * 1.7) + c[S.cry] + jolt * 1.2)); v.yaw -= spin;
     },
   };
 }
-const MIRROR = [S.x, S.yaw, S.roll, S.cy, S.cr, S.ny, S.hy, S.hr];
+const MIRROR = [S.x, S.yaw, S.roll, S.cy, S.cr, S.ny, S.hy, S.hr, S.spin];
 function mul(o: Float32Array, a: Float32Array, ai: number, b: Float32Array, bi: number): void {
   const x = a[ai], y = a[ai + 1], z = a[ai + 2], w = a[ai + 3], X = b[bi], Y = b[bi + 1], Zz = b[bi + 2], W = b[bi + 3];
   o[0] = w * X + x * W + y * Zz - z * Y; o[1] = w * Y - x * Zz + y * W + z * X; o[2] = w * Zz + x * Y - y * X + z * W; o[3] = w * W - x * X - y * Y - z * Zz;

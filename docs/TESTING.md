@@ -1,20 +1,20 @@
 # What was tested, and what was not
 
-Last full run: 27 December 2026. The browser suites ran against the committed build in `site/`, the one Shadw.cloud serves.
+Last full run: 28 December 2026. The browser suites ran against the committed build in `site/`, the one Shadw.cloud serves.
 Machine: a 4-core Linux container **without a graphics card**. Chromium drew everything in software.
 
 ## Results
 
 | Suite | What it covers | Result |
 | --- | --- | --- |
-| `npm test` | 163 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, the desktop shell, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, the four rolls, the goblin archers, the orc guards and their vault, waiting beside the lift, capes and coats against the body, clothing layers in the right order, how the animals walk and trot, how steadily they follow, villagers standing on the ground, the smith hitting her anvil, the F3 display and its graphics card readings | 163 passed |
+| `npm test` | 200 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, the desktop shell, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, the four rolls, the goblin archers, the orc guards and their vault, how varied and how fair the fighting is, waiting beside the lift, capes and coats against the body, clothing layers in the right order, how the animals walk and trot, how steadily they follow, villagers standing on the ground, the smith hitting her anvil, the F3 display and its graphics card readings | 163 passed |
 | `npm run test:play` | A scripted player finishes the chapter without a browser. It saves and reloads at 17 points and finds the secrets | 4 of 4 pairs, 6.5 to 10.0 minutes of direct play. In 20 runs one defeat, and one run in which the scripted player pushed Fen against a plinth instead of walking round it; a person would not, and now it does not either. It does not visit the orc vault |
 | `npm run test:browser`, `pairs` | Every pair from title to play in the production build with real key and mouse events: previews, opening scene, walk, sprint, jump, roll, lantern, switch, companion movement, Rune's flight, pause, leave | passed |
 | ... `gamepad` | A simulated Xbox controller: menus, both sticks, dead zone, jump, roll, switch, button symbols, map, pause, unplugging and reconnecting | passed |
 | ... `saves` | Four stages of the story: load, save from the pause menu, reload the page, Continue; damaged save falls back to its backup; garbage is reported; deletion | passed |
 | ... `menus` | Mouse capture refused by the browser, settings, credits, map and marks, journal, inventory, world paused behind menus, rebinding, settings kept across a reload, four window sizes, lost focus, F3 opening and closing the performance display | passed |
 | ... `hosting` | A stand-in for Shadw.cloud's limits (100 requests in 10 seconds, its file types, headers and caching): a first visit, five quick reloads, and a host that refuses or cuts off every asset download once | passed: 25 requests for a visit, 24 for five quick reloads, none refused |
-| `npm run test:chapter` | The whole chapter in the page of the production build, once per pair, with save, leave, Continue at every stage and the secrets | 4 of 4 pairs passed, 0 defeats, 7.8 to 9.9 minutes of play |
+| `npm run test:chapter` | The whole chapter in the page of the production build, once per pair, with save, leave, Continue at every stage and the secrets | 4 of 4 pairs passed, 0 defeats, 7.5 to 9.6 minutes of play |
 
 The raw picture was searched for broken pixels (negative, infinite or absurdly bright), which bloom turns into a coloured burst, in 42 views
 of the title and all regions at the high preset: none found. Before the fix of 27 December, 40 of the 42 had some.
@@ -39,6 +39,13 @@ a hero's health with one heavy blow (a quarter from Bram); a well-timed roll avo
 hurt more; they return to their post and mend; the key comes only when both are down; the gate, the chest, a reload, a defeat and a rest. In 24 further
 scripted fights, the careful player won 12 of 12 in 23 to 65 seconds, and the one who only hammers the attack button lost 4 of 12. The gate, the key, the
 chest and the messages were also walked through in the running game.
+
+The fight checks (`tests/unit/bouts.test.ts`) put each pair and each kind of creature on open floor. Every kind uses at least three or four different attacks and
+rarely the same one more than twice running, never more than four times; the Warden uses at least five, six and seven in its three phases and takes cover behind its slab when hammered
+on; every blow, also in the middle of a string, is announced for at least a quarter of a second; creatures defend themselves, yet at least three blows in ten
+land and fewer than half are even answered; a heavy blow goes through a block; nothing is dodged from behind; heroes alternate between two strings, strike out
+of a run and answer out of a guard; companions mix their attacks. No kind walks into the mill race of the waterworks to get at somebody, and each climbs
+out again when it is knocked in. The new moves were looked at in still frames, in the viewer and in the running game.
 
 The unusual sequences in `npm test` include rapid switching, saving at each stage and saving again, defeat and return to the last waylight, a
 downed companion, recall, falling into the chasm, landing on a ledge with no way out, approaching the seal alone, collecting an item twice, forging twice, leaving and
@@ -75,6 +82,8 @@ Three measuring tools replace looking at still pictures alone; their limits are 
 - **Frame rate.** 60 frames per second at 1080p is the design target, not a measurement. There was no graphics card to measure on. The game picks a
   preset from the graphics card's name on first run and lowers its resolution when frames take too long; both need checking on real
   hardware: press F3.
+- **The new fighting by hand.** How the varied attacks, parries and answers feel, and whether their warnings are easy to read, was judged from
+  numbers and still pictures. Nobody has played against them yet.
 - **Real people.** The scripted player knows the way. The 25 to 40 minute estimate for a first visit, the difficulty and the clarity of the
   hints need human playtests.
 - **Sound by ear.** The first listener found the music on the title and the choice of pairs scratchy. Its coding errors were measured, the
@@ -93,5 +102,7 @@ Three measuring tools replace looking at still pictures alone; their limits are 
 
 - A cape or coat still touches the body for moments in fast moves: on average 0 to 2.5 percent of the covered points, by the check in
   `tools/check/cloth.ts`.
-- Bristle's paws slide a little in a full gallop.
+- Bristle's paws slide a little in a full gallop, and he curls up and uncurls very quickly.
+- In the follow-through of Nyra's answering blow the blade grazes her chest, and in two of Elara's new blows the staff grazes her hip.
+- A creature knocked over an edge waits for about a second before it climbs back out.
 - The camera sits close behind the character in the narrowest tunnels. It fades the character rather than passing through rock.

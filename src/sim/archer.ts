@@ -11,7 +11,8 @@ const GOLDEN = 2.39996;
 /**
  * A goblin with a bow. It looks for a clear line, takes one shot, runs until rock stands between it and its target,
  * squats there for a moment and then comes out somewhere to do it again. Anyone who gets close makes it run early;
- * chased too often in a row it loses its nerve and stands, which is the time to hit it.
+ * chased too often in a row it loses its nerve and stands, which is the time to hit it. The shot is one long draw, two short
+ * ones, or three arrows from a flat bow; up close it has an arrow in the fist and the stave across the shins.
  */
 export class Archer extends Enemy {
   tactic: Tactic = 'shoot'; /** Where it is running to, or the place it means to shoot from. */ spot: Vec3 | null = null;
@@ -22,7 +23,7 @@ export class Archer extends Enemy {
   constructor(sp: Spawn, phys: Physics) { super(sp, phys); this.patience = 12; }
 
   protected override chase(sim: Sim, dt: number, visible: Actor | null): void {
-    const T = this.quarry(sim, dt, visible); this.crouch = false; this.winded -= dt; this.think -= dt;
+    const T = this.quarry(sim, dt, visible); this.crouch = false; this.winded -= dt; this.think -= dt; this.care = this.winded > 0 ? 0.45 : 1; // out of breath it is no longer so nimble
     if (!T) { this.tactic = 'shoot'; this.spot = null; this.flights = 0; this.winded = 0; return; }
     this.look = T.chest(); this.chatter(sim);
     const near = this.nearest(sim);
@@ -39,16 +40,17 @@ export class Archer extends Enemy {
   private clear(sim: Sim, from: Vec3, T: Actor): boolean { return sim.phys.sees({ x: from.x, y: from.y + this.height * 0.8, z: from.z }, T.chest()); }
 
   private aim(sim: Sim, dt: number, T: Actor, near: Actor | null): void {
-    const d = this.def, [stab, shot] = d.attacks, flat = distXZ(this.p, T.p), yaw = yawTo(this.p, T.p), los = this.clear(sim, this.p, T);
+    const d = this.def, shot = d.attacks[1], flat = distXZ(this.p, T.p), yaw = yawTo(this.p, T.p), los = this.clear(sim, this.p, T);
     if (near) {
       const gap = distXZ(this.p, near.p) - near.radius - this.radius * 0.6, y = yawTo(this.p, near.p), sees = this.clear(sim, this.p, near);
       if (sees && this.winded <= 0) { this.run(sim, near); return; }
-      if (sees && gap < stab.max && this.cds[0] <= 0) { this.face(y, d.turn, dt); if (Math.abs(angDiff(y, this.yaw)) < 0.6 && sim.mayAttack(this)) { this.target = near; this.cds[0] = stab.cd * (0.85 + Math.random() * 0.5); this.attack(stab, { dirX: Math.sin(y), dirZ: Math.cos(y) }); sim.sfx('goblin_curious', this.p, 0.7); } else this.walkMove(0, 0, d.accel, dt); return; }
+      const k = sees ? this.option(gap, Math.min(0.5, Math.abs(angDiff(y, this.yaw)))) : null;
+      if (k && !k.proj) { this.face(y, d.turn, dt); if (Math.abs(angDiff(y, this.yaw)) < 0.6 && sim.mayAttack(this)) { this.target = near; this.launch(sim, k, y); } else this.walkMove(0, 0, d.accel, dt); return; }
       if (sees && gap < 2.6) { this.steer(sim, y + Math.PI, d.walk, dt, y); return; } // backing off, bow held out in front
     }
-    if (los && flat > shot.min && flat < shot.max) {
+    if (los && flat > shot.min && flat < (this.did.worn ? shot.max - 1.5 : shot.max)) { // after two of the same it comes near enough for its other shots
       this.spot = null; this.walkMove(0, 0, d.accel, dt); this.face(yaw, d.turn, dt);
-      if (this.cds[1] <= 0 && Math.abs(angDiff(yaw, this.yaw)) < 0.25 && sim.mayAttack(this)) { this.cds[1] = shot.cd * (0.85 + Math.random() * 0.5); this.attack(shot, { dirX: Math.sin(yaw), dirZ: Math.cos(yaw) }); sim.sfx('goblin_windup', this.p, 0.9); if (T === sim.actor) sim.hint('archer'); }
+      const off = Math.abs(angDiff(yaw, this.yaw)); if (off < 0.25 && sim.mayAttack(this)) { const k = this.option(flat, off); if (k?.proj) { this.launch(sim, k, yaw); if (T === sim.actor) sim.hint('archer'); } }
       return;
     }
     // no clear shot from here: creep to somewhere that has one
@@ -108,12 +110,18 @@ export class Archer extends Enemy {
     for (const p of this.around(sim, 34, 1, 12)) { const far = distXZ(p, T.p); if (far < 5 || far > max || !this.clear(sim, p, T)) continue; list.push({ p, s: distXZ(p, this.p) + Math.abs(far - 9.5) * 0.6 + Math.random() * 2 }); }
     return this.pick(sim, list, 24, T);
   }
+  /** Whether it means to see this shot through whoever comes at it; made up afresh for every arrow, and less likely for the wary. */
+  private brave(a: object): boolean { if (this.shotOf !== a) { this.shotOf = a; this.dare = Math.random() < 0.42 - 0.5 * this.nerve; } return this.dare; }
+  private shotOf: object | null = null; private dare = false;
   protected override act(sim: Sim, dt: number): void {
-    const a = this.action!; super.act(sim, dt);
-    if (a.name === 'attack2' && a.fired && this.action !== a) this.loosed = true;
+    const a = this.action!, k = a.atk;
+    // someone is nearly on top of it and the arrow is not away yet: all but the bold ones think again
+    if (k?.proj && !a.fired && a.t < k.windup * 0.85 && this.winded <= 0 && !this.brave(a)) { const n = this.nearest(sim); if (n && distXZ(n.p, this.p) < 2.6 + this.nerve * 1.6) { this.action = null; this.run(sim, n); return; } }
+    super.act(sim, dt);
+    if (a.atk?.proj && a.fired && this.action !== a) this.loosed = true;
   }
   override take(...o: Parameters<Enemy['take']>): ReturnType<Enemy['take']> {
-    const a = this.action, drawing = a?.name === 'attack2' && !a.fired, r = super.take(...o); this.scared = this.winded <= 0;
+    const a = this.action, drawing = !!a?.atk?.proj && !a.fired, r = super.take(...o); this.scared = this.winded <= 0;
     if (drawing && this.action === a && this.stagger <= 0) this.begin('hit', 0.32); // any blow spoils its aim
     return r;
   }

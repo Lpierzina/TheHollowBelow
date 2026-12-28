@@ -7,8 +7,15 @@ export interface Ctl { vx: number; vz: number; yaw: number; turn: number; guard:
 export interface Scenario { dur: number; step(t: number, c: Ctl, at: (time: number) => boolean): void }
 
 /** Phase durations of timed actions in seconds (wind-up, active, recovery) or [total] or [] for loops. */
-const DUR: Record<string, number[]> = { light1: [.16, .12, .26], light2: [.14, .12, .26], light3: [.2, .14, .36], heavy: [.42, .18, .5], shoot: [.34, .08, .34], cast: [.5, .2, .5], bash: [.2, .12, .34], dodge: [.76], hit: [.35], stagger: [.9], downed: [1.2], revive: [1.3], interact: [.8], lever: [1.2], drink: [1.4], command: [1.1], jump: [.26], mantle: [.55], land: [.4], cheer: [1.7], crank: [], kneel_aid: [], talk: [], sit: [], aim: [] };
+const DUR: Record<string, number[]> = { light1: [.16, .12, .26], light2: [.14, .12, .26], light3: [.2, .14, .36], heavy: [.42, .18, .5], shoot: [.34, .08, .34], cast: [.5, .2, .5], bash: [.2, .12, .34], light4: [.21, .12, .28], light5: [.19, .12, .28], light6: [.29, .14, .42], heavy2: [.44, .25, .5], dash: [.17, .18, .38], riposte: [.15, .14, .36], parry: [.32], stagger2: [.9], dodge: [.76], hit: [.35], stagger: [.9], downed: [1.2], revive: [1.3], interact: [.8], lever: [1.2], drink: [1.4], command: [1.1], jump: [.26], mantle: [.55], land: [.4], cheer: [1.7], crank: [], kneel_aid: [], talk: [], sit: [], aim: [] };
 const run = (c: Ctl, x: number, z: number, face = true) => { c.vx = x; c.vz = z; if (face && Math.hypot(x, z) > .1) c.yaw = Math.atan2(x, z); };
+
+/** Blows on the guard, from the left and the right in turn. */
+const jolts = (t: number, c: Ctl, times: number[]) => { c.extra.jolt = 0; times.forEach((x, i) => { if (t >= x && t < x + .3) { c.extra.jolt = 1 - (t - x) / .3; c.extra.joltX = i % 2 ? -.8 : .8; } }); };
+/** Forward drive of a blow begun at `from`: late in the wind-up and through the cut, as the simulation has it. */
+const lunge = (t: number, c: Ctl, from: number, act: string, v: number) => { const [w, a] = DUR[act]; c.accel = 60; if (t > from + w * .55 && t < from + w + a) c.vz = v; };
+/** Strings blows together, each cancelling the one before it as early as it may. */
+const string = (t: number, c: Ctl, at: (time: number) => boolean, from: number, acts: string[], v = 2.6) => { for (const a of acts) { if (at(from)) c.act = a; lunge(t, c, from, a, a === 'light6' ? v * 1.8 : v); const d = DUR[a]; from += d[0] + d[1] + d[2] * .4; } };
 
 export const SCENARIOS: Record<string, Scenario> = {
   stand: { dur: 8, step() { /* nothing at all */ } },
@@ -18,6 +25,14 @@ export const SCENARIOS: Record<string, Scenario> = {
   strafe: { dur: 6, step(t, c) { c.guard = true; c.yaw = 0; c.vx = t < .5 ? 0 : t < 1.7 ? -2.2 : t < 2.9 ? 0 : t < 4.1 ? 2.2 : 0; c.vz = t < 1.7 ? 0 : t < 2.9 ? -1.9 : t < 4.1 ? 0 : t < 5.3 ? 2.2 : 0; } },
   combo: { dur: 3, step(t, c, at) { c.alert = 1; if (at(.5)) c.act = 'light1'; if (at(.86)) c.act = 'light2'; if (at(1.2)) c.act = 'light3'; } },
   combomove: { dur: 3, step(t, c, at) { c.alert = 1; run(c, 0, t < 2.4 ? 3.4 : 0); if (at(.6)) c.act = 'light1'; if (at(.96)) c.act = 'light2'; if (at(1.3)) c.act = 'light3'; } },
+  combo2: { dur: 2.8, step(t, c, at) { c.alert = 1; c.vz = 0; string(t, c, at, .5, ['light4', 'light5', 'light6']); } },
+  crossed: { dur: 5.4, step(t, c, at) { c.alert = 1; c.vz = 0; string(t, c, at, .5, ['light1', 'light2', 'light6']); string(t, c, at, 3, ['light4', 'light5', 'light3']); } },
+  swing: { dur: 5, step(t, c, at) { c.alert = 1; c.vz = 0; string(t, c, at, .5, ['light1', 'heavy2']); string(t, c, at, 2.8, ['light4', 'heavy2']); } },
+  dash: { dur: 3, step(t, c, at) { c.alert = 1; run(c, 0, t < 1.2 ? 6.6 : 0); if (at(1.2)) c.act = 'dash'; if (t > 1.2 && t < 1.55) c.vz = 7.5; } },
+  riposte: { dur: 3.4, step(t, c, at) { c.guard = t > .2 && t < 2.6 && !(t > .9 && t < 1.6); c.vz = 0; if (at(.7)) c.act = 'parry'; if (at(.9) || at(2.3)) c.act = 'riposte'; lunge(t, c, .9, 'riposte', 3.6); jolts(t, c, [.7, 2.1]); } },
+  block: { dur: 4.6, step(t, c) { c.guard = t > .3; c.extra.stance = t > 2.3 ? 1 : 0; if (t > 2.2 && t < 2.32) c.guard = false; jolts(t, c, [1, 1.7, 3.1, 3.8]); } },
+  tired: { dur: 6, step(t, c) { c.alert = t > 3 ? 1 : 0; c.extra.tired = Math.min(1, t); } },
+  spun: { dur: 1.8, step(_t, c, at) { c.alert = 1; if (at(.4)) c.act = 'stagger2'; } },
   heavy: { dur: 2.6, step(_t, c, at) { c.alert = 1; if (at(.4)) c.act = 'heavy'; } },
   cast: { dur: 2.6, step(_t, c, at) { c.alert = 1; if (at(.4)) c.act = 'cast'; } },
   shoot: { dur: 2.4, step(t, c, at) { c.alert = 1; c.yaw = 0; c.extra.aimPitch = .3; c.vx = t > 1.2 ? -1.8 : 0; if (t < .8) c.act = 'aim'; if (at(.8) || at(1.6)) c.act = 'shoot'; } },

@@ -180,12 +180,15 @@ export class Clip {
 export class Motion {
   readonly target: F32; readonly v: F32; private readonly vel: F32; private readonly off: F32; private readonly ov: F32;
   private key = ''; private phase = 0; private fresh = true; rate = 12;
+  /** Channels that are whole turns: having gone once round is the same as not having turned, so nothing unwinds afterwards. */
+  round: number[] = [];
   constructor(readonly n: number) { this.target = new Float32Array(n); this.v = new Float32Array(n); this.vel = new Float32Array(n); this.off = new Float32Array(n); this.ov = new Float32Array(n); }
   begin(): void { this.target.fill(0); }
   /** Returns true on the frame a new state starts. `hard` cuts without blending (spawning out of sight). */
   resolve(dt: number, key: string, phase: number, rate: number, hard = false): boolean {
     const { target, v, vel, off, ov } = this, cut = !this.fresh && (key !== this.key || phase < this.phase - .5);
     if (this.fresh || (cut && hard)) { v.set(target); vel.fill(0); off.fill(0); ov.fill(0); this.fresh = false; this.key = key; this.phase = phase; return cut; }
+    if (cut) for (const i of this.round) v[i] -= 6.283185 * Math.round((v[i] - target[i]) / 6.283185);
     if (cut) { this.rate = rate; for (let i = 0; i < this.n; i++) { off[i] = v[i] - target[i]; ov[i] = clamp(vel[i], -14, 14); } }
     const w = this.rate, e = Math.exp(-w * dt);
     for (let i = 0; i < this.n; i++) {
@@ -281,10 +284,14 @@ export function ownMaterials(root: Object3D): Map<string, MeshStandardMaterial> 
   });
   return by;
 }
+/** No two of a kind are quite alike: a little darker or paler, a little warmer or colder. */
+export function individual(mats: Map<string, MeshStandardMaterial>, name: string, v: ActorView, k = 1): void {
+  const m = mats.get(name), h = ((v.extra.hue ?? .5) - .5) * k, b = 1 + ((v.extra.build ?? .5) - .5) * -.34 * k; if (m) m.color.setRGB(m.color.r * b * (1 + h * .30), m.color.g * b * (1 + h * .05), m.color.b * b * (1 - h * .34));
+}
 export function glow(m: MeshStandardMaterial | undefined, k: number): void { if (m) m.emissiveIntensity = (m.userData.baseEmissive as number) * k; }
 
 // ================================================================================================ skitterer
-const S = channels('x', 'y', 'z', 'pitch', 'yaw', 'roll', 'ab1', 'ab2', 'aby', 'hp', 'hy', 'hr', 'jaw', 'fp', 'fy', 'rattle', 'live', 'glow', 'curl',
+const S = channels('x', 'y', 'z', 'pitch', 'yaw', 'roll', 'ab1', 'ab2', 'aby', 'hp', 'hy', 'hr', 'jaw', 'fp', 'fy', 'rattle', 'live', 'glow', 'curl', 'spin',
   'w0', 'w1', 'w2', 'w3', 'w4', 'w5', 'x0', 'x1', 'x2', 'x3', 'x4', 'x5', 'y0', 'y1', 'y2', 'y3', 'y4', 'y5', 'z0', 'z1', 'z2', 'z3', 'z4', 'z5');
 // feet order: front l/r, middle l/r, hind l/r. `x` offsets push outward, `w` lifts the foot off its world anchor into body space
 const HOME = [[.315, 0, .47], [-.315, 0, .47], [.43, 0, .07], [-.43, 0, .07], [.345, 0, -.42], [-.345, 0, -.42]];
@@ -311,6 +318,37 @@ const SK: Record<string, Clip> = {
     [1.92, { z: .08, y: .02, pitch: .26, hp: .10, jaw: 1.0, ab1: -.05, ab2: -.2, ...front(1, .0, .04, .10), ...mid(1, .08, .10, .06), ...hind(1, .06, .16, .02) }],
     [2.10, { z: .04, y: -.13, pitch: .16, hp: .25, jaw: -.05, ab2: -.4, fp: -.4, ...front(0, 0, 0, 0), ...mid(0, 0, 0, 0), ...hind(0, 0, 0, 0) }],
     [2.45, { z: .01, y: -.08, pitch: .02, hp: .05, ab2: .1, live: -.5 }], [3, { z: 0, y: 0, pitch: 0, hp: 0, jaw: 0, fp: 0, ab1: 0, ab2: 0, live: 0, glow: 0 }]]),
+  // two quick snaps, from one side and then from the other
+  attack3: Clip.of(S, [
+    [0, { z: 0, y: 0, pitch: 0, yaw: 0, roll: 0, hp: 0, hy: 0, jaw: 0, fp: 0, ab2: 0, aby: 0, live: 0, glow: 0, ...front(0, 0, 0, 0) }],
+    [.50, { z: -.10, y: -.06, pitch: -.14, yaw: .26, roll: -.10, hp: -.05, hy: .22, jaw: .6, fp: -.6, ab2: .25, aby: -.3, live: -.9, glow: .5, ...front(1, .03, .12, .0) }],
+    [.95, { z: -.15, y: -.08, pitch: -.20, yaw: .36, roll: -.14, hy: .30, jaw: 1.0, fp: -.8, aby: -.4, glow: .8, ...front(1, .06, .18, .02) }],
+    [1.10, { z: .14, y: -.03, pitch: .08, yaw: .02, roll: .04, hp: .10, hy: -.10, jaw: 1.05, ab2: -.1, aby: .1, ...front(1, -.06, .08, .14) }], [1.22, { z: .17, jaw: -.08, pitch: .12, hp: .16 }],
+    [1.42, { z: .05, y: -.02, pitch: -.16, yaw: -.32, roll: .14, hp: -.05, hy: -.28, jaw: .95, aby: .35, ...front(1, .05, .17, .04) }],
+    [1.62, { z: .24, y: -.03, pitch: .10, yaw: .02, roll: -.04, hp: .12, hy: .10, jaw: 1.05, aby: -.1, ...front(1, -.08, .06, .16) }], [1.74, { z: .26, y: -.05, pitch: .16, hp: .20, jaw: -.08, fp: -.4, glow: .3, ...front(.3, -.06, .0, .10) }],
+    [2.10, { z: .16, y: -.06, pitch: .11, yaw: 0, roll: 0, hy: 0, jaw: .2, aby: 0, live: -.6, ...front(0, 0, 0, 0) }], [3, { z: 0, y: 0, pitch: 0, hp: 0, jaw: 0, fp: 0, ab2: 0, live: 0, glow: 0 }]]),
+  // the glowing abdomen comes up over its back like a sling, and lets go
+  attack4: Clip.of(S, [
+    [0, { z: 0, y: 0, pitch: 0, hp: 0, jaw: 0, fp: 0, ab1: 0, ab2: 0, rattle: 0, live: 0, glow: 0 }],
+    [.40, { z: -.04, y: -.05, pitch: .10, hp: -.10, jaw: .1, fp: -.7, ab1: .55, ab2: .55, live: -.8, glow: .8 }],
+    [.85, { z: -.08, y: -.04, pitch: .20, hp: -.26, jaw: .3, fp: -.9, ab1: 1.00, ab2: 1.05, rattle: .3, live: -.95, glow: 1.9 }], [1.0, { z: -.09, y: -.05, ab1: 1.02, ab2: .95, rattle: .5, glow: 2.6 }],
+    [1.35, { z: .08, y: .01, pitch: .26, hp: -.34, jaw: .9, ab1: 1.22, ab2: 1.75, rattle: 0, glow: 2.2 }], [1.9, { z: .05, y: -.03, pitch: .18, jaw: .5, ab1: .95, ab2: 1.25, glow: .1 }],
+    [2.45, { y: -.05, pitch: .04, hp: 0, jaw: .1, fp: -.2, ab1: .15, ab2: -.05, live: -.4, glow: -.35 }], [3, { z: 0, y: 0, pitch: 0, hp: 0, jaw: 0, fp: 0, ab1: 0, ab2: 0, live: 0, glow: 0 }]]),
+  // once round on the spot, the heavy end coming last
+  attack5: Clip.of(S, [
+    [0, { y: 0, z: 0, pitch: 0, roll: 0, hy: 0, aby: 0, jaw: 0, fp: 0, spin: 0, live: 0, glow: 0, ...allW(0), ...front(0, 0, 0, 0), ...mid(0, 0, 0, 0), ...hind(0, 0, 0, 0) }],
+    [.55, { y: -.07, pitch: .04, roll: .06, hy: .35, aby: .45, jaw: .4, fp: -.6, spin: -.38, live: -.8, glow: .7 }], [1.0, { y: -.09, roll: .08, hy: .50, aby: .60, jaw: .6, spin: -.50, glow: 1.0, ...allW(0) }],
+    [1.18, { y: .02, roll: -.10, hy: .30, aby: -.35, spin: .7, ...front(1, .04, .05, 0), ...mid(1, .05, .06, 0), ...hind(1, .03, .05, 0) }], [1.95, { y: .03, roll: -.14, hy: .2, aby: -.65, spin: 5.3, ...front(1, .05, .05, 0), ...mid(1, .06, .05, 0), ...hind(1, .04, .04, 0) }],
+    [2.22, { y: -.07, roll: .05, hy: 0, aby: .30, jaw: .2, spin: 6.283, glow: .2, ...front(0, 0, 0, 0), ...mid(0, 0, 0, 0), ...hind(0, 0, 0, 0) }], [2.5, { y: -.03, roll: 0, aby: -.08, live: -.3 }], [3, { y: 0, z: 0, pitch: 0, aby: 0, jaw: 0, fp: 0, spin: 6.283, live: 0, glow: 0 }]]),
+  // springs aside, all six legs off the floor
+  hop: Clip.of(S, [
+    [0, { y: 0, pitch: 0, roll: 0, jaw: 0, fp: 0, ab2: 0, live: 0, ...allW(0), ...front(0, 0, 0, 0), ...mid(0, 0, 0, 0), ...hind(0, 0, 0, 0) }], [.08, { y: -.09, live: -1, fp: -.8, ...allW(0) }],
+    [.22, { y: .02, pitch: -.14, roll: .42, jaw: .5, fp: -.5, ab2: .3, ...front(1, -.04, .08, -.04), ...mid(1, -.08, .09, 0), ...hind(1, -.04, .08, .05) }], [.50, { y: .02, pitch: -.04, roll: .20, ab2: .1, ...front(1, .04, .05, .04), ...mid(1, .02, .05, 0), ...hind(1, .03, .05, -.04) }],
+    [.68, { y: -.11, pitch: .06, roll: -.12, jaw: .1, ab2: -.3, ...front(0, 0, 0, 0), ...mid(0, 0, 0, 0), ...hind(0, 0, 0, 0) }], [1, { y: 0, pitch: 0, roll: 0, jaw: 0, fp: 0, ab2: 0, live: 0 }]]),
+  // flat to the floor behind its crossed forelegs
+  block: Clip.of(S, [
+    [0, { y: 0, z: 0, pitch: 0, hp: 0, jaw: 0, fp: 0, ab1: 0, ab2: 0, live: 0, glow: 0, ...front(0, 0, 0, 0) }], [.13, { y: -.13, z: -.12, pitch: -.20, hp: .50, jaw: -.05, fp: -1.1, ab1: -.15, ab2: -.4, live: -.85, glow: -.4, ...front(1, -.25, .40, -.04) }],
+    [.86, { y: -.135, z: -.12, pitch: -.18, hp: .52, jaw: -.05, fp: -1.1, ab1: -.15, ab2: -.4, live: -.8, glow: -.35, ...front(1, -.25, .40, -.04) }], [1, { y: 0, z: 0, pitch: 0, hp: 0, jaw: 0, fp: 0, ab1: 0, ab2: 0, live: 0, glow: 0, ...front(0, 0, 0, 0) }]]),
   taunt: Clip.of(S, [
     [0, { y: 0, z: 0, pitch: 0, hp: 0, jaw: 0, fp: 0, fy: 0, rattle: 0, ab1: 0, ab2: 0, glow: 0, ...front(0, 0, 0, 0) }],
     [.22, { y: .03, z: -.10, pitch: -.62, hp: .22, jaw: .9, fp: .15, fy: .45, rattle: .8, ab1: .35, ab2: .5, glow: 1.2, ...front(1, .10, .26, .06) }],
@@ -349,7 +387,7 @@ export function createSkittererAnimator(root: Object3D): Animator {
   const legs: { hip: number; limb: Limb; side: number; row: number }[] = [];
   for (const k of ['f', 'm', 'h']) for (const s of ['l', 'r']) { const i = legs.length, h = HOME[i]; legs.push({ hip: rig.i(`leg_${k}1_${s}`), limb: new Limb(rig, rig.i(`leg_${k}2_${s}`), rig.i(`leg_${k}3_${s}`), h[0], .004, h[2]), side: s === 'l' ? 1 : -1, row: 'fmh'.indexOf(k) }); }
   const frond = ['l', 'r'].map((s) => { const k = s === 'l' ? 1 : -1; return { side: k, a: rig.i('frond1_' + s), t2: new Trail(rig, rig.i('frond2_' + s), .05 * k, .085, .08, 3.4, .32), t3: new Trail(rig, rig.i('frond3_' + s), .093 * k, -.005, .23, 2.6, .28) }; });
-  const gait: Gait = { duty: .56, stride: .4, lift: .07, settle: .11, slack: .075 }, seed = Math.random() * 100; let time = seed, lean = 0, turn = 0, lastSpeed = 0, slopeP = 0, slopeR = 0, dir = 1, was = '', wasPh = 0;
+  const gait: Gait = { duty: .56, stride: .4, lift: .07, settle: .11, slack: .075 }, seed = Math.random() * 100; let time = seed, lean = 0, turn = 0, lastSpeed = 0, slopeP = 0, slopeR = 0, dir = 1, was = '', wasPh = 0, met = false; m.round = [S.spin];
 
   return {
     root,
@@ -357,8 +395,10 @@ export function createSkittererAnimator(root: Object3D): Animator {
       const dt = clamp(rawDt, 0, .1), k = root.scale.x || 1; time += dt; const dead = v.mode === 'dead', act = dead ? 'death' : v.action, ph = dead && v.action !== 'death' ? 1 : v.phase, clip = SK[act], T = m.target;
       if (act === 'hit' && (was !== act || ph < wasPh - .5)) dir = Math.random() < .5 ? -1 : 1; was = act; wasPh = ph;
       m.begin(); if (clip) clip.add(T, ph); if (act === 'hit') { T[S.yaw] *= dir; T[S.roll] *= dir; }
-      m.resolve(dt, act, ph, act === 'hit' ? 26 : act ? 17 : 11, act === 'emerge');
-      const c = m.v, live = clamp(1 + c[S.live]), sp = v.speed, run = smooth(.3, 4, sp), calm = live * (1 - run);
+      if (!met) { met = true; individual(mats, 'skitterer_body', v); }
+      if (act === 'hop') { const way = v.extra.way ?? 0; T[S.roll] *= -way; if (!way) T[S.pitch] = T[S.pitch] * 2.6; } else if (v.extra.flip && (act === 'attack3' || act === 'attack5')) for (const i of [S.yaw, S.roll, S.hy, S.aby, S.spin]) T[i] *= -1;
+      m.resolve(dt, act, ph, act === 'hit' ? 26 : act === 'hop' ? 30 : act ? 17 : 11, act === 'emerge');
+      const c = m.v, spin = c[S.spin], jolt = v.extra.jolt ?? 0; v.yaw += spin; root.rotation.y = spin; const live = clamp(1 + c[S.live]), sp = v.speed, run = smooth(.3, 4, sp), calm = live * (1 - run);
       // ---- feet
       gait.stride = clamp(.20 + sp * .10, .24, .78); gait.duty = lerp(.62, .50, run); gait.lift = lerp(.05, .085, run); feet.frame(v, k); feet.update(dt, v, gait, v.mode === 'air');
       // ---- body
@@ -366,7 +406,7 @@ export function createSkittererAnimator(root: Object3D): Animator {
       slope(SL, v); slopeP += (SL[0] * .85 - slopeP) * ease(dt, .12); slopeR += (SL[1] * .85 - slopeR) * ease(dt, .12);
       const beat = feet.cycle * 12.566, ts = time * lerp(1.7, 3.4, v.alert), jx = twitch(ts, 1), jy = twitch(ts * .8, 2), jr = twitch(ts * 1.3, 3), dip = v.crouch ? -.07 : 0;
       rig.reset();
-      rig.move(body, c[S.x] + jx * .010 * calm, c[S.y] + dip * live + jy * .012 * calm + Math.abs(Math.sin(beat * .5)) * .012 * run * live - .02 * run * live, c[S.z] + twitch(ts * .9, 4) * .010 * calm);
+      rig.move(body, c[S.x] + jx * .010 * calm, c[S.y] + dip * live + jy * .012 * calm + Math.abs(Math.sin(beat * .5)) * .012 * run * live - .02 * run * live, c[S.z] + twitch(ts * .9, 4) * .010 * calm - jolt * .07);
       rig.rot(body, c[S.pitch] + (lean + slopeP) * live + Math.sin(beat) * .035 * run * live + twitch(ts * .7, 5) * .035 * calm, c[S.yaw] + jx * .06 * calm + turn * .03 * live, c[S.roll] + (slopeR - turn * .045 + Math.sin(beat * .5) * .05 * run + jr * .03 * calm) * live);
       const breathe = Math.sin(time * 3.1) * .5 + .5, wag = Math.sin(beat * .5 + 1) * .10 * run;
       rig.rot(ab1, c[S.ab1] + .03 * breathe * live, c[S.aby] + wag * live - turn * .04, 0); rig.rot(ab2, c[S.ab2] + (.06 * breathe - .10 * run) * live, wag * 1.4 * live, 0);
@@ -392,7 +432,7 @@ export function createSkittererAnimator(root: Object3D): Animator {
       }
       rig.apply();
       const low = v.hp < .35 ? .75 + .25 * Math.sin(time * 13) : 1; glow(mats.get('skitterer_body'), Math.max(0, (.72 + .28 * Math.sin(time * 2.3) * live + c[S.glow] * .7) * low * (v.extra.glow ?? 1)) * (act === 'death' ? Math.max(.03, 1 + Math.min(0, c[S.glow])) : 1));
-      glow(mats.get('skitterer_frond'), 1 + Math.max(0, c[S.rattle]) * 5);
+      glow(mats.get('skitterer_frond'), 1 + Math.max(0, c[S.rattle]) * 5); v.yaw -= spin;
     },
   };
 }

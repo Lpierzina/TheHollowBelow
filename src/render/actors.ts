@@ -54,6 +54,8 @@ function smithTools(body: Object3D): [Object3D, Object3D] {
 /** Where she lays the hammer down, seen from her feet while she works: head on the anvil's face, handle towards her. */
 const ON_ANVIL = new Vector3(0.268, 0.822, 0.556);
 
+/** From where to where along the weapon it cuts, or hits. */
+const EDGES: Record<string, [number, number]> = { kael_sword: [0.3, 0.92], nyra_blade: [0.14, 0.56], bram_hammer: [0.42, 0.82], elara_staff: [0.45, 0.95] };
 /** One animated character in the scene. */
 export class Model {
   readonly root: Object3D; readonly anim: Animator; readonly human: HumanAnimator | null = null; readonly fur: Fur[] = []; readonly flash = { value: 0 }; readonly dissolve = { value: 0 }; readonly glow = { value: 1 }; /** Distance at which the model starts to fade in front of the camera. */ readonly near = { value: 1.15 }; readonly view: ActorView; readonly kind: string; lantern: Object3D | null = null; /** Hammer and tongs of a smith. */ tools: [Object3D, Object3D] | null = null; opacityFade = 0;
@@ -107,6 +109,7 @@ export class ActorsView {
       const m = this.ensure(a.uid, a.kind, tier, pal); if (!m) continue; live.add(a.uid); const v = m.view; this.fill(v, a, alpha, sim);
       if (a instanceof Hero) m.shadows(sim.region.level === 0); if (a instanceof Hero) { v.extra.lantern = sim.lantern ? 1 : 0; v.extra.aimPitch = sim.control === 'human' ? input.camPitch : 0; m.dissolve.value = Math.max(a.veil * 0.62, 1 - a.solid); this.converse(v, a, sim, dt); }
       if (a instanceof Companion) v.extra.carry = a.carrying ? 1 : 0;
+      if (a instanceof Enemy && a.kind !== 'warden') m.root.children[0].scale.setScalar(0.93 + 0.14 * (a.extra.build ?? 0.5));   // no two the same size
       if (a instanceof Enemy) m.dissolve.value = a.state === 'dead' ? Math.max(0, (a.deadT - 3.2) / 2.6) : 0;
       m.root.visible = !(a instanceof Hero) || a.solid > 0.01; m.update(d > 34 && !pal ? dt : dt);
       const g = a.body.grounded ? v.y : sim.phys.ground(v.x, v.y, v.z, 0.3, 6), hgt = Number.isFinite(g) ? v.y - g : 9, w = a.kind === 'warden' ? 2.4 : a.kind === 'crawler' ? 1.3 : a.kind === 'stalker' || a.kind === 'orc' ? 0.95 : a instanceof Hero ? 0.52 : a.kind === 'rune' ? 0.3 : 0.62; if (hgt < 5) blob(v.x, Number.isFinite(g) ? g : v.y, v.z, w * (1 + hgt * 0.15), 0.62 * Math.max(0, 1 - hgt / 5) * (1 - m.dissolve.value), a.groundN);
@@ -149,5 +152,14 @@ export class ActorsView {
   clear(): void { for (const m of this.models.values()) m.dispose(); this.models.clear(); this.blobs.count = 0; }
   /** World position of a named node of an actor, or null. */
   node(a: Actor, name: string, out: Vector3): Vector3 | null { const o = this.models.get(a.uid)?.bone(name); if (!o) return null; o.updateWorldMatrix(true, false); return out.setFromMatrixPosition(o.matrixWorld); }
+  /** Where the edge that does the damage is: its near end and its point. `side` is the hand. False when that hand holds nothing of the kind. */
+  edge(a: Actor, side: 'r' | 'l', near: Vector3, tip: Vector3): boolean {
+    const m = this.models.get(a.uid); if (!m) return false;
+    if (a.kind === 'orc') { const o = side === 'r' ? m.bone('axe') : null; if (!o) return false; o.updateWorldMatrix(true, false); near.set(0, 0, 0.45).applyMatrix4(o.matrixWorld); tip.set(0, 0, 1.08).applyMatrix4(o.matrixWorld); return true; }
+    if (a.kind === 'stalker' || a.kind === 'warden') { // claws, and the hammer it has for a hand
+      const w = a.kind === 'warden', u = m.bone((w ? 'farm_' : 'hand_') + side), v = m.bone((w ? 'hand_' : 'fing2_') + side); if (!u || !v || (w && side === 'l')) return false; v.updateWorldMatrix(true, false); near.setFromMatrixPosition(u.matrixWorld); tip.setFromMatrixPosition(v.matrixWorld); const x = tip.x - near.x, y = tip.y - near.y, z = tip.z - near.z, f = w ? 0.45 : 0.7; tip.x += x * f; tip.y += y * f; tip.z += z * f; const n = w ? 0.45 : 0.1; near.x += x * n; near.y += y * n; near.z += z * n; return true;
+    }
+    const o = m.bone('sock_hand_' + side)?.children.find((c) => EDGES[c.name.replace('_t2', '')]); if (!o) return false; const [n, l] = EDGES[o.name.replace('_t2', '')]; o.updateWorldMatrix(true, false); near.set(0, n, 0).applyMatrix4(o.matrixWorld); tip.set(0, l, 0).applyMatrix4(o.matrixWorld); return true;
+  }
 }
 void Bone; void BufferGeometry; void Float32BufferAttribute;

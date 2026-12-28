@@ -1,8 +1,8 @@
-import { ENEMIES, type EnemyDef } from '../data/enemies.ts';
-import type { AttackDef } from '../data/heroes.ts';
+import { ENEMIES, type Defence, type EnemyDef, type Move } from '../data/enemies.ts';
 import type { Spawn } from '../world/entities.ts';
-import { Actor } from './actor.ts';
+import { Actor, type Action } from './actor.ts';
 import { angDiff, clamp, copy, dist, distXZ, fromA, v3, yawTo, type Vec3 } from './math.ts';
+import { inReach, quirk, Repertoire, timed } from './moves.ts';
 import { PathFollower } from './nav.ts';
 import type { Physics } from './physics.ts';
 import type { Sim } from './sim.ts';
@@ -26,19 +26,29 @@ export abstract class Foe extends Actor {
   abstract die(sim: Sim): void;
 }
 
+/** The deepest step down, in metres, that anything takes of its own accord. */
+const DROP = 1.1;
+
 export class Enemy extends Foe {
   readonly def: EnemyDef; readonly spawn: Spawn; readonly home: Vec3;
   state: FoeState = 'idle'; protected seen = 0; private lost = 0; protected lookT = 0; private wanderT = 1; protected goal: Vec3 | null = null;
   /** Seconds without a sight of anyone before the hunt is given up. */ protected patience = 7; /** How far from home it will follow. */ protected leash = 26;
   readonly name: string; readonly xp: number;
   armor = 0; deadT = 0; protected cds: number[]; protected path = new PathFollower(); private lockT = 0; private strafe = 1; private strafeT = 0; private stepD = 0; private stuck = 0; private readonly mark: Vec3 = v3(); private slog = 0; private hops = 0; private voice = 0; private pace = 1;
+  /** What it did lately: blows and ways out of them. */ readonly did = new Repertoire(); protected readonly evaded = new Repertoire();
+  /** 0 bold, 1 wary. The same creature is always the same. */ readonly nerve: number;
+  /** Seconds until it can look after itself again; how much it has been knocked about in the last moments; seconds of standing off after a blow. */
+  protected wardT = 0.2; /** Scales how often it does. */ protected care = 1; private wards: number[]; protected battered = 0; private easeT = 0;
+  /** What it goes straight on to, and the blows and shots it has already made up its mind about. */
+  private next: string | null = null; private readonly weighed = new WeakSet<object>();
   constructor(sp: Spawn, phys: Physics) {
     const d = ENEMIES[sp.kind]; super(sp.kind, phys, Math.min(d.radius, 0.62), Math.max(d.height, d.radius * 1.3), 0.42);
     this.def = d; this.spawn = sp; this.home = fromA(sp.p); this.name = d.name; this.xp = d.xp; this.hp = this.maxHp = d.hp; this.armor = d.armor ?? 0;
     this.cds = d.attacks.map(() => 0.6 + Math.random()); this.body.teleport(sp.p[0], sp.p[1] + 0.05, sp.p[2]); copy(this.prev, this.p); this.yaw = this.prevYaw = (sp.yaw ?? Math.random() * 360) * Math.PI / 180;
     if (sp.hidden) this.state = 'hidden';
     if (sp.group === 'ambush') { this.state = 'chase'; this.alert = 1; }
-    this.extra = { armor: this.armor, eyes: sp.hidden ? 0.15 : 0.5 };
+    this.nerve = quirk(sp.p, 1); this.wards = (d.defend ?? []).map(() => Math.random() * 0.6);
+    this.extra = { armor: this.armor, eyes: sp.hidden ? 0.15 : 0.5, build: quirk(sp.p, 2), hue: quirk(sp.p, 3), nerve: this.nerve, flip: 0 };
   }
   get engaged(): boolean { return this.state === 'chase' && this.alive; }
 
@@ -46,7 +56,7 @@ export class Enemy extends Foe {
     const d = this.def;
     this.revealed -= dt; this.voice -= dt;
     if (this.state === 'dead') { this.deadT += dt; this.walkMove(0, 0, 20, dt); if (this.action) this.action.t += dt; return; }
-    for (let i = 0; i < this.cds.length; i++) this.cds[i] -= dt;
+    for (let i = 0; i < this.cds.length; i++) this.cds[i] -= dt; for (let i = 0; i < this.wards.length; i++) this.wards[i] -= dt; this.wardT -= dt; this.easeT -= dt; this.extra.jolt = Math.max(0, (this.extra.jolt ?? 0) - dt / 0.22); this.battered = Math.max(0, this.battered - dt * 0.55);
     this.extra.armor = this.armor; this.extra.eyes = clamp((this.extra.eyes ?? 0) + (this.state === 'hidden' ? -dt : dt) * 1.5, this.state === 'hidden' ? 0.12 : 0, 0.5 + this.alert * 0.5);
     if (this.stagger > 0) { this.stagger -= dt; if (this.stagger <= 0) { this.poise = 0; this.action = null; } else if (this.action) this.action.t += dt; this.walkMove(0, 0, 18, dt); return; }
     this.poise = Math.max(0, this.poise - dt * d.poise * 0.12);
@@ -56,6 +66,8 @@ export class Enemy extends Foe {
     this.seen = clamp(this.seen + (bs > 0 ? bs * dt * 2.4 : -dt * 0.35), 0, 1.2);
     if (this.state !== 'chase' && this.seen >= 1 && best) this.alarm(sim, best, true);
     this.alert = this.state === 'chase' ? 1 : this.state === 'look' ? 0.5 : this.seen * 0.5;
+    if (this.def.defend && this.state === 'chase') this.watch(sim);
+    if (this.state !== 'hidden' && this.clamber(sim, dt)) return;
     if (this.action) { this.act(sim, dt); return; }
     switch (this.state) {
       case 'hidden': case 'idle': this.idle(sim, dt); break;
@@ -126,14 +138,40 @@ export class Enemy extends Foe {
     if (distXZ(this.p, to) < 0.7) { this.walkMove(0, 0, this.def.accel, dt); return true; }
     const c = this.path.update(sim.nav, this.navKind, this.p, to, dt, 0.9);
     if (!c || (this.path.blocked && this.path.i >= this.path.pts.length - 1)) { this.walkMove(0, 0, this.def.accel, dt); this.stuck += dt; if (this.stuck > 2) { this.stuck = 0; return true; } return false; }
-    this.steer(sim, Math.atan2(c.x - this.p.x, c.z - this.p.z), speed, dt);
+    this.steer(sim, Math.atan2(c.x - this.p.x, c.z - this.p.z), speed, dt, null, Math.min(0.9, distXZ(this.p, c) + 0.05));
     return false;
   }
-  protected steer(sim: Sim, yaw: number, speed: number, dt: number, face: number | null = null): void {
+  /** On its feet with nothing to step on ahead: a rush ends here. */
+  protected brink(sim: Sim, x: number, z: number): boolean { const l = this.radius + 0.45; return this.body.grounded && !Number.isFinite(sim.phys.ground(this.p.x + x * l, this.p.y, this.p.z + z * l, 1.1, DROP)); }
+  /** Whether there is floor all the way to someone close by, looked up a few times a second. */
+  protected level(sim: Sim, to: Vec3, dt: number): boolean {
+    if ((this.levelT -= dt) > 0) return this.flat; this.levelT = 0.25; const l = distXZ(this.p, to), n = Math.ceil(l / 0.7); let y = this.p.y; this.flat = true;
+    for (let i = 1; i < n && this.flat; i++) { const g = sim.phys.ground(this.p.x + (to.x - this.p.x) * i / n, y, this.p.z + (to.z - this.p.z) * i / n, 0.8, DROP); if (Number.isFinite(g)) y = g; else this.flat = false; }
+    return this.flat;
+  }
+  /** Knocked or fallen into some channel or pit that no path leads out of: gathers itself and scrambles back up. True while it is at it. */
+  private clamber(sim: Sim, dt: number): boolean {
+    const c = this.climb;
+    if (c) {
+      c.t += dt; const x = c.to.x - this.p.x, z = c.to.z - this.p.z, l = Math.hypot(x, z) || 1, v = Math.min(3.6, l * 8); this.face(Math.atan2(x, z), this.def.turn * 2, dt); this.walkMove(x / l * v, z / l * v, 400, dt);
+      if (c.t > 1.8 || (c.t > 0.2 && this.body.grounded && l < 0.3) || (c.t > 0.3 && this.p.y < c.from + 0.3)) { this.climb = null; this.pitT = 0; this.levelT = 0; this.path.clear(); } return true;
+    }
+    if ((this.meshT -= dt) <= 0 && this.body.grounded) {
+      this.meshT = 0.2; const q = sim.nav.nearest(this.navKind, this.p, 0.9);
+      if (q && Math.abs(q.y - this.p.y) < 1) { copy(this.safe, this.p); this.known = true; this.pitT = 0; this.falls = 0; } else if (this.known) this.pitT += 0.2;
+    }
+    if (this.pitT < 0.6 || this.action || !this.body.grounded) return false;
+    if (this.falls++ > 2) { this.falls = 0; this.pitT = 0; sim.fx('dust', this.p, 1); this.body.teleport(this.safe.x, this.safe.y + 0.05, this.safe.z); copy(this.prev, this.p); return false; } // no way up at all
+    const near = sim.nav.nearest(this.navKind, { x: this.p.x, y: this.p.y + 1.6, z: this.p.z }, 2.6), to = near && this.falls < 2 ? near : { ...this.safe };
+    { const x = to.x - this.p.x, z = to.z - this.p.z, l = Math.hypot(x, z) || 1, inner = sim.nav.nearest(this.navKind, { x: to.x + x / l * this.radius, y: to.y, z: to.z + z / l * this.radius }, 0.3); if (inner && Math.abs(inner.y - to.y) < 0.5) { to.x = inner.x; to.y = inner.y; to.z = inner.z; } } // well clear of the rim
+    this.climb = { to, t: 0, from: this.p.y }; this.vel.y = Math.sqrt(30 * (Math.max(0, to.y - this.p.y) + 0.45)); this.body.grounded = false; sim.fx('dust', this.p, 0.7); sim.sfx(this.kind + '_step', this.p, 0.8); return true;
+  }
+  private climb: { to: Vec3; t: number; from: number } | null = null; private readonly safe: Vec3 = v3(); private known = false; private pitT = 0; private meshT = 0; private falls = 0; private levelT = 0; private flat = true;
+  protected steer(sim: Sim, yaw: number, speed: number, dt: number, face: number | null = null, ahead = 0.9): void {
     let ax = Math.sin(yaw), az = Math.cos(yaw);
     for (const f of sim.foes) if (f !== this && f.alive) { const dx = this.p.x - f.p.x, dz = this.p.z - f.p.z, l = Math.hypot(dx, dz), m = this.radius + f.radius + 0.5; if (l < m && l > 0.01 && Math.abs(f.p.y - this.p.y) < 1.5) { const k = (m - l) / m * 1.6; ax += (dx / l) * k; az += (dz / l) * k; } }
     const l = Math.hypot(ax, az) || 1; ax /= l; az /= l;
-    const g = sim.phys.ground(this.p.x + ax * 0.9, this.p.y, this.p.z + az * 0.9, 1.1, 2.6); if (!Number.isFinite(g) && this.body.grounded) speed = 0;
+    const g = sim.phys.ground(this.p.x + ax * ahead, this.p.y, this.p.z + az * ahead, 1.1, DROP); if (!Number.isFinite(g) && this.body.grounded) speed = 0;
     this.walkMove(ax * speed, az * speed, this.def.accel, dt); this.face(face ?? Math.atan2(ax, az), this.def.turn, dt);
     this.stepD += this.speed * dt; if (this.stepD > (this.kind === 'skitterer' || this.kind === 'goblin' ? 0.7 : this.kind === 'crawler' ? 0.95 : 1.4)) { this.stepD = 0; sim.sfx(this.kind + '_step', this.p, 0.45); }
   }
@@ -160,53 +198,131 @@ export class Enemy extends Foe {
     const d = this.def, flat = distXZ(this.p, T.p), gap = flat - T.radius - this.radius * 0.6, yaw = yawTo(this.p, T.p), off = Math.abs(angDiff(yaw, this.yaw)), los = sim.phys.sees(this.eye(), T.chest());
     this.look = T.p;
     this.chatter(sim);
-    if (los && this.reachable(T)) for (let i = d.attacks.length - 1; i >= 0; i--) {
-      const k = d.attacks[i];
-      if (this.cds[i] > 0 || gap < k.min || gap > k.max || off > (k.proj ? 0.5 : 0.6) || !sim.mayAttack(this)) continue;
-      this.cds[i] = k.cd * (0.85 + Math.random() * 0.5); for (let j = 0; j < this.cds.length; j++) if (j !== i) this.cds[j] = Math.max(this.cds[j], 0.5);
-      this.attack(k, { dirX: Math.sin(yaw), dirZ: Math.cos(yaw) }); sim.sfx(this.kind + '_windup', this.p, 0.8); return;
-    }
+    const level = gap < 1 ? (this.flat = true) : this.level(sim, T.p, dt); // a gap in the floor between them: no rushing across, no waiting at the rim either
+    if (los && this.reachable(T) && sim.mayAttack(this)) { const k = this.option(gap, off); if (k) { this.launch(sim, k, yaw); return; } }
     const near = d.attacks[0].max * 0.8;
-    if (gap < near || (!sim.mayAttack(this) && gap < 3.6 && los)) { // hold the ring and circle until an opening
+    if (level && (gap < near || ((!sim.mayAttack(this) || this.easeT > 0) && gap < 3.6 && los))) { // hold the ring and circle until an opening
       this.strafeT -= dt; if (this.strafeT <= 0) { this.strafeT = 1 + Math.random() * 1.8; this.strafe = Math.random() < 0.5 ? -1 : 1; this.pace = 0.5 + Math.random() * 0.6; }
-      const want = near + (sim.mayAttack(this) ? -0.2 : 1.5), r = clamp((gap - want) * 1.2, -1, 1);
+      const want = near + (sim.mayAttack(this) ? (this.easeT > 0 ? 1.1 : -0.2) : 1.5), r = clamp((gap - want) * 1.2, -1, 1);
       if (this.kind === 'crawler' || (Math.abs(r) < 0.12 && this.kind === 'stalker')) { this.walkMove(0, 0, d.accel, dt); this.face(yaw, d.turn, dt); return; }
       this.steer(sim, yaw + this.strafe * (Math.PI / 2) * (1 - r * 0.7), d.walk * 1.7 * this.pace, dt, yaw); return;
     }
-    if (los && flat < 9 && Math.abs(T.p.y - this.p.y) < 0.8) this.steer(sim, yaw, d.run, dt);
+    // straight at them is only one way of arriving: each comes in on a curve of its own, so a pack closes from several sides
+    if (los && flat < 9 && Math.abs(T.p.y - this.p.y) < 0.8 && level) this.steer(sim, yaw + (this.kind === 'crawler' ? 0 : (this.extra.build - 0.5) * 1.3 * clamp((gap - 1.6) / 4, 0, 1)), d.run, dt);
     else if (this.go(sim, T.p, d.run, dt) || (this.path.blocked && !los)) { this.walkMove(0, 0, d.accel, dt); this.face(yaw, d.turn, dt); }
+  }
+  /** Something it can do from here, preferably not what it did last. */
+  protected option(gap: number, off: number, not = ''): Move | null {
+    const A = this.def.attacks, n = this.nerve, worn = this.did.worn, fits = (k: Move): boolean => k.anim !== not && inReach(k, gap, off) && (this.flat || !!k.proj || !((k.lunge ?? 0) > 2)) && (!k.wide || off > 0.6 || Math.random() < 0.35); let can = A.filter((k, i) => this.cds[i] <= 0 && fits(k));
+    if (worn && can.length && can.every((k) => k.anim === worn)) { const other = A.filter((k) => k.anim !== worn && fits(k)); if (other.length) can = other; } // rather something it has only just done than the same a third time
+    const id = this.did.pick(can.map((k) => ({ id: k.anim, w: (k.w ?? 1) * (k.proj ? 0.6 + 0.8 * n : (k.lunge ?? 0) > 6 ? 1.4 - 0.8 * n : k.wide && off > 0.9 ? 3 : 1) }))); return can.find((k) => k.anim === id) ?? null;
+  }
+  /** Starts a move, or the pretence of one. `quick` shortens the wind-up of something that follows straight on. */
+  protected launch(sim: Sim, k: Move, yaw: number, quick = 1): void {
+    const A = this.def.attacks, i = A.indexOf(k), slow = 0.85 + 0.35 * this.nerve, rest = (0.55 + Math.random() * 0.85) * slow, at = { dirX: Math.sin(yaw), dirZ: Math.cos(yaw) };
+    this.cds[i] = k.cd * (0.85 + Math.random() * 0.5) * slow * (this.did.past.at(-1) === k.anim ? 1.9 : 1); // twice running is enough
+    for (let j = 0; j < A.length; j++) if (j !== i) this.cds[j] = Math.max(this.cds[j], k.windup + k.active + k.recover + rest);
+    this.did.note(k.anim); if (Math.random() < 0.75) this.extra.flip = 1 - (this.extra.flip ?? 0); this.next = null; sim.sfx(this.kind + '_windup', this.p, 0.8);
+    const f = k.feint; if (f && quick === 1 && Math.random() < f.p) { const a = this.begin(f.anim, f.time, at); a.done = () => { const T = this.target; if (!T) return; const y = yawTo(this.p, T.p), o = this.option0(sim, T, k.anim); if (o) this.launch(sim, o, y, 0.85); }; return; }
+    this.attack(timed(k, quick), at); let r = Math.random() * (0.7 + 0.6 * this.nerve); for (const [n, p] of k.then ?? []) { r -= p; if (r < 0) { this.next = n; break; } }
+    this.easeT = Math.random() < 0.3 + 0.35 * this.nerve ? k.windup + k.active + k.recover + 0.7 + Math.random() : 0;
+  }
+  /** Any move that reaches `T` now, whether or not it has rested from it. */
+  private option0(sim: Sim, T: Actor, not: string): Move | null {
+    if (!sim.mayAttack(this)) return null; const gap = distXZ(this.p, T.p) - T.radius - this.radius * 0.6, off = Math.abs(angDiff(yawTo(this.p, T.p), this.yaw)), can = this.def.attacks.filter((k) => k.anim !== not && inReach(k, gap, off, 0.3));
+    const id = this.did.pick(can.map((k) => ({ id: k.anim, w: k.w ?? 1 }))); return can.find((k) => k.anim === id) ?? null;
+  }
+  /** Goes straight on to a named move if it would still reach. */
+  protected follow(sim: Sim, name: string, quick: number): boolean {
+    const T = this.target, k = this.def.attacks.find((m) => m.anim === name); if (!T?.alive || !k || !this.reachable(T) || !sim.mayAttack(this) || !sim.phys.sees({ x: this.p.x, y: this.p.y + this.height * 0.8, z: this.p.z }, T.chest())) return false;
+    const yaw = yawTo(this.p, T.p), gap = distXZ(this.p, T.p) - T.radius - this.radius * 0.6; if (!inReach(k, gap, Math.abs(angDiff(yaw, this.yaw)) * (k.wide ? 1 : 0.6), 0.6)) return false;
+    this.action = null; this.launch(sim, k, yaw, quick); return true;
+  }
+
+  // ---- looking after itself
+  /** Sees a blow or a shot on its way and decides, once for each, whether to do something about it. */
+  private watch(sim: Sim): void {
+    const a = this.action; if (this.wardT > 0 || (a && !(a.atk && this.phase > 2.55))) return;
+    for (const p of sim.party) {
+      const b = p.action, k = b?.atk; if (!b || !k || k.proj || b.fired || !p.alive || this.weighed.has(b) || b.t < Math.min(0.09, k.windup * 0.4)) continue; this.weighed.add(b);
+      const gap = distXZ(this.p, p.p) - this.radius - p.radius, to = yawTo(p.p, this.p); if (gap > Math.max(k.range ?? 0, k.blast ?? 0) + (k.lunge ?? 0) * 0.12 + 0.2 || sim.visibility(p) <= 0 || !this.faces(p.p)) continue;
+      if ((k.arc ?? 360) < 300 && Math.abs(angDiff(to, Math.atan2(b.dirX, b.dirZ))) > 0.9) continue; if (this.consider(sim, p, p.p, false, (k.armorBreak ?? 0) >= 0.3)) return;
+    }
+    for (const q of sim.combat.projectiles) {
+      if (q.owner.foe || q.dead > 0 || this.weighed.has(q)) continue; const dx = this.p.x - q.p.x, dz = this.p.z - q.p.z, d = Math.hypot(dx, dz), v = Math.hypot(q.v.x, q.v.z) || 1, along = (dx * q.v.x + dz * q.v.z) / v;
+      if (along <= 0 || along / v > 0.34 || Math.abs(dx * q.v.z - dz * q.v.x) / v > this.radius + 0.6 || Math.abs(q.p.y - this.p.y) > 2.4) continue; this.weighed.add(q); if (d > 0.8 && this.faces(q.p) && this.consider(sim, q.owner, q.p, true, false)) return;
+    }
+  }
+  private faces(at: Vec3): boolean { return Math.abs(angDiff(yawTo(this.p, at), this.yaw)) < 1.45; }
+  private consider(sim: Sim, who: Actor, at: Vec3, shot: boolean, heavy: boolean): boolean {
+    const D = this.def.defend!, can = D.filter((d, i) => this.wards[i] <= 0 && ((shot ? d.shot : d.p) ?? 0) > 0).map((d) => ({ id: d.anim, w: (shot ? d.shot! : d.p) * (heavy && d.kind !== 'hop' ? 0.35 : 1) }));
+    // the wary, and those who have just been hit again and again, look after themselves more; nobody does it every time
+    const P = this.care * can.reduce((s, c) => s + c.w, 0) * (0.8 + 0.5 * this.nerve) * (1 + 0.35 * Math.min(2, this.battered)) * (who === sim.actor ? 1 : 0.55) * clamp(0.55 + 0.45 * sim.difficulty, 0.7, 1.25); if (Math.random() > Math.min(0.6, P)) return false;
+    const id = this.evaded.pick(can), d = D.find((x) => x.anim === id); return !!d && this.ward(sim, d, at);
+  }
+  /** Does it. False when there is no room. */
+  ward(sim: Sim, d: Defence, at: Vec3): boolean {
+    const yaw = yawTo(this.p, at); let dir = yaw + Math.PI, side = 0;
+    if (d.speed) { const found = this.room(sim, d, yaw); if (!found) return false; [dir, side] = found; }
+    this.wards[this.def.defend!.indexOf(d)] = d.cd * (0.8 + Math.random() * 0.5); this.wardT = d.time + 1 + Math.random() * (1.4 - this.nerve); this.evaded.note(d.anim); this.next = null; this.battered = 0;
+    const a = this.begin(d.anim, d.time, { dirX: Math.sin(dir), dirZ: Math.cos(dir) }); a.ward = d; this.extra.flip = side ? (side > 0 ? 1 : 0) : Math.random() < 0.5 ? 1 : 0; this.extra.way = side; sim.sfx(d.sfx, this.p, 0.9); return true;
+  }
+  /** Which way there is floor and nothing in the way: a heading, and -1, 0 or 1 for its right, straight back or its left. */
+  private room(sim: Sim, d: Defence, yaw: number): [number, number] | null {
+    const far = d.speed! * d.time * 0.62, s = Math.random() < 0.5 ? 1 : -1, ways: [number, number][] = []; if (d.ways?.includes('side')) ways.push([yaw + s * 1.75, s], [yaw - s * 1.75, -s]); if (d.ways?.includes('back')) ways.splice(ways.length && Math.random() < 0.6 ? ways.length : 0, 0, [yaw + Math.PI, 0]);
+    for (const w of ways) { const x = Math.sin(w[0]), z = Math.cos(w[0]); if (sim.phys.cast(this.p.x, this.p.y + 0.45, this.p.z, x, 0, z, far + this.radius) >= 0) continue; let y = this.p.y, ok = true; for (const f of [0.35, 0.7, 1.1]) { const g = sim.phys.ground(this.p.x + x * far * f, y, this.p.z + z * far * f, 0.7, 0.8); if (!Number.isFinite(g)) { ok = false; break; } y = g; } if (ok) return w; }
+    return null;
+  }
+  private get warding(): boolean { const a = this.action, w = a?.ward; return !!w && a!.t >= w.time * w.from && a!.t < w.time * w.to; }
+  /** Not where the blow lands any more. */
+  evades(k: { blast?: number }): boolean { const w = this.action?.ward; if (!w || w.kind !== 'hop' || !this.warding || (!w.speed && k.blast)) return false; this.action!.stopped = true; return true; }
+  private dodge(sim: Sim, a: Action, dt: number): void {
+    const d = a.ward!, u = a.t / d.time, was = (a.t - dt) / d.time, on = u >= d.from && u < d.to; let v = 0;
+    if (d.speed) { v = on ? d.speed * (1 - 0.35 * ((u - d.from) / (d.to - d.from))) : 0; if (was < d.from && u >= d.from && this.body.grounded) { const lift = this.kind === 'stalker' ? (d.anim === 'special' ? 3.3 : 1.2) : this.kind === 'skitterer' ? 1.9 : 0; if (lift) { this.vel.y = lift; this.body.grounded = false; } } }
+    if (d.kind !== 'hop') this.guarding = on; const T = this.target; if (T) this.face(yawTo(this.p, T.p), this.def.turn * (d.kind === 'hop' ? 0.9 : 0.5), dt); this.walkMove(a.dirX * v, a.dirZ * v, 95, dt);
+    // a blow knocked aside is answered at once, anything else when it is done
+    if (a.t >= a.dur || (d.kind === 'parry' && a.stopped && u > 0.45)) { this.guarding = false; const ok = a.stopped; this.action = null; if (ok) { let r = Math.random() * (0.65 + 0.7 * this.nerve); for (const [n, p] of d.answer ?? []) { r -= p; if (r < 0) { this.follow(sim, n, 0.85); break; } } } }
   }
   protected chatter(sim: Sim): void { if (this.voice <= 0) { this.voice = 3 + Math.random() * 4; sim.sfx(this.kind + '_idle', this.p, 0.7); } }
   protected act(sim: Sim, dt: number): void {
-    const a = this.action!, k = a.atk as (AttackDef & { charge?: boolean }) | undefined; a.t += dt;
+    const a = this.action!, k = a.atk as Move | undefined; a.t += dt; if (a.ward) { this.dodge(sim, a, dt); return; }
     let wx = 0, wz = 0;
     if (k) {
       const active = a.t >= k.windup && a.t < k.windup + k.active, T = this.target;
       if (a.t < k.windup * 0.8 && T) { const y = yawTo(this.p, T.p); this.face(y, this.def.turn * (k.charge ? 1.6 : 0.8), dt); a.dirX = Math.sin(this.yaw); a.dirZ = Math.cos(this.yaw); }
-      if (active || (k.lunge && !k.charge && a.t > k.windup * 0.86 && a.t < k.windup)) { wx = a.dirX * (k.lunge ?? 0); wz = a.dirZ * (k.lunge ?? 0); if (T && !k.charge && distXZ(this.p, T.p) < T.radius + this.radius + 0.25) wx = wz = 0; }
-      if (!a.fired && a.t >= k.windup) { a.fired = true; sim.sfx(k.sfx, this.p, 0.9); if (k.proj) sim.shoot(this, k, a); if (k.blast) sim.blast(this, this.p, k, a); if (this.kind === 'skitterer' && a.name === 'attack2') { this.vel.y = 3; this.body.grounded = false; } }
+      if (active || (k.lunge && !k.charge && a.t > k.windup * 0.86 && a.t < k.windup)) { wx = a.dirX * (k.lunge ?? 0); wz = a.dirZ * (k.lunge ?? 0); if ((T && !k.charge && distXZ(this.p, T.p) < T.radius + this.radius + 0.25) || this.brink(sim, a.dirX, a.dirZ)) wx = wz = 0; }
+      if (this.strikes(a)) { sim.sfx(k.sfx, this.p, 0.9); if (k.proj) sim.shoot(this, k, a); if (k.blast) sim.blast(this, this.p, k, a); if (this.kind === 'skitterer' && a.name === 'attack2') { this.vel.y = 3; this.body.grounded = false; } }
       if (k.range && active) sim.melee(this, k, a);
+      if (this.next && this.phase > 2.3) { const n = this.next; this.next = null; if (this.follow(sim, n, 0.8)) return; }
       const bx = this.p.x, bz = this.p.z;
       this.walkMove(wx, wz, 70, dt);
-      if (k.charge && active) { const mv = Math.hypot(this.p.x - bx, this.p.z - bz) / dt; const ahead = sim.phys.ground(this.p.x + a.dirX, this.p.y, this.p.z + a.dirZ, 1, 2.5); if (!Number.isFinite(ahead)) a.t = k.windup + k.active;
+      if (k.charge && active) { const mv = Math.hypot(this.p.x - bx, this.p.z - bz) / dt; if (this.brink(sim, a.dirX, a.dirZ)) a.t = k.windup + k.active;
         if (a.t > k.windup + 0.12 && mv < 2.4 && (this.body.wallX || this.body.wallZ)) { sim.sfx('crystal_crack', this.p, 1); sim.fx('crystal', this.chest(), 1.4); sim.emit({ t: 'shake', amt: 0.5, x: this.p.x, y: this.p.y, z: this.p.z }); this.armor = Math.max(0, this.armor - 0.6); this.reel(this.def.staggerTime); return; } }
     } else this.walkMove(0, 0, 20, dt);
-    if (a.t >= a.dur && this.action === a) { this.action = null; }
+    if (a.t >= a.dur && this.action === a) { this.action = null; a.done?.(); }
   }
-  reel(time: number): void { this.stagger = time; this.poise = 0; this.begin('stagger', time); }
+  reel(time: number): void { this.stagger = time; this.poise = 0; this.guarding = false; this.next = null; this.wardT = Math.max(this.wardT, time + 0.12); this.begin('stagger', time); }
   take(sim: Sim, dmg: number, poise: number, armorBreak: number, src: Actor | null, from: Vec3): { dmg: number; crit: boolean; blocked: boolean } {
-    let crit = false, blocked = false; const a = this.action, k = a?.atk;
+    let crit = false, blocked = false; const a = this.action, k = a?.atk, w = a?.ward; this.battered += 1;
+    if (w && w.kind !== 'hop' && this.warding && this.stagger <= 0 && Math.abs(angDiff(yawTo(this.p, from), this.yaw)) < 1.4) {
+      if (armorBreak >= 0.3) { sim.sfx('guard_break', this.p, 0.9); sim.fx('block', this.chest(), 1.2); poise = 0; this.reel(Math.min(1.3, this.def.staggerTime)); } // a heavy blow goes straight through a guard
+      else {
+        a!.stopped = true; const through = w.kind === 'parry' ? 0.08 : w.through ?? 0.4; if (src && this.lockT < 1) { this.target = src; this.lockT = 2.5; }
+        if (w.kind === 'parry') { sim.sfx('parry', this.p, 0.8); sim.fx('parry', this.chest(), 0.9); if (src && dist(src.p, this.p) < 3.6) sim.rebound(src); } else sim.sfx(w.sfx, this.p, 0.8);
+        this.extra.jolt = 1; sim.guarded(this); return { dmg: dmg * through, crit: false, blocked: true };
+      }
+    }
     if (this.armor > 0) {
       this.armor = Math.max(0, this.armor - armorBreak - (this.stagger > 0 ? 0.12 : 0.02));
       if (this.armor <= 0) { sim.sfx('crystal_break', this.p, 1); sim.fx('crystal', this.chest(), 2); this.reel(this.def.staggerTime); } else { sim.fx('crystal', this.chest(), 0.4); blocked = true; dmg *= 0.3; poise *= 0.35; }
     } else if (this.def.armor) dmg *= 1.25;
     if (this.stagger > 0) { dmg *= 1.5; crit = true; }
     else if (this.kind === 'skitterer' && Math.abs(angDiff(yawTo(this.p, from), this.yaw)) > 2) { dmg *= 1.6; crit = true; }
-    else if (this.kind === 'stalker' && k && a!.name === 'attack2' && a!.t < k.windup) { dmg *= 1.6; poise *= 3; crit = true; }
+    else if (this.kind === 'stalker' && ((k && a!.name === 'attack2' && a!.t < k.windup) || a?.name === 'feint')) { dmg *= 1.6; poise *= 3; crit = true; }
     if (this.state === 'hidden' || this.state === 'idle') { dmg *= 1.25; }
     this.poise += poise;
     if (this.stagger <= 0 && this.poise >= this.def.poise) this.reel(this.def.staggerTime);
-    else if (this.stagger <= 0 && poise > this.def.poise * 0.35 && (!k || a!.t < k.windup * 0.6) && this.kind !== 'crawler' && this.kind !== 'orc') this.begin('hit', 0.32);
+    else if (this.stagger <= 0 && poise > this.def.poise * 0.35 && (!k || a!.t < k.windup * 0.6) && this.kind !== 'crawler' && this.kind !== 'orc' && !(w && this.warding)) { this.next = null; this.begin('hit', 0.26 + Math.random() * 0.14); }
     if (src) { if (this.state !== 'chase') this.alarm(sim, src, true); if (this.lockT < 1 && Math.random() < 0.6) { this.target = src; this.lockT = 2.5; } }
     return { dmg, crit, blocked };
   }

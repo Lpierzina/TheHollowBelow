@@ -35,19 +35,21 @@ export interface StyleTuning {
   lean: number;
   /** Combat body sway amplitude. */
   idleSway: number;
+  /** What a blow on the guard does to the body: how far each arm is driven in, how much the chest turns, the hips go back and the knees dip; how stiffly it all comes back out. */
+  give: { l: number; r: number; turn: number; back: number; dip: number; stiff: number };
 }
 
 export const TUNING: Record<HumanStyle, StyleTuning> = {
-  kael: { drop: 0, pitch: 0, stance: 0, arms: 0, sway: 1, carryR: 0.75, carryL: 0, lean: 1, idleSway: 0.55 },
-  nyra: { drop: 0.035, pitch: 0.07, stance: -0.012, arms: 0.05, sway: 1.1, carryR: 0.8, carryL: 0.8, lean: 1.3, idleSway: 0.8 },
-  bram: { drop: 0.02, pitch: 0.02, stance: 0.035, arms: 0.14, sway: 1.35, carryR: 0.95, carryL: 0.9, lean: 0.7, idleSway: 0.45 },
-  elara: { drop: 0, pitch: -0.045, stance: -0.018, arms: -0.02, sway: 0.85, carryR: 0.92, carryL: 0, lean: 0.8, idleSway: 0.4 },
-  npc: { drop: 0, pitch: 0.01, stance: 0, arms: 0, sway: 1, carryR: 0, carryL: 0, lean: 0.8, idleSway: 0.35 },
+  kael: { drop: 0, pitch: 0, stance: 0, arms: 0, sway: 1, carryR: 0.75, carryL: 0, lean: 1, idleSway: 0.55, give: { l: 0.35, r: 1, turn: 1, back: 1, dip: 0.8, stiff: 230 } },
+  nyra: { drop: 0.035, pitch: 0.07, stance: -0.012, arms: 0.05, sway: 1.1, carryR: 0.8, carryL: 0.8, lean: 1.3, idleSway: 0.8, give: { l: -0.2, r: 0, turn: 1, back: 1.5, dip: 1.3, stiff: 300 } },
+  bram: { drop: 0.02, pitch: 0.02, stance: 0.035, arms: 0.14, sway: 1.35, carryR: 0.95, carryL: 0.9, lean: 0.7, idleSway: 0.45, give: { l: 0.9, r: 0.2, turn: 0.55, back: 0.6, dip: 1.4, stiff: 125 } },
+  elara: { drop: 0, pitch: -0.045, stance: -0.018, arms: -0.02, sway: 0.85, carryR: 0.92, carryL: 0, lean: 0.8, idleSway: 0.4, give: { l: 1, r: 1, turn: 1.25, back: 1.7, dip: 0.5, stiff: 185 } },
+  npc: { drop: 0, pitch: 0.01, stance: 0, arms: 0, sway: 1, carryR: 0, carryL: 0, lean: 0.8, idleSway: 0.35, give: { l: 0.6, r: 0.6, turn: 1, back: 1, dip: 0.8, stiff: 220 } },
 };
 
 type Row = [clip: string, legs: 'own' | 'auto', hands: HandUse, left: 0 | 1, aim: number, blend: number, flags?: string];
 const SHARED: Record<string, Row> = {
-  stagger: ['stagger', 'own', 'auto', 1, 0, 30], downed: ['downed', 'own', 'auto', 1, 0, 22], revive: ['revive', 'own', 'auto', 1, 0, 16],
+  stagger: ['stagger', 'own', 'auto', 1, 0, 30], stagger2: ['stagger2', 'own', 'auto', 1, 0, 30], downed: ['downed', 'own', 'auto', 1, 0, 22], revive: ['revive', 'own', 'auto', 1, 0, 16],
   interact: ['interact', 'auto', 'free', 0, 0, 14], lever: ['lever', 'own', 'free', 1, 0, 14], crank: ['crank', 'own', 'free', 1, 0, 12, 'loop'], kneel_aid: ['kneel_aid', 'own', 'free', 1, 0, 11, 'loop'],
   drink: ['drink', 'auto', 'free', 0, 0, 13], command: ['command', 'auto', 'auto', 1, 0.4, 15], jump: ['jump', 'own', 'auto', 0, 0, 24], land: ['land', 'auto', 'auto', 0, 0, 26],
   mantle: ['mantle_high', 'own', 'free', 1, 0, 26],
@@ -59,24 +61,32 @@ const OWN: Record<HumanStyle, Record<string, Row>> = {
     dodge: ['kael_roll', 'own', 'auto', 1, 0, 36],
     light1: ['kael_light1', 'auto', 'weapon', 0, 0.35, 30], light2: ['kael_light2', 'auto', 'weapon', 0, 0.35, 30], light3: ['kael_light3', 'auto', 'weapon', 0, 0.35, 28], heavy: ['kael_heavy', 'own', 'weapon', 1, 0.2, 22],
     shoot: ['kael_shoot', 'auto', 'bow', 1, 1, 20], aim: ['kael_aim', 'auto', 'bow', 1, 1, 18, 'hold'], guard: ['kael_guard', 'auto', 'weapon', 0, 0.2, 24, 'hold'], cast: ['kael_light3', 'auto', 'weapon', 0, 0.35, 28], bash: ['kael_light2', 'auto', 'weapon', 0, 0.2, 28],
+    light4: ['kael_light4', 'auto', 'weapon', 0, 0.35, 30], light5: ['kael_light5', 'auto', 'weapon', 0, 0.35, 30], light6: ['kael_light6', 'own', 'weapon', 0, 0.35, 28], heavy2: ['kael_heavy2', 'own', 'weapon', 1, 0, 24],
+    dash: ['kael_dash', 'auto', 'weapon', 0, 0.2, 30], riposte: ['kael_riposte', 'own', 'weapon', 0, 0.2, 34], parry: ['kael_parry', 'auto', 'weapon', 0, 0.2, 34], guard2: ['kael_guard2', 'auto', 'weapon', 0, 0.2, 24, 'hold'],
   },
   nyra: {
     mood: ['nyra_mood', 'auto', 'free', 0, 0, 7],
     dodge: ['nyra_dive', 'own', 'auto', 1, 0, 34],
     light1: ['nyra_light1', 'auto', 'weapon', 1, 0.3, 36], light2: ['nyra_light2', 'auto', 'weapon', 1, 0.3, 36], light3: ['nyra_light3', 'own', 'weapon', 1, 0, 32], heavy: ['nyra_heavy', 'own', 'weapon', 1, 0, 24],
     shoot: ['nyra_shoot', 'auto', 'knives', 1, 0.8, 26], aim: ['nyra_aim', 'auto', 'knives', 1, 0.8, 22, 'hold'], guard: ['nyra_guard', 'auto', 'weapon', 1, 0, 24, 'hold'], cast: ['nyra_shoot', 'auto', 'knives', 1, 0.8, 26], bash: ['nyra_light2', 'auto', 'weapon', 1, 0.3, 32],
+    light4: ['nyra_light4', 'auto', 'weapon', 1, 0.3, 36], light5: ['nyra_light5', 'own', 'weapon', 1, 0, 34], light6: ['nyra_light6', 'own', 'weapon', 1, 0, 32], heavy2: ['nyra_heavy2', 'own', 'weapon', 1, 0, 28],
+    dash: ['nyra_dash', 'own', 'weapon', 1, 0, 30], riposte: ['nyra_riposte', 'own', 'weapon', 1, 0.2, 36], guard2: ['nyra_guard2', 'auto', 'weapon', 1, 0, 24, 'hold'],
   },
   bram: {
     mood: ['bram_mood', 'auto', 'free', 0, 0, 7],
     dodge: ['bram_ram', 'own', 'weapon', 1, 0, 30],
     light1: ['bram_light1', 'auto', 'weapon', 1, 0.2, 18], light2: ['bram_light2', 'auto', 'weapon', 1, 0.2, 20], light3: ['bram_light3', 'own', 'weapon', 1, 0.2, 20], heavy: ['bram_heavy', 'own', 'weapon', 1, 0, 16], bash: ['bram_bash', 'auto', 'weapon', 1, 0.2, 24],
     guard: ['bram_guard', 'auto', 'weapon', 1, 0.3, 20, 'hold'], aim: ['bram_guard', 'auto', 'weapon', 1, 0.3, 20, 'hold'], cast: ['bram_cast', 'own', 'weapon', 1, 0, 18], shoot: ['bram_cast', 'own', 'weapon', 1, 0, 18],
+    light4: ['bram_light4', 'auto', 'weapon', 1, 0.2, 20], light5: ['bram_light5', 'auto', 'weapon', 1, 0.2, 24], light6: ['bram_light6', 'own', 'weapon', 1, 0, 20], heavy2: ['bram_heavy2', 'own', 'weapon', 1, 0, 17],
+    dash: ['bram_dash', 'auto', 'weapon', 1, 0.2, 22], riposte: ['bram_riposte', 'auto', 'weapon', 1, 0.2, 28], guard2: ['bram_guard2', 'auto', 'weapon', 1, 0.3, 18, 'hold'],
   },
   elara: {
     mood: ['elara_mood', 'auto', 'weapon', 1, 0, 7],
     dodge: ['elara_blink', 'own', 'weapon', 1, 0, 32],
     light1: ['elara_light1', 'auto', 'weapon', 1, 0.8, 26], light2: ['elara_light2', 'auto', 'weapon', 1, 0.8, 26], light3: ['elara_light3', 'auto', 'weapon', 1, 0.7, 24], heavy: ['elara_heavy', 'auto', 'weapon', 1, 0.4, 20], cast: ['elara_cast', 'auto', 'weapon', 1, 0, 18],
     guard: ['elara_guard', 'auto', 'weapon', 1, 0.4, 20, 'hold'], aim: ['elara_aim', 'auto', 'weapon', 1, 0.8, 18, 'hold'], shoot: ['elara_light1', 'auto', 'weapon', 1, 0.8, 26], bash: ['elara_light3', 'auto', 'weapon', 1, 0.5, 24],
+    light4: ['elara_light4', 'auto', 'weapon', 1, 0.8, 26], light5: ['elara_light5', 'auto', 'weapon', 1, 0.8, 26], light6: ['elara_light6', 'own', 'weapon', 1, 0.7, 24], heavy2: ['elara_heavy2', 'own', 'weapon', 1, 0, 20],
+    dash: ['elara_dash', 'auto', 'weapon', 1, 0.2, 26], riposte: ['elara_riposte', 'own', 'weapon', 1, 0.4, 28], guard2: ['elara_guard2', 'auto', 'weapon', 1, 0.4, 20, 'hold'],
   },
   npc: {},
 };

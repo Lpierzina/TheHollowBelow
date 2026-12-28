@@ -97,7 +97,7 @@ export class Raven implements Animator {
   private readonly prev = new Float64Array(NCH);
   private readonly off = new Float64Array(NCH);
   private readonly vel = new Float64Array(NCH);
-  private blendT = 1; private blendD = 0.2; private kMode = ''; private kAction = ''; private started = false;
+  private blendT = 1; private blendD = 0.2; private kMode = ''; private kAction = ''; private kPhase = 0; private kicks = 0; private started = false;
 
   private seed = 4111;
   private time = 0; private actT = 0; private actions = 0;
@@ -152,6 +152,11 @@ export class Raven implements Animator {
   private setWing(ch: number, v: number, w = 1): void { const C = this.C; C[WING + ch] = mix(C[WING + ch], v, w); C[WING + WS + ch] = mix(C[WING + WS + ch], v, w); }
   private setLeg(ch: number, v: number, w = 1): void { const C = this.C; C[LEG + ch] = mix(C[LEG + ch], v, w); C[LEG + LS + ch] = mix(C[LEG + LS + ch], v, w); }
   private free(w: number, a1: number, a2: number, a3: number, curl: number): void { this.setLeg(LT, 1, w); this.setLeg(A1, a1, w); this.setLeg(A2, a2, w); this.setLeg(A3, a3, w); this.setLeg(CURL, curl, w); }
+  /** One leg on its own: k = 0 drawn up under the belly with a loose fist, 1 shot out in front with the claws spread; grip closes them. */
+  private kick(i: number, w: number, k: number, grip: number): void {
+    const C = this.C, o = LEG + i * LS;
+    C[o + LT] = mix(C[o + LT], 1, w); C[o + A1] = mix(C[o + A1], mix(-0.62, -0.45, k), w); C[o + A2] = mix(C[o + A2], mix(0.92, -0.55, k), w); C[o + A3] = mix(C[o + A3], mix(-0.35, -0.95, k), w); C[o + CURL] = mix(C[o + CURL], mix(0.75, -0.25, k) + grip, w);
+  }
 
   // ---------------------------------------------------------------- update
 
@@ -172,7 +177,9 @@ export class Raven implements Animator {
     if (!fly && this.wasFly) { this.plant(v); this.bodyV += clamp(this.airV, -6, 0) * 0.13 - 0.10; }
     if (fly) this.airV = v.vy;
     this.wasFly = fly;
+    const again = v.action !== '' && v.action === this.kAction && v.phase < this.kPhase - 0.25; this.kPhase = v.phase; // the same move straight after itself is a new move
     if (v.action !== this.kAction) { this.actT = 0; this.actions++; } else this.actT += dt;
+    if (v.action === 'talons' && (again || this.kAction !== 'talons')) this.kicks++; // the other foot leads next time
 
     if (fly) this.flight(dt, v);
     else this.ground(dt, v, down);
@@ -182,7 +189,7 @@ export class Raven implements Animator {
 
     if (!this.started) { out.set(C); this.prev.set(C); this.kMode = v.mode; this.kAction = v.action; this.started = true; }
     const calmSwap = (v.mode === 'perch' && this.kMode === 'ground') || (v.mode === 'ground' && this.kMode === 'perch');
-    if ((v.mode !== this.kMode && !calmSwap) || v.action !== this.kAction) {
+    if ((v.mode !== this.kMode && !calmSwap) || v.action !== this.kAction || again) {
       for (let i = 0; i < NCH; i++) { this.off[i] = out[i] - C[i]; this.vel[i] = dt > 1e-4 ? clamp((out[i] - this.prev[i]) / dt, -14, 14) * 0.6 : 0; }
       const m0 = this.kMode, was = this.kAction, f0 = m0 === 'fly' || m0 === 'air';
       this.blendT = 0;
@@ -434,6 +441,30 @@ export class Raven implements Animator {
         this.setWing(HN, 0.12 + 0.12 * strike, on); this.setWing(FLX, 0.10 + 0.32 * Math.max(strike, beat), on);
         C[C_.TF] = mix(C[C_.TF], 0.25 * tuck + 1.45 * strike + 0.8 * up, on); C[C_.TP] -= 0.38 * strike;
         this.free(o2, -0.45 * up - 0.45 * tuck - 1.02 * strike, 0.20 * up + 0.85 * tuck - 0.72 * strike, 0.2 * up - 0.75 * tuck - 1.05 * strike, 0.35 * up + 0.8 * tuck - 0.25 * strike + 0.9 * key(x, [1.7, 0, 1.9, 1, 2.6, 0.3, 3, 0]));
+        break;
+      }
+      case 'talons': { // up on half-open wings, one foot shoots out, closes and is pulled back as the other follows
+        const on = key(x, [0, 0, 0.55, 1, 2.1, 1, 2.8, 0]), up = key(x, [0, 0, 0.45, -0.30, 1.0, 1, 1.5, 0.92, 2.2, 0, 3, 0]), lead = this.kicks & 1 ? 0 : 1, way = lead ? -1 : 1;
+        const a = key(x, [0.80, 0, 1.06, 1, 1.18, 0.92, 1.42, 0, 3, 0]), b = key(x, [1.28, 0, 1.56, 1, 1.68, 0.92, 1.98, 0, 3, 0]), w = key(x, fly ? [0, 0, 0.6, 1, 2.3, 1, 3, 0] : [0.45, 0, 0.72, 1, 1.98, 1, 2.36, 0]), sway = way * (a - b);
+        C[C_.PITCH] += (fly ? 0.22 : 0.40) * Math.max(up, 0) - 0.16 * Math.max(-up, 0) * 3 + 0.10 * Math.max(a, b); C[C_.ROLL] += 0.15 * sway; C[C_.YAW] -= 0.16 * sway; C[C_.BZ] += -0.020 * Math.max(up, 0) + 0.022 * Math.max(a, b);
+        C[C_.BY] += (fly ? 0.012 : 0.085) * up + 0.008 * Math.max(a, b); C[C_.NP] += -0.10 * on + 0.10 * Math.max(a, b); C[C_.HP] -= 0.22 * on; C[C_.HY] *= 1 - 0.8 * on; C[C_.NY] *= 1 - 0.8 * on; C[C_.HR] += 0.16 * sway;
+        C[C_.JAW] += 0.75 * Math.max(a, b); C[C_.TF] += 1.0 * on; C[C_.TP] -= 0.30 * on; C[C_.TY] -= 0.14 * sway;
+        this.kick(lead, w, a, 1.0 * key(x, [1.04, 0, 1.16, 1, 1.4, 0])); this.kick(1 - lead, w, b, 1.0 * key(x, [1.54, 0, 1.66, 1, 1.95, 0]));
+        if (!fly) { // each kick rides on a short beat
+          this.setWing(FOLD, 0.40, on); this.setWing(PRESS, 0.06, on); this.setWing(EL, key(x, [0, 0.2, 0.62, 1.05, 1.02, 0.30, 1.30, 0.92, 1.56, 0.28, 1.95, 0.85, 2.4, 0.35, 3, 0.2]), on); this.setWing(SW, 0.10 + 0.16 * Math.max(a, b), on); this.setWing(PR, -0.22, on); this.setWing(HN, 0.10, on); this.setWing(FLX, 0.12 + 0.22 * Math.max(a, b), on);
+          this.wing(EL, 0, 0.16 * sway);
+        }
+        break;
+      }
+      case 'gust': { // rear up with both wings high and wide, then throw all the air in them forward in one beat and be pushed back by it
+        const on = key(x, [0, 0, 0.40, 1, 2.25, 1, 2.95, 0]), low = key(x, [0, 0, 0.28, 1, 0.55, 0, 3, 0]), rear = key(x, [0.22, 0, 0.90, 1, 1.30, 0.85, 1.75, 0.20, 2.4, 0, 3, 0]), beat = key(x, [0.88, 0, 1.36, 1, 2.05, 0.86, 2.7, 0]), rush = key(x, [0.86, 0, 1.08, 1, 1.45, 0.15, 2, 0]), back = key(x, [1.0, 0, 1.5, 1, 2.1, 0.7, 2.9, 0]);
+        C[C_.PITCH] += (fly ? 0.42 : 0.52) * rear - 0.22 * low * g; C[C_.BY] += (-0.030 * low + 0.022 * rear) * (g + 0.4); C[C_.BZ] += 0.012 * rear - (fly ? 0.055 : 0.042) * back;
+        C[C_.NP] += 0.22 * rear - 0.34 * beat; C[C_.HP] += 0.12 * rear - 0.14 * beat; C[C_.HY] *= 1 - 0.85 * on; C[C_.NY] *= 1 - 0.85 * on; C[C_.JAW] += 0.7 * key(x, [0.9, 0, 1.15, 1, 1.7, 0.7, 2.2, 0]); C[C_.LID] += 0.35 * rush;
+        C[C_.TF] = mix(C[C_.TF], 1.6, Math.max(rear, back)); C[C_.TP] += 0.22 * rear * g - 0.10 * rear * (1 - g) - (0.32 - 0.30 * g) * back;
+        this.setWing(FOLD, 0.02 + 0.30 * low * g + 0.22 * key(x, [1.7, 0, 2.3, 1, 3, 1]), on); this.setWing(HAND, 0.10 * key(x, [1.7, 0, 2.3, 1, 3, 1]), on); this.setWing(PRESS, 0, on);
+        this.setWing(EL, key(x, [0, 0.25, 0.30, 0.45, 0.78, 0.92, 0.88, 0.92, 1.34, fly ? -0.62 : -0.42, 1.85, fly ? -0.50 : -0.30, 2.4, 0.45, 3, 0.2]), on); this.setWing(SW, key(x, [0, 0, 0.30, -0.10, 0.84, 0.44, 1.30, 0.62, 1.8, 0.42, 2.6, 0.05, 3, 0]), on);
+        this.setWing(PR, 0.12 * rear * (1 - beat) + 0.22 * rush - 0.34 * key(x, [1.4, 0, 1.8, 1, 2.6, 0]), on); this.setWing(HN, 0.06 + 0.34 * rush - 0.20 * key(x, [1.8, 0, 2.2, 1, 2.8, 0]), on); this.setWing(FLX, 0.10 + 0.62 * rush, on);
+        if (fly) this.free(0.8 * on, -0.40 - 0.45 * back, 0.30 - 0.55 * back, 0.10 - 0.6 * back, 0.5 - 0.6 * back);
         break;
       }
       case 'caw': { // lean out and mock, two short calls and a long one

@@ -22,14 +22,14 @@ const g = document.createElement('canvas'); g.width = g.height = 128; const gx =
 const grid = new THREE.CanvasTexture(g); grid.wrapS = grid.wrapT = THREE.RepeatWrapping; grid.colorSpace = THREE.SRGBColorSpace; const cell = big ? 1 : .25; grid.repeat.set(80 / cell, 80 / cell); grid.anisotropy = 8;
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ map: grid, roughness: .9 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 const cam = new THREE.PerspectiveCamera(30, 1, .05, 100), root = (await new GLTFLoader().loadAsync(`/public/assets/chars/${kind}.glb`)).scene;
-root.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } }); scene.add(root);
+root.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } }); const holder = new THREE.Group(); holder.add(root); scene.add(holder);   // as in the game: the holder is moved, the animator owns what is inside
 const make = await makers[kind](), fresh = root.clone; void fresh;
 const anim: Animator = make(root); const v = restView(kind); v.alert = 1; let yawRate = 0;
 
 function step(dt: number, seg: Seg, k: number): void {
   Object.assign(v, seg.set ?? {}); Object.assign(v.extra, seg.extra ?? {}); v.action = seg.a ?? ''; v.phase = (seg.from ?? 0) + ((seg.to ?? 1) - (seg.from ?? 0)) * k; const sp = seg.speed ?? 0; v.speed += (sp - v.speed) * (1 - Math.exp(-dt / .09)); if (v.speed < .02) v.speed = 0; yawRate += ((seg.turn ?? 0) - yawRate) * (1 - Math.exp(-dt / .08)); v.turnRate = Math.abs(yawRate) < .01 ? 0 : yawRate;
   v.yaw += v.turnRate * dt; v.vx = Math.sin(v.yaw) * v.speed; v.vz = Math.cos(v.yaw) * v.speed; v.x += v.vx * dt; v.z += v.vz * dt; v.y = seg.hop ? seg.hop * 4 * k * (1 - k) : 0; v.localMoveZ = v.speed > .05 ? 1 : 0; v.mode = seg.set?.mode ?? (seg.hop ? 'air' : 'ground');
-  root.position.set(v.x, v.y, v.z); root.rotation.y = v.yaw; anim.update(dt, v);
+  holder.position.set(v.x, v.y, v.z); holder.rotation.y = v.yaw; anim.update(dt, v);
 }
 const size: Record<string, [number, number]> = { skitterer: [.28, 2.9], stalker: [.8, 6.2], crawler: [.45, 5.0], goblin: [.66, 4.2], orc: [1.1, 6.6], warden: [2.1, 15] };
 function aim(az: number, el: number, dist?: number, ty?: number, fix?: boolean): void {

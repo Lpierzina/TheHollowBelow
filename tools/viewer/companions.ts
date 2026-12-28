@@ -74,6 +74,7 @@ function strip(take: Take, o: { cols: number; rows: number; w: number; h: number
   const last = paws.map(() => new THREE.Vector3(0, 9, 0)), prevB = all.map(() => new THREE.Vector3()), prevV = all.map(() => new THREE.Vector3()), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
   let k = 0, t = 0, slip = 0, slipN = 0, slipMax = 0, pop = 0, popAt = '', cost = 0, frames = 0, low = 9;
   const every = (o.to - o.from) / Math.max(1, n - 1);
+  if (anim) { anim.update(dt, { ...restView(name), x: 99 }); if ('actionCount' in anim) anim.actionCount = num('flip', 0); } // every take starts afresh on all fours; flip=1 shows one-sided moves on the other side
   while (k < n && t < 60) {
     take(t, v, dt);
     v.x += v.vx * dt; v.z += v.vz * dt; if (v.mode === 'air' || v.mode === 'climb' || v.mode === 'fly') v.y += v.vy * dt;

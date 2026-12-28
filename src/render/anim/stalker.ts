@@ -1,12 +1,12 @@
 import type { Object3D } from 'three';
-import { channels, clamp, Clip, ease, Feet, glow, lerp, Limb, Motion, ownMaterials, qeuler, qrot, Rig, slope, smooth, Trail, twitch, wobble, type Gait } from './skitterer';
+import { channels, clamp, Clip, ease, Feet, glow, individual, lerp, Limb, Motion, ownMaterials, qeuler, qrot, Rig, slope, smooth, Trail, twitch, wobble, type Gait } from './skitterer';
 import type { ActorView, Animator } from './types';
 
 /*
  * Hollow Stalker. Knuckle-walks low and slow, sprints on all fours, rears up to strike (which bares the pale throat).
  * extra.eyes 0..1 dims the eyes (default 1). extra.throat adds to the throat glow. Hands and feet are world-anchored.
  */
-const S = channels('x', 'y', 'z', 'pitch', 'yaw', 'roll', 's1', 's2', 'cp', 'cy', 'cr', 'np', 'ny', 'hp', 'hy', 'hr', 'hang', 'jaw', 'live', 'flare', 'throat', 'eyes', 'shake',
+const S = channels('x', 'y', 'z', 'pitch', 'yaw', 'roll', 's1', 's2', 'cp', 'cy', 'cr', 'np', 'ny', 'hp', 'hy', 'hr', 'hang', 'jaw', 'live', 'flare', 'throat', 'eyes', 'shake', 'spin',
   'lw', 'lx', 'ly', 'lz', 'lp', 'lf', 'rw', 'rx', 'ry', 'rz', 'rp', 'rf', 'kw', 'kx', 'ky', 'kz');
 type P = Partial<Record<Exclude<keyof typeof S, 'count'>, number>>;
 // contact points: hands (knuckles) then feet (toes)
@@ -16,7 +16,7 @@ const L = (w: number, x = .305, y = .175, z = .40, p = 0, f = 0): P => ({ lw: w,
 const R_ = (w: number, x = -.305, y = .175, z = .40, p = 0, f = 0): P => ({ rw: w, rx: x, ry: y, rz: z, rp: p, rf: f });
 /** Hind feet as offsets from their stance, carried with the hips. */
 const H = (w: number, x = 0, y = 0, z = 0): P => ({ kw: w, kx: x, ky: y, kz: z });
-const ZERO: P = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll: 0, s1: 0, s2: 0, cp: 0, cy: 0, cr: 0, np: 0, ny: 0, hp: 0, hy: 0, hr: 0, hang: 0, jaw: 0, live: 0, flare: 0, throat: 0, eyes: 0, shake: 0, ...L(0), ...R_(0), ...H(0) };
+const ZERO: P = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll: 0, s1: 0, s2: 0, cp: 0, cy: 0, cr: 0, np: 0, ny: 0, hp: 0, hy: 0, hr: 0, hang: 0, jaw: 0, live: 0, flare: 0, throat: 0, eyes: 0, shake: 0, spin: 0, ...L(0), ...R_(0), ...H(0) };
 
 const ST: Record<string, Clip> = {
   // right claw across, then left; the torso winds like a spring
@@ -43,6 +43,33 @@ const ST: Record<string, Clip> = {
     [1.60, { y: -.30, z: .28, cp: .26, ...L(1, .25, .30, .92, .2, .7), ...R_(1, -.25, .30, .92, .2, .7) }],
     [2.15, { y: -.26, z: .20, pitch: .06, s1: .14, s2: .16, cp: .16, np: .20, hp: .10, jaw: .15, live: -.5, throat: 0, eyes: 0, ...L(1, .27, .175, .66), ...R_(1, -.27, .175, .66) }],
     [2.60, { y: -.10, z: .06, ...L(0, .30, .175, .46), ...R_(0, -.30, .175, .46) }], [3, ZERO]]),
+  // the pounce: gathered on its haunches, then stretched out flat behind both hands
+  attack3: Clip.of(S, [
+    [0, ZERO], [.35, { y: -.28, z: -.08, s1: .10, s2: .12, cp: .06, np: -.12, hp: -.12, live: -.7, eyes: .8, flare: -.2 }],
+    [.85, { y: -.42, z: -.24, pitch: -.03, s1: .16, s2: .20, cp: .08, np: -.22, hp: -.14, jaw: .5, live: -.9, eyes: 1.3, shake: .5, ...L(0), ...R_(0), ...H(0) }], [1.0, { y: -.44, z: -.28, shake: .8, flare: -.1 }],
+    [1.16, { y: -.02, z: .06, pitch: -.18, s1: -.10, s2: -.12, cp: -.06, np: -.05, hp: 0, jaw: 1.0, shake: 0, flare: 1.2, ...L(1, .30, 1.02, 1.00, -.5, -.8), ...R_(1, -.30, 1.02, 1.00, -.5, -.8), ...H(1, .02, .10, -.34) }],
+    [1.50, { y: .02, z: .14, pitch: .04, s1: -.04, s2: -.04, cp: .04, jaw: 1.2, flare: 1.4, ...L(1, .26, .88, 1.16, -.3, -.5), ...R_(1, -.26, .88, 1.16, -.3, -.5), ...H(1, .03, .18, -.36) }],
+    [1.82, { y: -.10, z: .16, pitch: .18, s1: .08, s2: .10, cp: .14, np: .05, hp: .05, flare: .7, ...L(1, .20, .42, 1.06, .3, .6), ...R_(1, -.20, .42, 1.06, .3, .6), ...H(1, .05, .12, .0) }],
+    [2.08, { y: -.38, z: .12, pitch: .12, s1: .12, s2: .16, cp: .12, np: -.05, jaw: .5, flare: .1, eyes: .2, ...L(1, .28, .175, .74), ...R_(1, -.28, .175, .74), ...H(0) }], [2.5, { y: -.20, z: .04, jaw: .1, live: -.4, eyes: 0, ...L(0, .30, .175, .50), ...R_(0, -.30, .175, .50) }], [3, ZERO]]),
+  // drops flat and goes once round behind one long arm
+  attack4: Clip.of(S, [
+    [0, ZERO], [.50, { y: -.32, z: -.04, pitch: .04, cp: .06, cy: -.42, cr: .10, np: -.05, hp: -.05, live: -.7, eyes: .7, spin: -.45, ...R_(1, -.72, .60, .02, -.3, -.4), ...L(0) }],
+    [1.0, { y: -.42, z: -.06, pitch: .08, cy: -.62, cr: .14, jaw: .5, live: -.9, eyes: 1, spin: -.80, ...R_(1, -.76, .52, -.16, -.4, -.8), ...L(1, .32, .175, .34), ...H(0) }],
+    [1.12, { y: -.40, cy: -.35, jaw: .9, flare: .8, spin: .1, ...R_(1, -.84, .36, .18, -.1, -.2), ...H(1, .05, .02, 0) }], [1.96, { y: -.38, cy: .10, cr: -.06, flare: 1.5, spin: 5.0, ...R_(1, -.80, .30, .40, .1, .3), ...L(1, .26, .22, .30), ...H(1, .07, .02, 0) }],
+    [2.24, { y: -.38, z: 0, cy: .38, cr: -.10, jaw: .4, flare: .3, eyes: .2, spin: 6.283, ...R_(1, -.05, .26, .76, .3, .5), ...L(1, .32, .175, .42), ...H(0) }], [2.6, { y: -.18, cy: .08, cr: 0, live: -.3, spin: 6.283, ...R_(0, -.28, .175, .52), ...L(0) }], [3, { ...ZERO, spin: 6.283 }]]),
+  // up on its hind legs, throat glowing, as for the great rake, and then something else entirely
+  feint: Clip.of(S, [
+    [0, ZERO], [.30, { y: -.04, z: -.02, pitch: -.26, s1: -.18, s2: -.18, cp: -.10, np: -.10, jaw: .4, live: -.7, flare: .5, throat: .5, ...L(1, .56, 1.05, .40, -.8, -.4), ...R_(1, -.56, 1.05, .40, -.8, -.4) }],
+    [.68, { y: .06, z: -.03, pitch: -.44, s1: -.32, s2: -.32, cp: -.20, np: -.20, hp: -.06, jaw: .8, flare: 1.0, throat: 1.0, eyes: .8, shake: .3, ...L(1, .52, 1.70, .20, -1.6, -.7), ...R_(1, -.52, 1.70, .20, -1.6, -.7) }],
+    [1, { y: -.08, z: -.06, pitch: -.24, s1: -.14, s2: -.14, cp: -.06, cy: -.20, np: -.05, jaw: .4, flare: .4, throat: .2, shake: 0, ...L(1, .46, 1.05, .38, -.7, -.4), ...R_(1, -.62, 1.30, .05, -1, -.6) }]]),
+  // not there any more: under the blow and out to the side
+  slip: Clip.of(S, [
+    [0, ZERO], [.10, { y: -.20, live: -.6, roll: -.05 }], [.30, { y: -.20, roll: .30, s1: .06, cr: .22, cy: -.15, np: -.1, hr: -.25, jaw: .4, flare: 1.1, eyes: -.5, ...L(1, .50, .48, .42, -.3, -.4), ...R_(1, -.34, .24, .50, 0, 0), ...H(.7, .02, .07, .02) }],
+    [.60, { y: -.28, roll: .12, cr: .08, flare: .7, eyes: -.2, ...L(1, .38, .22, .50), ...H(.3, .02, .02, 0) }], [.78, { y: -.30, roll: -.05, hr: 0, flare: 0, eyes: .4, ...L(0, .33, .175, .46), ...R_(0, -.33, .175, .46), ...H(0) }], [1, ZERO]]),
+  // takes the blow on its forearm and throws it aside
+  parry: Clip.of(S, [
+    [0, ZERO], [.15, { y: .0, z: -.04, pitch: -.26, s1: -.18, s2: -.18, cp: -.10, cy: .40, cr: -.10, np: -.06, hp: .12, hy: -.2, live: -.8, eyes: .5, flare: .5, ...R_(1, .06, 1.36, .62, -1.7, .5), ...L(1, .52, .80, .25, -.5, -.4) }],
+    [.40, { z: -.06, cy: .44, ...R_(1, .06, 1.38, .60, -1.7, .5) }], [.60, { y: -.02, z: .06, pitch: -.18, cy: -.42, cr: .14, hy: .2, jaw: .8, flare: .9, ...R_(1, -.82, 1.22, .40, -.9, -.6), ...L(1, .46, .84, .40, -.6, -.6) }], [.76, { cy: -.46, ...R_(1, -.86, 1.12, .24, -.8, -.6) }], [1, ZERO]]),
   // backward leap; the simulation carries the arc, eyes go dark in flight
   special: Clip.of(S, [
     [0, ZERO], [.60, { y: -.36, z: .10, pitch: -.02, s1: .08, s2: .12, cp: .10, np: -.12, hp: -.12, live: -.8, eyes: .4, jaw: .3 }],
@@ -89,16 +116,19 @@ export function createStalkerAnimator(root: Object3D): Animator {
   const strip = (k: string, a: number[], b: number[], c: number[], f: number): { b1: number; t: Trail[] } => ({ b1: i(`mant_${k}1`), t: [new Trail(rig, i(`mant_${k}1`), a[0], a[1], a[2], f * 1.25, .42, .015, .7), new Trail(rig, i(`mant_${k}2`), b[0], b[1], b[2], f, .34, .05, .8), new Trail(rig, i(`mant_${k}3`), c[0], c[1], c[2], f * .85, .28, .09, 1)] });
   const mantle = [strip('c', [0, -.04, -.26], [0, -.11, -.26], [0, -.22, -.36], 2.4), strip('l', [.13, -.15, -.08], [.08, -.22, -.08], [.06, -.24, -.06], 2.2), strip('r', [-.13, -.15, -.08], [-.08, -.22, -.08], [-.06, -.24, -.06], 2.2)];
   const feet = new Feet(HOME, [.25, .75, 0, .5]), gait: Gait = { duty: .68, stride: .8, lift: .1, settle: .32, slack: .16 }, seed = Math.random() * 50, side = { dir: 1 };
-  let time = seed, low = 0, lookY = 0, lookP = 0, eyes = 1, lean = 0, lastSpeed = 0, turn = 0, sP = 0, sR = 0, was = '', wasPh = 0, rock = 0;
+  let time = seed, low = 0, lookY = 0, lookP = 0, eyes = 1, lean = 0, lastSpeed = 0, turn = 0, sP = 0, sR = 0, was = '', wasPh = 0, rock = 0, met = false; m.round = [S.spin];
+  /** The same thing from the other side. */
+  const mirror = (T: Float32Array): void => { for (const c of [S.x, S.yaw, S.roll, S.cy, S.cr, S.ny, S.hy, S.hr, S.spin]) T[c] *= -1; const a = S.lw, b = S.rw; for (let j = 0; j < 6; j++) { const t = T[a + j]; T[a + j] = T[b + j]; T[b + j] = t; } T[S.lx] *= -1; T[S.rx] *= -1; };
 
   return {
     root,
     update(rawDt: number, v: ActorView): void {
-      const dt = clamp(rawDt, 0, .1), k = root.scale.x || 1; time += dt; const dead = v.mode === 'dead', act = dead ? 'death' : v.action, ph = dead && v.action !== 'death' ? 1 : v.phase, T = m.target;
+      const dt = clamp(rawDt, 0, .1), k = root.scale.x || 1; time += dt; const dead = v.mode === 'dead', act = dead ? 'death' : v.action, raw = dead && v.action !== 'death' ? 1 : v.phase, T = m.target;
+      const ph = act !== 'special' ? raw : raw < .2 ? raw * 5 : raw < .7 ? 1 + (raw - .2) * 2 : 2 + (raw - .7) / .3; if (!met) { met = true; individual(mats, 'stalker_body', v); }   // the leap is timed as a dodge: gather, fly, land
       if (act === 'hit' && (was !== act || ph < wasPh - .5)) side.dir = Math.random() < .5 ? -1 : 1; was = act; wasPh = ph;
       m.begin(); ST[act]?.add(T, ph);
-      if (act === 'hit' && side.dir < 0) { for (const c of [S.yaw, S.roll, S.cy, S.cr, S.ny, S.hr]) T[c] *= -1; const a = S.lw, b = S.rw; for (let j = 0; j < 6; j++) { const t = T[a + j]; T[a + j] = T[b + j]; T[b + j] = t; } T[S.lx] *= -1; T[S.rx] *= -1; }
-      m.resolve(dt, act, ph, act === 'hit' ? 22 : act ? 13 : 9, act === 'emerge'); const c = m.v, live = clamp(1 + c[S.live]);
+      if (act === 'hit' ? side.dir < 0 : act === 'slip' ? (v.extra.way ?? 1) > 0 : v.extra.flip && /^(attack1|attack4|parry|feint)$/.test(act)) mirror(T);
+      m.resolve(dt, act, ph, act === 'hit' ? 22 : act === 'slip' ? 26 : act === 'parry' ? 19 : act ? 13 : 9, act === 'emerge'); const c = m.v, spin = c[S.spin], jolt = v.extra.jolt ?? 0; v.yaw += spin; root.rotation.y = spin; const live = clamp(1 + c[S.live]);
       const sp = v.speed, run = smooth(2.0, 5.2, sp), walk = smooth(.05, .5, sp) * (1 - run); low += ((v.crouch && !dead ? 1 : 0) * (1 - run * .7) - low) * ease(dt, .28); const flat = low * clamp(1 - Math.abs(c[S.flare]) * .8);
       // ---- gait: lateral stalk blending into a bounding gallop
       gait.stride = lerp(clamp(.55 + sp * .22, .5, 1.1) * (1 - .25 * low), 1.5 + sp * .22, run); gait.duty = lerp(.70, .40, run); gait.lift = lerp(.11 - .03 * low, .20, run) * (1 - .75 * clamp(-c[S.y] * 2.2)); const ph4 = feet.phase as number[]; ph4[0] = lerp(.25, .48, run); ph4[1] = lerp(.75, .62, run); ph4[2] = 0; ph4[3] = lerp(.5, .13, run);
@@ -107,7 +137,7 @@ export function createStalkerAnimator(root: Object3D): Animator {
       const cyc = feet.cycle * 6.2832, bound = Math.sin(cyc), bound2 = Math.cos(cyc), br = Math.sin(time * 1.5), tremble = c[S.shake] * Math.sin(time * 41) * .012, calm = live * (1 - run); rock += (((feet.up[0] - feet.up[1]) * .5 + (feet.up[2] - feet.up[3])) * .5 - rock) * ease(dt, .09);
       const drop = -.60 * flat - .10 * run - .03 * walk;
       rig.reset();
-      rig.move(hips, c[S.x] + tremble - rock * .035 * walk, c[S.y] + drop * live + (br * .008 + Math.sin(cyc * 2) * .018 * walk) * live + bound2 * .075 * run, c[S.z] + .05 * flat);
+      rig.move(hips, c[S.x] + tremble - rock * .035 * walk, c[S.y] + drop * live + (br * .008 + Math.sin(cyc * 2) * .018 * walk) * live + bound2 * .075 * run, c[S.z] + .05 * flat - jolt * .09);
       rig.rot(hips, c[S.pitch] + (sP - .02 * flat + .10 * run + bound * .20 * run + lean) * live, c[S.yaw] + rock * .06 * walk + turn * .04, c[S.roll] + (sR - rock * .07 * walk - turn * .06 * run));
       const flex = -bound * .26 * run + .06 * run; rig.rot(s1, c[S.s1] + (flex * .6 + .05 * flat) * live, turn * .05, rock * .04 * walk); rig.rot(s2, c[S.s2] + (flex * .5 + .04 * flat) * live, turn * .06 - rock * .05 * walk, 0);
       rig.rot(chest, c[S.cp] + (br * .012 - bound * .12 * run + .04 * flat - .03) * live, c[S.cy] + turn * .06 - rock * .10 * walk, c[S.cr] + rock * .12 * walk);
@@ -144,7 +174,7 @@ export function createStalkerAnimator(root: Object3D): Animator {
       rig.apply();
       // ---- light
       const want = clamp((v.extra.eyes ?? 1) * (dead ? 1 : 1), 0, 1); eyes += (want - eyes) * ease(dt, .10); const blink = twitch(time * .9, 12) > .82 ? .25 : 1; glow(mats.get('stalker_eye'), Math.max(0, eyes * (1 + c[S.eyes]) * (dead || act === 'death' ? 1 : lerp(1, blink, live))) * (.92 + .08 * Math.sin(time * 7)));
-      glow(mats.get('stalker_body'), Math.max(0, .22 + c[S.throat] * (1.1 + .25 * Math.sin(time * 6)) + (v.extra.throat ?? 0)));
+      glow(mats.get('stalker_body'), Math.max(0, .22 + c[S.throat] * (1.1 + .25 * Math.sin(time * 6)) + (v.extra.throat ?? 0))); v.yaw -= spin;
     },
   };
 }

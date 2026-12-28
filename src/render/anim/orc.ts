@@ -1,5 +1,5 @@
 import type { Object3D } from 'three';
-import { channels, clamp, Clip, ease, Feet, glow, lerp, Limb, Motion, ownMaterials, qeuler, qmat, qrot, Rig, slope, smooth, Trail, twitch, wobble, type Gait } from './skitterer';
+import { channels, clamp, Clip, ease, Feet, glow, individual, lerp, Limb, Motion, ownMaterials, qeuler, qmat, qrot, Rig, slope, smooth, Trail, twitch, wobble, type Gait } from './skitterer';
 import type { ActorView, Animator } from './types';
 
 /*
@@ -22,6 +22,8 @@ const READY: P = { ...BODY, cy: -.10, st: .35, ...A(-.13, 1.15, .49, -1.05, -.50
 const POST: P = { ...BODY, ...A(-.60, .525, .30, -1.571, -1.35, 0, .36, -.1), ...F(.42, 1.03, .10, .9) };
 const CARRY: P = { ...BODY, ...A(-.36, 1.16, .36, -2.28, .06, 0, -.10, -.36), ...F(.52, .88, .06, 0) };
 const SHIELD: P = { ...BODY, y: -.05, sp: .06, cy: .22, hy: -.22, st: .55, ...A(.38, 1.04, .50, -.76, -1.52, 0, .40, -.10) };
+/** The other way of standing behind the axe: the haft held up crosswise, blade out to the right. */
+const BAR: P = { ...BODY, y: -.07, sp: .05, cp: .05, cy: -.06, hy: .06, hp: -.06, st: -.45, ...A(.02, 1.30, .56, -.13, -1.571, 0, .38, -.36) };
 const Q90 = 1.571;
 
 const ST: Record<string, Clip> = {
@@ -58,6 +60,26 @@ const ST: Record<string, Clip> = {
     [1.35, { y: -.10, z: .20, pitch: .16, sp: .10, cp: .10, hp: -.18, jaw: 1.1, st: .9, shake: 0, ...A(.02, 1.30, .92, -.02, -Q90, 0, .38, -.36) }],
     [2.0, { z: .18, pitch: .14, jaw: .7, ...A(.02, 1.28, .88, -.04, -Q90, 0, .38, -.36) }],
     [2.5, { y: -.05, z: .04, pitch: .04, sp: .03, cp: .02, hp: 0, jaw: .2, st: .4, live: -.2, fix: .5, ...A(-.08, 1.15, .56, -.55, -1.1, 0, .16, -.36) }], [3, READY]]),
+  // the same road back again, with the other edge
+  attack3: Clip.of(S, [
+    [0, READY],
+    [.45, { y: -.06, z: -.02, x: .03, yaw: .22, sp: .05, cy: .44, hy: -.45, jaw: .4, st: .6, live: -.5, fix: .8, ...A(.30, 1.16, .40, -.40, 1.10, -.9) }],
+    [.82, { y: -.10, z: -.05, yaw: .40, cy: .78, cr: .06, hy: -.82, jaw: .8, st: .7, live: -.8, fix: 1, eyes: .5, ...A(.43, 1.19, .27, -.14, 2.00, -Q90) }], [1.0, { yaw: .43, cy: .84, hy: -.88, jaw: 1, shake: .3, ...A(.44, 1.20, .23, -.12, 2.15, -Q90) }],
+    [1.22, { x: -.02, z: .10, y: -.12, yaw: .10, sp: .10, cy: .20, hy: -.2, jaw: 1.1, shake: 0, st: .2, ...A(.16, 1.06, .56, .08, .72, -Q90) }], [1.42, { x: -.04, z: .15, y: -.13, yaw: -.16, sp: .12, cy: -.30, cr: -.05, hy: .35, st: -.5, ...A(-.22, 1.04, .60, .06, -.70, -Q90) }],
+    [1.74, { z: .13, y: -.12, yaw: -.32, sp: .08, cy: -.62, cr: -.08, hy: .75, jaw: .7, eyes: .2, ...A(-.48, 1.12, .30, -.10, -1.80, -Q90) }], [2.10, { yaw: -.33, cy: -.66, hy: .8, jaw: .4, ...A(-.50, 1.15, .22, -.14, -2.02, -Q90) }],
+    [2.52, { x: 0, y: -.07, z: .04, yaw: -.12, cy: -.28, sp: .06, cr: 0, hy: .3, jaw: .3, live: -.3, eyes: 0, st: .1, fix: .6, ...A(-.28, 1.13, .46, -.55, -.95, -.6) }], [3, READY]]),
+  // the butt of the haft, straight in under the ribs
+  attack4: Clip.of(S, [
+    [0, READY], [.50, { y: -.07, z: -.10, yaw: -.16, cy: -.34, sp: -.02, hy: .42, jaw: .4, st: .7, live: -.6, fix: .8, ...A(-.36, 1.20, .16, -.20, -2.45, 0, .08, -.42) }],
+    [1.0, { y: -.09, z: -.15, yaw: -.22, cy: -.46, hy: .58, jaw: .7, shake: .2, fix: 1, ...A(-.38, 1.20, .03, -.10, -2.92, 0, .08, -.42) }], [1.40, { y: -.10, z: .20, yaw: .12, pitch: .10, sp: .08, cy: .24, hy: -.24, jaw: 1.1, shake: 0, st: 1.1, ...A(-.14, 1.24, .62, -.05, -3.06, 0, .08, -.42) }],
+    [1.95, { z: .20, yaw: .14, cy: .26, jaw: .7, ...A(-.13, 1.23, .60, -.06, -3.06, 0, .08, -.42) }], [2.45, { y: -.05, z: .04, yaw: 0, pitch: .02, sp: .02, cy: -.10, hy: .05, jaw: .2, st: .6, live: -.3, fix: .6, ...A(-.28, 1.18, .40, -.60, -1.7, 0, .05, -.38) }], [3, READY]]),
+  // the axe goes back over the shoulder, three strides, and it all comes down across
+  attack5: Clip.of(S, [
+    [0, READY], [.40, { y: -.08, z: -.06, yaw: -.12, sp: .04, cy: -.28, hy: .3, jaw: .4, st: .2, live: -.5, fix: .7, ...A(-.40, 1.36, .30, -1.60, -.55, .5) }],
+    [.85, { y: -.12, z: -.12, yaw: -.24, pitch: .04, sp: .03, cp: -.05, cy: -.52, cr: -.06, hy: .66, jaw: 1.0, st: -.4, live: -.8, fix: .5, eyes: .8, ...A(-.46, 1.66, .06, -2.35, -.40, .6) }], [1.0, { z: -.13, pitch: .06, shake: .4, jaw: 1.2, ...A(-.46, 1.68, .02, -2.45, -.40, .6) }],
+    [1.32, { y: -.04, z: .06, pitch: .16, cy: -.44, hy: .50, shake: .2, live: 0, ...A(-.42, 1.72, .14, -2.20, -.35, .6) }], [1.62, { y: -.10, z: .14, yaw: -.02, pitch: .16, sp: .10, cp: .10, cy: -.05, hy: .10, shake: 0, st: .6, ...A(-.18, 1.42, .70, -.80, -.10, .6) }],
+    [1.88, { y: -.20, z: .18, yaw: .20, pitch: .20, sp: .18, cp: .18, cy: .35, cr: .10, hp: -.15, hy: -.35, jaw: 1.0, st: 1.1, live: -.8, ...A(.16, .78, .74, .42, .62, .7) }], [2.10, { y: -.22, yaw: .26, cy: .46, hy: -.45, eyes: .1, ...A(.30, .72, .58, .40, 1.05, .8) }],
+    [2.50, { y: -.18, yaw: .22, pitch: .18, cy: .38, jaw: .6, ...A(.29, .74, .56, .36, 1.00, .8) }], [2.78, { y: -.08, z: .04, yaw: .06, pitch: .05, sp: .06, cp: .04, cy: .05, cr: 0, hp: 0, hy: -.05, jaw: .3, live: -.3, eyes: 0, st: .6, fix: .3, ...A(.02, 1.02, .54, -.55, .10, .3) }], [3, READY]]),
   // the butt of the axe on the floor, twice, then a roar with the blade in the air
   taunt: Clip.of(S, [
     [0, { ...READY }], [.10, { fix: 1, y: 0, live: -.6, ...A(-.52, .74, .42, -1.50, -1.0, 0, .30, -.1), ...F(.50, 1.02, .16, .6) }], [.16, { y: -.03, sp: .04, ...A(-.52, .52, .42, -1.55, -1.0, 0, .30, -.1) }],
@@ -85,7 +107,7 @@ const ST: Record<string, Clip> = {
     [1, { x: 0, y: -.72, z: .34, pitch: 1.45, yaw: 0, roll: .04, sp: .05, sy: 0, cp: .04, cy: 0, cr: 0, np: -.1, hp: -.2, hy: 0, hr: .42, jaw: .45, live: -1, eyes: -1, shake: 0, st: 0, fix: 1, rw: 0, ...A(-.73, .045, .60, .0, -1.27, 1.52), rx: -.63, ry: .10, rz: .91, ...F(.57, .10, 1.13, .6), ...K(1, .08, .07, -.67) }]]),
 };
 const FULL = (p: P): Float32Array => { const o = new Float32Array(S.count); for (const k in p) o[S[k as keyof typeof S]] = p[k as keyof P]!; return o; };
-const STANCE = [READY, POST, CARRY, SHIELD].map(FULL);
+const STANCE = [READY, POST, CARRY, SHIELD, BAR].map(FULL);
 
 export function createOrcAnimator(root: Object3D): Animator {
   const rig = new Rig(root), mats = ownMaterials(root), m = new Motion(S.count), V = new Float32Array(3), W = new Float32Array(3), D = new Float32Array(3), Q = new Float32Array(4), M = new Float32Array(9), SL = new Float32Array(2), i = (n: string): number => rig.i(n);
@@ -94,8 +116,8 @@ export function createOrcAnimator(root: Object3D): Animator {
   const arms = ['l', 'r'].map((s) => ({ side: s === 'l' ? 1 : -1, clav: i('clav_' + s), hand: i('hand_' + s), fing: i('fing_' + s), limb: limb('uarm_' + s, 'farm_' + s, 'hand_' + s) }));
   const legs = ['l', 'r'].map((s) => ({ side: s === 'l' ? 1 : -1, foot: i('foot_' + s), toe: i('toe_' + s), limb: limb('thigh_' + s, 'shin_' + s, 'foot_' + s) }));
   const knots = [new Trail(rig, knot1, 0, .03, -.17, 2.8, .36, .01, .7), new Trail(rig, knot2, 0, -.20, -.04, 2.2, .30, .02, .9)], ring = new Trail(rig, keys, 0, -.16, .01, 2.4, .16, .02, .8), front = new Trail(rig, skF, 0, -.36, .04, 2.0, .34, .01, .6), rear = new Trail(rig, skB, 0, -.36, -.04, 1.9, .32, .01, .7), pelt = new Trail(rig, fur, 0, -.26, -.10, 2.6, .42, .01, .4);
-  const feet = new Feet(HOME, [0, .5]), gait: Gait = { duty: .64, stride: 1.1, lift: .09, settle: .34, slack: .13 }, seed = Math.random() * 50, w = new Float32Array(4);
-  let time = seed, lookY = 0, lookP = 0, eyes = 1, turn = 0, sP = 0, rock = 0, al = 0, gd = 0, cr = 0, was = '', wasPh = 0, dir = 1, guise = -1, thud = 0;
+  const feet = new Feet(HOME, [0, .5]), gait: Gait = { duty: .64, stride: 1.1, lift: .09, settle: .34, slack: .13 }, seed = Math.random() * 50, w = new Float32Array(5);
+  let time = seed, lookY = 0, lookP = 0, eyes = 1, turn = 0, sP = 0, rock = 0, al = 0, gd = 0, cr = 0, was = '', wasPh = 0, dir = 1, guise = -1, thud = 0, gs = 0, met = false;
   /** Turns a fist so that it closes round the haft with the thumb toward the blade, in line with the forearm (x, y, z). */
   const wrap = (x: number, y: number, z: number): void => {
     let k = x * D[0] + y * D[1] + z * D[2]; x -= D[0] * k; y -= D[1] * k; z -= D[2] * k; let l = Math.hypot(x, y, z); if (l < .35) { const e = (.35 - l) * 2, a = -.7, b = .7, n = a * D[1] + b * D[2]; x -= D[0] * n * e; y += (a - D[1] * n) * e; z += (b - D[2] * n) * e; l = Math.hypot(x, y, z); } k = -1 / l; x *= k; y *= k; z *= k;
@@ -109,10 +131,11 @@ export function createOrcAnimator(root: Object3D): Animator {
       if (guise !== (v.extra.guise ?? 0)) { guise = v.extra.guise ?? 0; rig.s[helm] = guise ? .0001 : 1; rig.s[knot1] = rig.s[knot2] = guise ? 1 : .0001; rig.s[keys] = guise ? .0001 : 1; if (guise) mats.get('orc_body')?.color.setRGB(1.04, .90, .74); }
       if (act === 'hit' && (was !== act || ph < wasPh - .5)) dir = Math.random() < .5 ? -1 : 1; was = act; wasPh = ph; const sp = v.speed, run = smooth(1.5, 2.6, sp), walk = smooth(.05, .5, sp);
       // ---- how it holds itself between blows: at its post, axe on the shoulder, ready, or behind the blade
-      al += ((v.alert > .5 ? 1 : 0) - al) * ease(dt, .22); gd += ((v.guard ? 1 : 0) - gd) * ease(dt, .13); cr += (walk * (v.alert > .5 ? 0 : 1) - cr) * ease(dt, .25); w[2] = cr * (1 - al); w[1] = (1 - cr) * (1 - al); w[3] = al * gd; w[0] = al * (1 - gd);
-      m.begin(); if (ST[act]) ST[act].add(T, ph); else for (let s = 0; s < 4; s++) if (w[s] > .001) for (let c = 0; c < S.count; c++) T[c] += STANCE[s][c] * w[s];
+      al += ((v.alert > .5 ? 1 : 0) - al) * ease(dt, .22); gd += ((v.guard ? 1 : 0) - gd) * ease(dt, .13); cr += (walk * (v.alert > .5 ? 0 : 1) - cr) * ease(dt, .25); w[2] = cr * (1 - al); w[1] = (1 - cr) * (1 - al); gs += ((v.extra.stance ?? 0) - gs) * ease(dt, .16); w[3] = al * gd * (1 - gs); w[4] = al * gd * gs; w[0] = al * (1 - gd);
+      m.begin(); if (ST[act]) ST[act].add(T, ph); else for (let s = 0; s < 5; s++) if (w[s] > .001) for (let c = 0; c < S.count; c++) T[c] += STANCE[s][c] * w[s];
       if (act === 'hit' && dir < 0) for (const c of [S.yaw, S.roll, S.cr, S.hy, S.hr]) T[c] *= -1;
-      m.resolve(dt, act, ph, act === 'hit' ? 20 : act === 'attack2' || act === 'attack1' ? 9 : 11); const c = m.v, live = clamp(1 + c[S.live]);
+      m.resolve(dt, act, ph, act === 'hit' ? 20 : act ? 9 : 11); if (!met) { met = true; if (!guise) individual(mats, 'orc_body', v, .7); }
+       const c = m.v, live = clamp(1 + c[S.live]);
       // ---- gait: heavy, wide, shoulders rolling
       gait.stride = lerp(clamp(.55 + sp * .42, .6, 1.2), .95 + sp * .30, run); gait.duty = lerp(.66, .50, run); gait.lift = lerp(.075, .13, run); const st = c[S.st]; feet.home[2] = .04 + st * .19; feet.home[5] = .04 - st * .17; feet.home[0] = .225 + .035 * Math.abs(st); feet.home[3] = -feet.home[0];
       feet.frame(v, k); feet.update(dt, v, gait, v.mode === 'air'); if (feet.landed >= 0 && sp > .3) thud = 1; thud *= Math.exp(-dt / .11);

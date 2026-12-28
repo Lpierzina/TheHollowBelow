@@ -1,7 +1,9 @@
 import type { CompanionDef } from '../data/companions.ts';
+import type { AttackDef } from '../data/heroes.ts';
 import { CLIMBS, type ClimbDef } from '../world/entities.ts';
 import { Actor, type Intent } from './actor.ts';
-import { angDiff, clamp, damp, yawTo } from './math.ts';
+import { angDiff, clamp, damp, distXZ, yawTo } from './math.ts';
+import { Repertoire } from './moves.ts';
 import type { Physics } from './physics.ts';
 import type { Sim } from './sim.ts';
 
@@ -14,7 +16,7 @@ export class Companion extends Actor {
   sensing = false; senseAmt = 0;
   climb: ClimbDef | null = null; private climbCd = 0;
   private jumpBuf = 0; private stepD = 0; private coyote = 0; private landT = 0; private flapT = 0;
-  idleT = 0;
+  idleT = 0; private readonly did = new Repertoire();
   constructor(def: CompanionDef, phys: Physics) { super(def.id, phys, def.radius, def.height, 0.4); this.def = def; this.hp = this.maxHp = def.hp; }
   get busy(): boolean { return !!this.action && !this.action.soft; }
   get flying(): boolean { return this.mode === 'fly'; }
@@ -50,8 +52,8 @@ export class Companion extends Actor {
     if (wish > 0.05) { wx = (it.mx / wish) * speed; wz = (it.mz / wish) * speed; }
     const cur = this.action;
     if (cur && !cur.soft) {
-      if (cur.name === 'dodge') { const s = 8.4 * (1 - Math.max(0, cur.t / cur.dur - 0.6)); wx = cur.dirX * s; wz = cur.dirZ * s; accel = 90; }
-      else if (cur.atk) { const k = cur.atk, s = cur.t > k.windup * 0.7 && cur.t < k.windup + k.active ? k.lunge ?? 0 : 0; const tg = sim.foeById(cur.aimY), n = tg ? Math.hypot(tg.p.x - this.p.x, tg.p.z - this.p.z) - tg.radius - this.radius : 9; wx = cur.dirX * (n < 0.4 ? 0 : s); wz = cur.dirZ * (n < 0.4 ? 0 : s); accel = 80; }
+      if (cur.name === 'dodge' || cur.name === 'hop') { const s = (cur.name === 'hop' ? (cur.t < 0.05 ? 0 : 9.4) : 8.4) * (1 - Math.max(0, cur.t / cur.dur - 0.6)); wx = cur.dirX * s; wz = cur.dirZ * s; accel = 90; }
+      else if (cur.atk) { const k = cur.atk, into = cur.t - k.windup, s = into > -k.windup * 0.3 && into < (k.anim === 'shake' ? 0.1 : k.active) ? k.lunge ?? 0 : 0; const tg = sim.foeById(cur.aimY), n = tg ? Math.hypot(tg.p.x - this.p.x, tg.p.z - this.p.z) - tg.radius - this.radius : 9; const v = n > 0.4 ? s : k.anim === 'barrel' ? s * 0.3 : 0; wx = cur.dirX * v; wz = cur.dirZ * v; /* a rolling badger keeps shoving */ accel = 80; }
       else speed = 0, wx = wz = 0;
     } else if (cur?.soft && wish > 0.2) this.action = null;
     // ---- jump, leap, take-off, climb
@@ -135,17 +137,26 @@ export class Companion extends Actor {
   }
   // ---- actions -----------------------------------------------------------------------------------------------
   private dodge(sim: Sim, it: Intent, wish: number): void {
-    const yaw = wish > 0.1 ? Math.atan2(it.mx, it.mz) : this.yaw + Math.PI;
-    this.stamina -= 16; this.wait = 0.6; this.iframes = 0.34; this.begin('dodge', 0.42, { dirX: Math.sin(yaw), dirZ: Math.cos(yaw) }); if (wish > 0.1) this.yaw = yaw; sim.sfx('dodge', this.p, 0.5);
+    // away from what it is looking at it springs backwards without turning its back on it; any other way it throws itself round
+    const yaw = wish > 0.1 ? Math.atan2(it.mx, it.mz) : this.yaw + Math.PI, back = Math.abs(angDiff(yaw, this.yaw)) > 2.4; if (back) wish = 0;
+    this.stamina -= 16; this.wait = 0.6; this.iframes = 0.34; this.begin(back ? 'hop' : 'dodge', 0.42, { dirX: Math.sin(yaw), dirZ: Math.cos(yaw) }); if (wish > 0.1) this.yaw = yaw; sim.sfx('dodge', this.p, 0.5);
   }
   strike(sim: Sim, it: Intent, heavy: boolean): void {
-    const k = heavy ? this.def.heavy : this.def.light;
+    const k = this.choose(sim, it, heavy);
     if (heavy) { if (this.stamina < 8) return; this.stamina -= k.stamina ?? 20; this.wait = 0.8; }
     const tgt = sim.pickTarget(this, it.aimYaw, it.mx, it.mz, heavy ? 8 : 4);
     const yaw = tgt ? yawTo(this.p, tgt.p) : Math.hypot(it.mx, it.mz) > 0.1 ? Math.atan2(it.mx, it.mz) : this.yaw;
     this.yaw = yaw;
     const stalk = this.def.id === 'onyx' && this.crouch && !sim.foesAware();
     this.attack(k, { dirX: Math.sin(yaw), dirZ: Math.cos(yaw), aimY: tgt?.uid ?? 0, mult: stalk ? 2.4 : 1 });
+  }
+  /** Takes turns between what it can do, and leans towards what suits the moment: round itself when surrounded, a long leap when far off, a hold on something small. */
+  private choose(sim: Sim, it: Intent, heavy: boolean): AttackDef {
+    const d = this.def, [a, b] = heavy ? [d.heavy, d.heavy2] : [d.light, d.light2], t = sim.pickTarget(this, it.aimYaw, it.mx, it.mz, heavy ? 8 : 4), gap = t ? distXZ(t.p, this.p) - t.radius - this.radius : 9;
+    let n = 0; for (const f of sim.foes) if (f.alive && distXZ(f.p, this.p) - f.radius < 2.6) n++;
+    if (this.crouch && !sim.foesAware() && heavy) return a; if (gap > (b.range ?? 2) + (b.lunge ?? 0) * 0.2) return a;
+    const w = b.anim === 'whirl' ? (n > 1 ? 2.5 : 0.7) : b.anim === 'gust' ? (n > 1 ? 2 : 0.8) : b.anim === 'shake' ? (t && t.radius < 0.45 ? 1.8 : 0.4) : b.anim === 'barrel' ? (gap > 1.2 ? 1.6 : 0.9) : 0.9;
+    return this.did.pick([{ id: a.anim, w: 1 }, { id: b.anim, w }]) === b.anim ? (this.did.note(b.anim), b) : (this.did.note(a.anim), a);
   }
   distract(sim: Sim): void {
     const k = this.def.distract; this.distractCd = k.cooldown;
@@ -159,7 +170,7 @@ export class Companion extends Actor {
       if (a.t > call.delay + 0.75) a.soft = true;
     }
     if (k) {
-      if (!a.fired && a.t >= k.windup) { a.fired = true; sim.sfx(k.sfx, this.p, 0.7); sim.noise(this.p, 6, this); if (k.blast) sim.blast(this, { x: this.p.x + a.dirX * 0.5, y: this.p.y + 0.2, z: this.p.z + a.dirZ * 0.5 }, k, a); }
+      if (this.strikes(a)) { sim.sfx(k.sfx, this.p, 0.7); if (a.name === 'gust') sim.emit({ t: 'fx', id: 'gust', x: this.p.x + a.dirX * 0.6, y: this.p.y + 0.5, z: this.p.z + a.dirZ * 0.6, dx: a.dirX, dy: 0, dz: a.dirZ }); sim.noise(this.p, 6, this); if (k.blast) sim.blast(this, { x: this.p.x + a.dirX * 0.5, y: this.p.y + 0.2, z: this.p.z + a.dirZ * 0.5 }, k, a); }
       if (k.range && a.t >= k.windup && a.t < k.windup + k.active) sim.melee(this, k, a);
     }
     if (a.t >= a.dur) { if (this.action === a) this.action = null; a.done?.(); }

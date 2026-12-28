@@ -1,3 +1,4 @@
+import type { Defence } from '../data/enemies.ts';
 import type { AttackDef } from '../data/heroes.ts';
 import type { Body, Physics } from './physics.ts';
 import { clamp, copy, turnTo, v3, type Vec3 } from './math.ts';
@@ -13,6 +14,10 @@ export interface Action {
   soft?: boolean;
   done?: () => void;
   mult?: number;
+  /** Strikes made so far. */
+  beat: number;
+  /** Set while getting out of the way of something, or stopping it; `stopped` once it has worked. */
+  ward?: Defence; stopped?: boolean;
 }
 /** What a player or an AI wants an actor to do this tick. */
 export interface Intent {
@@ -57,7 +62,7 @@ export abstract class Actor {
   chest(): Vec3 { return { x: this.p.x, y: this.p.y + this.height * 0.62, z: this.p.z }; }
 
   begin(name: string, dur: number, o: Partial<Action> = {}): Action {
-    this.action = { name, t: 0, dur, hits: new Set(), fired: false, dirX: Math.sin(this.yaw), dirZ: Math.cos(this.yaw), aimY: 0, ...o };
+    this.action = { name, t: 0, dur, hits: new Set(), fired: false, beat: 0, dirX: Math.sin(this.yaw), dirZ: Math.cos(this.yaw), aimY: 0, ...o };
     return this.action;
   }
   attack(a: AttackDef, o: Partial<Action> = {}): Action { return this.begin(a.anim, a.windup + a.active + a.recover, { atk: a, ...o }); }
@@ -72,6 +77,11 @@ export abstract class Actor {
     return 2 + clamp((a.t - k.windup - k.active) / k.recover, 0, 1);
   }
   get striking(): boolean { const a = this.action; return !!a?.atk && a.t >= a.atk.windup && a.t < a.atk.windup + a.atk.active; }
+  /** True at the moment a move strikes, and once more at every further beat of it; whoever was hit can then be hit again. */
+  protected strikes(a: Action): boolean {
+    const k = a.atk!, b = k.beats, n = b?.length ?? 1; if (a.beat >= n || a.t < k.windup + (b ? b[a.beat] * k.active : 0)) return false;
+    if (a.beat++) a.hits = new Set(); a.fired = true; return true;
+  }
   beginTick(): void { copy(this.prev, this.p); this.prevYaw = this.yaw; this.hurt += 1 / 60; }
   face(yaw: number, rate: number, dt: number): void { this.yaw = turnTo(this.yaw, yaw, rate * dt); }
 

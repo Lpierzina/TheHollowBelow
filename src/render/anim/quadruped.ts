@@ -11,6 +11,7 @@ import type { ActorView, Animator } from './types';
  *
  * Rig convention: at bind time all bones are world aligned (identity rotation), Y up, facing +Z, left = +X.
  * Pose convention: pitch + = nose up, yaw + = towards the animal's left (+X), roll + = top leans to its right (-X).
+ * SPIN is pitch the head does not make up for: whole turns head over heels. YAW and SPIN may end on a full turn.
  */
 
 export const HALF_PI = Math.PI / 2, TAU = Math.PI * 2;
@@ -29,9 +30,9 @@ export const damp = (k: number, dt: number) => 1 - Math.exp(-k * dt);
 export const Ch = {
   BX: 0, BY: 1, BZ: 2, PITCH: 3, ROLL: 4, YAW: 5, FLEX: 6, BEND: 7, TWIST: 8,
   NECKP: 9, NECKY: 10, HEADP: 11, HEADY: 12, HEADR: 13, JAW: 14, EARP: 15, EARY: 16, LID: 17,
-  TAILP: 18, TAILC: 19, TAILY: 20, SCL: 21, SCR: 22, BREATH: 23, HANG: 24,
+  TAILP: 18, TAILC: 19, TAILY: 20, SCL: 21, SCR: 22, BREATH: 23, HANG: 24, SPIN: 25,
 } as const;
-const FEET = 25, FS = 6; // per foot: x, y, z, metapodial pitch, paw pitch, roll carried from the body
+const FEET = 26, FS = 7; // per foot: x, y, z, metapodial pitch, paw pitch, roll and yaw carried from the body
 const NCH = FEET + FS * 4;
 export type ChannelName = keyof typeof Ch;
 
@@ -178,9 +179,13 @@ class Noise {
 }
 
 /** Poses that tuck the legs under the body on purpose. */
-const LOW = new Set(['sit', 'rest', 'downed', 'revive', 'climb', 'dig', 'slam']);
+const LOW = new Set(['sit', 'rest', 'downed', 'revive', 'climb', 'dig', 'slam', 'barrel']);
 /** Actions that leave the forelimbs alone. */
-const CALM = new Set(['howl', 'shake', 'hit', 'stagger', 'sniff', 'nuzzle', 'brace']);
+const CALM = new Set(['howl', 'shake', 'shakeoff', 'hit', 'stagger', 'sniff', 'nuzzle', 'brace']);
+/** One-sided moves: every second one is done on the other side. */
+const SIDED = new Set(['claw', 'bite', 'dodge', 'hit', 'hop', 'snap', 'shake', 'rake', 'whirl', 'toss']);
+/** Moves fought off the hind legs with the haunches low: hocks stay where the paws put them instead of being held clear of the belly. */
+const HAUNCH = new Set(['snap', 'shake', 'rake', 'whirl', 'toss', 'barrel', 'hop']);
 
 export class Quadruped implements Animator {
   readonly root: Object3D;
@@ -205,7 +210,7 @@ export class Quadruped implements Animator {
   private readonly vel = new Float64Array(NCH);
   private readonly prev = new Float64Array(NCH);
   private blendT = 1; private blendD = 0.2;
-  private kMode = 'ground'; private kAction = ''; private kFlags = 0; private started = false;
+  private kMode = 'ground'; private kAction = ''; private kPhase = 0; private again = false; private kFlags = 0; private started = false;
   private readonly fall = [0, 0.5, 0.75, 0.25];
   private gait = 0; private lvx = 0; private lvz = 0; private acc = 0; private turn = 0;
   private bodyY = 0; private bodyV = 0; private rollS = 0; private rollV = 0; private pitchS = 0; private pitchV = 0;
@@ -262,22 +267,23 @@ export class Quadruped implements Animator {
   add(ch: number, v: number): void { this.C[ch] += v; }
 
   /** Blend one foot to an offset from its home position (metres), in model space or carried by the body. */
-  setFoot(i: number, w: number, x: number, y: number, z: number, m = 0, p = 0, body = false): void {
+  setFoot(i: number, w: number, x: number, y: number, z: number, m = 0, p = 0, body = false, yaw = 0): void {
     const L = this.legs[i], C = this.C, o = FEET + i * FS;
     _t.set(L.hx + x, L.hy + y, L.hz + z);
     let r = 0;
     if (body) {
-      this.bodyPoint(_t); m -= C[Ch.PITCH]; p -= C[Ch.PITCH]; r = C[Ch.ROLL];
+      const t = C[Ch.PITCH] + (C[Ch.SPIN] ? wrapPi(C[Ch.SPIN]) : 0);
+      this.bodyPoint(_t); m -= t; p -= t; r = C[Ch.ROLL]; yaw += C[Ch.YAW];
       if (this.floor) _t.y = Math.max(_t.y, L.hy * 0.85);
     }
     C[o] = mix(C[o], _t.x, w); C[o + 1] = mix(C[o + 1], _t.y, w); C[o + 2] = mix(C[o + 2], _t.z, w);
-    C[o + 3] = mix(C[o + 3], m, w); C[o + 4] = mix(C[o + 4], p, w); C[o + 5] = mix(C[o + 5], r, w);
+    C[o + 3] = mix(C[o + 3], m, w); C[o + 4] = mix(C[o + 4], p, w); C[o + 5] = mix(C[o + 5], r, w); C[o + 6] = mix(C[o + 6], yaw ? wrapPi(yaw) : 0, w);
   }
 
   /** Carry a rest-pose point with the current body channels. */
   bodyPoint(p: Vector3): Vector3 {
     const C = this.C;
-    euler(_qa, C[Ch.PITCH], C[Ch.YAW], C[Ch.ROLL]);
+    euler(_qa, C[Ch.PITCH] + C[Ch.SPIN], C[Ch.YAW], C[Ch.ROLL]);
     return p.sub(this.center).applyQuaternion(_qa).add(this.center).add(_v2.set(C[Ch.BX], C[Ch.BY], C[Ch.BZ]));
   }
 
@@ -332,7 +338,8 @@ export class Quadruped implements Animator {
     this.lastMode = air ? 'air' : v.mode;
 
     this.floor = !air && !climb;
-    if (this.floor && (v.action !== this.kAction || v.mode !== this.kMode)) this.replant(v);
+    this.again = v.action !== '' && v.action === this.kAction && v.phase < this.kPhase - 0.25; this.kPhase = v.phase; // the same move straight after itself is a new move
+    if (this.floor && (v.action !== this.kAction || this.again || v.mode !== this.kMode)) this.replant(v);
     if (climb) this.climb(dt, v);
     else if (air) this.airborne(v);
     else this.locomotion(dt, v, down);
@@ -345,9 +352,10 @@ export class Quadruped implements Animator {
     // any discrete change of state restarts the inertial blend
     const flags = (v.crouch ? 1 : 0) + (v.guard ? 2 : 0), out = this.out, off = this.off;
     if (!this.started) { out.set(C); this.prev.set(C); this.kMode = v.mode; this.kAction = v.action; this.kFlags = flags; this.started = true; }
-    if (v.mode !== this.kMode || v.action !== this.kAction || flags !== this.kFlags) {
+    if (v.mode !== this.kMode || v.action !== this.kAction || this.again || flags !== this.kFlags) {
       const m0 = this.kMode, a0 = this.kAction;
       this.kMode = v.mode; this.kAction = v.action; this.kFlags = flags;
+      for (const c of [Ch.YAW, Ch.SPIN]) { const n = TAU * Math.round((out[c] - C[c]) / TAU); out[c] -= n; this.prev[c] -= n; } // a full turn is no turn: nothing to unwind
       for (let i = 0; i < NCH; i++) { off[i] = out[i] - C[i]; this.vel[i] = dt > 1e-4 ? clamp((out[i] - this.prev[i]) / dt, -12, 12) * 0.6 : 0; }
       this.blendT = 0;
       this.blendD = v.action === 'hit' ? 0.09 : v.mode !== m0 ? (climb || m0 === 'climb' ? 0.32 : air ? 0.14 : down ? 0.42 : 0.20)
@@ -365,12 +373,13 @@ export class Quadruped implements Animator {
 
   private act(v: ActorView, down: boolean): void {
     const S = this.spec, a = v.action;
-    if (this.kAction !== a) { this.actionCount++; this.flip = (this.actionCount & 1) === 0; }
+    if (this.kAction !== a || this.again) { this.actionCount++; this.flip = (this.actionCount & 1) === 0; }
+    if (HAUNCH.has(a)) for (const L of this.legs) if (!L.front) L.load = Math.max(L.load, smooth(0.4, 0.8, v.phase));
     if (S.special?.(this, a, v)) return;
     const c = S.clips[a];
     if (!c) return;
     if (a === 'downed' && down) return;
-    this.play(c, v.phase, 1, (a === 'claw' || a === 'bite' || a === 'dodge' || a === 'hit') && this.flip);
+    this.play(c, v.phase, 1, this.flip && SIDED.has(a));
   }
 
   // ---------------------------------------------------------------- walking, trotting, running
@@ -719,7 +728,7 @@ export class Quadruped implements Animator {
     const O = this.out, S = this.spec, mq = this.mq, mp = this.mp, rp = this.rp;
     const flex = O[Ch.FLEX], bend = O[Ch.BEND], tw = O[Ch.TWIST];
     // spine: arch and lateral curve are shared between pelvis, loin and ribcage, centred on the body midpoint
-    euler(_qa, O[Ch.PITCH], O[Ch.YAW], O[Ch.ROLL]);
+    euler(_qa, O[Ch.PITCH] + O[Ch.SPIN], O[Ch.YAW], O[Ch.ROLL]);
     const hq = mq[B.hips];
     euler(_q, flex * 0.62, -bend * 0.62, -tw * 0.5);
     hq.copy(_qa).multiply(_q);
@@ -729,7 +738,8 @@ export class Quadruped implements Animator {
     this.joint(B.spine2, -flex * 0.42, bend * 0.44, tw * 0.4);
     this.joint(B.chest, -flex * 0.46, bend * 0.44, tw * 0.3);
     // midpoint of pelvis and chest should sit where the rigid body would put it, lifted by the arch
-    _v.copy(this.center).add(_v2.set(O[Ch.BX], O[Ch.BY] + Math.abs(flex) * flex * 0.02, O[Ch.BZ]));
+    const arch = Math.abs(flex) * flex * 0.02, spin = O[Ch.SPIN];
+    _v.copy(this.center).add(_v2.set(O[Ch.BX], O[Ch.BY] + arch * Math.cos(spin), O[Ch.BZ] - arch * Math.sin(spin)));
     _v.addScaledVector(mp[B.chest], -0.5);
     hp.copy(_v);
     for (let i = B.spine1; i <= B.chest; i++) mp[i].add(hp);
@@ -792,8 +802,8 @@ export class Quadruped implements Animator {
   }
 
   /** How far the thigh or upper arm would rise above square to the body (sine) with the foot folded by m. Uses _v (hip or shoulder) and _a (paw). */
-  private rise(L: Leg, base: number, m: number, roll: number): number {
-    euler(_q3, 0, L.yaw, roll);
+  private rise(L: Leg, base: number, m: number, roll: number, yaw: number): number {
+    euler(_q3, 0, yaw, roll);
     _r1.copy(L.meta).applyQuaternion(_q2.copy(_q3).multiply(_q4.setFromAxisAngle(X, m))).negate().add(_a).sub(_v);
     const q = this.mq[base], d = clamp(_r1.length(), Math.abs(L.l1 - L.l2) * 1.08 + 0.01, (L.l1 + L.l2) * 0.988);
     _r1.normalize();
@@ -806,7 +816,7 @@ export class Quadruped implements Animator {
   private leg(i: number): void {
     const L = this.legs[i], O = this.out, o = FEET + i * FS, rp = this.rp, mq = this.mq, mp = this.mp;
     const m0 = O[o + 3]; let m = m0;
-    const p = O[o + 4], roll = O[o + 5];
+    const p = O[o + 4], roll = O[o + 5], yaw = L.yaw + O[o + 6];
     _a.set(O[o], O[o + 1], O[o + 2]); // paw joint
     const base = L.front ? B.chest : B.hips;
     if (L.front) { // shoulder blade glides over the ribs and swings with the limb
@@ -825,7 +835,7 @@ export class Quadruped implements Animator {
     } else _v.copy(rp[L.b1]).sub(rp[B.hips]).applyQuaternion(mq[B.hips]).add(mp[B.hips]);
     // _v = hip or shoulder joint, _t = carpus or hock target; heels rise when the limb is over-reached
     const max = (L.l1 + L.l2) * 0.988;
-    euler(_q, 0, L.yaw, roll);
+    euler(_q, 0, yaw, roll);
     _t.copy(L.meta).applyQuaternion(_q2.copy(_q).multiply(_q3.setFromAxisAngle(X, m))).negate();
     _e.copy(_v).sub(_a); // paw to hip
     const R = _e.length();
@@ -838,7 +848,7 @@ export class Quadruped implements Animator {
       _t.copy(L.meta).applyQuaternion(_q2.copy(_q).multiply(_q3.setFromAxisAngle(X, m))).negate();
     }
     else if (!L.front) { // deep crouch: the hock drops back towards the ground instead of the stifle rising over the back
-      const comf = (L.l1 + L.l2) * 0.70, k = 1 - sat(Math.abs(m) / 0.5);
+      const comf = (L.l1 + L.l2) * 0.70, k = (1 - sat(Math.abs(m) / 0.5)) * (1 - sat((O[Ch.FLEX] - 1) / 0.4)); // (not when rolled up)
       if (d < comf && k > 0) {
         const have = Math.acos(clamp(_e.dot(_t) / (R * L.l3), -1, 1)), want = Math.acos(clamp((R * R + L.l3 * L.l3 - comf * comf) / (2 * R * L.l3), -1, 1));
         m -= k * clamp(want - have, 0, 1.15);
@@ -850,11 +860,11 @@ export class Quadruped implements Animator {
     if (fold > 0.01) {
       const gal = this.gw[2] * sat(this.speed / 3), low = clamp(-O[Ch.BY] / this.spec.H - 0.05, 0, 0.4) * 3.2;
       const lim = mix(1.1, (L.front ? mix(-0.44, -0.26, gal) : mix(-0.60, -0.30, gal)) + low, fold);
-      let e0 = this.rise(L, base, m, roll);
+      let e0 = this.rise(L, base, m, roll, yaw);
       if (e0 > lim) {
         const step = L.front ? 0.17 : -0.17; let best = 0, be = e0;
         for (let k = 1; k < 8; k++) {
-          const e1 = this.rise(L, base, m + step * k, roll);
+          const e1 = this.rise(L, base, m + step * k, roll, yaw);
           if (e1 <= lim) { best = step * (k - 1 + (e0 - lim) / Math.max(e0 - e1, 1e-6)); break; }
           if (e1 < be) { be = e1; best = step * k; }
           e0 = e1;
@@ -897,7 +907,7 @@ export class Quadruped implements Animator {
     _v2.crossVectors(_n, _e2);
     basis(_q2, _e2, _v2).multiply(L.inv2);
     this.place(L.b2, _q2);
-    euler(_q, 0, L.yaw, roll);
+    euler(_q, 0, yaw, roll);
     this.place(L.b3, _q2.copy(_q).multiply(_q3.setFromAxisAngle(X, m)));
     this.place(L.b4, _q2.copy(_q).multiply(_q3.setFromAxisAngle(X, p)));
   }
@@ -925,6 +935,15 @@ const reviveKeys = (cy: number, lie: number) => ({
   'FL.z': [0, 0.10, 0.36, 0.22, 0.55, 0.10, 0.72, 0], 'FR.z': [0, 0.24, 0.36, 0.26, 0.55, 0.12, 0.72, 0], 'HL.z': [0, 0.22, 0.36, 0.26, 0.55, 0.12, 0.78, 0], 'HR.z': [0, 0.04, 0.36, 0.20, 0.55, 0.10, 0.78, 0],
   'FL.m': [0, 0.55, 0.36, 0.2, 0.6, 0], 'FR.m': [0, 0.30, 0.36, 0.2, 0.6, 0], 'F.p': [0, 0.7, 0.36, 0.1, 0.6, 0], 'H.m': [0, 0.25, 0.4, 0.1, 0.7, 0], 'H.p': [0, 0.6, 0.4, 0.1, 0.7, 0],
 });
+
+/** The other way out of trouble: all four legs fire at once and carry the animal straight back, forehand high, into a low skid with the eyes still on the enemy. */
+export const hopKeys: Record<string, number[]> = {
+  BY: [0, 0, 0.09, -0.12, 0.36, 0.17, 0.55, 0.11, 0.78, -0.20, 0.90, -0.18, 1, -0.11], PITCH: [0, 0, 0.08, -0.05, 0.32, 0.30, 0.55, 0.22, 0.78, 0.04, 1, 0.01], FLEX: [0, 0, 0.10, 0.22, 0.32, -0.16, 0.60, 0.06, 0.80, 0.30, 1, 0.14], BZ: [0, 0, 0.12, -0.08, 0.5, -0.02, 0.80, -0.12, 1, -0.05],
+  ROLL: [0, 0, 0.35, 0.05, 0.8, -0.03, 1, 0], YAW: [0, 0, 0.35, 0.08, 0.8, -0.06, 1, 0], NECKP: [0, 0, 0.10, -0.06, 0.4, -0.10, 0.80, -0.20, 1, -0.10], HEADP: [0, 0, 0.4, 0.06, 0.8, 0.14, 1, 0.06], EARP: [0, 0, 0.2, 0.75, 1, 0.5], JAW: [0, 0, 0.3, 0.35, 1, 0.2], TAILP: [0, 0, 0.3, -0.10, 0.6, 0.55, 1, 0.2],
+  'A.w': [0.03, 0, 0.14, 1, 0.90, 1, 1, 0.6], 'FL.y': [0.04, 0, 0.32, 0.30, 0.55, 0.20, 0.80, 0], 'FR.y': [0.04, 0, 0.32, 0.33, 0.58, 0.22, 0.85, 0], 'HL.y': [0.06, 0, 0.36, 0.19, 0.56, 0.12, 0.70, 0], 'HR.y': [0.06, 0, 0.36, 0.17, 0.56, 0.10, 0.73, 0],
+  'FL.z': [0.04, 0, 0.14, 0.14, 0.40, 0.28, 0.80, 0.24, 1, 0.12], 'FR.z': [0.04, 0, 0.14, 0.12, 0.40, 0.24, 0.85, 0.16, 1, 0.08], 'HL.z': [0.06, 0.02, 0.16, 0.20, 0.45, 0.02, 0.70, -0.16, 1, -0.04], 'HR.z': [0.06, 0.02, 0.16, 0.18, 0.45, -0.02, 0.73, -0.10, 1, 0], 'F.x': [0.04, 0, 0.8, 0.07], 'H.x': [0.06, 0, 0.7, 0.05],
+  'F.m': [0.04, 0, 0.18, 0.5, 0.45, 0.15, 0.85, 0], 'F.p': [0.04, 0, 0.18, 0.9, 0.45, 0.45, 0.75, -0.15, 0.85, 0], 'H.m': [0.06, 0, 0.2, -0.2, 0.45, 0.2, 0.73, 0], 'H.p': [0.06, 0, 0.18, 0.5, 0.45, 0.5, 0.73, 0],
+};
 
 export interface BodyPlan { cy: number; lie: number; sitDrop: number; sitPitch: number; restDrop: number }
 
@@ -974,6 +993,7 @@ export function commonClips(b: BodyPlan): Record<string, Clip> {
       BY: [0, 0, 0.14, -0.15, 0.45, 0.07, 0.78, -0.14, 1, 0], ROLL: [0, 0, 0.2, -0.10, 0.5, 0.12, 1, 0], YAW: [0, 0, 0.3, -0.18, 0.7, -0.08, 1, 0], FLEX: [0, 0, 0.15, 0.22, 0.45, -0.20, 0.8, 0.18, 1, 0], NECKP: [0, 0, 0.3, 0.08, 1, 0], NECKY: [0, 0, 0.3, 0.25, 0.8, 0.12, 1, 0], EARP: [0, 0, 0.3, 0.5, 1, 0],
       'A.w': [0.12, 0, 0.24, 1, 0.62, 1, 0.80, 0], 'F.y': [0.12, 0, 0.42, 0.17, 0.78, 0], 'H.y': [0.12, 0, 0.45, 0.13, 0.80, 0], 'F.x': [0.12, 0, 0.45, 0.05, 0.8, 0.06], 'H.x': [0.12, 0, 0.45, 0.05, 0.8, 0.06], 'F.m': [0.12, 0, 0.4, 0.9, 0.7, 0], 'F.p': [0.12, 0, 0.4, 1.2, 0.7, -0.1, 0.8, 0], 'H.m': [0.12, 0.2, 0.4, 0.5, 0.75, 0], 'H.p': [0.12, 0.2, 0.4, 0.9, 0.75, 0],
     }),
+    hop: clip(hopKeys),
     hit: clip({
       BZ: [0, 0, 0.18, -0.13, 0.5, -0.06, 1, 0], BY: [0, 0, 0.2, -0.09, 1, 0], ROLL: [0, 0, 0.16, 0.17, 0.45, -0.05, 1, 0], YAW: [0, 0, 0.16, 0.16, 1, 0], PITCH: [0, 0, 0.16, 0.10, 0.5, -0.03, 1, 0], FLEX: [0, 0, 0.2, 0.24, 1, 0],
       NECKP: [0, 0, 0.14, 0.30, 0.4, -0.10, 1, 0], NECKY: [0, 0, 0.15, -0.45, 0.5, -0.12, 1, 0], HEADR: [0, 0, 0.15, 0.40, 0.45, -0.10, 1, 0], EARP: [0, 0, 0.12, 0.95, 0.7, 0.5, 1, 0], LID: [0, 0, 0.1, 1, 0.3, 0.5, 0.6, 0], JAW: [0, 0, 0.14, 0.45, 0.5, 0.05, 1, 0], TAILP: [0, 0, 0.2, -0.3, 1, 0],
@@ -1033,7 +1053,7 @@ export function commonSpecial(q: Quadruped, a: string, v: ActorView): boolean {
       q.add(Ch.NECKY, 0.26 * s * on); q.add(Ch.HEADY, 0.16 * Math.sin(t * 1.7 + 0.5) * on); q.add(Ch.TAILY, 0.05 * Math.sin(t * 5)); q.add(Ch.EARP, -0.08 * on); q.add(Ch.BX, 0.012 * s * H * on);
       return true;
     }
-    case 'shake': { // timed 0..1: starts at the head and runs out through the tail
+    case 'shake': case 'shakeoff': { // timed 0..1, shaking the coat out: starts at the head and runs out through the tail
       const e = (d: number) => smooth(0.05 + d, 0.22 + d, t) * (1 - smooth(0.62 + d, 0.86 + d, t)), w = t * TAU * 7;
       q.add(Ch.HEADR, 0.72 * Math.sin(w) * e(0)); q.add(Ch.TWIST, 0.34 * Math.sin(w - 1.0) * e(0.04)); q.add(Ch.ROLL, 0.12 * Math.sin(w - 1.7) * e(0.07)); q.add(Ch.TAILY, 0.24 * Math.sin(w - 3.0) * e(0.14));
       q.add(Ch.EARY, 0.5 * Math.sin(w - 0.6) * e(0)); q.add(Ch.EARP, 0.4 * e(0)); q.add(Ch.LID, 0.95 * e(0)); q.add(Ch.NECKP, -0.16 * e(0)); q.add(Ch.BY, -0.04 * H * e(0)); q.add(Ch.PITCH, -0.04 * e(0));

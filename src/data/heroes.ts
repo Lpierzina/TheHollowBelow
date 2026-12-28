@@ -9,11 +9,13 @@ export interface AttackDef {
   /** Forward drive during the swing (m/s) and hit push. */
   lunge?: number; push?: number;
   stamina?: number; focus?: number;
-  proj?: 'arrow' | 'knife' | 'bolt' | 'ember' | 'shard';
+  proj?: 'arrow' | 'knife' | 'bolt' | 'ember' | 'shard' | 'spit';
   count?: number; spread?: number; speed?: number;
   /** Radial blast at the feet or impact. */
   blast?: number;
   armorBreak?: number;
+  /** Moments within the active part (0..1) at which the move strikes afresh: a flurry, a second turn, a second arrow. */
+  beats?: number[];
   sfx: string; shake?: number;
 }
 /** Getting out of the way: one button, four temperaments. */
@@ -30,7 +32,10 @@ export interface HeroDef {
   walk: number; run: number; sprint: number; accel: number; jump: number;
   /** Footstep loudness multiplier. */
   noise: number;
-  lights: AttackDef[]; heavy: AttackDef; signature: AttackDef;
+  /** The quick string, and another that takes turns with it. */
+  lights: AttackDef[]; others: AttackDef[]; heavy: AttackDef; signature: AttackDef;
+  /** A heavy blow that follows straight on from a quick one, a strike out of a sprint or a roll, and the answer to a blow that was stopped. */
+  swing: AttackDef; dash: AttackDef; riposte: AttackDef;
   signatureName: string; signatureText: string;
   guard: { kind: 'parry' | 'veil' | 'shield' | 'barrier'; block: number; drain: number; arc: number; name: string; text: string };
   roll: RollDef;
@@ -48,7 +53,15 @@ export const HEROES: Record<HeroId, HeroDef> = {
       A({ anim: 'light2', windup: 0.17, active: 0.13, recover: 0.28, dmg: 14, poise: 11, range: 2.25, arc: 130, lunge: 2.4, push: 2.2, sfx: 'swing_sword' }),
       A({ anim: 'light3', windup: 0.27, active: 0.14, recover: 0.42, dmg: 22, poise: 20, range: 2.55, arc: 100, lunge: 3.6, push: 4, sfx: 'swing_sword' }),
     ],
+    others: [
+      A({ anim: 'light4', windup: 0.21, active: 0.13, recover: 0.27, dmg: 14, poise: 11, range: 2.25, arc: 130, lunge: 2.4, push: 2.2, sfx: 'swing_sword' }),
+      A({ anim: 'light5', windup: 0.18, active: 0.14, recover: 0.28, dmg: 13, poise: 12, range: 2.35, arc: 170, lunge: 2.2, push: 2.6, sfx: 'swing_sword' }),
+      A({ anim: 'light6', windup: 0.28, active: 0.13, recover: 0.42, dmg: 24, poise: 18, range: 2.95, arc: 60, lunge: 5, push: 4.5, armorBreak: 0.1, sfx: 'swing_sword' }),
+    ],
     heavy: A({ anim: 'heavy', windup: 0.52, active: 0.16, recover: 0.5, dmg: 38, poise: 40, range: 2.8, arc: 90, lunge: 4.6, push: 5, stamina: 22, armorBreak: 0.35, sfx: 'swing_heavy', shake: 0.3 }),
+    swing: A({ anim: 'heavy2', windup: 0.42, active: 0.22, recover: 0.5, dmg: 33, poise: 34, range: 2.65, arc: 320, lunge: 2.6, push: 5, stamina: 20, armorBreak: 0.3, sfx: 'swing_heavy', shake: 0.25 }),
+    dash: A({ anim: 'dash', windup: 0.16, active: 0.18, recover: 0.36, dmg: 20, poise: 20, range: 2.5, arc: 150, lunge: 7.5, push: 4, stamina: 8, sfx: 'swing_sword' }),
+    riposte: A({ anim: 'riposte', windup: 0.13, active: 0.14, recover: 0.34, dmg: 30, poise: 30, range: 2.5, arc: 120, lunge: 3.4, push: 4.5, armorBreak: 0.2, sfx: 'swing_sword', shake: 0.2 }),
     signature: A({ anim: 'shoot', windup: 0.46, active: 0.08, recover: 0.36, dmg: 34, poise: 18, proj: 'arrow', speed: 34, focus: 1, armorBreak: 0.2, sfx: 'bow' }),
     signatureName: 'Longshot', signatureText: 'Draw and loose an arrow at the target. Piercing at close range.',
     guard: { kind: 'parry', block: 0.65, drain: 15, arc: 150, name: 'Sword guard', text: 'Turn blades aside. A guard raised at the last moment staggers the attacker.' },
@@ -65,7 +78,15 @@ export const HEROES: Record<HeroId, HeroDef> = {
       A({ anim: 'light2', windup: 0.12, active: 0.1, recover: 0.19, dmg: 10, poise: 7, range: 2, arc: 130, lunge: 3, push: 1.4, sfx: 'swing_dagger' }),
       A({ anim: 'light3', windup: 0.18, active: 0.2, recover: 0.32, dmg: 19, poise: 14, range: 2.2, arc: 260, lunge: 3.4, push: 2.6, sfx: 'swing_dagger' }),
     ],
+    others: [
+      A({ anim: 'light4', windup: 0.13, active: 0.1, recover: 0.19, dmg: 11, poise: 8, range: 1.95, arc: 100, lunge: 3.2, push: 1.4, sfx: 'swing_dagger' }),
+      A({ anim: 'light5', windup: 0.13, active: 0.11, recover: 0.2, dmg: 10, poise: 8, range: 2.05, arc: 180, lunge: 2.6, push: 1.8, sfx: 'swing_dagger' }),
+      A({ anim: 'light6', windup: 0.21, active: 0.16, recover: 0.34, dmg: 20, poise: 17, range: 2.3, arc: 90, lunge: 6, push: 2.6, armorBreak: 0.08, sfx: 'swing_dagger' }),
+    ],
     heavy: A({ anim: 'heavy', windup: 0.36, active: 0.16, recover: 0.42, dmg: 32, poise: 26, range: 2.5, arc: 100, lunge: 8, push: 3.4, stamina: 20, armorBreak: 0.25, sfx: 'swing_heavy', shake: 0.2 }),
+    swing: A({ anim: 'heavy2', windup: 0.3, active: 0.34, recover: 0.4, dmg: 17, poise: 15, range: 2.3, arc: 360, lunge: 3, push: 2.6, stamina: 20, armorBreak: 0.12, beats: [0, 0.5], sfx: 'swing_dagger', shake: 0.15 }),
+    dash: A({ anim: 'dash', windup: 0.12, active: 0.2, recover: 0.32, dmg: 17, poise: 12, range: 2.1, arc: 200, lunge: 10.5, push: 2, stamina: 7, sfx: 'swing_dagger' }),
+    riposte: A({ anim: 'riposte', windup: 0.16, active: 0.16, recover: 0.34, dmg: 14, poise: 14, range: 2.2, arc: 90, lunge: 6, push: 2, armorBreak: 0.12, beats: [0, 0.5], sfx: 'swing_dagger', shake: 0.15 }),
     signature: A({ anim: 'shoot', windup: 0.24, active: 0.08, recover: 0.3, dmg: 13, poise: 9, proj: 'knife', count: 3, spread: 0.12, speed: 27, focus: 1, armorBreak: 0.08, sfx: 'knives' }),
     signatureName: 'Fan of knives', signatureText: 'Throw three knives in a tight fan.',
     guard: { kind: 'veil', block: 0.35, drain: 26, arc: 360, name: 'Shadow veil', text: 'Fade from sight while stamina lasts. Strikes from the veil hit for triple damage.' },
@@ -82,7 +103,15 @@ export const HEROES: Record<HeroId, HeroDef> = {
       A({ anim: 'light2', windup: 0.28, active: 0.15, recover: 0.36, dmg: 21, poise: 22, range: 2.4, arc: 140, lunge: 2, push: 4, armorBreak: 0.12, sfx: 'swing_hammer' }),
       A({ anim: 'light3', windup: 0.38, active: 0.15, recover: 0.5, dmg: 31, poise: 36, range: 2.6, arc: 110, lunge: 2.6, push: 6, armorBreak: 0.2, sfx: 'swing_hammer', shake: 0.25 }),
     ],
+    others: [
+      A({ anim: 'light4', windup: 0.3, active: 0.15, recover: 0.33, dmg: 22, poise: 24, range: 2.35, arc: 110, lunge: 2, push: 4.5, armorBreak: 0.14, sfx: 'swing_hammer' }),
+      A({ anim: 'light5', windup: 0.22, active: 0.12, recover: 0.31, dmg: 15, poise: 30, range: 1.95, arc: 90, lunge: 3, push: 5.5, armorBreak: 0.08, sfx: 'shield_punch' }),
+      A({ anim: 'light6', windup: 0.4, active: 0.16, recover: 0.5, dmg: 32, poise: 34, range: 2.6, arc: 190, lunge: 2.2, push: 7, armorBreak: 0.2, sfx: 'swing_hammer', shake: 0.25 }),
+    ],
     heavy: A({ anim: 'heavy', windup: 0.66, active: 0.14, recover: 0.62, dmg: 52, poise: 70, range: 2.6, arc: 120, lunge: 2.4, push: 7, stamina: 26, blast: 2.6, armorBreak: 0.6, sfx: 'slam', shake: 0.6 }),
+    swing: A({ anim: 'heavy2', windup: 0.56, active: 0.22, recover: 0.62, dmg: 44, poise: 60, range: 2.85, arc: 260, lunge: 2.4, push: 10, stamina: 24, armorBreak: 0.45, sfx: 'swing_hammer', shake: 0.5 }),
+    dash: A({ anim: 'dash', windup: 0.24, active: 0.17, recover: 0.46, dmg: 29, poise: 40, range: 2.4, arc: 110, lunge: 6, push: 7, stamina: 10, armorBreak: 0.2, sfx: 'swing_hammer', shake: 0.3 }),
+    riposte: A({ anim: 'riposte', windup: 0.15, active: 0.12, recover: 0.36, dmg: 18, poise: 55, range: 2.05, arc: 120, lunge: 4.5, push: 8, armorBreak: 0.15, sfx: 'shield_punch', shake: 0.3 }),
     signature: A({ anim: 'cast', windup: 0.5, active: 0.12, recover: 0.55, dmg: 26, poise: 80, focus: 1, blast: 5, push: 9, armorBreak: 0.5, sfx: 'quake', shake: 0.8 }),
     signatureName: 'Deepquake', signatureText: 'Strike the ground. Everything nearby is thrown back and staggered.',
     guard: { kind: 'shield', block: 0.92, drain: 9, arc: 170, name: 'Shield wall', text: 'Brace behind the shield. Almost nothing gets through from the front.' },
@@ -100,7 +129,15 @@ export const HEROES: Record<HeroId, HeroDef> = {
       A({ anim: 'light2', windup: 0.2, active: 0.06, recover: 0.24, dmg: 12, poise: 8, proj: 'bolt', speed: 24, sfx: 'bolt' }),
       A({ anim: 'light3', windup: 0.3, active: 0.08, recover: 0.38, dmg: 11, poise: 12, proj: 'bolt', count: 2, spread: 0.09, speed: 26, sfx: 'bolt' }),
     ],
+    others: [
+      A({ anim: 'light4', windup: 0.22, active: 0.06, recover: 0.24, dmg: 12, poise: 8, proj: 'bolt', speed: 24, sfx: 'bolt' }),
+      A({ anim: 'light5', windup: 0.2, active: 0.06, recover: 0.24, dmg: 12, poise: 9, proj: 'bolt', speed: 28, sfx: 'bolt' }),
+      A({ anim: 'light6', windup: 0.34, active: 0.1, recover: 0.4, dmg: 8, poise: 9, proj: 'bolt', count: 3, spread: 0.15, speed: 23, sfx: 'bolt' }),
+    ],
     heavy: A({ anim: 'heavy', windup: 0.46, active: 0.18, recover: 0.46, dmg: 30, poise: 34, range: 4.6, arc: 86, push: 6, stamina: 22, armorBreak: 0.3, sfx: 'frost', shake: 0.2 }),
+    swing: A({ anim: 'heavy2', windup: 0.44, active: 0.2, recover: 0.48, dmg: 26, poise: 38, range: 3.4, arc: 360, push: 7, stamina: 22, armorBreak: 0.25, sfx: 'frost', shake: 0.25 }),
+    dash: A({ anim: 'dash', windup: 0.18, active: 0.16, recover: 0.34, dmg: 15, poise: 24, range: 2.4, arc: 170, lunge: 5, push: 6, stamina: 7, sfx: 'swing_staff' }),
+    riposte: A({ anim: 'riposte', windup: 0.15, active: 0.12, recover: 0.36, dmg: 17, poise: 45, blast: 2.8, push: 9, armorBreak: 0.1, sfx: 'barrier_burst', shake: 0.25 }),
     signature: A({ anim: 'cast', windup: 0.52, active: 0.1, recover: 0.42, dmg: 38, poise: 44, proj: 'ember', speed: 20, blast: 2.8, focus: 1, armorBreak: 0.45, sfx: 'ember', shake: 0.4 }),
     signatureName: 'Ember lance', signatureText: 'Hurl a lance of old fire that bursts on impact.',
     guard: { kind: 'barrier', block: 0.85, drain: 13, arc: 360, name: 'Moonveil barrier', text: 'A shell of light that absorbs blows from every side.' },

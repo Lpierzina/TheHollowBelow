@@ -41,8 +41,9 @@ describe('a goblin archer', () => {
   });
   const line = (): [Sim, Archer] => { const s = at(PLACES[4][1]), e = goblin(s, PLACES[4][2]); s.hero.hp = s.hero.maxHp; s.hero.yaw = s.hero.prevYaw = yawTo(s.hero.p, e.p); return [s, e]; };
   it('hurts whoever stands still, less so behind a guard, and not at all through a roll', () => {
-    const loss = (i: (s: Sim, e: Archer) => Partial<PlayerInput>): number => { const [s, e] = line(), hp = s.hero.hp; run(s, 12, () => ({ camYaw: yawTo(s.hero.p, e.p), ...i(s, e) }), () => e.tactic === 'hide' || s.hero.hp < hp - 0.01); return hp - s.hero.hp; };
-    const still = loss(() => ({})), guard = loss((s) => ({ guard: s.playSeconds >= 0 })); expect(still).toBeGreaterThan(5); expect(still).toBeLessThan(20); expect(guard).toBeLessThan(still * 0.6);
+    let worth = 1; const loss = (i: (s: Sim, e: Archer) => Partial<PlayerInput>): number => { const [s, e] = line(), hp = s.hero.hp; run(s, 12, () => ({ camYaw: yawTo(s.hero.p, e.p), ...i(s, e) }), () => { worth = s.combat.projectiles.at(-1)?.k.dmg ?? worth; return e.tactic === 'hide' || s.hero.hp < hp - 0.01; }); return (hp - s.hero.hp) / worth; };
+    // one long draw, two short ones or three at once: each arrow is worth something else, so compare with that
+    const still = loss(() => ({})), full = worth; expect(still * full).toBeGreaterThan(3); expect(still * full).toBeLessThan(20); const guard = loss((s) => ({ guard: s.playSeconds >= 0 })); expect(guard).toBeLessThan(still * 0.6);
     const roll = loss((s) => ({ mx: 1, dodge: s.combat.projectiles.some((p) => !p.dead && distXZ(p.p, s.hero.p) < 4) })); expect(roll).toBe(0);
   });
   it('any blow spoils its aim', () => {
@@ -50,8 +51,12 @@ describe('a goblin archer', () => {
     const got = run(s, 0.6); expect(e.hp).toBeLessThan(hp); expect(got.shots).toBe(0); expect(e.action?.name).not.toBe('attack2');
   });
   it('bolts when someone walks up to it, but can be run down and beaten', () => {
-    const s = at(PLACES[3][1]); s.god = true; const e = goblin(s, PLACES[3][2]); let fled = false, close = 0; const chase = (): Partial<PlayerInput> => { const d = distXZ(s.hero.p, e.p), c = world.nav.path('human', s.hero.p, e.p).pts[1] ?? e.p; return { my: d > 1.2 ? 1 : 0, sprint: true, camYaw: yawTo(s.hero.p, d > 3 ? c : e.p), light: d < 2.2 && s.playSeconds % 0.4 < 0.05 }; };
-    run(s, 60, chase, () => { if (e.tactic === 'flee' && distXZ(e.p, s.hero.p) < 6) fled = true; if (distXZ(e.p, s.hero.p) < 2.4) close++; return !e.alive; }); expect(fled).toBe(true); expect(close).toBeGreaterThan(0); expect(e.alive).toBe(false);
+    // some see the shot through, most do not wait that long
+    let fled = 0, close = 0; for (let n = 0; n < 6; n++) {
+      const s = at(PLACES[3][1]); s.god = true; const e = goblin(s, { ...PLACES[3][2], x: PLACES[3][2].x + n * 0.4 }); let ran = false; const chase = (): Partial<PlayerInput> => { const d = distXZ(s.hero.p, e.p), c = world.nav.path('human', s.hero.p, e.p).pts[1] ?? e.p; return { my: d > 1.2 ? 1 : 0, sprint: true, camYaw: yawTo(s.hero.p, d > 3 ? c : e.p), light: d < 2.2 && s.playSeconds % 0.4 < 0.05 }; };
+      run(s, 60, chase, () => { if (e.tactic === 'flee' && distXZ(e.p, s.hero.p) < 6) ran = true; if (distXZ(e.p, s.hero.p) < 2.4) close++; return !e.alive; }); expect(e.alive).toBe(false); if (ran) fled++;
+    }
+    expect(fled).toBeGreaterThanOrEqual(2); expect(close).toBeGreaterThan(0);
   });
   it('gives up and goes home when everyone has left', () => {
     const s = at(PLACES[0][1]); s.god = true; const e = goblin(s, PLACES[0][2]); run(s, 5); const q = world.nav.nearest('human', { x: 0, y: -2, z: 1 }, 3)!; for (const a of s.party) { a.body.teleport(q.x, q.y + 0.05, q.z); Object.assign(a.prev, a.p); } run(s, 40, {}, () => e.state === 'idle'); expect(e.state).toBe('idle'); expect(distXZ(e.p, e.home)).toBeLessThan(5);

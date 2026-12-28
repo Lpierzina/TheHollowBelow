@@ -143,6 +143,9 @@ export class Sim {
     for (const w of WATERS) if (w.kind === 'pool' && Math.hypot(a.p.x - w.p[0][0], a.p.z - w.p[0][2]) < w.w * 0.55 && Math.abs(a.p.y - w.p[0][1]) < 0.4) s = 'water'; else if (w.kind === 'stream') for (let i = 0; i + 1 < w.p.length; i++) { const A = w.p[i], B = w.p[i + 1], dx = B[0] - A[0], dz = B[2] - A[2], t = clamp(((a.p.x - A[0]) * dx + (a.p.z - A[2]) * dz) / (dx * dx + dz * dz), 0, 1); if (Math.hypot(a.p.x - A[0] - dx * t, a.p.z - A[2] - dz * t) < w.w * 0.42 && a.p.y < A[1] + 0.1) s = 'water'; }
     this.emit({ t: 'sfx', id: 'step_' + s, x: a.p.x, y: a.p.y, z: a.p.z, vol: vol * (a instanceof Hero ? 1 : 0.5), pitch: a instanceof Hero ? (a.def.id === 'bram' ? 0.82 : 1) : 1.5 }); if (s === 'water') this.fx('splash', a.p, 0.5); else if (vol > 0.8) this.fx('step_dust', a.p, 0.4, s);
   }
+  /** The player's blow was caught on something hard. */
+  guarded(f: Foe): void { if (f.target) this.hint('guarded'); }
+  rebound(a: Actor): void { this.combat.rebound(a); }
   noise(p: Vec3, loud: number, who: Actor): void { for (const f of this.foes) f.hear(this, p, loud, who); }
   hint(id: string): void { if (this.hints.has(id)) return; this.hints.add(id); this.emit({ t: 'hint', id }); }
   hintDone(id: string): void { this.temp.add('did_' + id); }
@@ -346,7 +349,7 @@ export class Sim {
     if (this.mapT <= 0) { this.mapT = 0.25; for (const q of this.party) { const r = q === a ? this.region : regionAt(q.p.x, q.p.y + 0.5, q.p.z); this.disc.mark(r.level, q.p.x, q.p.z, q.p.y, r.level === 0 ? 14 : r.id === 'chasm' || r.id === 'warden' ? 12 : 9); }
       const r = regionAt(a.p.x, a.p.y + 0.5, a.p.z); if (r !== this.region) { this.region = r; const first = !this.flags.has('visited_' + r.id); this.flags.add('visited_' + r.id); if (first || this.time - (this.lastRegion.get(r.id) ?? -1e9) > 240) this.emit({ t: 'region', id: r.id, name: r.name }); if (first) { this.addXp(8); if (r.id !== 'chasm' && r.id !== 'warden') this.requestSave(true); if (r.id === 'den') this.emit({ t: 'achievement', id: 'ACH_HIDDEN_DEN' }); } this.lastRegion.set(r.id, this.time); } }
     if (this.lightT <= 0) { this.lightT = 0.3; if (!this.temp.has('boss_on')) for (const w of WAYLIGHTS) { if (w.need && !this.has(w.need)) continue; if (dist(a.p, fromA(w.p)) < 2.9 && this.waylight !== w.id && a === this.hero) this.kindle(w.id); }
-      if (this.combatT > 0) { this.hint('combat'); if (a.hp < a.maxHp * 0.55) this.hint('heal'); if (this.stats.kills > 0) this.hint('lock'); if (this.stats.kills > 2) this.hint('signature'); if (this.stats.kills > 4) this.hint('distract'); }
+      if (this.combatT > 0) { this.hint('combat'); if (a.hp < a.maxHp * 0.55) this.hint('heal'); if (this.stats.kills > 0) this.hint('lock'); if (this.stats.kills > 2) this.hint('signature'); if (this.stats.kills > 3 && this.control === 'human') this.hint('chain'); if (this.stats.kills > 4) this.hint('distract'); }
       if (a === this.hero && this.hero.p.z < 17 && this.hero.p.z > 12) this.hint('jump'); if (this.control === 'companion' && this.aiHero.status === 'wait' && this.flags.has('gate1_open')) this.hint('recall'); if (this.region.id === 'upper_works' && this.has('visited_upper_works')) this.hint('approach'); }
     if (this.comp.sensing) { if (this.trailT <= 0) { this.trailT = 1.2; this.trail = this.story.trail(); for (const f of this.foes) if (f.alive && dist(f.p, this.comp.p) < 26) f.revealed = Math.max(f.revealed, 2.4); } } else this.trailT = Math.min(this.trailT, 0);
   }

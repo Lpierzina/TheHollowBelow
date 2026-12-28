@@ -79,6 +79,14 @@ Everyone rolls in their own way. Kael tumbles low and is up again at once. Nyra 
 shield shoulder, which hurts and staggers whoever is in the way, and rolls on. Elara blinks a few strides ahead, through creatures but never
 through walls or over an edge.
 
+**Fighting.** Repeated light attacks alternate between two strings of three. A light attack out of a sprint or a roll strikes on the run. A heavy
+attack straight after a light one is a wide, quicker blow. Stop something on your guard and attack at once, and the answer hits harder. Every companion
+has four attacks of its own and picks between them; when you drive it, light and heavy each bring one of two.
+
+Creatures have several attacks, string some together, sometimes only pretend, and remember what they did last. Many also defend themselves:
+they hop aside, duck, block or knock a blade away, though never against a blow from behind or in the middle of their own swing. A heavy attack
+breaks through anything that is merely blocked. Some are bold and some are careful, and the same one always stays that way.
+
 Everything can be rebound in Settings, along with sensitivity, dead zone, vibration, text size, volumes and picture quality.
 PlayStation controllers show their own symbols.
 
@@ -92,11 +100,11 @@ What a save holds: both characters' positions and health, the last waylight, que
 waterworks, opened chests and found pages, items, upgrades, experience, the explored map and your marks on it, rescued people, and
 the Warden.
 
-**Goblin archers** shoot from a distance, run, hide behind whatever is near and come back for another shot. The arrowhead flares just before the
+**Goblin archers** shoot from a distance (one long draw, two quick arrows, or three at once), run, hide behind whatever is near and come back for more. The arrowhead flares just before the
 string goes: roll, raise a guard or step behind something. Any hit spoils their aim, and one that is chased hard enough runs out of breath.
 
 **Two orc guards** with battle axes hold a locked vault off the lift hall, past the red banner. They are slow and hit terribly hard, but every heavy
-blow is raised for a full second first. Blows from the front glance off the axe: strike from behind, or while the blade is stuck in the floor. They stay
+blow is raised for a full second first. Blows from the front glance off the axe: strike from behind, while they let it sink for a breath, or while the blade is stuck in the floor. Hammering on it brings the butt of the haft. They stay
 by their gate and leave travellers on the road alone. The key falls once both are down. The chest holds the Belt of the Deep Kings (more health, heavier
 blows, room for two more draughts) and the ore and glowquartz to reforge a weapon.
 

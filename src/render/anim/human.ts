@@ -8,7 +8,8 @@
  *   each frame: place anim.root from the view (x, y, z, yaw), then anim.update(dt, view)
  *
  * Extras read from ActorView.extra (all optional): lantern (0/1), aimPitch (rad, + = up), hitX / hitZ (direction the blow travels, local:
- * x = right, z = forward), windX / windZ (m/s, world), groundY (world floor height for cloth), listen (0/1, nods along to a speaker), speak (0/1, moves mouth and head without the gestures),
+ * x = right, z = forward), stance (1: the second way of holding the guard), jolt (1 as a blow lands on the guard, falling to 0) with joltX (-1..1, side it came from,
+ * + = left), tired (0..1, out of breath), windX / windZ (m/s, world), groundY (world floor height for cloth), listen (0/1, nods along to a speaker), speak (0/1, moves mouth and head without the gestures),
  * lids (0..1, holds the eyelids; for the viewer).
  */
 import type { Object3D } from 'three';
@@ -106,6 +107,8 @@ class Impl implements HumanAnimator {
   private hipG = 0; private imp = 0; private impV = 0; private fall = 0; private shiftX = 0; private shiftZ = 0;
   private lookY = 0; private lookP = 0; private lookW = 0; private glanceY = 0; private glanceP = 0; private glanceT = 2; private eyeY = 0; private eyeP = 0; private sacY = 0; private sacP = 0; private sacT = 0;
   private lastHurt = 99; private hitYaw = 0; private hitPitch = -1; private exert = 0; private breath = 0; private jaw = 0;
+  private give = 0; private giveV = 0; private giveX = 0; private lastJolt = 0; private spent = 0;
+  private grip = new Float32Array(4); private gripSg = 0; private gripK = 0;
   private lastX = NaN; private lastY = 0; private lastZ = 0;
   private readonly feet = [foot(true), foot(false)];
   private readonly q = new Float64Array(16); private readonly v = new Float64Array(12); private readonly goal = new Float64Array(6);
@@ -131,7 +134,7 @@ class Impl implements HumanAnimator {
   reset(): void {
     this.first = true; this.cloth.reset(); this.gear?.reset();
     for (const f of this.feet) { f.mode = 0; f.ox = f.oz = f.oyaw = 0; f.valid = false; }
-    this.sm = this.slow = this.leanP = this.leanR = this.hipG = this.imp = this.impV = this.shiftX = this.shiftZ = this.lookY = this.lookP = 0; this.lastX = NaN; this.combat = this.exert = this.readyW = 0; this.drawT = -1; this.armed = this.style === 'elara'; this.def = null; this.base = 0; this.lastHurt = 99;
+    this.sm = this.slow = this.leanP = this.leanR = this.hipG = this.imp = this.impV = this.shiftX = this.shiftZ = this.lookY = this.lookP = 0; this.lastX = NaN; this.combat = this.exert = this.readyW = this.give = this.giveV = this.lastJolt = this.spent = 0; this.drawT = -1; this.armed = this.style === 'elara'; this.def = null; this.base = 0; this.lastHurt = 99;
   }
 
   // --- base layer --------------------------------------------------------------------------------------------------------
@@ -256,7 +259,7 @@ class Impl implements HumanAnimator {
     else if (act) def = this.actions.get(act) ?? null;
     if (def && base === 1 && def.name === 'jump') { if (phase > 0.97) def = null; else phase = 0.45 + phase * 0.55; }
     if (def && base === 1 && def.name === 'land') def = null;
-    if (!def && v.guard && base === 0 && v.mode === 'ground') def = this.actions.get('guard') ?? null;
+    if (!def && v.guard && base === 0 && v.mode === 'ground') def = this.actions.get(v.extra.stance === 1 ? 'guard2' : 'guard') ?? null;
     const changed = def !== this.def || base !== this.base || (!!def && !def.loop && !def.hold && phase < this.phase - 0.25);
 
     // ---- slow state variables
@@ -319,24 +322,30 @@ class Impl implements HumanAnimator {
     this.shiftX = approach(this.shiftX, clamp(ox * 0.32 / S, -0.14, 0.14), 12, dt); this.shiftZ = approach(this.shiftZ, clamp(oz * 0.32 / S, -0.14, 0.14), 12, dt);
     F[HIPS] += (-h2 * 0.6 * leg + this.shiftX) / leg; F[HIPS + 1] += (this.hipG - drop) / leg + this.imp; F[HIPS + 2] += (h1 * 0.6 * leg + this.shiftZ) / leg;
 
+    // ---- a blow on the guard: driven in, turned away from it, and pushed back out; and the slump of someone out of breath
+    const G = tune.give, gv = this.recoil(dt, v, def), tw = (this.spent = approach(this.spent, def && !def.hold ? 0 : clamp01(v.extra.tired ?? 0) * (def ? 0.35 : 1) * (1 - 0.7 * this.moveW) * (v.mode === 'ground' ? 1 : 0), def && !def.hold ? 16 : 3, dt));
+    F[HIPS + 1] -= Math.abs(gv) * G.dip * 0.085 + tw * 0.018; F[HIPS + 2] -= gv * G.back * 0.085;
+
     // ---- spine: leans, breathing, flinch, aim
     const hw = this.flinch(dt, v, act, fresh, def); this.exert = approach(this.exert, clamp01((this.sm - 2.5) / 3.5) + (attack ? 0.5 : 0), this.exert < 0.5 ? 0.5 : 0.25, dt);
-    const ex = clamp01(this.exert) * 0.8 + (v.mode === 'downed' ? 0.8 : 0) + (1 - clamp01(v.hp * 2.5)) * 0.5; this.breath += dt * (1.5 + ex * 3.2); const br = Math.sin(this.breath) * (0.012 + ex * 0.024) * (v.mode === 'dead' ? 0 : 1);
+    const ex = clamp01(this.exert) * 0.8 + (v.mode === 'downed' ? 0.8 : 0) + (1 - clamp01(v.hp * 2.5)) * 0.5 + tw * 0.75; this.breath += dt * (1.5 + ex * 3.2); const br = Math.sin(this.breath) * (0.012 + ex * 0.024) * (v.mode === 'dead' ? 0 : 1);
     const aim = clamp((v.extra.aimPitch ?? 0), -1.1, 1.1) * this.aimW, hy = this.hitYaw * hw, hp = this.hitPitch * hw, tp = tune.pitch * (def ? up * 0.4 : tune.pitch > 0 ? 0.25 + 0.75 * coil : 1) * (1 - this.runW * 0.5) - nz * 0.16 * this.moveW, sw = (tune.sway - 1) * this.moveW * up;
+    const gy = gv * G.turn * (this.giveX * 0.34 + (G.l - G.r) * 0.14), gp = gv * G.back * -0.12, heave = tw * (0.03 + 0.03 * Math.sin(this.breath)), sp = tw * 0.1; // recoil: the side that was hit goes back; breath: chest sunk and working
     const legs = this.moveW * up; const roll = Math.sin(this.cyc * 2 * PI + 0.6) * 0.045 * sw;
     P[0] = rig.hipX + F[HIPS] * leg; P[1] = rig.hipY + F[HIPS + 1] * leg; P[2] = rig.hipZ + F[HIPS + 2] * leg;
     qcopy(D, 0, F, 0); this.twist(0, 0, this.leanP + hp * 0.2, this.leanR + roll);
-    rig.fkBone(F, 1); this.twist(1, 0, tp * 0.4 - aim * 0.16 + hp * 0.3, -roll * 0.9 - this.leanR * 0.2);
-    rig.fkBone(F, 2); this.twist(2, hy * 0.3, tp * 0.4 - aim * 0.26 + hp * 0.4 - br * 0.5, 0);
-    rig.fkBone(F, 3); this.twist(3, hy * 0.7, tp * 0.2 - aim * 0.33 + hp * 0.5 - br, -roll * 0.7);
-    rig.fkBone(F, 4); this.twist(4, -hy * 0.4, br * 0.9 - tp * 0.6 - aim * 0.1 - hp * 0.5 - this.leanP * 0.5, -this.leanR * 0.4);
+    rig.fkBone(F, 1); this.twist(1, gy * 0.3, tp * 0.4 - aim * 0.16 + hp * 0.3 + gp * 0.4 + sp * 0.3, -roll * 0.9 - this.leanR * 0.2);
+    rig.fkBone(F, 2); this.twist(2, hy * 0.3 + gy * 0.35, tp * 0.4 - aim * 0.26 + hp * 0.4 + gp * 0.3 + sp * 0.4 - br * 0.5, gv * this.giveX * 0.05);
+    rig.fkBone(F, 3); this.twist(3, hy * 0.7 + gy * 0.35, tp * 0.2 - aim * 0.33 + hp * 0.5 + gp * 0.3 + sp * 0.6 - br, gv * this.giveX * 0.07 - roll * 0.7);
+    rig.fkBone(F, 4); this.twist(4, -hy * 0.4 - gy * 0.8, br * 0.9 - tp * 0.6 - aim * 0.1 - hp * 0.5 - gp * 0.2 - sp * 0.5 - this.leanP * 0.5, -this.leanR * 0.4);
     rig.fkBone(F, 5); this.lookAt(dt, v, cy, sy, F[C_LOOK] * (v.mode === 'dead' ? 0 : 1), hp);
     const carryA = tune.arms * (def ? 0 : 1) * (0.4 + 0.6 * legs);
     for (let a = 6; a < 14; a += 4) {
-      const sd = a === 6 ? 1 : -1; rig.fkBone(F, a); this.twist(a, 0, 0, sd * (br * 0.9 - hp * 0.12));
-      rig.fkBone(F, a + 1); if (carryA || hw) this.twist(a + 1, 0, 0, sd * (carryA + hw * 0.12)); rig.fkBone(F, a + 2); rig.fkBone(F, a + 3);
+      const sd = a === 6 ? 1 : -1; rig.fkBone(F, a); this.twist(a, 0, 0, sd * (br * 0.9 - hp * 0.12 - heave));
+      const in_ = gv * (sd > 0 ? G.l : G.r) * 0.72; rig.fkBone(F, a + 1); if (carryA || hw || in_) this.twist(a + 1, 0, in_, sd * (carryA + hw * 0.12)); // elbow back, forearm kept level: the fist comes in towards the chest
+      rig.fkBone(F, a + 2); if (in_ || tw) this.twist(a + 2, 0, in_ * -1.2 + tw * 0.07 * this.readyW, 0); rig.fkBone(F, a + 3);
     }
-    const two = F[C_TWOHAND]; if (two > 0.02) this.gripLeft(clamp01(two), F[C_HANDDIST] * (rig.arm / REF_ARM));
+    const two = F[C_TWOHAND]; if (two > 0.02) this.gripLeft(dt, clamp01(two), F[C_HANDDIST] * (rig.arm / REF_ARM)); else this.gripSg = 0;
 
     // ---- legs
     this.solveLegs(dt, v, cy, sy, S, grounded, nx, nz, def);
@@ -390,6 +399,10 @@ class Impl implements HumanAnimator {
       const lock = grounded && F[C_LOCK] > 0.5 && con > 0.55; f.lift = 0;
       if (lock) {
         if (f.mode === 0 || f.mode === 3) { f.mode = 1; f.settle = 0; if (f.valid && len2(f.lx - wx, f.lz - wz) < 0.55 * leg * S) { f.ax = f.lx; f.az = f.lz; f.ayaw = f.lyaw; } else { f.ax = wx; f.az = wz; f.ayaw = yaw; } }
+        if (f.mode === 1 && heel - ball > 0.03 * k && def?.legs === 'own' && def.clip.marks.length > 2) {
+          // up on the ball of the foot, the foot turns with the hips: about the ball, which stays where it is, not about the ankle that the lock holds
+          const d = wrapPi(yaw - f.ayaw), r = len2(t[0], t[2]) * S, w = f.ayaw + Math.atan2(fx, fz), e = Math.abs(d) > 0.3 ? d - Math.sign(d) * 0.3 : 0; if (e) { f.ax += r * (Math.sin(w) - Math.sin(w + e)); f.az += r * (Math.cos(w) - Math.cos(w + e)); f.ayaw += e; }
+        }
         const ex = wx - f.ax, ez = wz - f.az, err = len2(ex, ez) / S, ye = Math.abs(wrapPi(yaw - f.ayaw));
         if (f.mode === 1) {
           f.settle += dt; const active = def && !def.hold && phase > 0.8 && phase < 2.4 && def.clip.marks.length > 2, tol = active ? 0.34 : mix(0.15, 0.04, smooth01((f.settle - 0.1) / 0.5));
@@ -441,17 +454,29 @@ class Impl implements HumanAnimator {
   }
 
   /** Left hand onto the weapon held in the right hand. */
-  private gripLeft(w: number, dist: number): void {
+  private gripLeft(dt: number, w: number, dist: number): void {
     const { rig, q, v: t, F } = this, { D, P } = rig, R = rig.sockR, Lk = rig.sockL;
     qrot(t, 0, D, 13 * 4, R.ox, R.oy, R.oz); const gx = P[39] + t[0], gy = P[40] + t[1], gz = P[41] + t[2];
     qmul(q, 0, D, 13 * 4, R.q, 0); qrot(t, 3, q, 0, 0, 1, 0); qmul(q, 0, D, 9 * 4, Lk.q, 0); qrot(t, 6, q, 0, 0, 1, 0); // handle direction, current left thumb direction
-    const sg = t[3] * t[6] + t[4] * t[7] + t[5] * t[8] < 0 ? -1 : 1; qbetween(q, 0, t[6], t[7], t[8], t[3] * sg, t[4] * sg, t[5] * sg); qscale(q, 0, q, 0, w); qmul(q, 12, q, 0, D, 9 * 4);
+    const sg = t[3] * t[6] + t[4] * t[7] + t[5] * t[8] < 0 ? -1 : 1; qbetween(q, 0, t[6], t[7], t[8], t[3] * sg, t[4] * sg, t[5] * sg); qscale(q, 0, q, 0, w);
+    if (sg !== this.gripSg) { this.gripK = this.gripSg ? 1 : 0; this.gripSg = sg; } // the weapon swung past square to the hand: the fist turns over to take it the other way up, it does not jump there
+    if (this.gripK > 0) { this.gripK = Math.max(0, this.gripK - dt / 0.12); const u = this.gripK; qnlerp(q, 0, q, 0, this.grip, 0, u * u * (3 - 2 * u)); } else qcopy(this.grip, 0, q, 0);
+    qmul(q, 12, q, 0, D, 9 * 4);
     qrot(t, 6, q, 12, Lk.ox, Lk.oy, Lk.oz); const x = gx + t[3] * dist - t[6], y = gy + t[4] * dist - t[7], z = gz + t[5] * dist - t[8], hx = q[12], hy = q[13], hz = q[14], hw = q[15];
     const nx = mix(P[27], x, w), ny = mix(P[28], y, w), nz = mix(P[29], z, w);
     // bend direction: elbow relative to the shoulder-wrist line, taken from the pose (upper arm local flexion side)
     const ex = P[24] - (P[21] + P[27]) / 2, ey = P[25] - (P[22] + P[28]) / 2, ez = P[26] - (P[23] + P[29]) / 2; q[4] = -D[28]; q[5] = -D[29]; q[6] = -D[30]; q[7] = D[31]; qrot(t, 0, q, 4, ex, ey, ez);
     const g = this.goal; g[0] = nx; g[1] = ny; g[2] = nz; g[3] = t[0]; g[4] = t[1]; g[5] = t[2]; this.ik(7, 8, 9, rig.upperLen, rig.foreLen);
     D[36] = hx; D[37] = hy; D[38] = hz; D[39] = hw; qinvmul(F, 28, D, 24, D, 28); qinvmul(F, 32, D, 28, D, 32); qinvmul(F, 36, D, 32, D, 36);
+  }
+
+  /** How far the guard is driven in right now: a sprung mass that every blow kicks. Runs past zero on the way out, so that the arms push back. */
+  private recoil(dt: number, v: ActorView, def: ActionDef | null): number {
+    const j = v.extra.jolt ?? 0, k = this.tune.give.stiff, h = Math.min(dt, 0.03), held = !!def?.hold && v.guard;
+    if (j > this.lastJolt + 0.05 && held) { this.giveV += j * Math.sqrt(k) * 1.9; this.giveX = clamp(v.extra.joltX ?? 0, -1, 1); } this.lastJolt = j;
+    if (!this.give && !this.giveV) return 0;
+    this.giveV += (-k * this.give - (held ? 1.05 : 2) * Math.sqrt(k) * this.giveV) * h; this.give = clamp(this.give + this.giveV * h, -0.35, 1.3);
+    if (Math.abs(this.give) < 1e-3 && Math.abs(this.giveV) < 0.02) this.give = this.giveV = 0; return this.give;
   }
 
   private flinch(dt: number, v: ActorView, act: string, fresh: boolean, def: ActionDef | null): number {
@@ -487,7 +512,7 @@ class Impl implements HumanAnimator {
     this.lookY += (ty - this.lookY) * k; this.lookP += (tp - this.lookP) * k; const y = this.lookY, p = this.lookP - hp * 0.35;
     // speech lives in the head: small nods on the stress, a tilt that drifts; a listener nods now and then
     const talking = v.action === 'talk' || !!v.extra.speak, t0 = this.time + this.seed * 40; this.talkW = approach(this.talkW, talking ? 1 : 0, 5, dt); this.listenW = approach(this.listenW, v.extra.listen && !talking ? 1 : 0, 4, dt); const nod = (t0 / 3.1) % 1, tw = this.talkW, lw = this.listenW;
-    const np = tw * (0.055 * Math.sin(t0 * 3.3) * Math.sin(t0 * 0.83) + 0.10 * this.jaw * Math.max(0, Math.sin(t0 * 5.1))) + lw * (nod < 0.26 ? 0.10 * Math.sin((nod / 0.26) * PI * 2) ** 2 : 0), ny = tw * (0.10 * Math.sin(t0 * 0.77) + 0.045 * Math.sin(t0 * 2.1)), nr = tw * 0.075 * Math.sin(t0 * 0.59) + lw * 0.06 * Math.sin(t0 * 0.31);
+    const np = this.spent * (0.09 + 0.025 * Math.sin(this.breath)) + tw * (0.055 * Math.sin(t0 * 3.3) * Math.sin(t0 * 0.83) + 0.10 * this.jaw * Math.max(0, Math.sin(t0 * 5.1))) + lw * (nod < 0.26 ? 0.10 * Math.sin((nod / 0.26) * PI * 2) ** 2 : 0), ny = tw * (0.10 * Math.sin(t0 * 0.77) + 0.045 * Math.sin(t0 * 2.1)), nr = tw * 0.075 * Math.sin(t0 * 0.59) + lw * 0.06 * Math.sin(t0 * 0.31);
     qypr(q, 8, -hy, 0, 0); qypr(q, 4, hy + y * 0.42, p * 0.35, 0); qmul(q, 0, q, 4, q, 8); this.rotG(4, 0); rig.fkBone(this.F, 5);
     qypr(q, 8, -hy, 0, 0); qypr(q, 4, hy + y * 0.58 + ny, p * 0.65 + np, nr); qmul(q, 0, q, 4, q, 8); this.rotG(5, 0);
     // eyes cover what the head has not reached yet, plus small saccades
@@ -496,12 +521,12 @@ class Impl implements HumanAnimator {
   }
 
   private faceUpdate(dt: number, v: ActorView, act: string): void {
-    let j = 0; if (act === 'talk' || v.extra.speak) j = clamp01(Math.sin(this.time * 17) * 0.5 + Math.sin(this.time * 9.3) * 0.5) * (Math.sin(this.time * 1.9 + this.seed * 9) > -0.55 ? 0.6 : 0); else if (act === 'cheer') j = 0.7; else if (v.hurt < 0.35 || act === 'stagger') j = 0.45; else if (this.exert > 0.6) j = 0.2;
+    let j = 0; if (act === 'talk' || v.extra.speak) j = clamp01(Math.sin(this.time * 17) * 0.5 + Math.sin(this.time * 9.3) * 0.5) * (Math.sin(this.time * 1.9 + this.seed * 9) > -0.55 ? 0.6 : 0); else if (act === 'cheer') j = 0.7; else if (v.hurt < 0.35 || (act === 'stagger' || act === 'stagger2')) j = 0.45; else if (this.exert > 0.6) j = 0.2;
     this.jaw += (j - this.jaw) * damp(18, dt); this.rig.face(this.eyeY, this.eyeP, this.jaw);
     if (!this.blink.length) return;
     // lids: shut within 70 ms, open again within 150; every few seconds, sometimes twice, and with most big glances. Between blinks the upper lid follows the gaze
     this.blinkT -= dt; const t = -this.blinkT; if (t > 0.24) { const r = Math.abs(Math.sin(this.time * 71.3 + this.seed * 40)); this.blinkT = r > 0.86 ? 0.12 : 1.4 + 3.4 * r; }
-    this.gazeP += (this.eyeP - this.gazeP) * damp(12, dt); const shut = v.mode === 'dead' || v.mode === 'downed' ? 0.92 : t > 0 ? (t < 0.07 ? smooth01(t / 0.07) : 1 - smooth01((t - 0.09) / 0.15)) : 0, rest = clamp(0.05 + this.gazeP * 0.9, 0, 0.35) + (v.hurt < 0.25 || act === 'stagger' ? 0.55 : 0);
+    this.gazeP += (this.eyeP - this.gazeP) * damp(12, dt); const shut = v.mode === 'dead' || v.mode === 'downed' ? 0.92 : t > 0 ? (t < 0.07 ? smooth01(t / 0.07) : 1 - smooth01((t - 0.09) / 0.15)) : 0, rest = clamp(0.05 + this.gazeP * 0.9, 0, 0.35) + (v.hurt < 0.25 || (act === 'stagger' || act === 'stagger2') ? 0.55 : 0);
     const want = v.extra.lids ?? clamp01(rest + shut * (1 - rest)); this.lid += (want - this.lid) * (this.first || t > 0 ? 1 : damp(14, dt)); for (const m of this.blink) if (m.mesh.morphTargetInfluences) m.mesh.morphTargetInfluences[m.i] = this.lid;
   }
 

@@ -71,12 +71,17 @@ Moving parts are child nodes with their origin on the pivot (e.g. `lever/lever_h
 only pose bones. Attack `phase`: 0..1 wind-up, 1..2 active, 2..3 recovery, so poses always line up with damage frames even when
 timings are tuned. Other timed actions use 0..1; looping actions receive seconds.
 
-Human actions: `light1 light2 light3 heavy shoot cast bash dodge hit stagger downed revive interact lever crank kneel_aid
+Human actions: `light1`..`light6` (two strings of three) `heavy heavy2 dash riposte parry stagger2 shoot cast bash dodge hit stagger downed revive interact lever crank kneel_aid
 drink command jump land mantle talk cheer sit work`. Hold states: `guard`, `aim`. `dodge` is a different clip for each adventurer
 (`kael_roll nyra_dive bram_ram elara_blink`), always keyed straight ahead: the simulation turns the body into the direction of travel.
-Quadruped actions: `bite claw pounce slam howl dig sniff interact dodge hit downed revive shake sit rest brace nuzzle climb land`.
-Raven actions: `peck dive caw grab drop interact hit downed revive preen perch takeoff land`.
-Enemy actions: `attack1 attack2 special taunt hit stagger death emerge`. Warden: see `src/render/anim/warden.ts`.
+Quadruped actions: `bite snap shake` (Fen) `claw rake whirl` (Onyx) `toss barrel` (Bristle) `pounce slam howl dig sniff interact dodge hop hit downed revive
+shakeoff sit rest brace nuzzle climb land`.
+Raven actions: `peck talons dive gust caw grab drop interact hit downed revive preen perch takeoff land`.
+Enemy actions: `attack1`..`attack5` (as many as the kind has) `special taunt hit stagger death emerge`, and its ways out of trouble: `hop block` (skitterer)
+`feint special slip parry` (stalker) `tuck` (crawler) `tumble duck` (goblin). `src/data/enemies.ts` says which is which.
+`ActorView.extra` carries what a clip cannot know: `flip` mirrors a one-sided move, `way` is the side it goes to, `jolt` the recoil of a stopped blow
+(1 falling to 0), `stance` which of two guards, `nerve build hue` what makes one creature differ from the next. Warden: see `src/render/anim/warden.ts`.
+Streaks behind weapons (`src/render/fx/ribbon.ts`) are laid through the real path of the blade, axe or claws (`ActorsView.edge`), so a new clip needs no extra data.
 Runtime materials are patched through `addPatch` in `src/render/shaderPatch.ts`; never assign `onBeforeCompile` directly.
 
 ## Provenance

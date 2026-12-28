@@ -13,7 +13,7 @@ export class PartnerAI {
   readonly path = new PathFollower();
   /** Why the partner is standing still, shown on the HUD. */
   status: 'follow' | 'wait' | 'stay' | 'fight' | 'help' = 'follow';
-  private stuck = 0; private last: Vec3 = { x: 0, y: 0, z: 0 }; private atkCd = 1; private strafe = 1; private strafeT = 0; private dodgeCd = 0; private react = 0; private reacted: object | null = null; private voice = 6; private far = 0; private side = 1; private perchT = 0; private settled = false; private pace = 0; private head: number | null = null;
+  private stuck = 0; private last: Vec3 = { x: 0, y: 0, z: 0 }; private atkCd = 1; private strafe = 1; private strafeT = 0; private dodgeCd = 0; private react = 0; private reacted: object | null = null; /** How it means to answer: get clear, take it on the guard, step out of reach, or raise the guard at the last moment. */ private how: 'dodge' | 'guard' | 'step' | 'late' = 'dodge'; private holdT = 0; private voice = 6; private far = 0; private side = 1; private perchT = 0; private settled = false; private pace = 0; private head: number | null = null;
   /** Leading the player to a place (scent trail, recall). */
   goal: Vec3 | null = null;
 
@@ -106,10 +106,13 @@ export class PartnerAI {
     it.face = yaw; it.aimYaw = yaw; me.look = f.chest();
     // ---- answer telegraphs: read the swing once, decide once
     const a = f.action;
-    if (a?.atk && a !== this.reacted && a.t > a.atk.windup * 0.45 && (f.target === me || boss)) { this.reacted = a; this.react = Math.random() < (boss ? 0.86 : 0.7) ? Math.max(0.05, a.atk.windup - a.t - 0.12) : -1; }
+    if (a?.atk && a !== this.reacted && a.t > a.atk.windup * 0.45 && (f.target === me || boss)) { this.reacted = a; this.react = Math.random() < (boss ? 0.86 : 0.7) ? Math.max(0.05, a.atk.windup - a.t - 0.12) : -1; this.how = this.answer(me, boss, gap); if (this.how === 'late' && this.react > 0) this.react = Math.max(0.05, a.atk.windup - a.t - 0.06); }
+    this.holdT -= dt; if (hero && this.holdT > 0) { it.guard = true; if (this.holdT < 0.15 && (me as Hero).counterT > 0) { it.guard = false; it.light = true; this.holdT = 0; } return; }
     if (this.react > 0 && this.reacted === a) {
       this.react -= dt; const reach = boss ? (a!.name === 'charge' ? 14 : a!.name === 'beam' ? 18 : 6.2) : ((a!.atk as { max?: number }).max ?? 3) + 0.8;
-      if (this.react <= 0 && gap < reach && this.dodgeCd <= 0) { const s = boss && a!.name !== 'charge' ? 0 : this.strafe * 1.35, y = yaw + Math.PI + (a!.name === 'charge' || a!.name === 'beam' ? this.strafe * (Math.PI / 2) : s * 0.6); this.dodgeCd = 1.1;
+      if (this.react > 0 && this.how === 'step' && gap < reach) { const y = this.wayOut(sim, me, yaw + Math.PI + this.strafe * 0.5) ?? yaw + Math.PI; it.mx = Math.sin(y); it.mz = Math.cos(y); return; }
+      if (this.react <= 0 && gap < reach && (this.how === 'guard' || this.how === 'late')) { this.holdT = this.how === 'late' ? 0.5 : 0.75; it.guard = true; return; }
+      if (this.react <= 0 && gap < reach && this.dodgeCd <= 0 && this.how !== 'step') { const s = boss && a!.name !== 'charge' ? 0 : this.strafe * 1.35, y = yaw + Math.PI + (a!.name === 'charge' || a!.name === 'beam' ? this.strafe * (Math.PI / 2) : s * 0.6); this.dodgeCd = 1.1;
         const r = hero ? (me as Hero).def.roll : null, out = r ? this.wayOut(sim, me, r.kind === 'ram' && !boss ? yaw : y) : y; if (out === null || (r && (me as Hero).stamina < r.cost + 2)) { it.guard = true; return; } it.mx = Math.sin(out); it.mz = Math.cos(out); it.dodge = true; return; }
     }
     if (hero && a?.atk && a.t < a.atk.windup + a.atk.active && gap < 4 && f.target === me && this.dodgeCd > 0.4) it.guard = true;
@@ -131,6 +134,11 @@ export class PartnerAI {
       else if (!hero && !boss && gap > 2 && gap < 4.4) { it.heavy = true; this.atkCd = 2.4; }
     }
     if (hero && me.hp < me.maxHp * 0.28 && !boss && Math.random() < 0.004) sim.partnerHeal();
+  }
+  /** Everyone has their own way of not being hit, but nobody does the same thing every time. */
+  private answer(me: Hero | Companion, boss: boolean, gap: number): 'dodge' | 'guard' | 'step' | 'late' {
+    const r = Math.random(); if (!(me instanceof Hero)) return r < 0.25 && gap > 0.8 ? 'step' : 'dodge'; if (boss || me.stamina < 25) return 'dodge';
+    switch (me.def.guard.kind) { case 'shield': return r < 0.62 ? 'guard' : 'dodge'; case 'parry': return r < 0.3 ? 'late' : r < 0.48 ? 'guard' : r < 0.62 ? 'step' : 'dodge'; case 'barrier': return r < 0.38 ? 'guard' : r < 0.5 ? 'step' : 'dodge'; default: return r < 0.3 ? 'step' : 'dodge'; }
   }
   /** Idle companions notice what their species notices: a soft call and a look toward the thing. */
   private curiosity(sim: Sim, me: Companion): void {
