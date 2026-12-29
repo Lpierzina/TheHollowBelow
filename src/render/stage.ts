@@ -1,4 +1,5 @@
 import { Color, NoToneMapping, PCFShadowMap, PointLight, Vector3, WebGLRenderer } from 'three';
+import type { BufferGeometry, InstancedMesh, Light } from 'three';
 import { INTERACTS } from '../world/entities.ts';
 import type { Placed } from '../world/props.ts';
 import type { TerrainChunk } from '../world/terrain.ts';
@@ -38,8 +39,22 @@ export class Stage {
   /** The canvas in whole screen pixels, where the browser tells. At 150 % display scaling the page's own size is rounded and comes out a pixel off, which softens the whole picture. */
   exact: { w: number; h: number } | null = null;
   resize(cssW: number, cssH: number): void { this.w = Math.max(2, cssW); this.h = Math.max(2, cssH); const r = globalThis.devicePixelRatio || 1, d = Math.min(1, this.q.dpr / r) * this.opt.scale * this.dynamic, W = Math.max(2, Math.round((this.exact?.w ?? this.w * r) * d)), H = Math.max(2, Math.round((this.exact?.h ?? this.h * r) * d)); this.gl.setPixelRatio(1); this.gl.setSize(W, H, false); this.pipe.resize(W, H); this.vista?.resize(W, H); if (this.rig) { this.rig.cam.aspect = this.w / this.h; this.rig.cam.updateProjectionMatrix(); } }
-  /** Builds every shader the chapter needs before play, so turning a corner never stalls on a compile. */
-  async warm(): Promise<void> { const g = this.gl; g.setRenderTarget(this.pipe.target); this.world.sun.visible = true; try { await g.compileAsync(this.world.scene, this.rig.cam); } catch { /* compiled on demand instead */ } g.setRenderTarget(null); }
+  /**
+   * Gets the whole chapter onto the graphics card behind the loading screen: every shader, texture and mesh, and one of each creature.
+   * Everything in the world is drawn once, a single triangle of each, so that turning a corner later never stalls on something new.
+   */
+  async warm(): Promise<void> {
+    if (this.warmed === this.q.name) return; const g = this.gl, s = this.world.scene, undo: (() => void)[] = [], cut = new Set<BufferGeometry>(); this.world.sun.visible = true; this.actors.lineUp(true);
+    s.traverse((o) => {
+      if ((o as Light).isLight) return; if (!o.visible) { o.visible = true; undo.push(() => { o.visible = false; }); } if (o.frustumCulled) { o.frustumCulled = false; undo.push(() => { o.frustumCulled = true; }); }
+      const m = o as InstancedMesh, geo = m.geometry as BufferGeometry | undefined; if (m.isInstancedMesh) { const n = m.count; m.count = Math.min(1, n); undo.push(() => { m.count = n; }); }
+      if (geo?.isBufferGeometry && !cut.has(geo)) { cut.add(geo); const { start, count } = geo.drawRange; geo.setDrawRange(start, Math.min(3, count)); undo.push(() => geo.setDrawRange(start, count)); }
+    });
+    const lamps = [this.world.sun, this.lantern].map((l) => l.shadow), auto = lamps.map((l) => l.autoUpdate);
+    try { g.setRenderTarget(this.pipe.target); await g.compileAsync(s, this.rig.cam); for (const l of lamps) l.autoUpdate = l.needsUpdate = true; g.setRenderTarget(this.pipe.target); g.render(s, this.rig.cam); this.warmed = this.q.name; } catch { /* prepared on demand instead */ }
+    lamps.forEach((l, i) => { l.autoUpdate = auto[i]; l.needsUpdate = true; }); for (const f of undo) f(); this.actors.lineUp(false); g.setRenderTarget(null);
+  }
+  private warmed = '';
   /** Size of the picture that is actually drawn. */
   get pixels(): { w: number; h: number } { const c = this.gl.domElement; return { w: c.width, h: c.height }; }
   /** Extra factor on the render scale, driven by measured frame time. */

@@ -1,6 +1,6 @@
 /**
  * Browser tests against the production build, served from a nested folder to prove that every path is relative.
- *   node tests/browser/run.mjs [suite ...] [--jobs 2]     suites: pairs gamepad saves menus hosting chapter:kael chapter:nyra chapter:bram chapter:elara
+ *   node tests/browser/run.mjs [suite ...] [--jobs 2]     suites: pairs gamepad saves menus hosting ready chapter:kael chapter:nyra chapter:bram chapter:elara
  */
 import assert from 'node:assert/strict'; import { createServer } from 'node:http'; import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'; import { createRequire } from 'node:module'; import path from 'node:path';
 import { bundlePilot } from './bundle.mjs';
@@ -77,6 +77,15 @@ const suites = {
     await t.page.evaluate(() => { const v = localStorage.getItem('hollowbound/slot2'); localStorage.setItem('hollowbound/slot2.bak', v); localStorage.setItem('hollowbound/slot2', v.slice(0, 200)); localStorage.setItem('hollowbound/slot3', 'garbage'); }); await t.load(); assert.equal(await t.hb('(g)=>g.saves.get(2)?.hero'), 'nyra', 'backup is used'); assert(await t.hb('(g)=>g.saves.list[2].error'), 'garbage is reported'); await t.focus('Load', 'ArrowDown').catch(() => {}); await t.shot('title');
     await t.hb('(g)=>g.deleteSlot(2)'); await t.sleep(200); await t.load(); assert.equal(await t.hb('(g)=>g.saves.get(2)'), null, 'deleted page stays deleted');
   },
+  /** Walking into a new part of the world must not make the game stop to prepare shaders, textures or meshes: all of it belongs behind the loading screen. */
+  async ready(t) {
+    await use(t, 'elara', 'gate2_open'); const late = await t.page.evaluate(() => {
+      const g = window.__hb, s = g.sim, st = g.stage, i = st.gl.info, now = () => [i.programs.length, i.memory.geometries, i.memory.textures], was = st.skip; g.paused = true; s.god = true; st.skip = false; const out = []; let a = null;
+      for (const [n, x, y, z] of [['upper works', 9.5, -6, -46], ['entrance', 0, -2, 4], ['village', 4, 0, 34], ['collapsed', 44, -8, -42], ['camp', 60, -10, -52], ['grotto', 5, -23, -98], ['lift', -38, -28, -66], ['chasm', -52, -28.5, -104], ['workshop', -10, -33, -157], ['warden', -52, -32, -190]]) {
+        for (const h of [s.hero, s.comp]) { h.body.teleport(x, y + 0.1, z); Object.assign(h.prev, h.p); } g.pilot({}, 0); s.cine = null; s.dialogue = null; st.render(s, 1, 1 / 60, { dx: 0, dy: 0, busy: true, zoom: 0 }); const b = now(); if (a) out.push([n, ...b.map((v, k) => v - a[k])]); a = b;
+      } st.skip = was; g.paused = false; return out; });
+    for (const [n, shaders, meshes, textures] of late) assert.ok(shaders <= 2 && meshes <= 12 && textures <= 12, `${n}: ${shaders} shaders, ${meshes} meshes and ${textures} textures prepared in one frame`);
+  },
   /** Pause, map, journal, inventory, settings, rebinding, focus loss and resizing. */
   async menus(t) {
     // F3 on any screen: a performance display that is not there before, and gone afterwards
@@ -99,6 +108,6 @@ for (const h of ['kael', 'nyra', 'bram', 'elara']) suites['chapter:' + h] = asyn
 };
 const PAD = () => { const P = (window.__pad = { on: false, rumbles: 0, b: [], ax: [0, 0, 0, 0], set(b, ax) { P.b = b; P.ax = ax; }, plug(on) { P.on = on; const e = new Event(on ? 'gamepadconnected' : 'gamepaddisconnected'); e.gamepad = make(); window.dispatchEvent(e); } }); const make = () => ({ id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, connected: P.on, mapping: 'standard', timestamp: performance.now(), axes: P.ax, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: P.b.includes(i), touched: P.b.includes(i), value: P.b.includes(i) ? 1 : 0 })), vibrationActuator: { playEffect: async () => { P.rumbles++; return 'complete'; } } }); navigator.getGamepads = () => (P.on ? [make(), null, null, null] : [null, null, null, null]); };
 
-const args = process.argv.slice(2), ji = args.indexOf('--jobs'), jobs = ji >= 0 ? Number(args[ji + 1]) : 2, want = args.filter((a, i) => !a.startsWith('-') && !(ji >= 0 && i === ji + 1) && args[i - 1] !== '--dist'), list = want.length ? want : ['pairs', 'gamepad', 'saves', 'menus', 'hosting'], results = [];
+const args = process.argv.slice(2), ji = args.indexOf('--jobs'), jobs = ji >= 0 ? Number(args[ji + 1]) : 2, want = args.filter((a, i) => !a.startsWith('-') && !(ji >= 0 && i === ji + 1) && args[i - 1] !== '--dist'), list = want.length ? want : ['pairs', 'gamepad', 'saves', 'menus', 'hosting', 'ready'], results = [];
 const work = async () => { for (;;) { const n = list.shift(); if (!n) return; const t0 = Date.now(); let t = null, err = null; try { t = await open(n, n === 'gamepad' ? { init: PAD } : n === 'hosting' ? { at: site + '/limited/' } : {}); await suites[n](t); if (t.bad.length) throw new Error('page problems:\n  ' + [...new Set(t.bad)].slice(0, 8).join('\n  ')); } catch (e) { err = e; try { await t?.page.screenshot({ path: path.join(art, `${n.replace(':', '-')}-failed.jpg`), type: 'jpeg', timeout: 30000 }); } catch { /* page is gone */ } } results.push([n, err]); console.log(`${err ? 'FAIL' : 'PASS'}  ${n}  ${((Date.now() - t0) / 1000).toFixed(0)} s${err ? '\n' + String(err.stack ?? err).slice(0, 1400) + (t?.bad.length ? '\n  page: ' + [...new Set(t.bad)].slice(0, 5).join('\n  page: ') : '') : ''}`); await t?.page.context().close().catch(() => {}); } };
 await Promise.all(Array.from({ length: Math.min(jobs, list.length) }, work)); await browser.close(); server.close(); const bad = results.filter((r) => r[1]).length; console.log(`${results.length - bad} of ${results.length} suites passed`); process.exit(bad ? 1 : 0);

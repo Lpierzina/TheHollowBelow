@@ -7,12 +7,13 @@ Machine: a 4-core Linux container **without a graphics card**. Chromium drew eve
 
 | Suite | What it covers | Result |
 | --- | --- | --- |
-| `npm test` | 331 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, the desktop shell, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, every lever and lock worked from several sides, aiming for all four, walking round the furniture, the four rolls, the goblin archers, the orc guards and their vault, how varied and how fair the fighting is, that no closed door can be walked round, waiting beside the lift, capes and coats against the body, clothing layers in the right order, how the animals walk and trot, how steadily they follow, villagers standing on the ground, the smith hitting her anvil, the F3 display and its graphics card readings | 331 passed |
+| `npm test` | 338 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, the desktop shell, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, every lever and lock worked from several sides, aiming for all four, walking round the furniture, nothing to walk into or look through, plugs that fill their passages, animals climbing in front of the timbers, creatures finding their way back from ledges and off the top of things, the four rolls, the goblin archers, the orc guards and their vault, how varied and how fair the fighting is, that no closed door can be walked round, waiting beside the lift, capes and coats against the body, clothing layers in the right order, how the animals walk and trot, how steadily they follow, villagers standing on the ground, the smith hitting her anvil, the F3 display and its graphics card readings | 338 passed |
 | `npm run test:play` | A scripted player finishes the chapter without a browser. It saves and reloads at 17 points and finds the secrets | 4 of 4 pairs, 6.5 to 10.0 minutes of direct play. In 20 runs one defeat, and one run in which the scripted player pushed Fen against a plinth instead of walking round it; a person would not, and now it does not either. It does not visit the orc vault |
 | `npm run test:browser`, `pairs` | Every pair from title to play in the production build with real key and mouse events: previews, opening scene, walk, sprint, jump, roll, lantern, switch, companion movement, Rune's flight, pause, leave | passed |
 | ... `gamepad` | A simulated Xbox controller: menus, both sticks, dead zone, jump, roll, switch, button symbols, map, pause, unplugging and reconnecting | passed |
 | ... `saves` | Four stages of the story: load, save from the pause menu, reload the page, Continue; damaged save falls back to its backup; garbage is reported; deletion | passed |
 | ... `menus` | Mouse capture refused by the browser, settings, credits, map and marks, journal, inventory, world paused behind menus, rebinding, settings kept across a reload, four window sizes, lost focus, F3 opening and closing the performance display | passed |
+| ... `ready` | The first look at ten regions after loading: at most 2 shaders, 12 models and 12 textures may still have to be prepared in one frame | passed; the version before fails it |
 | ... `hosting` | A stand-in for Shadw.cloud's limits (100 requests in 10 seconds, its file types, headers and caching): a first visit, five quick reloads, and a host that refuses or cuts off every asset download once | passed: 25 requests for a visit, 24 for five quick reloads, none refused |
 | `npm run test:chapter` | The whole chapter in the page of the production build, once per pair, with save, leave, Continue at every stage and the secrets | 4 of 4 pairs passed, 0 defeats, 7.5 to 9.6 minutes of play. In one run Kael's scripted player ran out of its own time limit at the lift, because a goblin had led it away; that limit no longer counts the chase |
 
@@ -83,6 +84,25 @@ Three measuring tools replace looking at still pictures alone; their limits are 
 
 `npx tsx tools/check/cloth.ts`, `layers.ts` and `gait.ts` print the numbers for every character and move.
 
+### Scenery and the camera
+
+A playtester's recording showed planks and crates cut open by the camera, a raven inside the rail sleepers, an adventurer coming apart when
+the camera was pressed against her, and daylight beside the earth that plugs a crawl passage. `tools/check/clip.ts` looks for all of these
+over the whole chapter:
+
+| Measured | Before | Now |
+| --- | --- | --- |
+| `clip.ts`: places where somebody can walk into scenery | 154 | 52, mostly ferns, open doors and edges of a few centimetres |
+| `clip.ts --lens`: looks in which the camera cuts something open | 1889 of 68,140 | 173 of 68,690 |
+| `clip.ts --gaps`: open view past a plug in a passage | up to 1.2 m² | at most 0.04 m² |
+
+The figures now fade as a whole when the camera comes within about 60 centimetres. That, the rails, the plugs and all nine climbing walls
+were looked at in still frames of the running game. `tests/unit/clip.test.ts` keeps the numbers from getting worse.
+
+Solid scenery brought an old fault to light: in one browser run a creature of the camp ambush had scrambled onto a ledge that no way leads
+down from, and the fight could not be finished. Of 198 creatures set down on and between things near their homes, 39 had not found
+their way back after 15 seconds; now at most two have not. `tests/unit/stranded.test.ts` repeats this.
+
 ## Load on the machine
 
 | Measured | Value |
@@ -98,23 +118,27 @@ Three measuring tools replace looking at still pictures alone; their limits are 
 
 ### On a real graphics card
 
-One reading so far, from a playtester's 40-second screen recording of the desktop version on 29 December 2026, with F3 open and the recorder running: Windows laptop,
-GeForce RTX 5070 Ti Laptop GPU, 2560 × 1600, High.
+Three screen recordings by a playtester (40, 112 and 113 seconds) of the desktop version on 29 December 2026, with F3 open and the recorder running: Windows laptop,
+GeForce RTX 5070 Ti Laptop GPU, 2560 × 1600, High. All three were made with 0.2; nothing has been measured with 0.3 yet.
 
 | What | Reading |
 | --- | --- |
 | Frame rate, Upper Works, collapsed tunnel and the edge of the camp | 203 to 240 fps; most likely held at 240 by the screen |
+| Village | 130 to 160 fps near the mine, 160 to 202 around the forge |
+| Mine entrance | 137 to 230 fps |
+| Fights in the Upper Works | mostly 165 to 240 fps, lowest 130; slowest 1 percent down to 38 fps for about two seconds |
+| Single long frames | 58 ms on entering the mine, 46 ms leaving a crawl passage, 25 ms entering the village: models and textures reached the card only when first seen. 0.3 sends them during loading |
 | Slowest 1 percent | mostly 8.4 ms (119 fps); longest single frame 20.9 ms, on reaching the camp while the game saved |
 | Graphics card | 2.8 to 4.0 ms a frame, 61 to 85 percent busy, 74 to 77 °C, 95 to 107 W, 2.5 of 11.9 GB |
 | Processor | 0.1 to 0.3 ms for the game's rules, 2.8 to 4.9 ms for drawing |
 | Views | 316 to 534 draw calls, 0.9 to 1.5 million triangles |
 
-The heavier places (the village, the grotto, the Warden's hall) were not in the recording.
+The grotto, the Deep Chasm and the Warden's hall were not in the recordings.
 
 ## Not verified
 
 - **Frame rate on ordinary graphics cards.** 60 frames per second at 1080p is the design target. One fast laptop is far above it (see above);
-  nothing slower has been measured, nor the village on any card. The game picks a preset from the graphics card's name on first run and
+  nothing slower has been measured. The game picks a preset from the graphics card's name on first run and
   lowers its resolution when frames take too long; both need checking on modest hardware: press F3.
 - **The new fighting by hand.** How the varied attacks, parries and answers feel, and whether their warnings are easy to read, was judged from
   numbers and still pictures. Nobody has played against them yet.

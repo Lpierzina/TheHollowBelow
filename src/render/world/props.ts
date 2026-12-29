@@ -72,4 +72,4 @@ export function buildProps(placed: Placed[], kit: PropKit, lib: MaterialLibrary,
   return { group, special };
 }
 /** Climbable faces, for the panther's night eyes. */
-export const climbBoxes = (): { p: Vector3; n: Vector3; w: number; h: number }[] => CLIMBS.map((c) => ({ p: new Vector3(c.p[0], c.p[1], c.p[2]), n: new Vector3(c.n[0], 0, c.n[1]), w: c.hw, h: c.top - c.p[1] }));
+export const climbBoxes = (): { p: Vector3; n: Vector3; w: number; h: number }[] => CLIMBS.map((c) => ({ p: new Vector3(c.p[0] + c.n[0] * c.out, c.p[1], c.p[2] + c.n[1] * c.out), n: new Vector3(c.n[0], 0, c.n[1]), w: c.hw, h: c.top - c.p[1] }));

@@ -68,7 +68,7 @@ export const DIALOGUE: Record<string, Lines> = {
   elder_after: L('Elder Maren', 'When you are ready, the Seal will be there. It has been there a very long time.'),
   merchant_first: L('Tobin', 'Two draughts of emberroot, lamp oil, dried meat. The meat is not for you.', 'Bring me glowquartz and I can brew more of the red stuff.'),
   merchant: L('Tobin', 'Still breathing? Then you are still a customer.'),
-  smith_first: L('Hesta', 'Let me see that. Hm. Good steel, tired edge.', 'Six lumps of lodestone ore and three of that singing quartz, and I will make it remember what it is for.'),
+  smith_first: L('Hesta', 'Let me see that. Hm. Good work, and tired of it.', 'Six lumps of lodestone ore and three of that singing quartz, and I will make it remember what it is for.'),
   smith: L('Hesta', 'Ore and quartz. You bring it, I beat it.'),
   smith_done: L('Hesta', 'Finest thing I have made. Do not bring it back clean.'),
   joss_found: [...L('Joss', 'Oh. Oh, hello. You are real, are you? You are warm.', 'If there is somebody with you, tell them the bar is off the door.')],

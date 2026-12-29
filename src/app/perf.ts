@@ -5,7 +5,7 @@
 import type { GpuReading } from '../platform/platform.ts';
 import type { FrameStats } from '../render/stage.ts';
 
-export interface PerfScene { stats: FrameStats; width: number; height: number; scale: number; quality: string; /** Frame cap from the settings, 0 for none. */ cap: number; place: string }
+export interface PerfScene { stats: FrameStats; width: number; height: number; scale: number; quality: string; /** Frame cap from the settings, 0 for none. */ cap: number; place: string; version: string }
 /** Mean, slowest 1 % and slowest of a list of frame times in milliseconds. */
 export function summary(ms: ArrayLike<number>): { avg: number; low: number; worst: number } {
   const a = Array.from(ms).sort((x, y) => x - y), n = a.length; if (!n) return { avg: 0, low: 0, worst: 0 }; const k = Math.max(1, Math.round(n / 100)); return { avg: a.reduce((x, y) => x + y, 0) / n, low: a.slice(n - k).reduce((x, y) => x + y, 0) / k, worst: a[n - 1] };
@@ -35,7 +35,7 @@ export class PerfOverlay {
     if (c) { o += row('Load', of(c.load, ' %')) + row('Temperature', of(c.temp, ' °C')); if (c.power !== undefined) o += row('Power', of(c.power, ' W')); if (c.clock !== undefined) o += row('Clock', of(c.clock, ' MHz')); if (c.memUsed !== undefined) o += row('Memory', `${gb(c.memUsed)}${c.memTotal ? ` of ${gb(c.memTotal)}` : ''} GB`); }
     else if (!this.sensors) o += row('Temperature', 'desktop version'); else if (this.asked) o += row('Temperature', 'no sensor found');
     o += '\nProcessor\n' + row('Game', `${this.sim.toFixed(1)} ms`) + row('Drawing', `${this.draw.toFixed(1)} ms`); if (mem) o += row('Memory', `${(mem.usedJSHeapSize / 1048576).toFixed(0)} MB`);
-    o += '\nPicture\n' + row('Size', `${s.width} × ${s.height}`) + row('Quality', `${s.quality}, ${Math.round(s.scale * 100)} %`) + row('Draw calls', String(s.stats.calls)) + row('Triangles', `${(s.stats.tris / 1e6).toFixed(2)} million`) + row('Textures', String(s.stats.textures)); if (s.place) o += row('Place', s.place); this.body.textContent = o.trimEnd();
+    o += '\nPicture\n' + row('Size', `${s.width} × ${s.height}`) + row('Quality', `${s.quality}, ${Math.round(s.scale * 100)} %`) + row('Draw calls', String(s.stats.calls)) + row('Triangles', `${(s.stats.tris / 1e6).toFixed(2)} million`) + row('Textures', String(s.stats.textures)); if (s.place) o += row('Place', s.place); o += `\nHollowbound ${s.version}`; this.body.textContent = o.trimEnd();
   }
   /** Frame times as bars, newest on the right, with lines at 60 and 30 frames a second. */
   private plot(k: number): void {

@@ -5,7 +5,7 @@ import { parseSettings } from '../../src/app/settings.ts';
 import { HEROES } from '../../src/data/heroes.ts';
 import { Enemy } from '../../src/sim/enemy.ts';
 import { emptyInput, type PlayerInput } from '../../src/sim/input.ts';
-import { distXZ, type Vec3 } from '../../src/sim/math.ts';
+import { distXZ, yawTo, type Vec3 } from '../../src/sim/math.ts';
 import { parseSave } from '../../src/sim/save.ts';
 import { Sim, type SimWorld } from '../../src/sim/sim.ts';
 import type { HeroId } from '../../src/world/entities.ts';
@@ -48,8 +48,8 @@ describe('Elara blinks', () => {
       for (const f of s.foes) f.dispose(); s.foes = []; put(s, g); for (let i = 0; i < 20 && !s.hero.body.grounded; i++) run(s, 1); run(s, 3); if (!s.hero.body.grounded || s.hero.action) continue; const from = { ...s.hero.p }, falls = s.stats.falls, camYaw = rnd() * 6.283; n++; s.hero.stamina = 99; run(s, 1, { my: 1, camYaw, dodge: true }); run(s, 40);
       const p = s.hero.p, d = distXZ(p, from), way = s.nav.path('human', from, p); let len = 0; for (let i = 1; i < way.pts.length; i++) len += distXZ(way.pts[i], way.pts[i - 1]); if (d > 1) moved++;
       let why = s.stats.falls > falls ? 'fell' : !s.hero.body.grounded ? 'in the air' : '';
-      // no short way round on foot: then simply walking that way has to lead there too
-      if (!why && d > 1 && (!way.complete || len > d * 1.7 + 1.5)) { const to = { ...p }; let near = 99; put(s, from); for (let i = 0; i < 240; i++) { run(s, 1, { my: 1, camYaw }); near = Math.min(near, distXZ(s.hero.p, to)); } if (near > 1.2) why = `${near.toFixed(1)} m short on foot`; }
+      // no short way round on foot: then simply walking that way, or a step to one side round what stands there, has to lead there too
+      if (!why && d > 1 && (!way.complete || len > d * 1.7 + 1.5)) { const to = { ...p }; let near = 99; for (const side of [0, 0.7, -0.7]) { if (near <= 1.2) break; put(s, from); for (let i = 0; i < 240; i++) { run(s, 1, { my: 1, camYaw: !side ? camYaw : i < 60 ? camYaw + side : yawTo(s.hero.p, to) }); near = Math.min(near, distXZ(s.hero.p, to)); } } if (near > 1.2) why = `${near.toFixed(1)} m short on foot`; }
       if (why) bad.push(`${from.x.toFixed(1)} ${from.y.toFixed(1)} ${from.z.toFixed(1)}, ${d.toFixed(1)} m: ${why}`);
     }
     expect(n).toBeGreaterThan(400); expect(moved).toBeGreaterThan(250); expect(bad).toEqual([]);

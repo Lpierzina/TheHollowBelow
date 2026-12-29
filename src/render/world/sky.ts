@@ -11,12 +11,14 @@ import type { MaterialLibrary } from '../materials.ts';
 /** Low evening sky over the valley: haze, layered cloud, a sinking sun. */
 export function makeSky(): Mesh {
   const m = new ShaderMaterial({ side: BackSide, depthWrite: false, depthTest: true, fog: false, uniforms: { uSun: { value: new Vector3(...SUN_DIR).normalize() }, uNoise: U.uNoise, uTime: U.uTime },
-    vertexShader: 'varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }',
-    fragmentShader: /* glsl */`precision highp float; uniform vec3 uSun; uniform highp sampler3D uNoise; uniform float uTime; varying vec3 vD;
+    vertexShader: 'uniform vec3 uSun; varying vec3 vD, vE, vS; void main() { vD = position; vE = mat3(viewMatrix) * position; vS = mat3(viewMatrix) * uSun; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }',
+    fragmentShader: /* glsl */`precision highp float; uniform vec3 uSun; uniform highp sampler3D uNoise; uniform float uTime; varying vec3 vD, vE, vS;
     void main() { vec3 d = normalize(vD); float h = max(d.y, 0.0), mu = max(dot(d, uSun), 0.0);
       vec3 c = mix(vec3(0.86, 0.50, 0.27), vec3(0.30, 0.36, 0.46), smoothstep(0.0, 0.22, h)); c = mix(c, vec3(0.075, 0.13, 0.24), smoothstep(0.12, 0.8, h));
       c = mix(c, c * vec3(0.55, 0.7, 0.95), smoothstep(0.3, -0.8, dot(d.xz, uSun.xz)));
-      c += vec3(1.0, 0.55, 0.24) * (pow(mu, 6.0) * 0.32 + pow(mu, 60.0) * 0.9 + smoothstep(0.9994, 0.9998, mu) * 14.0);
+      c += vec3(1.0, 0.55, 0.24) * (pow(mu, 6.0) * 0.32 + pow(mu, 60.0) * 0.9);
+      // the disc is measured on the picture, not on the sky, so a wide view does not pull it into an egg near the edge
+      if (vS.z < -0.05 && vE.z < 0.0) c += vec3(1.0, 0.55, 0.24) * 14.0 * smoothstep(0.0346, 0.0200, length(vE.xy / vE.z - vS.xy / vS.z));
       if (d.y > 0.01) { vec2 p = d.xz / (d.y + 0.16); float t = uTime * 0.0012;
         float n = texture(uNoise, vec3(p * 0.16 + t, 0.1)).r * 0.6 + texture(uNoise, vec3(p * 0.43 + t * 1.6, 0.6)).r * 0.28 + texture(uNoise, vec3(p * 1.3, 0.3)).r * 0.12;
         float cl = smoothstep(0.49, 0.72, n) * smoothstep(0.02, 0.16, d.y); vec3 lit = mix(vec3(0.20, 0.21, 0.28), vec3(1.15, 0.62, 0.36), pow(mu, 2.0) * 0.8 + 0.18) * (0.65 + (n - 0.5)); c = mix(c, lit, cl * 0.78); }

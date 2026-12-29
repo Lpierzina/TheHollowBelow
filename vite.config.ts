@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import { bundleAssets } from './tools/bundleAssets.mjs';
 import { writeNotices } from './tools/notices.mjs';
@@ -7,6 +8,7 @@ let out = 'dist';
 // Relative base: the build can be dropped on any static host or sub-path, or loaded by a desktop shell.
 export default defineConfig({
   base: './',
+  define: { __VERSION__: JSON.stringify(JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version) },
   build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 7000, sourcemap: false, rolldownOptions: { output: { hashCharacters: 'hex' } } }, // hosts recognise a hex hash and let browsers keep the file
   optimizeDeps: { entries: ['index.html'] }, // not the committed build in site/
   server: { host: true },

@@ -27,7 +27,7 @@ const out: Placed[] = [];
 let floating = 0;
 for (const q of PLACEMENTS) {
   if (q.off === '_never') continue;
-  let [x, y, z] = q.p as [number, number, number], yaw = q.yaw * D;
+  let [x, y, z] = q.p as [number, number, number], yaw = q.yaw * D, tilt = (q.tx ?? 0) * D;
   if (q.id?.startsWith('wall:')) {
     const [, a, h] = q.id.split(':'), ang = Number(a) * D; x = -55; y = Number(h); z = -129;
     // start beyond the central pillar
@@ -47,7 +47,10 @@ for (const q of PLACEMENTS) {
       x += Math.sin(a) * back; z += Math.cos(a) * back; yaw -= g.turn; if (q.seat === 'by') y = floor(x, z) - 0.02;
     }
   } else if (q.id === 'ceil') { const t = march(x, y, z, 0, 1, 0, 16); if (t < 0) continue; y += t + 0.15; }
-  else if (!q.fix) {
+  else if (q.prop === 'rail_straight') { // a length of track runs from joint to joint, and the next one starts where it ends
+    const at = (k: number): number => { const X = x + Math.sin(yaw) * k, Z = z + Math.cos(yaw) * k; let top = y + 1; for (let i = 0; i < 40 && rock(X, top, Z) >= 0; i++) top += 0.2; const t = march(X, top, Z, 0, -1, 0, 6); return t < 0 ? y : top - t; }, a = at(-1), b = at(1);
+    y = Math.max((a + b) / 2, at(0) - 0.05) - (q.sink ?? 0); tilt = -Math.atan2(b - a, 2);
+  } else if (!q.fix) {
     let start = y + 1.4;
     // when the guess is buried, climb out first
     for (let i = 0; i < 60 && rock(x, start, z) >= 0; i++) start += 0.25;
@@ -57,7 +60,7 @@ for (const q of PLACEMENTS) {
   }
   const s = q.sv ? [q.s * q.sv[0], q.s * q.sv[1], q.s * q.sv[2]] : [q.s, q.s, q.s];
   if (!table[q.prop]) missing.add(q.prop);
-  out.push({ prop: q.prop, p: [x, y, z].map((v) => +v.toFixed(3)) as unknown as V3, r: [(q.tx ?? 0) * D, yaw, (q.tz ?? 0) * D].map((v) => +v.toFixed(4)) as unknown as V3, s: s.map((v) => +v.toFixed(3)) as unknown as V3, region: q.region, on: q.on, off: q.off, id: q.id, solid: q.solid ?? !q.tx });
+  out.push({ prop: q.prop, p: [x, y, z].map((v) => +v.toFixed(3)) as unknown as V3, r: [tilt, yaw, (q.tz ?? 0) * D].map((v) => +v.toFixed(4)) as unknown as V3, s: s.map((v) => +v.toFixed(3)) as unknown as V3, region: q.region, on: q.on, off: q.off, id: q.id, solid: q.solid ?? true });
 }
 // Lamps hung in mid-air below a high roof get the rope or rod they hang from.
 for (const q of [...out]) { const rope = q.prop === 'hanging_lamp' ? 'drop_rope' : q.prop === 'lantern_ancient' ? 'drop_rod' : ''; if (!rope) continue;

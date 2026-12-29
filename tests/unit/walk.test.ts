@@ -11,7 +11,7 @@ import { loadWorld } from '../world.ts';
 
 const at = (f: string): unknown => JSON.parse(readFileSync(new URL(`../../public/assets/world/${f}`, import.meta.url), 'utf8'));
 /** Where a leap is asked for: the beam that teaches it, the broken bridge, the rim of the stream, the mount of the great machine, the hillside over the mine, the edge of the village. */
-const LEAP: [number, number, number][] = [[0, 12, 2], [-52, -144, 5], [51, -103, 4], [-4, -160, 4], [-7, 25.5, 3]];
+const LEAP: [number, number, number][] = [[0, 12, 2], [-52, -144, 5], [51, -103, 4], [34.6, -102.2, 2], [-4, -160, 4], [-7, 25.5, 3]];
 const leap = (p: Vec3): boolean => LEAP.some(([x, z, r]) => Math.hypot(p.x - x, p.z - z) < r) || (p.z > 20 && (Math.abs(p.x) > 32 || p.z > 95));
 
 for (const [hero, kind] of [['bram', 'human'], ['kael', 'companion']] as const) test(`${kind === 'human' ? 'a person' : 'the wolf'} never catches on the furniture`, async () => {

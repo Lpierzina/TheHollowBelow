@@ -8,6 +8,7 @@ import { angDiff } from '../sim/math.ts';
 import { travel } from '../sim/work.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { NpcView } from '../sim/story.ts';
+import { room } from './room.ts';
 import { createBristleAnimator } from './anim/bristle.ts';
 import { BLOWS, WORK } from './anim/human_style.ts';
 import { createCrawlerAnimator } from './anim/crawler.ts';
@@ -55,11 +56,12 @@ function smithTools(body: Object3D): [Object3D, Object3D] {
 /** Where she lays the hammer down, seen from her feet while she works: head on the anvil's face, handle towards her. */
 const ON_ANVIL = new Vector3(0.268, 0.822, 0.556);
 
+const ONE_OF_EACH = { elder: 1, smith: 1, merchant: 1, miner: 1, skitterer: 1, stalker: 1, crawler: 1, goblin: 1, orc: 1, warden: 1 };
 /** From where to where along the weapon it cuts, or hits. */
 const EDGES: Record<string, [number, number]> = { kael_sword: [0.3, 0.92], nyra_blade: [0.14, 0.56], bram_hammer: [0.42, 0.82], elara_staff: [0.45, 0.95] };
 /** One animated character in the scene. */
 export class Model {
-  readonly root: Object3D; readonly anim: Animator; readonly human: HumanAnimator | null = null; readonly fur: Fur[] = []; readonly flash = { value: 0 }; readonly dissolve = { value: 0 }; readonly glow = { value: 1 }; /** Distance at which the model starts to fade in front of the camera. */ readonly near = { value: 1.15 }; readonly view: ActorView; readonly kind: string; lantern: Object3D | null = null; /** Hammer and tongs of a smith. */ tools: [Object3D, Object3D] | null = null; opacityFade = 0;
+  readonly root: Object3D; readonly anim: Animator; readonly human: HumanAnimator | null = null; readonly fur: Fur[] = []; readonly flash = { value: 0 }; readonly dissolve = { value: 0 }; readonly glow = { value: 1 }; /** Distance at which single parts give way to the lens. */ readonly near = { value: 0.42 }; /** How much of the figure is drawn at all: it comes and goes as a whole, never piece by piece. */ readonly solid = { value: 1 }; readonly view: ActorView; readonly kind: string; lantern: Object3D | null = null; /** Hammer and tongs of a smith. */ tools: [Object3D, Object3D] | null = null; /** Where `solid` is heading while somebody steps out of the view. */ wish = 1;
   constructor(kind: string, src: Object3D, lib: CharacterLibrary, q: Quality, tier: number, hero: boolean) {
     this.kind = kind; this.view = restView(kind); this.root = new Group(); const body = cloneSkinned(src); body.name = kind; this.root.name = `actor:${kind}`; const style = HUMANS[kind], gear = new Set<Object3D>();
     // instances glow, flash and dissolve on their own, so each owns its materials
@@ -69,9 +71,9 @@ export class Model {
     if (style) {
       const a = createHumanAnimator(body, style, lib.clips!); this.human = a; this.anim = a; if (lib.gear && style !== 'npc') { const g = lib.gear.clone(true); g.traverse((n) => gear.add(n)); own(g); a.equip(g, tier); }
     } else this.anim = BEASTS[kind](body);
-    const seen = new Set<Material>(); const patch = (o: Object3D): void => o.traverse((n) => { const m = n as Mesh; if (!m.isMesh) return; for (const x of Array.isArray(m.material) ? m.material : [m.material]) { if (seen.has(x) || !(x as MeshStandardMaterial).isMeshStandardMaterial) continue; seen.add(x); layered(x, m.geometry); lit(x, { rim: hero ? 0.55 : 0.4, flash: this.flash, dissolve: this.dissolve, nearFade: this.near }); } });
+    const seen = new Set<Material>(); const patch = (o: Object3D): void => o.traverse((n) => { const m = n as Mesh; if (!m.isMesh) return; for (const x of Array.isArray(m.material) ? m.material : [m.material]) { if (seen.has(x) || !(x as MeshStandardMaterial).isMeshStandardMaterial) continue; seen.add(x); layered(x, m.geometry); lit(x, { rim: hero ? 0.55 : 0.4, flash: this.flash, dissolve: this.dissolve, nearFade: this.near, solid: this.solid }); } });
     const preset = FUR_PRESETS[kind as keyof typeof FUR_PRESETS]; if (preset) { const ms: SkinnedMesh[] = []; body.traverse((n) => { const s = n as SkinnedMesh; if (s.isSkinnedMesh && s.geometry.getAttribute('_fur')) ms.push(s); }); for (const s of ms) this.fur.push(createFur(s, { ...preset, shells: q.fur })); }
-    patch(body); for (const m of mats.values()) if (!seen.has(m) && (m as MeshStandardMaterial).isMeshStandardMaterial) lit(m, { rim: 0.35, flash: this.flash, dissolve: this.dissolve, nearFade: this.near });
+    patch(body); for (const m of mats.values()) if (!seen.has(m) && (m as MeshStandardMaterial).isMeshStandardMaterial) lit(m, { rim: 0.35, flash: this.flash, dissolve: this.dissolve, nearFade: this.near, solid: this.solid });
   }
   update(dt: number): void { const v = this.view; this.root.position.set(v.x, v.y, v.z); this.root.rotation.set(0, v.yaw, 0); if (this.kind === 'rune') { /* the raven animator owns pitch and roll */ } this.flash.value = Math.max(0, 1 - v.hurt / 0.16) * (this.kind === 'warden' ? 0.22 : 0.8); this.anim.update(dt, v); }
   private shade = true;
@@ -146,19 +148,22 @@ export class ActorsView {
     let near: NpcView | null = null, best = 4.5; for (const n of sim.npcs()) { const d = Math.hypot(n.p.x - a.p.x, n.p.z - a.p.z); if (d < best) { best = d; near = n; } } if (near) v.look = { x: near.p.x, y: near.p.y + (near.anim === 'hurt' || near.anim === 'sit' ? 0.8 : 1.55), z: near.p.z };
     if (mine && near && !v.action) { this.spoken += dt; v.action = 'talk'; v.phase = this.spoken; } else this.spoken = 0;
   }
-  /** Fades whoever stands between the camera and the character being played: the partner, or a villager. */
+  /** Thins out whoever the camera is about to enter, and whoever stands between it and the character being played. */
   clearView(sim: Sim, cam: Vector3, dt: number): void {
-    const a = sim.actor, b = sim.partner, free = !sim.cine && !sim.dialogue, k = 1 - Math.exp(-dt * 9), ma = this.models.get(a.uid); if (ma) ma.near.value = a === sim.hero ? 1.15 : 0.8;
-    const dx = a.p.x - cam.x, dy = a.p.y + a.height * 0.8 - cam.y, dz = a.p.z - cam.z, l = Math.hypot(dx, dy, dz) || 1;
-    if (ma && a === sim.hero && sim.hero.veil > 0) ma.near.value = Math.max(1.15, 1.15 + (l / 0.74 - 1.15) * sim.hero.veil); // under the veil the player still sees the ghost of her
-    const fade = (m: Model | undefined, p: { x: number; y: number; z: number }, h: number, r: number): void => {
-      if (!m) return; let want = 1.15;
-      if (free) { const px = p.x - cam.x, py = Math.max(-0.1, Math.min(h, cam.y - p.y)) + p.y - cam.y, pz = p.z - cam.z, t = (px * dx + py * dy + pz * dz) / l, off = Math.hypot(px - (dx / l) * t, pz - (dz / l) * t); if (t > -0.4 && t < l + 0.1 && off < r + 0.55) want = Math.min(8, (Math.max(0, t) + 0.55) / 0.4); }
-      m.near.value += (want - m.near.value) * k;
+    const a = sim.actor, b = sim.partner, free = !sim.cine && !sim.dialogue, k = 1 - Math.exp(-dt * 9), dx = a.p.x - cam.x, dy = a.p.y + a.height * 0.8 - cam.y, dz = a.p.z - cam.z, l = Math.hypot(dx, dy, dz) || 1;
+    const show = (m: Model | undefined, p: { x: number; y: number; z: number }, h: number, r: number, most: number, aside: boolean): void => {
+      if (!m || m.kind === 'warden') return; const close = room(m.kind, m.view, h, cam); let want = most;
+      if (aside && free) { const px = p.x - cam.x, py = Math.max(-0.1, Math.min(h, cam.y - p.y)) + p.y - cam.y, pz = p.z - cam.z, t = (px * dx + py * dy + pz * dz) / l, off = Math.hypot(px - (dx / l) * t, pz - (dz / l) * t); if (t > -0.4 && t < l + 0.1 && off < r + 0.55) want = 0; }
+      m.wish += (want - m.wish) * k; m.solid.value = Math.min(m.wish, close);
     };
-    fade(this.models.get(b.uid), b.p, b.height, b.radius); for (const n of sim.npcs()) fade(this.models.get('npc:' + n.id), n.p, 1.8, 0.35);
+    show(this.models.get(a.uid), a.p, a.height, a.radius, a === sim.hero ? 1 - sim.hero.veil * 0.43 : 1, false); // under the veil the player still sees the ghost of her
+    show(this.models.get(b.uid), b.p, b.height, b.radius, 1, true); for (const n of sim.npcs()) show(this.models.get('npc:' + n.id), n.p, 1.8, 0.35, 1, true); for (const f of sim.foes) show(this.models.get(f.uid), f.p, f.height, f.radius, 1, false);
   }
   reset(): void { for (const m of this.models.values()) m.human?.reset(); }
+  /** One of every villager and creature, kept out of sight for good: while it exists its shaders and textures stay on the graphics card, and the first one met costs nothing. */
+  private readonly stock = new Map<string, Model>();
+  /** Puts the stock into the scene, or takes it out again. */
+  lineUp(on: boolean): void { for (const k of Object.keys(ONE_OF_EACH)) { let m = this.stock.get(k); if (!m && on) { const n = this.lib.make(k, this.q, 1, false); if (!n) continue; m = n; this.stock.set(k, m); } if (on) this.group.add(m!.root); else m?.root.removeFromParent(); } }
   clear(): void { for (const m of this.models.values()) m.dispose(); this.models.clear(); this.blobs.count = 0; }
   /** Bram's shield as he carries it, for the flight. */
   shield(a: Actor): Object3D | null { return this.models.get(a.uid)?.human?.spare('off') ?? null; }

@@ -43,7 +43,7 @@ export class Enemy extends Foe {
   private next: string | null = null; private readonly weighed = new WeakSet<object>();
   constructor(sp: Spawn, phys: Physics) {
     const d = ENEMIES[sp.kind]; super(sp.kind, phys, Math.min(d.radius, 0.62), Math.max(d.height, d.radius * 1.3), 0.42);
-    this.def = d; this.spawn = sp; this.home = fromA(sp.p); this.name = d.name; this.xp = d.xp; this.hp = this.maxHp = d.hp; this.armor = d.armor ?? 0;
+    this.def = d; this.spawn = sp; this.home = fromA(sp.p); copy(this.safe, this.home); this.name = d.name; this.xp = d.xp; this.hp = this.maxHp = d.hp; this.armor = d.armor ?? 0;
     this.cds = d.attacks.map(() => 0.6 + Math.random()); this.body.teleport(sp.p[0], sp.p[1] + 0.05, sp.p[2]); copy(this.prev, this.p); this.yaw = this.prevYaw = (sp.yaw ?? Math.random() * 360) * Math.PI / 180;
     if (sp.hidden) this.state = 'hidden';
     if (sp.group === 'ambush') { this.state = 'chase'; this.alert = 1; }
@@ -149,24 +149,34 @@ export class Enemy extends Foe {
     for (let i = 1; i < n && this.flat; i++) { const g = sim.phys.ground(this.p.x + (to.x - this.p.x) * i / n, y, this.p.z + (to.z - this.p.z) * i / n, 0.8, DROP); if (Number.isFinite(g)) y = g; else this.flat = false; }
     return this.flat;
   }
-  /** Knocked or fallen into some channel or pit that no path leads out of: gathers itself and scrambles back up. True while it is at it. */
+  /** Whether a way leads home from here. A ledge or the top of a crate can be walked on and still lead nowhere. */
+  private rooted(sim: Sim, at: Vec3): boolean { return sim.nav.path(this.navKind, at, this.home).complete; }
+  /** Fallen into a channel, or come to stand on a crate or ledge that no path leads away from: gathers itself and scrambles back. True while it is at it. */
   private clamber(sim: Sim, dt: number): boolean {
+    if (this.p.y < -62) { this.climb = null; this.putBack(sim); return false; } // below everything there is
     const c = this.climb;
     if (c) {
       c.t += dt; const x = c.to.x - this.p.x, z = c.to.z - this.p.z, l = Math.hypot(x, z) || 1, v = Math.min(3.6, l * 8); this.face(Math.atan2(x, z), this.def.turn * 2, dt); this.walkMove(x / l * v, z / l * v, 400, dt);
-      if (c.t > 1.8 || (c.t > 0.2 && this.body.grounded && l < 0.3) || (c.t > 0.3 && this.p.y < c.from + 0.3)) { this.climb = null; this.pitT = 0; this.levelT = 0; this.path.clear(); } return true;
+      if (c.t > 1.8 || (c.t > 0.2 && this.body.grounded && l < 0.3) || (c.t > 0.3 && this.p.y < c.from + 0.3 && c.to.y > c.from - 0.5)) { this.climb = null; this.pitT = 0; this.levelT = 0; this.path.clear(); } return true;
     }
-    if ((this.meshT -= dt) <= 0 && this.body.grounded) {
-      this.meshT = 0.2; const q = sim.nav.nearest(this.navKind, this.p, 0.9);
-      if (q && Math.abs(q.y - this.p.y) < 1) { copy(this.safe, this.p); this.known = true; this.pitT = 0; this.falls = 0; } else if (this.known) this.pitT += 0.2;
+    if ((this.meshT -= dt) <= 0) { this.meshT = 0.2; this.held = dist(this.p, this.was) < 0.03; copy(this.was, this.p); } // held: wedged between two things, feet on neither
+    if (this.meshT === 0.2 && (this.body.grounded || this.held)) {
+      const q = sim.nav.nearest(this.navKind, this.p, 0.6);
+      const on = !!q && Math.abs(q.y - this.p.y) < 0.6;
+      if (on && ((this.rootT -= 0.2) <= 0 || Math.abs(this.p.y - this.safe.y) > 0.6)) { this.rootT = 0.8; this.led = this.rooted(sim, q!); }
+      if (on && this.led) { copy(this.safe, this.p); this.pitT = 0; this.falls = 0; } else this.pitT += 0.2;
     }
-    if (this.pitT < 0.6 || this.action || !this.body.grounded) return false;
-    if (this.falls++ > 2) { this.falls = 0; this.pitT = 0; sim.fx('dust', this.p, 1); this.body.teleport(this.safe.x, this.safe.y + 0.05, this.safe.z); copy(this.prev, this.p); return false; } // no way up at all
-    const near = sim.nav.nearest(this.navKind, { x: this.p.x, y: this.p.y + 1.6, z: this.p.z }, 2.6), to = near && this.falls < 2 ? near : { ...this.safe };
+    if (this.pitT < 0.6 || this.action || !(this.body.grounded || this.held)) return false;
+    if (this.falls++ > 2) { this.putBack(sim); return false; } // no way up at all
+    let near: Vec3 | null = null; // up out of a pit, else down from a height, and only to where a way leads on
+    for (const up of [1.6, -0.6, -2.2]) { const q = sim.nav.nearest(this.navKind, { x: this.p.x, y: this.p.y + up, z: this.p.z }, 2.6); if (q && dist(q, this.p) > 0.5 && this.rooted(sim, q)) { near = q; break; } }
+    const to = near && this.falls < 2 ? near : { ...this.safe };
     { const x = to.x - this.p.x, z = to.z - this.p.z, l = Math.hypot(x, z) || 1, inner = sim.nav.nearest(this.navKind, { x: to.x + x / l * this.radius, y: to.y, z: to.z + z / l * this.radius }, 0.3); if (inner && Math.abs(inner.y - to.y) < 0.5) { to.x = inner.x; to.y = inner.y; to.z = inner.z; } } // well clear of the rim
     this.climb = { to, t: 0, from: this.p.y }; this.vel.y = Math.sqrt(30 * (Math.max(0, to.y - this.p.y) + 0.45)); this.body.grounded = false; sim.fx('dust', this.p, 0.7); sim.sfx(this.kind + '_step', this.p, 0.8); return true;
   }
-  private climb: { to: Vec3; t: number; from: number } | null = null; private readonly safe: Vec3 = v3(); private known = false; private pitT = 0; private meshT = 0; private falls = 0; private levelT = 0; private flat = true;
+  /** Back to the last place that was good to stand on. */
+  private putBack(sim: Sim): void { this.falls = 0; this.pitT = 0; this.vel.y = 0; this.body.teleport(this.safe.x, this.safe.y + 0.05, this.safe.z); copy(this.prev, this.p); sim.fx('dust', this.p, 1); }
+  private climb: { to: Vec3; t: number; from: number } | null = null; private readonly safe: Vec3 = v3(); private readonly was: Vec3 = v3(); private held = false; private rootT = 0; private led = true; private pitT = 0; private meshT = 0; private falls = 0; private levelT = 0; private flat = true;
   protected steer(sim: Sim, yaw: number, speed: number, dt: number, face: number | null = null, ahead = 0.9): void {
     let ax = Math.sin(yaw), az = Math.cos(yaw);
     for (const f of sim.foes) if (f !== this && f.alive) { const dx = this.p.x - f.p.x, dz = this.p.z - f.p.z, l = Math.hypot(dx, dz), m = this.radius + f.radius + 0.5; if (l < m && l > 0.01 && Math.abs(f.p.y - this.p.y) < 1.5) { const k = (m - l) / m * 1.6; ax += (dx / l) * k; az += (dz / l) * k; } }

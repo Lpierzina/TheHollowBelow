@@ -1,5 +1,5 @@
 import { Box3, BoxGeometry, Color, CylinderGeometry, Group, LatheGeometry, Mesh, MeshStandardMaterial, Object3D, RingGeometry, Vector2, Vector3 } from 'three';
-import { DIGS, DOORS, INTERACTS, LIFT, PICKUPS, WAYLIGHTS } from '../world/entities.ts';
+import { DIGS, DOORS, INTERACTS, LIFT, PICKUPS, WAYLIGHTS, PLUG } from '../world/entities.ts';
 import type { RegionId } from '../world/layout.ts';
 import type { Placed } from '../world/props.ts';
 import type { Sim } from '../sim/sim.ts';
@@ -8,6 +8,8 @@ import { CAPSTAN, LEVER, travel } from '../sim/work.ts';
 import { lit } from './lit.ts';
 import type { WorldView } from './world/world.ts';
 
+/** Hesta's fire: where flames stand on the coals (x, z in the smithy's own frame) and how tall. */
+const FORGE: [number, number, number][] = [[-1.62, -1.2, 0.72], [-1.3, -1.34, 0.95], [-1.04, -1.18, 0.62]];
 const D = Math.PI / 180, ease = (t: number): number => t * t * (3 - 2 * t);
 /** Kit models standing in for collectables, with a scale that reads at arm's length. */
 const ITEM: Record<string, [string, number]> = { ore: ['ore_pile', 0.34], glowquartz: ['crystal_small_a', 0.75], bronze: ['gear_small', 0.24], ironwood: ['timber_post', 0.22], lore_tag: ['journal', 1], relic_moon: ['relic_shard', 1], relic_sun: ['relic_shard', 1], relic_star: ['relic_shard', 1], den_token: ['relic_shard', 1] };
@@ -16,7 +18,7 @@ interface Held { o: Object3D; region: RegionId; part: Object3D | null; extra?: O
 /** Doors, mechanisms, the lift, digs, pickups and lights: everything whose state comes from world flags. */
 export class Dynamics {
   readonly group = new Group(); /** How far the Seal's iris has opened, 0..1. */ eye = 0; private readonly w: WorldView; private readonly doors = new Map<string, Held>(); private readonly digs = new Map<string, Held>(); private readonly mech = new Map<string, Held & { last: number; base: number }>(); private readonly picks = new Map<string, Held>(); private readonly way = new Map<string, Held & { glow: { value: number }; flame: Vector3 }>();
-  private readonly spin: { o: Object3D; axis: 'x' | 'y' | 'z'; k: number; of: 'wheel' | 'power' | 'machine' | 'boss'; region: RegionId }[] = []; private readonly speed = { wheel: 0, power: 0, machine: 0, boss: 0 }; private readonly fires: { p: Vector3; region: RegionId; cold: boolean; k: number }[] = [];
+  private readonly spin: { o: Object3D; axis: 'x' | 'y' | 'z'; k: number; of: 'wheel' | 'power' | 'machine' | 'boss'; region: RegionId }[] = []; private readonly speed = { wheel: 0, power: 0, machine: 0, boss: 0 }; private readonly fires: { p: Vector3; region: RegionId; cold: boolean; k: number; /** Part of a bed of coals that has its own sound. */ bed?: boolean }[] = [];
   private lift!: Object3D; private sheaves: Object3D[] = []; private relic!: Object3D; private petals: Object3D[] = []; private rings: Object3D[] = []; private seal = -1; private readonly sealGlow = { value: 0.25 }; private readonly coreGlow = { value: 0.2 }; private t = 0; private gateL: Object3D | null = null; private gateR: Object3D | null = null; private readonly specials: Held[] = []; private liftWas = 0; private readonly v = new Vector3();
   constructor(w: WorldView, placed: Placed[]) {
     this.w = w; this.group.name = 'dynamics'; const kit = w.kit, put = (prop: string, p: readonly number[], yaw = 0, s = 1, variant = '', opt = {}): Object3D => { const o = kit.spawn(prop, variant, opt); o.position.set(p[0], p[1], p[2]); o.rotation.y = yaw * D; o.scale.setScalar(s); this.group.add(o); return o; };
@@ -29,13 +31,14 @@ export class Dynamics {
       if (s.id === 'seal') { for (let i = 1; i <= 8; i++) { const c = n('seal_petal_' + i); if (c) this.petals.push(c); } for (let i = 1; i <= 3; i++) { const c = n('seal_ring_' + i); if (c) this.rings.push(c); } }
     }
     for (const d of DOORS) { if (d.id === 'warden_door') continue; const o = put(d.prop, d.p, d.yaw); this.doors.set(d.id, { o, region: reg(d.p), part: d.part ? o.getObjectByName(d.part) ?? null : o, extra: d.prop === 'survivor_door' ? o.getObjectByName('survivor_door_barricade') : null }); }
-    for (const d of DIGS) { const o = put(d.prop, d.p, d.yaw, d.s ?? 1); this.digs.set(d.id, { o, region: d.region, part: null }); }
+    for (const d of DIGS) { const o = new Group(); for (const q of PLUG[d.prop]) { const e = kit.spawn(d.prop); e.position.set(...q.p); e.rotation.y = q.yaw * D; e.scale.set(...q.s); o.add(e); } o.position.set(...d.p); o.rotation.y = d.yaw * D; o.scale.setScalar(d.s ?? 1); this.group.add(o); this.digs.set(d.id, { o, region: d.region, part: null }); }
     for (const i of INTERACTS) if (i.prop && kit.has(i.prop)) { const o = put(i.prop, i.p, i.yaw ?? 0); this.mech.set(i.id, { o, region: i.region, part: i.part ? o.getObjectByName(i.part) ?? null : null, last: 0, base: 0 }); }
     { const h = this.mech.get('hidden_switch'); if (h) { h.part = this.button(); h.part.position.y = 1.035; h.o.add(h.part); } }
     for (const p of PICKUPS) { const def = ITEM[p.item], o = p.item === 'draught' ? this.bottle() : kit.spawn(p.prop ?? def?.[0] ?? 'relic_shard'); o.position.set(p.p[0], p.p[1], p.p[2]); o.scale.setScalar(p.item === 'draught' ? 1 : def?.[1] ?? 1); o.rotation.y = p.p[0] * 3.7; this.group.add(o); this.picks.set(p.id, { o, region: p.region, part: null }); }
     for (const l of WAYLIGHTS) { const glow = { value: 0.04 }, o = put('waylight', l.p, l.yaw, 1, 'wl:' + l.id, { glow }); this.way.set(l.id, { o, region: l.region, part: null, glow, flame: new Vector3(l.p[0], l.p[1] + 1.15, l.p[2]) }); }
     this.lift = put('lift_platform', [LIFT.x, LIFT.bottom, LIFT.z]); this.specials.push({ o: this.lift, region: 'lift', part: null }); this.relic = put('relic', [-4, -26.92, -174.6]);
     for (const q of placed) if (q.prop === 'campfire' || q.prop === 'fire_basket' || q.prop === 'brazier_ancient') { const b = new Box3(); for (const part of kit.list(q.prop)) if (part.mat === 'glow') { part.geo.computeBoundingBox(); b.union(part.geo.boundingBox!.clone().applyMatrix4(part.m)); } const c = b.isEmpty() ? new Vector3(0, q.prop === 'fire_basket' ? 1.12 : 0.3, 0) : b.getCenter(new Vector3()).setY(b.max.y * 0.8); this.fires.push({ p: c.applyMatrix4(w.matrix(q)), region: q.region as RegionId, cold: q.prop === 'brazier_ancient', k: q.s[0] }); }
+    for (const q of placed) if (q.prop === 'smithy') for (const [x, z, k] of FORGE) this.fires.push({ p: new Vector3(x, 1, z).applyMatrix4(w.matrix(q)), region: q.region as RegionId, cold: false, k, bed: true });
     this.group.traverse((o) => { if (o.name === 'lift_sheave') this.sheaves.push(o); });
   }
   private bottle(): Object3D {
@@ -79,13 +82,13 @@ export class Dynamics {
     // pickups glint so they read against gravel
     for (const p of PICKUPS) { const h = this.picks.get(p.id)!, on = vis(p.region) && !sim.flags.has(p.id); h.o.visible = on; if (!on) continue; if (p.prop === 'relic_shard') { h.o.position.y = p.p[1] + 0.35 + Math.sin(t * 1.6 + p.p[0]) * 0.05; h.o.rotation.y += dt * 0.9; } if (cam.distanceToSquared(h.o.position) < 400 && Math.random() < dt * (p.unique && p.prop ? 3 : 1.4)) parts.burst({ n: 1, x: h.o.position.x, y: h.o.position.y + 0.18, z: h.o.position.z, r: 0.14, vy: 0.15, life: 0.7, size: 0.13, cell: 7, spin: 2, c: p.item === 'glowquartz' ? [0.4, 1, 0.9] : [1, 0.82, 0.5], add: true, fadeIn: 0.2 }); }
     for (const w of WAYLIGHTS) { const h = this.way.get(w.id)!, on = has('kindled_' + w.id); h.o.visible = vis(w.region); h.glow.value += ((on ? 1 : 0.04) - h.glow.value) * Math.min(1, dt * 2); if (on && h.o.visible && cam.distanceToSquared(h.flame) < 900) this.fire(parts, h.flame, dt, 0.55, false); }
-    for (const q of this.fires) if (vis(q.region) && cam.distanceToSquared(q.p) < 900) this.fire(parts, q.p, dt, q.cold ? 0.7 * q.k : 1.1, q.cold);
+    for (const q of this.fires) if (vis(q.region) && cam.distanceToSquared(q.p) < 900) this.fire(parts, q.p, dt, q.bed ? q.k : q.cold ? 0.7 * q.k : 1.1, q.cold);
   }
   private fire(b: Particles, p: Vector3, dt: number, k: number, cold: boolean): void {
     if (Math.random() < dt * 20) b.burst({ n: 1, x: p.x, y: p.y, z: p.z, r: 0.09 * k, vy: 0.75 * k, v: 0.1, life: 0.55, size: 0.24 * k, grow: -0.2 * k, cell: 6, c: cold ? [0.2, 0.95, 0.75] : [1, 0.55, 0.16], c2: cold ? [0.05, 0.4, 0.6] : [1, 0.16, 0.03], add: true, a: 0.75, fadeIn: 0.12 });
     if (Math.random() < dt * 2.5) b.burst({ n: 1, x: p.x, y: p.y + 0.2, z: p.z, r: 0.12 * k, vy: 1.3, v: 0.4, life: 1.5, size: 0.022, cell: 0, c: cold ? [0.3, 1, 0.8] : [1, 0.5, 0.15], add: true });
   }
   /** Named sources for positional audio loops. */
-  fireSpots(): readonly { p: Vector3; cold: boolean }[] { return this.fires; }
+  fireSpots(): readonly { p: Vector3; cold: boolean }[] { return this.fires.filter((f) => !f.bed); }
   reset(): void { this.seal = -1; for (const h of this.mech.values()) { h.last = 0; h.base = 0; } }
 }

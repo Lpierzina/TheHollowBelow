@@ -26,7 +26,7 @@ export function propTable(): PropTable {
       const ab = (v.aabb ?? v) as Record<string, V3> | V3[];
       const min = (Array.isArray(ab) ? ab[0] : ab.min) ?? t[k]?.min ?? [0, 0, 0], max = (Array.isArray(ab) ? ab[1] : ab.max) ?? t[k]?.max ?? [0, 0, 0];
       const cs = (v.colliders ?? v.boxes ?? []) as Record<string, unknown>[];
-      t[k] = { min, max, boxes: cs.map((c) => box((c.c ?? c.center ?? c.centre) as V3, (c.h ?? c.half ?? c.half_extents ?? c.halfExtents) as V3, Number(c.yaw ?? 0) * (v.yawUnit === 'deg' || (j.yaw_unit as unknown) === 'deg' ? Math.PI / 180 : 1))) };
+      t[k] = { min, max, boxes: cs.map((c) => box((c.c ?? c.center ?? c.centre) as V3, (c.h ?? c.half ?? c.half_extents ?? c.halfExtents) as V3, Number(c.yaw ?? 0) * (f.includes('env_a') ? Math.PI / 180 : 1))) };
     }
   }
   return t;

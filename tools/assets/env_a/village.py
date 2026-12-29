@@ -967,11 +967,11 @@ def smithy(b, r):
             c = V3(np.cos(a) * q * 1.25, .91 + .02 * r.random(), np.sin(a) * q)
             hot = i % 2 == 0
             b.stone(c, (.19, .11, .16), 'rock', 9, (.20, .17, .16))
-        for i in range(7):                               # glowing seams and flames
+        for i in range(7):                               # glowing shards between the coals; the game adds the flames
             a, q = i * 2.4 + 1, .06 + .045 * i
             c = V3(np.cos(a) * q * 1.2, .90, np.sin(a) * q)
             h = r.uniform(.10, .30) * (1 - q)
-            P = np.array([c + V3(-.06, 0, .03), c + V3(.06, 0, .03), c + V3(0, 0, -.06), c + V3(r.uniform(-.03, .03), h, 0)])
+            P = np.array([c + V3(-.06, 0, .03), c + V3(.06, 0, .03), c + V3(0, 0, -.06), c + V3(r.uniform(-.03, .03), h * .16, 0)])
             b.add('glow', P, [(0, 1, 3), (1, 2, 3), (2, 0, 3)], None, None, np.array([(1, .24, .03), (1, .24, .03), (.9, .18, .02), (1, .62, .18)]))
         P = np.array([(np.cos(t) * .52, .895, -np.sin(t) * .34) for t in np.linspace(0, 2 * np.pi, 10, endpoint=False)] + [(0, .925, 0)])
         b.add('glow', P, [(i, (i + 1) % 10, 10) for i in range(10)], None, None, np.array([(.22, .03, .004)] * 10 + [(1, .36, .06)]))

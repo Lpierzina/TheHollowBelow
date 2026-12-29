@@ -47,8 +47,8 @@ describe('a goblin archer', () => {
     const roll = loss((s) => ({ mx: 1, dodge: s.combat.projectiles.some((p) => !p.dead && distXZ(p.p, s.hero.p) < 4) })); expect(roll).toBe(0);
   });
   it('any blow spoils its aim', () => {
-    const [s, e] = line(); run(s, 12, {}, () => e.action?.name === 'attack2' && e.action.t > 0.7); expect(e.action?.name).toBe('attack2'); const hp = e.hp; s.combat.projectiles.push({ id: 9999, kind: 'arrow', p: e.chest(), prev: e.chest(), v: { x: 1, y: 0, z: 0 }, owner: s.hero, k: { anim: 'light', windup: 0, active: 0, recover: 0, dmg: 6, poise: 1, sfx: '' }, mult: 1, life: 1, g: 0, home: null, hits: new Set(), dead: 0 });
-    const got = run(s, 0.6); expect(e.hp).toBeLessThan(hp); expect(got.shots).toBe(0); expect(e.action?.name).not.toBe('attack2');
+    const [s, e] = line(); run(s, 12, {}, () => e.action?.name === 'attack2' && e.action.t > 0.7); expect(e.action?.name).toBe('attack2'); const hp = e.hp, aim = e.action; s.combat.projectiles.push({ id: 9999, kind: 'arrow', p: e.chest(), prev: e.chest(), v: { x: 1, y: 0, z: 0 }, owner: s.hero, k: { anim: 'light', windup: 0, active: 0, recover: 0, dmg: 6, poise: 1, sfx: '' }, mult: 1, life: 1, g: 0, home: null, hits: new Set(), dead: 0 });
+    const got = run(s, 0.6); expect(e.hp).toBeLessThan(hp); expect(got.shots).toBe(0); expect(e.action).not.toBe(aim); // it may draw again at once, but from the start
   });
   it('bolts when someone walks up to it, but can be run down and beaten', () => {
     // some see the shot through, most do not wait that long

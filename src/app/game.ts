@@ -21,6 +21,8 @@ import { PerfOverlay } from './perf.ts';
 import { SaveSlots } from './saves.ts';
 import { defaults, parseSettings, type Settings } from './settings.ts';
 import { Soundscape } from './soundscape.ts';
+/** From package.json, put in by the build. */
+declare const __VERSION__: string;
 
 const DIFFICULTY = { story: 0.55, standard: 1, hard: 1.45 };
 const TITLE_SCREENS: Screen[] = ['title', 'slots-new', 'slots-load', 'credits', 'settings'];
@@ -78,7 +80,7 @@ export class Game implements UIHost {
       if (live && !sim.cine) this.govern(raw);
       t1 = performance.now(); if (this.sim === sim) { if (this.perf?.on) this.timer?.begin(); this.stage.render(sim, running ? this.acc / DT : 1, dt, look, !running); this.timer?.end(); }
     }
-    ui.update(dt); if (this.stage) this.audio.update(dt, this.mode, scr, this.sim, this.stage); if (this.perf?.on && this.stage) { const st = this.stage, v = this.settings.video, buf = st.pixels; this.perf.add(raw, t1 - t0, performance.now() - t1, this.timer?.read() ?? null); this.perf.show(raw / 1000, { stats: st.stats, width: buf.w, height: buf.h, scale: v.scale * st.dynamic, quality: v.quality, cap: v.fpsCap, place: this.sim && this.mode === 'play' ? this.sim.region.id : '' }); }
+    ui.update(dt); if (this.stage) this.audio.update(dt, this.mode, scr, this.sim, this.stage); if (this.perf?.on && this.stage) { const st = this.stage, v = this.settings.video, buf = st.pixels; this.perf.add(raw, t1 - t0, performance.now() - t1, this.timer?.read() ?? null); this.perf.show(raw / 1000, { stats: st.stats, width: buf.w, height: buf.h, scale: v.scale * st.dynamic, quality: v.quality, cap: v.fpsCap, place: this.sim && this.mode === 'play' ? this.sim.region.id : '', version: __VERSION__ }); }
   }
   private readonly governor = new Governor();
   private govern(ms: number): void { const v = this.settings.video; if (!v.adaptive) { this.stage.setDynamic(1); return; } if (this.governor.add(ms, v.fpsCap === 30 ? 33.3 : 16.7)) this.stage.setDynamic(this.governor.scale); }

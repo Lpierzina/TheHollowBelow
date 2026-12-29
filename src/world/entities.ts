@@ -35,38 +35,45 @@ export const DOORS: DoorDef[] = [
 export interface DigDef { id: string; who: CompanionId; prop: string; p: V3; yaw: number; r: number; s?: number; region: RegionId; label: string }
 const dig = (id: string, who: CompanionId, prop: string, p: V3, yaw: number, region: RegionId, label: string, s = 1): DigDef => ({ id: `dug_${id}`, who, prop, p, yaw, r: 0.95, s, region, label });
 export const DIGS: DigDef[] = [
-  dig('gate1_f', 'fen', 'debris_pile', [-8.3, -2, -2.9], 90, 'entrance', 'Dig through the debris'),
-  dig('gate1_b', 'bristle', 'soft_earth', [8.3, -2, -2.9], -90, 'entrance', 'Excavate the soft earth'),
-  dig('collapse_f', 'fen', 'debris_pile', [28.9, -6.9, -47.2], 180, 'collapsed', 'Dig through the debris'),
-  dig('collapse_b', 'bristle', 'soft_earth', [35.4, -7, -41.3], -60, 'collapsed', 'Excavate the soft earth'),
-  dig('camp_f', 'fen', 'debris_pile', [57.2, -10, -57.0], 0, 'camp', 'Dig through the debris'),
-  dig('camp_b', 'bristle', 'soft_earth', [72.3, -10, -50.9], -60, 'camp', 'Excavate the soft earth'),
-  dig('den_f', 'fen', 'debris_pile', [36.6, -19, -82], 180, 'grotto', 'Dig through the debris'),
-  dig('den_b', 'bristle', 'mineral_wall', [18.3, -20.5, -100], 0, 'grotto', 'Break the mineral crust'),
-  dig('intake_f', 'fen', 'debris_pile', [-17.8, -26, -116.8], 0, 'waterworks', 'Dig through the debris'),
-  dig('intake_b', 'bristle', 'soft_earth', [9.7, -26, -116.8], 0, 'waterworks', 'Excavate the soft earth'),
-  dig('brake_f', 'fen', 'debris_pile', [-19, -26, -98.4], 90, 'waterworks', 'Dig through the debris'),
-  dig('brake_b', 'bristle', 'mineral_wall', [-19, -26, -113.1], 90, 'waterworks', 'Break the mineral crust'),
-  dig('chasm_f', 'fen', 'debris_pile', [-57.8, -29, -98], 180, 'chasm', 'Dig through the debris'),
-  dig('chasm_b', 'bristle', 'soft_earth', [-64.6, -29, -98.2], 180, 'chasm', 'Excavate the soft earth'),
-  dig('relic_f', 'fen', 'debris_pile', [7.8, -33, -168.4], 0, 'workshop', 'Dig through the debris'),
-  dig('relic_b', 'bristle', 'mineral_wall', [-15.8, -33, -168.4], 0, 'workshop', 'Break the mineral crust'),
-  dig('arena_f', 'fen', 'debris_pile', [-71.2, -32, -203.1], 90, 'warden', 'Dig through the debris'),
+  dig('gate1_f', 'fen', 'debris_pile', [-10.19, -2.12, -4.18], 58, 'entrance', 'Dig through the debris'),
+  dig('gate1_b', 'bristle', 'soft_earth', [9.55, -2.19, -3.78], -58, 'entrance', 'Excavate the soft earth'),
+  dig('collapse_f', 'fen', 'debris_pile', [29.35, -7, -48.76], 167, 'collapsed', 'Dig through the debris'),
+  dig('collapse_b', 'bristle', 'soft_earth', [36.61, -7.59, -40.6], -124, 'collapsed', 'Excavate the soft earth'),
+  dig('camp_f', 'fen', 'debris_pile', [57.24, -10.04, -57.17], -2, 'camp', 'Dig through the debris'),
+  dig('camp_b', 'bristle', 'soft_earth', [73.76, -10.19, -52.06], -53, 'camp', 'Excavate the soft earth'),
+  dig('den_f', 'fen', 'debris_pile', [35.04, -18.66, -80.54], 135, 'grotto', 'Dig through the debris'),
+  dig('den_b', 'bristle', 'mineral_wall', [18.36, -20.43, -100.21], -17, 'grotto', 'Break the mineral crust'),
+  dig('intake_f', 'fen', 'debris_pile', [-18.16, -25.65, -117.95], 15, 'waterworks', 'Dig through the debris'),
+  dig('intake_b', 'bristle', 'soft_earth', [10.32, -25.52, -117.98], -23, 'waterworks', 'Excavate the soft earth'),
+  dig('brake_f', 'fen', 'debris_pile', [-20.16, -25.56, -97.86], 110, 'waterworks', 'Dig through the debris'),
+  dig('brake_b', 'bristle', 'mineral_wall', [-20.17, -25.52, -113.6], 71, 'waterworks', 'Break the mineral crust'),
+  dig('chasm_f', 'fen', 'debris_pile', [-58.46, -29.01, -96.79], 159, 'chasm', 'Dig through the debris'),
+  dig('chasm_b', 'bristle', 'soft_earth', [-65.18, -29.24, -96.97], 159, 'chasm', 'Excavate the soft earth'),
+  dig('relic_f', 'fen', 'debris_pile', [8.03, -32.56, -169.68], -12, 'workshop', 'Dig through the debris'),
+  dig('relic_b', 'bristle', 'mineral_wall', [-16.02, -32.56, -169.63], 12, 'workshop', 'Break the mineral crust'),
+  dig('arena_f', 'fen', 'debris_pile', [-72.96, -32.16, -203.51], 77, 'warden', 'Dig through the debris'),
   dig('arena_b', 'bristle', 'soft_earth', [-41, -32, -205], 30, 'warden', 'Uncover the buried conduit', 1.25),
 ];
 
+/** What a plug is built from: pieces stacked until no daylight shows past them, from either side. */
+export const PLUG: Record<string, { p: V3; yaw: number; s: V3 }[]> = {
+  debris_pile: [{ p: [0, 0, 0], yaw: 0, s: [1.6, 1.25, 1.05] }, { p: [-0.6, 0.5, -0.05], yaw: 172, s: [1.15, 1.12, 0.85] }, { p: [0.62, 0.5, 0.06], yaw: 10, s: [1.15, 1.1, 0.8] }],
+  soft_earth: [{ p: [0, 0, 0], yaw: 0, s: [1.55, 1.46, 1.05] }],
+  mineral_wall: [{ p: [0, 0, 0], yaw: 0, s: [1.05, 1.05, 1] }],
+};
+
 /** Rough surfaces only Onyx can climb. Normal points away from the wall, toward the climber. */
-export interface ClimbDef { id: string; p: V3; n: readonly [number, number]; hw: number; top: number; region: RegionId; prop?: boolean }
+export interface ClimbDef { id: string; p: V3; n: readonly [number, number]; hw: number; top: number; /** How far the timbers stand out from `p`: claws take hold there. */ out: number; region: RegionId; prop?: boolean }
 export const CLIMBS: ClimbDef[] = [
-  { id: 'c_gate1', p: [-5, -2, -7.2], n: [0, 1], hw: 1.1, top: 1.4, region: 'entrance' },
-  { id: 'c_collapse', p: [35.9, -6.9, -45.9], n: [-1, 0], hw: 1.1, top: -2.4, region: 'collapsed' },
-  { id: 'c_camp', p: [62.6, -10, -56.8], n: [0, 1], hw: 1.1, top: -5.6, region: 'camp' },
-  { id: 'c_den', p: [30.6, -19, -83.0], n: [0, -1], hw: 1.1, top: -11.4, region: 'grotto' },
-  { id: 'c_den_in', p: [29.4, -17, -79.2], n: [0, 1], hw: 1.0, top: -12.8, region: 'den' },
-  { id: 'c_intake', p: [-14.2, -26, -117.1], n: [0, 1], hw: 1.1, top: -19.2, region: 'waterworks' },
-  { id: 'c_brake', p: [-19.1, -26, -106], n: [1, 0], hw: 1.1, top: -21.4, region: 'waterworks' },
-  { id: 'c_relic', p: [-4, -33, -168.9], n: [0, 1], hw: 1.2, top: -28, region: 'workshop' },
-  { id: 'c_arena', p: [-38.05, -32, -196], n: [-1, 0], hw: 1.2, top: -25.6, region: 'warden' },
+  { id: 'c_gate1', p: [-5, -2, -7.7], n: [0, 1], hw: 1.1, top: 1.4, out: 0.33, region: 'entrance' },
+  { id: 'c_collapse', p: [35.9, -6.9, -45.9], n: [-1, 0], hw: 1.1, top: -2.4, out: 0.52, region: 'collapsed' },
+  { id: 'c_camp', p: [62.6, -10, -56.8], n: [0, 1], hw: 1.1, top: -5.6, out: 0.33, region: 'camp' },
+  { id: 'c_den', p: [30.6, -19, -82.6], n: [0, -1], hw: 1.1, top: -11.4, out: 0.53, region: 'grotto' },
+  { id: 'c_den_in', p: [29.4, -17, -79.7], n: [0, 1], hw: 1.0, top: -12.8, out: 0.38, region: 'den' },
+  { id: 'c_intake', p: [-14.2, -26, -117.1], n: [0, 1], hw: 1.1, top: -19.2, out: 0.53, region: 'waterworks' },
+  { id: 'c_brake', p: [-19.1, -26, -106], n: [1, 0], hw: 1.1, top: -21.4, out: 0.53, region: 'waterworks' },
+  { id: 'c_relic', p: [-4, -33, -168.9], n: [0, 1], hw: 1.2, top: -28, out: 0.53, region: 'workshop' },
+  { id: 'c_arena', p: [-38.05, -32, -196], n: [-1, 0], hw: 1.2, top: -25.6, out: 0.53, region: 'warden' },
 ];
 
 /** The way each companion reaches a shared objective. Drives Fen's scent trail, sense highlights and automated playtests. */

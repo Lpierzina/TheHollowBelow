@@ -46,7 +46,9 @@ export class Companion extends Actor {
     if (this.mode === 'climb') { this.climbMove(sim, it, dt); this.clock(sim, dt); return; }
     if (this.mode === 'fly') { this.fly(sim, it, dt, false); this.clock(sim, dt); return; }
 
-    this.crouch = (d.id === 'onyx' && (it.crouch || (it.guard && wish > 0))) || it.crouch || sim.phys.cast(this.p.x, this.p.y + this.height * 0.5, this.p.z, 0, 1, 0, 1.05) >= 0;
+    const low = (k: number): boolean => sim.phys.cast(this.p.x + (wish > 0 ? (it.mx / wish) * k : 0), this.p.y + this.height * 0.5, this.p.z + (wish > 0 ? (it.mz / wish) * k : 0), 0, 1, 0, 1.05) >= 0;
+    // head down before the shoulders reach what hangs low, not once they are under it
+    this.crouch = (d.id === 'onyx' && (it.crouch || (it.guard && wish > 0))) || it.crouch || low(0) || (wish > 0.05 && low(this.radius + 0.15));
     const sprint = it.sprint && wish > 0.4 && !this.sensing && !it.crouch && this.stamina > 1;
     if (sprint) { this.stamina -= dt * 6; this.wait = 0.4; }
     let speed = (it.walk || this.sensing || it.crouch ? d.walk * 1.35 : sprint ? d.sprint : d.run) * Math.min(1, wish), accel = d.accel, wx = 0, wz = 0;
@@ -70,7 +72,7 @@ export class Companion extends Actor {
     }
     if (d.climbs && this.climbCd <= 0 && wish > 0.3 && !this.busy) for (const c of CLIMBS) {
       const dx = this.p.x - c.p[0], dz = this.p.z - c.p[2], off = dx * c.n[0] + dz * c.n[1], lat = Math.abs(dx * c.n[1] - dz * c.n[0]);
-      if (off > -0.4 && off < 0.95 && lat < c.hw && this.p.y > c.p[1] - 0.8 && this.p.y < c.top - 0.3 && (it.mx * c.n[0] + it.mz * c.n[1]) / wish < -0.45) { this.mode = 'climb'; this.climb = c; this.vel.x = this.vel.y = this.vel.z = 0; sim.sfx('climb', this.p, 0.7); sim.hintDone('climb'); return; }
+      if (off > -0.4 && off < c.out + 0.7 && lat < c.hw && this.p.y > c.p[1] - 0.8 && this.p.y < c.top - 0.3 && (it.mx * c.n[0] + it.mz * c.n[1]) / wish < -0.45) { this.mode = 'climb'; this.climb = c; this.vel.x = this.vel.y = this.vel.z = 0; sim.sfx('climb', this.p, 0.7); sim.hintDone('climb'); return; }
     }
     if (!this.body.grounded && !cur?.atk) { const s = this.speed; if (s > speed && wish > 0.1) { wx = this.vel.x * 0.995 + (it.mx / wish) * 0.3; wz = this.vel.z * 0.995 + (it.mz / wish) * 0.3; const l = Math.hypot(wx, wz); if (l > s) { wx *= s / l; wz *= s / l; } } }
     const wasAir = this.airT, vy = this.vel.y;
@@ -137,7 +139,7 @@ export class Companion extends Actor {
     const c = this.climb!, up = -(it.mx * c.n[0] + it.mz * c.n[1]), side = it.mx * c.n[1] - it.mz * c.n[0];
     this.yaw = Math.atan2(-c.n[0], -c.n[1]);
     const vy = up * (it.sprint ? 4.6 : 3.2), vs = side * 1.8;
-    const dx = this.p.x - c.p[0], dz = this.p.z - c.p[2], lat = dx * c.n[1] - dz * c.n[0], off = dx * c.n[0] + dz * c.n[1], hold = this.radius + 0.06;
+    const dx = this.p.x - c.p[0], dz = this.p.z - c.p[2], lat = dx * c.n[1] - dz * c.n[0], off = dx * c.n[0] + dz * c.n[1], hold = c.out + this.radius + 0.06;
     const lx = clamp(lat + vs * dt, -c.hw, c.hw) - lat;
     this.vel.x = c.n[1] * vs; this.vel.z = -c.n[0] * vs; this.vel.y = vy;
     this.body.teleport(this.p.x + c.n[1] * lx + c.n[0] * (hold - off) * Math.min(1, dt * 12), this.p.y + vy * dt, this.p.z - c.n[0] * lx + c.n[1] * (hold - off) * Math.min(1, dt * 12));

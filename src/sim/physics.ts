@@ -59,6 +59,15 @@ export class Body {
       this.p.x += m.x + n.x; this.p.y += gain; this.p.z += m.z + n.z; return true;
     } finally { this.setSnap(snap); this.sync(); }
   }
+  /**
+   * Resting exactly on a corner, the controller sometimes finds no way at all where there is one along the side, and whoever
+   * leans on it is held for good. A hair's breadth away from the corner it slides past as it should.
+   */
+  private freed(dx: number, dy: number, dz: number, mask: number): boolean {
+    const l = Math.hypot(this.wallX, this.wallZ), nx = this.wallX / l, nz = this.wallZ / l, into = dx * nx + dz * nz, x = dx - nx * Math.min(0, into), z = dz - nz * Math.min(0, into), along = x * x + z * z;
+    if (along < (dx * dx + dz * dz) * 0.1) return false; const m = this.sweep(nx * 0.012, 0, nz * 0.012, x, dy, z, mask), ok = Number.isFinite(m.x + m.y + m.z) && m.x * x + m.z * z > along * 0.3;
+    if (ok) { this.grounded = this.kcc.computedGrounded(); this.p.x += nx * 0.012 + m.x; this.p.y += m.y; this.p.z += nz * 0.012 + m.z; } this.sync(); return ok;
+  }
   move(dx: number, dy: number, dz: number, mask = SOLID | G.BOUND): void {
     const stood = this.grounded; this.sync();
     this.kcc.computeColliderMovement(this.col, { x: dx, y: dy, z: dz }, undefined, query(mask));
@@ -74,6 +83,7 @@ export class Body {
     const l = Math.hypot(this.wallX, this.wallZ); if (l > 1) { this.wallX /= l; this.wallZ /= l; }
     const want = dx * dx + dz * dz, ran = m.x * dx + m.z * dz;
     if (made && stood && this.snap && want > 1e-4 && ran < want * 0.3 && m.y < 0.05 && this.stepUp(dx, dz, mask)) { this.grounded = true; this.wallX = this.wallZ = 0; return; }
+    if (l > 0.3 && want > 1e-6 && m.x * m.x + m.z * m.z < want * 0.02 && this.freed(dx, dy, dz, mask)) return;
     if (Number.isFinite(m.x + m.y + m.z)) { this.p.x += m.x; this.p.y += m.y; this.p.z += m.z; }
     this.sync();
   }

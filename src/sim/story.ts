@@ -57,7 +57,7 @@ export class Story {
     }
     if (s.liftAt('top') && !s.liftMoving && s.has('lift_on') && s.onLift(a)) put({ id: 'lift_down', kind: 'interact', label: 'Ride the lift', p: { x: LIFT.x, y: LIFT.top + 1.1, z: LIFT.z } }, 0.5);
     if (!human) for (const g of DIGS) { if (g.who !== s.comp.def.id || s.has(g.id) || Math.abs(g.p[1] - a.p.y) > 1.6) continue; const d = Math.hypot(g.p[0] - a.p.x, g.p[2] - a.p.z); if (d < 1.9) put({ id: g.id, kind: 'dig', label: g.label, p: { x: g.p[0], y: g.p[1] + 0.7, z: g.p[2] } }, d); }
-    if (human) for (const g of DIGS) { if (g.who !== s.comp.def.id || s.has(g.id)) continue; const d = Math.hypot(g.p[0] - a.p.x, g.p[2] - a.p.z); if (d < 2 && Math.abs(g.p[1] - a.p.y) < 1.6) put({ id: g.id, kind: 'info', label: `${s.comp.def.name} could get through here`, p: { x: g.p[0], y: g.p[1] + 0.9, z: g.p[2] } }, d + 3); }
+    if (human) for (const g of DIGS) { if (g.who !== s.comp.def.id || s.has(g.id)) continue; const d = Math.hypot(g.p[0] - a.p.x, g.p[2] - a.p.z); if (d < 3.4 && Math.abs(g.p[1] - a.p.y) < 1.6) put({ id: g.id, kind: 'info', label: `${s.comp.def.name} could get through here`, p: { x: g.p[0], y: g.p[1] + 0.9, z: g.p[2] } }, d + 3); }
     for (const w of WAYLIGHTS) { if (w.need && !s.has(w.need)) continue; const d = Math.hypot(w.p[0] - a.p.x, w.p[2] - a.p.z); if (d < 2 && Math.abs(w.p[1] - a.p.y) < 1.6) put({ id: w.id, kind: 'rest', label: 'Rest at the waylight', p: { x: w.p[0], y: w.p[1] + 1.4, z: w.p[2] } }, d + 0.4); }
     return best;
   }
