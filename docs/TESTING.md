@@ -55,6 +55,7 @@ downed companion, recall, falling into the chasm, landing on a ledge with no way
 restarting the boss, creature return, and mashing buttons through dialogue.
 Another walks past the elder, Tobin and the clues in the Upper Works: the objective moves on with the player, and Tobin still hands over his supplies later. A playtest on
 29 December had found the objective stuck on Tobin deep inside the mine.
+The browser suite `menus` also reads the journal page as a player would: for one build the crosshair's style had hidden the current objective there.
 
 `tests/unit/mechanisms.test.ts` has 94 checks and works every lever, winch, wheel, switch, lock and chest from up to six sides, for each adventurer and animal that can use it: the
 character walks up, stays within reach of the handle, moves smoothly, sets what it should set and ends up on the floor. Every door has something that opens it; a lever let go halfway
