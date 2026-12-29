@@ -7,7 +7,7 @@ Machine: a 4-core Linux container **without a graphics card**. Chromium drew eve
 
 | Suite | What it covers | Result |
 | --- | --- | --- |
-| `npm test` | 330 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, the desktop shell, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, every lever and lock worked from several sides, aiming for all four, walking round the furniture, the four rolls, the goblin archers, the orc guards and their vault, how varied and how fair the fighting is, that no closed door can be walked round, waiting beside the lift, capes and coats against the body, clothing layers in the right order, how the animals walk and trot, how steadily they follow, villagers standing on the ground, the smith hitting her anvil, the F3 display and its graphics card readings | 330 passed |
+| `npm test` | 331 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, the desktop shell, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, every lever and lock worked from several sides, aiming for all four, walking round the furniture, the four rolls, the goblin archers, the orc guards and their vault, how varied and how fair the fighting is, that no closed door can be walked round, waiting beside the lift, capes and coats against the body, clothing layers in the right order, how the animals walk and trot, how steadily they follow, villagers standing on the ground, the smith hitting her anvil, the F3 display and its graphics card readings | 331 passed |
 | `npm run test:play` | A scripted player finishes the chapter without a browser. It saves and reloads at 17 points and finds the secrets | 4 of 4 pairs, 6.5 to 10.0 minutes of direct play. In 20 runs one defeat, and one run in which the scripted player pushed Fen against a plinth instead of walking round it; a person would not, and now it does not either. It does not visit the orc vault |
 | `npm run test:browser`, `pairs` | Every pair from title to play in the production build with real key and mouse events: previews, opening scene, walk, sprint, jump, roll, lantern, switch, companion movement, Rune's flight, pause, leave | passed |
 | ... `gamepad` | A simulated Xbox controller: menus, both sticks, dead zone, jump, roll, switch, button symbols, map, pause, unplugging and reconnecting | passed |
@@ -53,6 +53,8 @@ strolled round the gate to the chasm. Three more doors had such a gap, the Warde
 The unusual sequences in `npm test` include rapid switching, saving at each stage and saving again, defeat and return to the last waylight, a
 downed companion, recall, falling into the chasm, landing on a ledge with no way out, approaching the seal alone, collecting an item twice, forging twice, leaving and
 restarting the boss, creature return, and mashing buttons through dialogue.
+Another walks past the elder, Tobin and the clues in the Upper Works: the objective moves on with the player, and Tobin still hands over his supplies later. A playtest on
+29 December had found the objective stuck on Tobin deep inside the mine.
 
 `tests/unit/mechanisms.test.ts` has 94 checks and works every lever, winch, wheel, switch, lock and chest from up to six sides, for each adventurer and animal that can use it: the
 character walks up, stays within reach of the handle, moves smoothly, sets what it should set and ends up on the floor. Every door has something that opens it; a lever let go halfway
@@ -91,13 +93,28 @@ Three measuring tools replace looking at still pictures alone; their limits are 
 | Warden's hall, medium / high | 512 calls, 2.3 million / 536 calls, 2.4 million |
 | Cost of the December visual upgrade, drawn in software | Village up to a fifth slower than before (medium 1.8 to 2.1 s a frame here, low 1.1 to 1.3 s); underground 0 to 14 percent. On a graphics card this is not measured |
 | Page memory during play | about 250 MB of buffers and 280 MB of textures before mipmaps; decoded sound is estimated at 170 to 185 MB |
-| Build | 87 MB; title after about 40 MB |
+| Build | 88 MB; title after about 42 MB |
+
+### On a real graphics card
+
+One reading so far, from a playtester's 40-second screen recording of the desktop version on 29 December 2026, with F3 open and the recorder running: Windows laptop,
+GeForce RTX 5070 Ti Laptop GPU, 2560 × 1600, High.
+
+| What | Reading |
+| --- | --- |
+| Frame rate, Upper Works, collapsed tunnel and the edge of the camp | 203 to 240 fps; most likely held at 240 by the screen |
+| Slowest 1 percent | mostly 8.4 ms (119 fps); longest single frame 20.9 ms, on reaching the camp while the game saved |
+| Graphics card | 2.8 to 4.0 ms a frame, 61 to 85 percent busy, 74 to 77 °C, 95 to 107 W, 2.5 of 11.9 GB |
+| Processor | 0.1 to 0.3 ms for the game's rules, 2.8 to 4.9 ms for drawing |
+| Views | 316 to 534 draw calls, 0.9 to 1.5 million triangles |
+
+The heavier places (the village, the grotto, the Warden's hall) were not in the recording.
 
 ## Not verified
 
-- **Frame rate.** 60 frames per second at 1080p is the design target, not a measurement. There was no graphics card to measure on. The game picks a
-  preset from the graphics card's name on first run and lowers its resolution when frames take too long; both need checking on real
-  hardware: press F3.
+- **Frame rate on ordinary graphics cards.** 60 frames per second at 1080p is the design target. One fast laptop is far above it (see above);
+  nothing slower has been measured, nor the village on any card. The game picks a preset from the graphics card's name on first run and
+  lowers its resolution when frames take too long; both need checking on modest hardware: press F3.
 - **The new fighting by hand.** How the varied attacks, parries and answers feel, and whether their warnings are easy to read, was judged from
   numbers and still pictures. Nobody has played against them yet.
 - **Real people.** The scripted player knows the way. The 25 to 40 minute estimate for a first visit, the difficulty and the clarity of the
@@ -105,13 +122,13 @@ Three measuring tools replace looking at still pictures alone; their limits are 
 - **Sound by ear.** The first listener found the music on the title and the choice of pairs scratchy. Its coding errors were measured, the
   instruments and the files were made again, and the errors in the high range are now 5 to 16 dB lower than before. Whether it sounds clean
   is for ears to say.
-- **Real controllers.** Tested with a simulated standard gamepad only. Vibration and PlayStation controllers were never felt or seen
-  on a device.
+- **Real controllers.** The automated tests use a simulated standard gamepad. The recording above was played on a real one, walking and
+  looking only. Vibration and PlayStation controllers were never felt or seen on a device.
 - **Firefox and Safari.** Only Chromium was available.
 - **Shadw.cloud itself.** The limits above were reproduced in a local test server. The game is deployed and has been played there, but the
   live address cannot be reached from here.
-- **Readings from a real graphics card.** Load, temperature and the rest were checked in the packaged game with a stand-in for `nvidia-smi`,
-  and AMD's files with copies in a test folder.
+- **Readings from AMD cards.** NVIDIA's load, temperature, power, clock and memory have been seen working on a real card; AMD's files were
+  only checked with copies in a test folder.
 - **Long sessions.** The longest continuous run in one page was about five minutes of real time, or eight minutes of play.
 
 ## Known imperfections

@@ -1,7 +1,8 @@
 # The desktop version
 
 The same game in a window of its own (Electron), for Windows x64 and Linux x64, which covers the Steam Deck. This is the version meant
-for Steam. It is a **test build**: not code-signed, no App ID yet, and not yet measured on real graphics cards or on a Steam Deck.
+for Steam. It is a **test build**: not code-signed, no App ID yet, measured on one real graphics card so far and never on a
+Steam Deck.
 
 ## Getting a copy to test
 

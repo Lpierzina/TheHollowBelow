@@ -7,6 +7,8 @@ export interface QuestStep {
   text: string;
   /** Step is complete when every flag is set. */
   done: string[];
+  /** Going on without this step is allowed: once this flag is set the objective moves on, done or not. */
+  passed?: string;
   /** Map marker. */
   at: V3;
   /** Route the companion must take, when the step hinges on one. */
@@ -16,13 +18,13 @@ export interface QuestStep {
 }
 export const QUEST_NAME = 'Echoes Beneath Stonehaven';
 export const QUEST: QuestStep[] = [
-  { id: 'elder', title: 'A Quiet Village', text: 'Speak with Elder Maren', done: ['quest_started'], at: [3.2, 0, 57.5], log: 'Three days without word from the deep crew. Elder Maren asked for us by the well.' },
-  { id: 'supplies', title: 'Provisions', text: 'Collect expedition supplies from Tobin', done: ['supplies'], at: [16.2, 0, 67], log: 'The crew found an old stone doorway, then nothing. Tobin is packing supplies.' },
+  { id: 'elder', title: 'A Quiet Village', text: 'Speak with Elder Maren', done: ['quest_started'], passed: 'entered_mines', at: [3.2, 0, 57.5], log: 'Three days without word from the deep crew. Elder Maren asked for us by the well.' },
+  { id: 'supplies', title: 'Provisions', text: 'Collect expedition supplies from Tobin', done: ['supplies'], passed: 'entered_mines', at: [16.2, 0, 67], log: 'The crew found an old stone doorway, then nothing. Tobin is packing supplies.' },
   { id: 'enter', title: 'Into the Mountain', text: 'Enter the Forgotten Mines', done: ['entered_mines'], at: [0, -0.4, 21], log: 'Up the rail line and through the great portal. The lamps are still burning.' },
   { id: 'switch', title: 'Two Minds', text: 'Switch to {c}', done: ['learned_switch'], at: [0, -2, 1], log: 'The first gate is down and the winch is on the wrong side. {c} is already looking for another way.' },
   { id: 'gate', title: 'The First Gate', text: 'Find a way past the gate as {c}', done: ['gate1_open'], at: [3.1, -3, -13.4], route: 'gate1', log: 'Somebody lowered this gate from the inside.',
     hint: { fen: 'Dig through the debris on the west wall', onyx: 'Climb the rough timbers beside the gate', bristle: 'Excavate the soft earth on the east wall', rune: 'Fly through the vent above the gate' } },
-  { id: 'upper', title: 'The Upper Works', text: 'Investigate the Upper Works', done: ['clue_claws', 'clue_note'], at: [9.5, -6, -48.6], log: 'Tools dropped where people stood. Look for anything that says why.' },
+  { id: 'upper', title: 'The Upper Works', text: 'Investigate the Upper Works', done: ['clue_claws', 'clue_note'], passed: 'gate2_open', at: [9.5, -6, -48.6], log: 'Tools dropped where people stood. Look for anything that says why.' },
   { id: 'collapse', title: 'The Collapsed Tunnel', text: 'Find a way around the cave-in', done: ['gate2_open'], at: [47.2, -8.1, -42.8], route: 'collapse', log: 'The east tunnel is choked with stone, but the maintenance passage has a gate and the gate has a lever. On the far side, naturally.',
     hint: { fen: 'Follow the scent into the evacuation passage', onyx: 'Climb the damaged timbers to the ledge', bristle: 'Dig under the rubble', rune: 'Fly over the rubble' } },
   { id: 'camp', title: 'The Lost Camp', text: 'Search the mining camp for survivors', done: ['miner_found'], at: [70.2, -10, -65], route: 'camp', log: 'Cold fire, warm lantern. Someone is still here.',
@@ -90,6 +92,7 @@ export const DOCS: Record<string, { title: string; body: string[] }> = {
 /** Short remarks, shown as subtitles. {h} {c} */
 export const BARKS: Record<string, { who: string; text: string }> = {
   enter_mines: { who: '{h}', text: 'Lamps are still lit. Stay close, {c}.' },
+  no_supplies: { who: '{h}', text: 'We never saw Tobin about supplies. His stall is still open if we need it, {c}.' },
   seen_upper: { who: '{h}', text: 'All these tools. They left in a hurry.' },
   seen_collapse: { who: '{h}', text: 'No getting through that. Not on two legs.' },
   seen_camp: { who: '{h}', text: 'The camp. Someone was here not long ago.' },

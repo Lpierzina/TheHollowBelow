@@ -40,7 +40,7 @@ export class Game implements UIHost {
     this.ui = createUI(root, this); this.ui.show('boot'); this.input.onNav = (n) => { this.audio.unlock(); this.ui.nav(n); }; this.input.onDevice = () => { document.documentElement.dataset.device = this.input.device; this.ui.deviceChanged(); }; this.input.onMenu = (a) => this.menu(a); this.input.onPadLost = () => { if (this.mode === 'play') this.open('padlost'); }; this.input.onUnlock = () => { if (this.mode === 'play' && this.ui.screen === 'play') this.open('pause'); };
     for (const t of ['pointerdown', 'keydown'] as const) window.addEventListener(t, () => this.audio.unlock(), { capture: true }); document.addEventListener('visibilitychange', () => { if (document.hidden && this.mode === 'play' && this.ui.screen === 'play' && !this.dev) this.open('pause'); this.audio.setPaused(document.hidden); });
     this.platform.onPause(() => { if (this.mode === 'play' && this.ui.screen === 'play' && !this.dev) this.open('pause'); }); if (this.platform.name === 'desktop') this.audio.unlock();
-    window.addEventListener('resize', () => this.stage?.resize(innerWidth, innerHeight)); this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.paused = true; }); this.canvas.addEventListener('webglcontextrestored', () => { this.paused = false; });
+    this.fit(); this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.paused = true; }); this.canvas.addEventListener('webglcontextrestored', () => { this.paused = false; });
     if (first && !forced) this.settings.video.quality = suggestQuality(adapter());
     try { this.stage = new Stage(this.canvas, this.stageOptions()); this.stage.heard = (e) => this.audio.event(e); } catch (e) { console.error(e); this.ui.fail('This device cannot draw the Hollow', 'Hollowbound needs WebGL 2. Try a current version of Chrome, Edge, Firefox or Safari with hardware acceleration turned on.'); return; }
     this.stage.resize(innerWidth, innerHeight);
@@ -57,6 +57,12 @@ export class Game implements UIHost {
     requestAnimationFrame(this.frame); const cap = this.settings.video.fpsCap; if (cap && now < this.due - 1) return; this.due = Math.max(now, this.due + 1000 / (cap || 1000)); const raw = now - this.last, dt = Math.min(0.1, raw / 1000); this.last = now; if (this.paused) return;
     try { this.step(dt, raw); this.errors = 0; } catch (e) { console.error(e); if (++this.errors === 5) { this.paused = true; this.ui.fail('Something gave way', 'The game ran into a problem it could not climb out of. Your last save is safe. Reload the page to continue.'); } }
   };
+  /** Keeps the picture the size of the window, to the exact screen pixel where the browser can say what that is. */
+  private fit(): void {
+    const size = (): void => this.stage?.resize(innerWidth, innerHeight);
+    try { new ResizeObserver(([e]) => { const b = e.devicePixelContentBoxSize?.[0]; if (!this.stage || !b) return; this.stage.exact = { w: b.inlineSize, h: b.blockSize }; size(); }).observe(this.canvas, { box: 'device-pixel-content-box' }); }
+    catch { /* not every browser measures in screen pixels: rounded sizes then */ window.addEventListener('resize', size); }
+  }
   /** F3: the performance display, on every screen once the picture is there. */
   private togglePerf(): void { if (!this.stage) return; if (!this.perf) { const gl = this.stage.gl.getContext() as WebGL2RenderingContext; this.timer = new GpuTimer(gl); this.perf = new PerfOverlay(cardOf(gl), this.timer.available, this.platform.gpu); } this.perf.toggle(); }
   private timer: GpuTimer | null = null;

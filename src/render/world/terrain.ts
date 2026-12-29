@@ -32,13 +32,20 @@ export function terrainMaterial(arr: { col: DataArrayTexture; nrm: DataArrayText
       vec3 P = vLitW, N0 = normalize(vN0), dPx = dFdx(P), dPy = dFdy(P);
       vec3 an = abs(N0), bw = pow(an, vec3(4.0)); bw /= bw.x + bw.y + bw.z;
       vec4 w = max(vW, 0.0); w /= max(dot(w, vec4(1.0)), 1e-3);
-      // floors only where the ground is level; the bake already separated them, this keeps projection stretch away
+      // floors are projected from above; where one climbs into a wall the sides take over, or it would smear into streaks
+      // (the smoothed normal still reads as level there, so the slope is taken from the surface itself as well)
+      vec3 fn = abs(cross(dPx, dPy)); fn /= max(length(fn), 1e-9); vec2 fs = an.xz + fn.xz; fs *= fs; float steep = 1.0 - smoothstep(0.50, 0.80, min(an.y, fn.y)), sx = fs.x / max(fs.x + fs.y, 1e-4);
       vec3 alb = vec3(0.0), nn = vec3(0.0); float ro = 0.0, ao = 0.0, me = 0.0, sum = 0.0;
       vec3 mac = texture(uNoise, P * 0.021).rgb; float mid = texture(uNoise, P * 0.11).g;
       vec2 warp = (texture(uNoise, P * 0.06).rg - 0.5) * 0.5;
       for (int i = 0; i < 4; i++) {
         float wi = w[i]; if (wi < 0.02) continue; float L = uBaseL + float(i), T = 1.0 / uTile[i];
-        if (i == 1 || i == 3) { vec2 u = P.xz * T + warp * (i == 1 ? 1.0 : 0.0); tap(alb, ro, nn, ao, me, sum, u, dPx.xz * T, dPy.xz * T, L, wi, vec3(1, 0, 0), vec3(0, 0, -1)); }
+        if (i == 1 || i == 3) {
+          vec2 wr = i == 1 ? warp : vec2(0.0);
+          if (steep < 0.98) { vec2 u = P.xz * T + wr; tap(alb, ro, nn, ao, me, sum, u, dPx.xz * T, dPy.xz * T, L, wi * (1.0 - steep), vec3(1, 0, 0), vec3(0, 0, -1)); }
+          if (steep * sx > 0.05) { float sg = N0.x > 0.0 ? -1.0 : 1.0; vec2 k = vec2(sg, -1.0) * T; tap(alb, ro, nn, ao, me, sum, P.zy * k + wr, dPx.zy * k, dPy.zy * k, L, wi * steep * sx, vec3(0, 0, sg), vec3(0, 1, 0)); }
+          if (steep * (1.0 - sx) > 0.05) { float sg = N0.z > 0.0 ? 1.0 : -1.0; vec2 k = vec2(sg, -1.0) * T; tap(alb, ro, nn, ao, me, sum, P.xy * k + wr, dPx.xy * k, dPy.xy * k, L, wi * steep * (1.0 - sx), vec3(sg, 0, 0), vec3(0, 1, 0)); }
+        }
         else {
           vec2 wr = i == 0 ? warp * 0.7 : vec2(0.0);
           if (bw.x > 0.12) { float sg = N0.x > 0.0 ? -1.0 : 1.0; vec2 k = vec2(sg, -1.0) * T; tap(alb, ro, nn, ao, me, sum, P.zy * k + wr, dPx.zy * k, dPy.zy * k, L, wi * bw.x, vec3(0, 0, sg), vec3(0, 1, 0)); }

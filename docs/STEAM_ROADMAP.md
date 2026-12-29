@@ -1,7 +1,7 @@
 # From browser build to Steam
 
 There is a browser build and a desktop test build ([DESKTOP.md](DESKTOP.md)). Neither is a finished Steam product: there is no App ID, no
-code signing, no measurement on real graphics cards and no Steam Deck verification. This page lists what exists and what is left.
+code signing, only one measurement on a real graphics card and no Steam Deck verification. This page lists what exists and what is left.
 
 ## What is ready for it
 

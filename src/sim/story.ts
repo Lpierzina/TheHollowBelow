@@ -19,7 +19,9 @@ export class Story {
   private readonly sim: Sim; private stepId = ''; private readonly inside = new Set<string>(); private hintQ: { id: string; t: number }[] = [];
   constructor(sim: Sim) { this.sim = sim; }
   fill(t: string): string { const s = this.sim; return t.replaceAll('{h}', s.hero.def.name.split(' ')[0]).replaceAll('{c}', s.comp.def.name); }
-  get step(): QuestStep { const s = this.sim; return QUEST.find((q) => !q.done.every((f) => s.flags.has(f))) ?? QUEST[QUEST.length - 1]; }
+  /** The first step still ahead. One that was walked past no longer counts, so it can never hide the way on. */
+  get step(): QuestStep { const f = this.sim.flags; return QUEST.find((q) => !(q.passed && f.has(q.passed)) && !this.did(q)) ?? QUEST[QUEST.length - 1]; }
+  did(q: QuestStep): boolean { return q.done.every((f) => this.sim.flags.has(f)); }
   get finished(): boolean { return this.sim.flags.has('quest_complete'); }
   objective(): Objective {
     const s = this.sim, q = this.step, c = s.comp.def.id;
@@ -102,11 +104,11 @@ export class Story {
     if (id.startsWith('read:')) { const d = id.slice(5); if (DOCS[d]) { s.emit({ t: 'doc', id: d }); s.readDocs.add(d); this.set('read_' + d); s.sfx('paper', s.actor.p, 0.6); } if (d.startsWith('tablet') || d === 'machine') s.sfx('runes', s.actor.p, 0.5); return; }
     switch (id) {
       case 'talk_elder':
-        if (!has('quest_started')) this.say('elder_start', () => { this.set('quest_started'); });
+        if (!has('quest_started') && !has('seal_seen')) this.say('elder_start', () => { this.set('quest_started'); });
         else if (has('seal_seen') && !has('quest_complete')) this.say('elder_end', () => { s.give('mantle', 1); this.set('quest_complete'); s.addXp(120); s.emit({ t: 'achievement', id: 'ACH_CHAPTER_ONE' }); s.emit({ t: 'complete' }); });
         else this.say(has('quest_complete') ? 'elder_after' : has('joss_home') ? 'elder_joss' : 'elder_wait'); break;
       case 'talk_merchant':
-        if (has('quest_started') && !has('supplies')) this.say('merchant_first', () => { this.set('supplies'); s.give('draught', 2); s.lantern = true; });
+        if ((has('quest_started') || has('entered_mines')) && !has('supplies')) this.say('merchant_first', () => { this.set('supplies'); s.give('draught', 2); s.lantern = true; });
         else this.say('merchant', () => s.emit({ t: 'shop', id: 'merchant' })); break;
       case 'talk_smith': this.say(s.items.weapon_t2 ? 'smith_done' : has('met_smith') ? 'smith' : 'smith_first', () => { this.set('met_smith'); if (!s.items.weapon_t2) s.emit({ t: 'shop', id: 'smith' }); }); break;
       case 'talk_joss_home': this.say('joss_home'); break;
@@ -127,7 +129,7 @@ export class Story {
       case 'vault_unlock': s.items.vault_key = 0; s.sfx('lever', s.actor.p, 0.8); break;
       case 'vault_chest': s.addXp(60); for (const [k, n] of VAULT) s.give(k, n); s.sfx('secret', s.actor.p, 0.9); this.bark(id); s.requestSave(true); break;
       // ---- volumes
-      case 'enter_mines': this.bark(id); s.hint('lantern'); break;
+      case 'enter_mines': this.bark(has('supplies') ? id : 'no_supplies'); s.hint('lantern'); break;
       case 'seen_hall': s.hint('switch'); break;
       case 'seen_grotto': case 'seen_water': case 'seen_lift': case 'seen_camp': case 'seen_workshop': case 'seen_upper': case 'seen_collapse': case 'chasm_crossed': case 'seen_vault': this.bark(id); break;
       case 'seen_chasm': this.play('chasm', () => this.bark('seen_chasm')); s.emit({ t: 'achievement', id: 'ACH_THE_DEEP' }); break;
