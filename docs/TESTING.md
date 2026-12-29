@@ -1,13 +1,13 @@
 # What was tested, and what was not
 
-Last full run: 28 December 2026. The browser suites ran against the committed build in `site/`, the one Shadw.cloud serves.
+Last full run: 29 December 2026. The browser suites ran against the committed build in `site/`, the one Shadw.cloud serves.
 Machine: a 4-core Linux container **without a graphics card**. Chromium drew everything in software.
 
 ## Results
 
 | Suite | What it covers | Result |
 | --- | --- | --- |
-| `npm test` | 220 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, the desktop shell, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, the four rolls, the goblin archers, the orc guards and their vault, how varied and how fair the fighting is, that no closed door can be walked round, waiting beside the lift, capes and coats against the body, clothing layers in the right order, how the animals walk and trot, how steadily they follow, villagers standing on the ground, the smith hitting her anvil, the F3 display and its graphics card readings | 163 passed |
+| `npm test` | 330 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, the desktop shell, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, every lever and lock worked from several sides, aiming for all four, walking round the furniture, the four rolls, the goblin archers, the orc guards and their vault, how varied and how fair the fighting is, that no closed door can be walked round, waiting beside the lift, capes and coats against the body, clothing layers in the right order, how the animals walk and trot, how steadily they follow, villagers standing on the ground, the smith hitting her anvil, the F3 display and its graphics card readings | 330 passed |
 | `npm run test:play` | A scripted player finishes the chapter without a browser. It saves and reloads at 17 points and finds the secrets | 4 of 4 pairs, 6.5 to 10.0 minutes of direct play. In 20 runs one defeat, and one run in which the scripted player pushed Fen against a plinth instead of walking round it; a person would not, and now it does not either. It does not visit the orc vault |
 | `npm run test:browser`, `pairs` | Every pair from title to play in the production build with real key and mouse events: previews, opening scene, walk, sprint, jump, roll, lantern, switch, companion movement, Rune's flight, pause, leave | passed |
 | ... `gamepad` | A simulated Xbox controller: menus, both sticks, dead zone, jump, roll, switch, button symbols, map, pause, unplugging and reconnecting | passed |
@@ -64,6 +64,8 @@ counts half as much again, Bram is without his shield until it is back, a roll o
 `tests/unit/walk.test.ts` walks a person and the wolf between spots round every solid piece of furniture, without a single jump. It was written after two of four scripted
 players had stopped for good at a plank pile and a crate in the lost camp; the cause was a step that the physics engine sometimes refused. A few places ask for a jump on purpose, and
 the stream in the grotto has one steep bank.
+
+On the way back over the chasm the wolf used to miss his leap in one try out of ten, because he had hardly any floor to land on. There is a stone slab now: none missed in 260 tries.
 
 ## How the characters move
 

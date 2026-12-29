@@ -46,10 +46,11 @@ export class Body {
   }
   /**
    * Up, over and down again onto a low edge. The controller's own step now and then catches on one, above all where the ground
-   * before it is uneven, and whoever walks there would stand against a plank for good.
+   * before it is uneven, and whoever walks there would stand against a plank for good. For made things only: on bare rock it
+   * would let an animal cling to a lip that it ought to slide from.
    */
-  private stepUp(dx: number, dz: number, reach: number, mask: number): boolean {
-    const d = Math.hypot(dx, dz), f = Math.max(d, reach) / d, x = dx * f, z = dz * f, snap = this.snap;
+  private stepUp(dx: number, dz: number, mask: number): boolean {
+    const d = Math.hypot(dx, dz), f = Math.max(d, this.r * 0.24 + 0.07) / d, x = dx * f, z = dz * f, snap = this.snap;
     this.setSnap(false);
     try {
       const u = this.sweep(0, 0, 0, 0, this.up, 0, mask).y; if (!(u > 0.05)) return false;
@@ -63,15 +64,16 @@ export class Body {
     this.kcc.computeColliderMovement(this.col, { x: dx, y: dy, z: dz }, undefined, query(mask));
     const m = this.kcc.computedMovement();
     this.grounded = this.kcc.computedGrounded();
-    this.wallX = 0; this.wallZ = 0; this.headHit = false;
+    this.wallX = 0; this.wallZ = 0; this.headHit = false; let made = false;
     for (let i = 0; i < this.kcc.numComputedCollisions(); i++) {
-      const n = this.kcc.computedCollision(i)?.normal1;
+      const c = this.kcc.computedCollision(i), n = c?.normal1;
       if (!n) continue;
+      if (Math.abs(n.y) < 0.95 && c.collider && ((c.collider.collisionGroups() >>> 16) & (G.PROP | G.DOOR))) made = true;
       if (Math.abs(n.y) < 0.5) { this.wallX += n.x; this.wallZ += n.z; } else if (n.y < -0.5) this.headHit = true;
     }
     const l = Math.hypot(this.wallX, this.wallZ); if (l > 1) { this.wallX /= l; this.wallZ /= l; }
     const want = dx * dx + dz * dz, ran = m.x * dx + m.z * dz;
-    if (stood && this.snap && l > 0.3 && want > 1e-4 && ran < want * 0.3 && m.y < 0.05 && (this.stepUp(dx, dz, this.r * 0.24 + 0.07, mask) || this.stepUp(dx, dz, 0.3, mask))) { this.grounded = true; this.wallX = this.wallZ = 0; return; }
+    if (made && stood && this.snap && want > 1e-4 && ran < want * 0.3 && m.y < 0.05 && this.stepUp(dx, dz, mask)) { this.grounded = true; this.wallX = this.wallZ = 0; return; }
     if (Number.isFinite(m.x + m.y + m.z)) { this.p.x += m.x; this.p.y += m.y; this.p.z += m.z; }
     this.sync();
   }

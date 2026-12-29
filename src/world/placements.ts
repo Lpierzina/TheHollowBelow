@@ -311,6 +311,8 @@ put('statue_pair', -30.4, -22, -131.6, -90, { s: 0.9 }); put('brazier_ancient', 
 // the pilgrims' side: benches, cloths by the ways in, lights left behind
 by('bench_stone', -47.4, -29, -100.6, S); put('offerings', -46, -29, -101.2, 200); wall('vein_crystal', -61, -26, -100.6, S, { s: 1.7 }); wall('vein_crystal', -43, -25.6, -101.6, S, { s: 1.6 }); put('urn_group', -42.4, -29, -101.6, 200); wall('wall_growth', -56.6, -25.8, -101, S, { s: 1.7 }); put('urn_shards', -58.4, -29, -103.4, 0);
 wall('banner_ancient', -57, -25, -155.6, N, { s: 1.35 }); wall('banner_ancient', -47, -25, -155.6, N, { s: 1.35 }); by('bench_stone', -58.6, -30.6, -156, N); put('offerings', -60.4, -30.6, -156, 0); put('urn_group', -42.2, -30.6, -159.6, 20); wall('vein_crystal', -65, -27.4, -156, N, { s: 1.6 }); wall('vein_crystal', -40.6, -27, -158, N, { s: 1.6 }); by('bench_stone', -31, -22, -124, E); put('offerings', -32, -22, -122.4, 90);
+// a slab at the mouth of the animals' tunnel: whoever leaps back across needs somewhere to land
+put('slab_a', -82.2, -33.52, -120.35, 28, { s: 1.35, fix: true });
 // the far city: colossal facades across the void, seen only from a distance
 for (const [x, y, z, s, a] of [[-140, -58, -140, 4.4, 80], [-141, -58, -124, 5, 92], [-134, -58, -149, 3.8, 50], [-132, -58, -114, 4, 118]]) hang('warden_gate', x, y, z, a, { s, solid: false, id: 'far' });
 for (let i = 0; i < 9; i++) hang('pillar', -118 - (i % 3) * 7, -62, -116 - i * 3.6, 0, { s: 4.4 + (i % 2) * 1.4, solid: false, id: 'far' });
