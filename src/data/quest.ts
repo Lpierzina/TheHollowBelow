@@ -7,8 +7,8 @@ export interface QuestStep {
   text: string;
   /** Step is complete when every flag is set. */
   done: string[];
-  /** Going on without this step is allowed: once this flag is set the objective moves on, done or not. */
-  passed?: string;
+  /** Once one of these is set somebody has got beyond this step, one way or another: the objective moves on, done or not, and never sends anybody back. */
+  passed?: string[];
   /** Map marker. */
   at: V3;
   /** Route the companion must take, when the step hinges on one. */
@@ -18,26 +18,26 @@ export interface QuestStep {
 }
 export const QUEST_NAME = 'Echoes Beneath Stonehaven';
 export const QUEST: QuestStep[] = [
-  { id: 'elder', title: 'A Quiet Village', text: 'Speak with Elder Maren', done: ['quest_started'], passed: 'entered_mines', at: [3.2, 0, 57.5], log: 'Three days without word from the deep crew. Elder Maren asked for us by the well.' },
-  { id: 'supplies', title: 'Provisions', text: 'Collect expedition supplies from Tobin', done: ['supplies'], passed: 'entered_mines', at: [16.2, 0, 67], log: 'The crew found an old stone doorway, then nothing. Tobin is packing supplies.' },
-  { id: 'enter', title: 'Into the Mountain', text: 'Enter the Forgotten Mines', done: ['entered_mines'], at: [0, -0.4, 21], log: 'Up the rail line and through the great portal. The lamps are still burning.' },
-  { id: 'switch', title: 'Two Minds', text: 'Switch to {c}', done: ['learned_switch'], at: [0, -2, 1], log: 'The first gate is down and the winch is on the wrong side. {c} is already looking for another way.' },
-  { id: 'gate', title: 'The First Gate', text: 'Find a way past the gate as {c}', done: ['gate1_open'], at: [3.1, -3, -13.4], route: 'gate1', log: 'Somebody lowered this gate from the inside.',
+  { id: 'elder', title: 'A Quiet Village', text: 'Speak with Elder Maren', done: ['quest_started'], passed: ['entered_mines'], at: [3.2, 0, 57.5], log: 'Three days without word from the deep crew. Elder Maren asked for us by the well.' },
+  { id: 'supplies', title: 'Provisions', text: 'Collect expedition supplies from Tobin', done: ['supplies'], passed: ['entered_mines'], at: [16.2, 0, 67], log: 'The crew found an old stone doorway, then nothing. Tobin is packing supplies.' },
+  { id: 'enter', title: 'Into the Mountain', text: 'Enter the Forgotten Mines', done: ['entered_mines'], passed: ['gate1_open', 'seen_upper'], at: [0, -0.4, 21], log: 'Up the rail line and through the great portal. The lamps are still burning.' },
+  { id: 'switch', title: 'Two Minds', text: 'Switch to {c}', done: ['learned_switch'], passed: ['gate1_open', 'seen_upper'], at: [0, -2, 1], log: 'The first gate is down and the winch is on the wrong side. {c} is already looking for another way.' },
+  { id: 'gate', title: 'The First Gate', text: 'Find a way past the gate as {c}', done: ['gate1_open'], passed: ['seen_upper'], at: [3.1, -3, -13.4], route: 'gate1', log: 'Somebody lowered this gate from the inside.',
     hint: { fen: 'Dig through the debris on the west wall', onyx: 'Climb the rough timbers beside the gate', bristle: 'Excavate the soft earth on the east wall', rune: 'Fly through the vent above the gate' } },
-  { id: 'upper', title: 'The Upper Works', text: 'Investigate the Upper Works', done: ['clue_claws', 'clue_note'], passed: 'gate2_open', at: [9.5, -6, -48.6], log: 'Tools dropped where people stood. Look for anything that says why.' },
-  { id: 'collapse', title: 'The Collapsed Tunnel', text: 'Find a way around the cave-in', done: ['gate2_open'], at: [47.2, -8.1, -42.8], route: 'collapse', log: 'The east tunnel is choked with stone, but the maintenance passage has a gate and the gate has a lever. On the far side, naturally.',
+  { id: 'upper', title: 'The Upper Works', text: 'Investigate the Upper Works', done: ['clue_claws', 'clue_note'], passed: ['gate2_open', 'miner_found', 'seen_grotto', 'seen_water'], at: [9.5, -6, -48.6], log: 'Tools dropped where people stood. Look for anything that says why.' },
+  { id: 'collapse', title: 'The Collapsed Tunnel', text: 'Find a way around the cave-in', done: ['gate2_open'], passed: ['miner_found', 'seen_grotto', 'seen_water'], at: [47.2, -8.1, -42.8], route: 'collapse', log: 'The east tunnel is choked with stone, but the maintenance passage has a gate and the gate has a lever. On the far side, naturally.',
     hint: { fen: 'Follow the scent into the evacuation passage', onyx: 'Climb the damaged timbers to the ledge', bristle: 'Dig under the rubble', rune: 'Fly over the rubble' } },
-  { id: 'camp', title: 'The Lost Camp', text: 'Search the mining camp for survivors', done: ['miner_found'], at: [70.2, -10, -65], route: 'camp', log: 'Cold fire, warm lantern. Someone is still here.',
+  { id: 'camp', title: 'The Lost Camp', text: 'Search the mining camp for survivors', done: ['miner_found'], passed: ['seen_water'], at: [70.2, -10, -65], route: 'camp', log: 'Cold fire, warm lantern. Someone is still here.',
     hint: { fen: 'Track the survivor by scent', onyx: 'Look for a high way into the powder store', bristle: 'Dig toward the sound of breathing', rune: 'Scout for an opening above the powder store' } },
-  { id: 'rescue', title: 'Joss', text: 'Tend to the injured miner', done: ['miner_rescued'], at: [70.2, -10, -65], log: 'His name is Joss. He barred the door and waited in the dark for two days.' },
-  { id: 'secure', title: 'Hold the Camp', text: 'Defend the camp', done: ['camp_secured'], at: [60, -10, -48], log: 'They followed the light.' },
-  { id: 'return', title: 'A Way Home', text: 'Raise the return gate for Joss', done: ['return_open'], at: [62.8, -10, -41], log: 'The return passage runs straight back to the Upper Works. Joss can walk that far.' },
+  { id: 'rescue', title: 'Joss', text: 'Tend to the injured miner', done: ['miner_rescued'], passed: ['seen_water'], at: [70.2, -10, -65], log: 'His name is Joss. He barred the door and waited in the dark for two days.' },
+  { id: 'secure', title: 'Hold the Camp', text: 'Defend the camp', done: ['camp_secured'], passed: ['seen_water'], at: [60, -10, -48], log: 'They followed the light.' },
+  { id: 'return', title: 'A Way Home', text: 'Raise the return gate for Joss', done: ['return_open'], passed: ['seen_water'], at: [62.8, -10, -41], log: 'The return passage runs straight back to the Upper Works. Joss can walk that far.' },
   { id: 'water', title: 'The Waterworks', text: 'Restore the Ancient Waterworks', done: ['ww_power'], at: [-4, -26, -104], log: 'Joss says the old lift ran on water. The wheel is older than the lift. Older than the village.',
     hint: {} },
   { id: 'lift', title: 'The Old Lift', text: 'Reactivate the lift', done: ['lift_on'], at: [-32.4, -28, -63.4], log: 'Water moves the wheel, the wheel moves the gears, and the gears run toward the lift.' },
-  { id: 'chasm', title: 'The Deep Chasm', text: 'Cross the Deep Chasm', done: ['chasm_crossed'], at: [-52, -30.6, -155], route: 'chasm', log: 'There are lights on the far side. There should not be lights on the far side.',
+  { id: 'chasm', title: 'The Deep Chasm', text: 'Cross the Deep Chasm', done: ['chasm_crossed'], passed: ['seen_workshop', 'relic_taken'], at: [-52, -30.6, -155], route: 'chasm', log: 'There are lights on the far side. There should not be lights on the far side.',
     hint: { fen: 'Find the low passage along the west wall', onyx: 'Leap the broken bridge', bristle: 'Dig down along the west wall', rune: 'Fly to the central pillar' } },
-  { id: 'workshop', title: 'The Workshop', text: 'Explore the Ancient Workshop', done: ['seen_workshop'], at: [-14, -33, -157.5], log: 'Dressed stone, bronze gearing. Nobody from Stonehaven built this.' },
+  { id: 'workshop', title: 'The Workshop', text: 'Explore the Ancient Workshop', done: ['seen_workshop'], passed: ['relic_taken'], at: [-14, -33, -157.5], log: 'Dressed stone, bronze gearing. Nobody from Stonehaven built this.' },
   { id: 'relic', title: 'The Heart', text: "Retrieve the relic from the alcove as {c}", done: ['relic_taken'], at: [-4, -28, -174.6], route: 'relic', log: 'The great machine is missing its heart. It sits in an alcove no person could reach.',
     hint: { fen: 'Dig out the low passage behind the machine', onyx: 'Climb the timbers to the alcove', bristle: 'Break the mineral crust behind the machine', rune: 'Fly up to the alcove' } },
   { id: 'origin', title: 'What Woke It', text: 'Set the relic in the great machine', done: ['warden_gate'], at: [-4, -33, -155.2], log: 'Put the heart back. See what remembers.' },
@@ -51,11 +51,17 @@ export const EPILOGUE = { title: 'Chapter Two: The Fungal Kingdom', text: 'The F
 
 /** Waterworks alternates partners; the HUD follows the live stage. */
 export const WATER_STAGES: { until: string; who: 'human' | 'companion'; text: string; at: V3; route?: RouteId; hint?: Partial<Record<CompanionId, string>> }[] = [
-  { until: 'ww_pin', who: 'companion', text: 'Free the locking pin in the intake chamber as {c}', at: [-4, -20, -125], route: 'intake', hint: { fen: 'Dig into the drain in the north-west corner', onyx: 'Climb to the opening on the north wall', bristle: 'Dig in the north-east corner', rune: 'Fly through the high vent on the north wall' } },
+  { until: 'ww_pin', who: 'companion', text: 'Free the locking pin in the intake chamber as {c}', at: [-4, -20, -125], route: 'intake', hint: { fen: 'Dig into the drain in the north-west corner', onyx: 'Climb the timbers to the opening in the north wall', bristle: 'Dig in the north-east corner', rune: 'Fly through the vent high in the north wall, up to the right of the capstan' } },
   { until: 'ww_flow', who: 'human', text: 'Turn the sluice capstan', at: [-4.4, -26, -112.4] },
-  { until: 'ww_brake', who: 'companion', text: 'Release the wheel brake in the west loft as {c}', at: [-23.6, -21.4, -106], route: 'brake', hint: { fen: 'Dig into the culvert on the west wall', onyx: 'Climb the timbers to the loft', bristle: 'Break through the crust on the west wall', rune: 'Fly up to the loft' } },
+  { until: 'ww_brake', who: 'companion', text: 'Release the wheel brake in the west loft as {c}', at: [-23.6, -21.4, -106], route: 'brake', hint: { fen: 'Dig into the culvert on the west wall', onyx: 'Climb the timbers on the west side to the loft', bristle: 'Break through the crust on the west wall', rune: 'Fly up to the loft above the timbers on the west side' } },
   { until: 'ww_power', who: 'human', text: 'Engage the great gears', at: [-15.6, -26, -101.4] },
 ];
+
+/** What the hero says at a machine that is held fast: what holds it, who can get there, and where. */
+export const STUCK: Record<'ww_pin' | 'ww_brake', Record<CompanionId, string>> = {
+  ww_pin: { fen: 'Pinned, from behind that wall. {c}, the drain in the north-west corner. Dig us a way in.', onyx: 'Pinned, from behind that wall. {c}, the opening at the top of those timbers. Up you go.', bristle: 'Pinned, from behind that wall. {c}, the soft ground in the north-east corner. Dig.', rune: 'Pinned, from behind that wall. {c}, the vent, high up on the right. In you go.' },
+  ww_brake: { fen: 'There is a brake on the wheel, up in that loft. {c}, the culvert in the west wall. Dig.', onyx: 'There is a brake on the wheel, up in that loft. {c}, climb the timbers and let it go.', bristle: 'There is a brake on the wheel, up in that loft. {c}, that crust on the west wall will not stop you.', rune: 'There is a brake on the wheel, up in that loft. {c}, fly up and let it go.' },
+};
 
 export interface Line { who: string; text: string }
 type Lines = Line[];
@@ -98,6 +104,9 @@ export const BARKS: Record<string, { who: string; text: string }> = {
   seen_camp: { who: '{h}', text: 'The camp. Someone was here not long ago.' },
   seen_grotto: { who: '{h}', text: 'Would you look at that.' },
   seen_water: { who: '{h}', text: 'The village never built this.' },
+  left_camp: { who: '{h}', text: 'The village never built this. And somebody lit that lantern in the camp, {c}. We should still go back and look.' },
+  ww_pin: { who: '{h}', text: 'I heard it drop. The capstan is free.' },
+  ww_brake: { who: '{h}', text: 'The wheel is loose. Now the great gears.' },
   seen_lift: { who: '{h}', text: 'The old lift. If we can wake it, we have a road home.' },
   seen_chasm: { who: '{h}', text: 'There are buildings over there. Whole streets of them.' },
   seen_vault: { who: '{h}', text: 'Orc colours, {c}. Nobody posts guards on an empty room.' },
@@ -109,7 +118,7 @@ export const BARKS: Record<string, { who: string; text: string }> = {
 /** Contextual teaching, shown once as a small prompt. {action} tokens become device glyphs. */
 export const HINTS: Record<string, string> = {
   move: '{move} to walk, {look} to look around', sprint: 'Hold {sprint} to run', jump: '{jump} to clear the fallen beam', roll: '{dodge} to roll out of harm\'s way', lantern: '{lantern} raises or shutters the lantern',
-  switch: '{switch} to see through {c}\'s eyes', recall: 'Hold {command} to call your partner back', command: 'Tap {command}: stay or follow', sense: 'Hold {guard} to use {c}\'s senses',
+  switch: '{switch} to see through {c}\'s eyes', become: '{switch} to go as {c}', back: '{switch} to go on as {h}', ladder: 'Walk into a ladder to climb it. {jump} lets go', recall: 'Hold {command} to call your partner back', command: 'Tap {command}: stay or follow', sense: 'Hold {guard} to use {c}\'s senses',
   combat: '{light} strike, {heavy} heavy strike, {dodge} roll, {guard} guard', lock: '{lock} locks on to an enemy', signature: 'Hold {guard} and press {heavy}: signature attack', heal: '{heal} to drink a draught',
   fly: '{jump} to rise, {dodge} to descend, move to glide', climb: 'Walk into rough timber to climb', leap: 'Sprint and {jump} to make a great leap', dig: '{interact} to dig', approach: 'Stay low with {crouch} to move unseen', waylight: 'Waylights keep your place. Rest at one to recover', wait: '{c} cannot follow here and will wait. Hold {command} to call', distract: '{ability} draws enemies away', archer: 'Arrows can be rolled through with {dodge} or caught on a guard with {guard}',
   aim: 'Hold {guard} to take aim and {light} to loose at the crosshair. Keep {light} held for a harder shot, and go for the head',

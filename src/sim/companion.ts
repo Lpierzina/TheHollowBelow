@@ -2,7 +2,9 @@ import type { CompanionDef } from '../data/companions.ts';
 import type { AttackDef } from '../data/heroes.ts';
 import { CLIMBS, type ClimbDef } from '../world/entities.ts';
 import { Actor, type Intent } from './actor.ts';
+import { edge } from './haul.ts';
 import { angDiff, clamp, damp, distXZ, yawTo } from './math.ts';
+import type { Vec3 } from './math.ts';
 import { Repertoire } from './moves.ts';
 import type { Physics } from './physics.ts';
 import type { Sim } from './sim.ts';
@@ -17,14 +19,14 @@ export class Companion extends Actor {
   climb: ClimbDef | null = null; private climbCd = 0;
   private jumpBuf = 0; private stepD = 0; private coyote = 0; private landT = 0; private flapT = 0;
   idleT = 0; private readonly did = new Repertoire();
-  constructor(def: CompanionDef, phys: Physics) { super(def.id, phys, def.radius, def.height, 0.4); this.def = def; this.hp = this.maxHp = def.hp; }
+  constructor(def: CompanionDef, phys: Physics) { super(def.id, phys, def.radius, def.height, 0.4); this.def = def; this.hp = this.maxHp = def.hp; this.lip = 0.95; }
   get busy(): boolean { return (!!this.action && !this.action.soft) || !!this.errand; }
   get flying(): boolean { return this.mode === 'fly'; }
 
   update(sim: Sim, it: Intent, dt: number): void {
     const d = this.def;
     this.iframes = Math.max(0, this.iframes - dt); this.distractCd -= dt; this.jumpBuf -= dt; this.wait -= dt; this.climbCd -= dt; this.landT -= dt;
-    this.coyote = this.body.grounded ? 0.12 : this.coyote - dt;
+    this.coyote = this.body.grounded && this.slideT === 0 ? 0.12 : this.coyote - dt;
     if (this.wait <= 0) this.stamina = Math.min(this.maxStamina, this.stamina + 24 * dt);
     this.sensing = it.guard && this.alive; this.senseAmt = damp(this.senseAmt, this.sensing ? 1 : 0, 7, dt);
     if (this.mode === 'downed') {
@@ -43,7 +45,8 @@ export class Companion extends Actor {
       else if (it.ability && this.distractCd <= 0) this.distract(sim);
       else if (it.light || it.heavy) this.strike(sim, it, it.heavy);
     }
-    if (this.mode === 'climb') { this.climbMove(sim, it, dt); this.clock(sim, dt); return; }
+    if (this.over && this.mode !== 'climb') { this.over = null; this.extra.over = 0; }
+    if (this.mode === 'climb') { if (this.over) this.climbOver(sim, dt); else if (this.climb) this.climbMove(sim, it, dt); else this.mode = 'air'; this.clock(sim, dt); return; }
     if (this.mode === 'fly') { this.fly(sim, it, dt, false); this.clock(sim, dt); return; }
 
     const low = (k: number): boolean => sim.phys.cast(this.p.x + (wish > 0 ? (it.mx / wish) * k : 0), this.p.y + this.height * 0.5, this.p.z + (wish > 0 ? (it.mz / wish) * k : 0), 0, 1, 0, 1.05) >= 0;
@@ -72,11 +75,15 @@ export class Companion extends Actor {
     }
     if (d.climbs && this.climbCd <= 0 && wish > 0.3 && !this.busy) for (const c of CLIMBS) {
       const dx = this.p.x - c.p[0], dz = this.p.z - c.p[2], off = dx * c.n[0] + dz * c.n[1], lat = Math.abs(dx * c.n[1] - dz * c.n[0]);
-      if (off > -0.4 && off < c.out + 0.7 && lat < c.hw && this.p.y > c.p[1] - 0.8 && this.p.y < c.top - 0.3 && (it.mx * c.n[0] + it.mz * c.n[1]) / wish < -0.45) { this.mode = 'climb'; this.climb = c; this.vel.x = this.vel.y = this.vel.z = 0; sim.sfx('climb', this.p, 0.7); sim.hintDone('climb'); return; }
+      if (off > -0.4 && off < c.out + 0.7 && lat < c.hw && this.p.y > c.p[1] - 0.8 && this.p.y < c.top - 0.3 && (it.mx * c.n[0] + it.mz * c.n[1]) / wish < -0.45) { this.mode = 'climb'; this.climb = c; this.extra.ly = c.logs[0]; this.extra.lh = c.logs[1]; this.extra.lt = c.top; this.extra.over = 0; this.vel.x = this.vel.y = this.vel.z = 0; sim.sfx('climb', this.p, 0.7); sim.hintDone('climb'); return; }
     }
+    if (!this.body.grounded && this.airT > 0.08 && wish > 0.3 && !this.busy && this.climbCd <= 0 && this.claw(sim, it.mx / wish, it.mz / wish)) return;
     if (!this.body.grounded && !cur?.atk) { const s = this.speed; if (s > speed && wish > 0.1) { wx = this.vel.x * 0.995 + (it.mx / wish) * 0.3; wz = this.vel.z * 0.995 + (it.mz / wish) * 0.3; const l = Math.hypot(wx, wz); if (l > s) { wx *= s / l; wz *= s / l; } } }
-    const wasAir = this.airT, vy = this.vel.y;
+    const wasAir = this.airT, vy = this.vel.y, bx = this.p.x, bz = this.p.z;
     this.walkMove(wx, wz, accel, dt);
+    // leaning on a lip of rock that the ground goes on above: up it goes, without having to be told to leap
+    this.balk = wish > 0.3 && !d.flies && !this.busy && this.airT < 0.25 && Math.hypot(this.p.x - bx, this.p.z - bz) < speed * wish * dt * 0.25 ? this.balk + dt : Math.min(0, this.balk + dt);
+    if (this.balk > 0.16) { this.balk = -0.4; if (this.climbCd <= 0 && this.claw(sim, it.mx / wish, it.mz / wish, 0.62)) return; }
     if (this.body.grounded && wasAir > 0.25) { sim.sfx('land_paw', this.p, clamp(-vy / 9, 0.3, 1)); if (!this.action) this.begin('land', 0.26, { soft: true }); }
     const still = this.speed < 0.2 && this.body.grounded; this.idleT = still ? this.idleT + dt : 0;
     this.mode = this.body.grounded || this.airT < 0.12 ? (d.flies && this.idleT > 0.4 ? 'perch' : 'ground') : 'air';
@@ -138,19 +145,39 @@ export class Companion extends Actor {
   private climbMove(sim: Sim, it: Intent, dt: number): void {
     const c = this.climb!, up = -(it.mx * c.n[0] + it.mz * c.n[1]), side = it.mx * c.n[1] - it.mz * c.n[0];
     this.yaw = Math.atan2(-c.n[0], -c.n[1]);
-    const vy = up * (it.sprint ? 4.6 : 3.2), vs = side * 1.8;
+    this.vel.y += (up * (it.sprint ? 3.9 : 2.7) - this.vel.y) * Math.min(1, dt * 11); const vy = this.vel.y, vs = side * 1.8;
     const dx = this.p.x - c.p[0], dz = this.p.z - c.p[2], lat = dx * c.n[1] - dz * c.n[0], off = dx * c.n[0] + dz * c.n[1], hold = c.out + this.radius + 0.06;
     const lx = clamp(lat + vs * dt, -c.hw, c.hw) - lat;
-    this.vel.x = c.n[1] * vs; this.vel.z = -c.n[0] * vs; this.vel.y = vy;
+    this.vel.x = c.n[1] * vs; this.vel.z = -c.n[0] * vs;
     this.body.teleport(this.p.x + c.n[1] * lx + c.n[0] * (hold - off) * Math.min(1, dt * 12), this.p.y + vy * dt, this.p.z - c.n[0] * lx + c.n[1] * (hold - off) * Math.min(1, dt * 12));
     if (Math.abs(vy) > 0.5) { this.stepD += Math.abs(vy) * dt; if (this.stepD > 0.55) { this.stepD = 0; sim.sfx('claw_climb', this.p, 0.5); } }
-    if (this.p.y >= c.top - 0.12) { // mantle over the lip
-      this.mode = 'ground'; this.climb = null; this.climbCd = 0.4;
-      const X = c.p[0] + c.n[1] * lat - c.n[0] * 0.75, Z = c.p[2] - c.n[0] * lat - c.n[1] * 0.75, n = sim.nav.nearest('small', { x: X, y: c.top, z: Z }, 1.1), ok = n && Math.abs(n.y - c.top) < 0.9;
-      this.body.teleport(ok ? n.x : X, (ok ? n.y : c.top) + 0.06, ok ? n.z : Z);
-      this.vel.x = -c.n[0] * 2.4; this.vel.z = -c.n[1] * 2.4; this.vel.y = 0; this.begin('climb', 0.4, { soft: true }); sim.sfx('land_paw', this.p, 0.5);
+    if (this.p.y >= c.top - this.lip && up > 0) { // head and forepaws are over the edge
+      const X = c.p[0] + c.n[1] * lat - c.n[0] * 0.75, Z = c.p[2] - c.n[0] * lat - c.n[1] * 0.75, n = sim.nav.nearest('small', { x: X, y: c.top, z: Z }, 1.1), ok = n && Math.abs(n.y - c.top) < 0.9; this.climb = null;
+      this.scramble(sim, ok ? n : { x: X, y: c.top, z: Z }, c.p[0] + c.n[1] * lat, c.top, c.p[2] - c.n[0] * lat, 0.52, 1);
     } else if (this.jumpBuf > 0 || it.dodge) { this.mode = 'air'; this.climb = null; this.climbCd = 0.6; this.jumpBuf = 0; this.vel.x = c.n[0] * 4; this.vel.z = c.n[1] * 4; this.vel.y = 3.4; this.airT = 0.2; this.yaw = Math.atan2(c.n[0], c.n[1]); }
     else if (this.p.y <= c.p[1] + 0.02 && up < 0) { this.mode = 'ground'; this.climb = null; this.climbCd = 0.5; }
+  }
+  /** How far below the edge the feet still are when an animal hanging upright has its forepaws on top. */
+  private readonly lip: number;
+  /** For how long it has been walking without getting anywhere. */
+  private balk = 0;
+  /** On the way over an edge: from where, to where. The pose follows `extra.over`, 0..1. */
+  private over: { x: number; y: number; z: number; to: Vec3; /** The highest ground on the way. */ peak: number; t: number; dur: number } | null = null;
+  private scramble(sim: Sim, to: Vec3, x: number, y: number, z: number, dur: number, steep: number): void {
+    const p = this.p, e = this.extra; let peak = to.y; for (let i = 3; i <= 10; i++) { const g = sim.phys.ground(p.x + ((to.x - p.x) * i) / 10, y, p.z + ((to.z - p.z) * i) / 10, 0.6, 0.6); if (g > peak) peak = g; }
+    this.over = { x: p.x, y: p.y, z: p.z, to: { x: to.x, y: to.y + 0.03, z: to.z }, peak: peak + 0.03, t: 0, dur }; e.lx = x; e.ly = y; e.lz = z; e.steep = steep; e.over = 0.001; this.mode = 'climb'; this.action = null; this.yaw = Math.atan2(to.x - p.x, to.z - p.z); sim.sfx('climb', p, 0.35 + 0.35 * steep);
+  }
+  private climbOver(sim: Sim, dt: number): void {
+    const o = this.over!, p = this.p, sm = (k: number): number => { const c = clamp(k, 0, 1); return c * c * (3 - 2 * c); }; o.t = Math.min(1, o.t + dt / o.dur); const u = sm(o.t / 0.6), s = sm((o.t - 0.26) / 0.74), x = o.x + (o.to.x - o.x) * s, y = o.y + (o.peak - o.y) * u + (o.to.y - o.peak) * sm((o.t - 0.7) / 0.3), z = o.z + (o.to.z - o.z) * s;
+    this.vel.x = (x - p.x) / dt; this.vel.y = (y - p.y) / dt; this.vel.z = (z - p.z) / dt; this.body.teleport(x, y, z); this.airT = 0; this.extra.over = o.t; if (o.t < 1 && this.stagger <= 0) return;
+    this.over = null; this.extra.over = 0; this.mode = 'ground'; this.climbCd = 0.4; this.body.grounded = true; this.body.setSnap(true); this.vel.y = 0; this.vel.x = Math.sin(this.yaw) * 2.4; this.vel.z = Math.cos(this.yaw) * 2.4; sim.sfx('land_paw', p, 0.45);
+  }
+  /** An edge a leap did not quite clear: forepaws onto it, and the rest after them. */
+  private claw(sim: Sim, dx: number, dz: number, most = this.def.reach): boolean {
+    const p = this.p, ph = sim.phys, r = this.radius, H = this.def.reach; if (ph.cast(p.x, p.y + 0.16, p.z, dx, 0, dz, r + 0.3) < 0 && ph.cast(p.x, p.y + H * 0.6, p.z, dx, 0, dz, r + 0.3) < 0) return false;
+    const f = r + 0.42, g = ph.ground(p.x + dx * f, p.y, p.z + dz * f, H + 0.3, 0.2), h = g - p.y; if (!(h > 0.12 && h < Math.min(H, most)) || ph.normal.y < 0.75 || ph.cast(p.x, p.y + 0.3, p.z, 0, 1, 0, h + this.height) >= 0) return false;
+    const to = { x: p.x + dx * (f + 0.25), y: g, z: p.z + dz * (f + 0.25) }, n = sim.nav.nearest('small', to, 0.45); if (!n || Math.abs(n.y - g) > 0.35 || !sim.nav.connected('small', n)) return false;
+    const far = edge(ph, p, dx, dz, g, f); this.scramble(sim, n, p.x + dx * far, g, p.z + dz * far, 0.3 + 0.2 * (h / H), clamp(h / H, 0.25, 0.8)); return true;
   }
   // ---- actions -----------------------------------------------------------------------------------------------
   private dodge(sim: Sim, it: Intent, wish: number): void {

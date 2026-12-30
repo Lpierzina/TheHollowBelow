@@ -32,6 +32,8 @@ export interface HeroDef {
   id: HeroId; name: string; title: string; companion: CompanionId; gender: 'male' | 'female';
   hp: number; stamina: number; staminaRegen: number; armor: number; poise: number;
   walk: number; run: number; sprint: number; accel: number; jump: number;
+  /** How long it takes to get up onto a ledge or along a ladder, 1 = as long as Kael takes. */
+  climb: number;
   /** Footstep loudness multiplier. */
   noise: number;
   /** The quick string, and another that takes turns with it. */
@@ -51,7 +53,7 @@ const A = (a: AttackDef): AttackDef => a;
 export const HEROES: Record<HeroId, HeroDef> = {
   kael: {
     id: 'kael', name: 'Kael Thornwood', title: 'The Ranger', companion: 'fen', gender: 'male', scale: 1,
-    hp: 110, stamina: 100, staminaRegen: 26, armor: 0.08, poise: 24, walk: 1.8, run: 4.5, sprint: 6.7, accel: 26, jump: 5.7, noise: 0.85,
+    hp: 110, stamina: 100, staminaRegen: 26, armor: 0.08, poise: 24, walk: 1.8, run: 4.5, sprint: 6.7, accel: 26, jump: 5.7, climb: 1, noise: 0.85,
     lights: [
       A({ anim: 'light1', windup: 0.2, active: 0.13, recover: 0.27, dmg: 14, poise: 11, range: 2.25, arc: 120, lunge: 2.6, push: 2.2, sfx: 'swing_sword' }),
       A({ anim: 'light2', windup: 0.17, active: 0.13, recover: 0.28, dmg: 14, poise: 11, range: 2.25, arc: 130, lunge: 2.4, push: 2.2, sfx: 'swing_sword' }),
@@ -77,7 +79,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
   },
   nyra: {
     id: 'nyra', name: 'Nyra Voss', title: 'The Shadowblade', companion: 'onyx', gender: 'female', scale: 0.96,
-    hp: 90, stamina: 115, staminaRegen: 32, armor: 0.02, poise: 16, walk: 2, run: 5, sprint: 7.4, accel: 34, jump: 6, noise: 0.45,
+    hp: 90, stamina: 115, staminaRegen: 32, armor: 0.02, poise: 16, walk: 2, run: 5, sprint: 7.4, accel: 34, jump: 6, climb: 0.8, noise: 0.45,
     lights: [
       A({ anim: 'light1', windup: 0.13, active: 0.1, recover: 0.19, dmg: 10, poise: 7, range: 2, arc: 130, lunge: 3, push: 1.4, sfx: 'swing_dagger' }),
       A({ anim: 'light2', windup: 0.12, active: 0.1, recover: 0.19, dmg: 10, poise: 7, range: 2, arc: 130, lunge: 3, push: 1.4, sfx: 'swing_dagger' }),
@@ -103,7 +105,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
   },
   bram: {
     id: 'bram', name: 'Bram Stoneheart', title: 'The Guardian', companion: 'bristle', gender: 'male', scale: 1.05,
-    hp: 145, stamina: 105, staminaRegen: 24, armor: 0.2, poise: 60, walk: 1.6, run: 4, sprint: 5.9, accel: 19, jump: 5.4, noise: 1.2,
+    hp: 145, stamina: 105, staminaRegen: 24, armor: 0.2, poise: 60, walk: 1.6, run: 4, sprint: 5.9, accel: 19, jump: 5.4, climb: 1.2, noise: 1.2,
     lights: [
       A({ anim: 'light1', windup: 0.3, active: 0.15, recover: 0.33, dmg: 21, poise: 22, range: 2.4, arc: 130, lunge: 2, push: 4, armorBreak: 0.12, sfx: 'swing_hammer' }),
       A({ anim: 'light2', windup: 0.28, active: 0.15, recover: 0.36, dmg: 21, poise: 22, range: 2.4, arc: 140, lunge: 2, push: 4, armorBreak: 0.12, sfx: 'swing_hammer' }),
@@ -130,7 +132,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
   },
   elara: {
     id: 'elara', name: 'Elara Moonveil', title: 'The Arcanist', companion: 'rune', gender: 'female', scale: 0.97,
-    hp: 85, stamina: 100, staminaRegen: 28, armor: 0, poise: 14, walk: 1.8, run: 4.4, sprint: 6.4, accel: 26, jump: 5.7, noise: 0.8,
+    hp: 85, stamina: 100, staminaRegen: 28, armor: 0, poise: 14, walk: 1.8, run: 4.4, sprint: 6.4, accel: 26, jump: 5.7, climb: 1.05, noise: 0.8,
     lights: [
       A({ anim: 'light1', windup: 0.22, active: 0.06, recover: 0.24, dmg: 12, poise: 8, proj: 'bolt', speed: 24, sfx: 'bolt' }),
       A({ anim: 'light2', windup: 0.2, active: 0.06, recover: 0.24, dmg: 12, poise: 8, proj: 'bolt', speed: 24, sfx: 'bolt' }),

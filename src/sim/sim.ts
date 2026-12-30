@@ -3,7 +3,7 @@ import { RESPAWN_SECONDS } from '../data/enemies.ts';
 import { HEROES } from '../data/heroes.ts';
 import { ITEMS, LEVELS, RECIPES } from '../data/items.ts';
 import type { Line } from '../data/quest.ts';
-import { ARENA, DIGS, DOORS, FALL_LIMITS, INTERACTS, LIFT, PICKUPS, SPAWN_POINT, SPAWNS, WAYLIGHTS, type HeroId } from '../world/entities.ts';
+import { ARENA, DIGS, DOORS, FALL_LIMITS, INTERACTS, LADDERS, LIFT, PICKUPS, SPAWN_POINT, SPAWNS, WAYLIGHTS, type HeroId } from '../world/entities.ts';
 import { REGIONS, regionAt, WATERS, type Region } from '../world/layout.ts';
 import { Discovery, type WorldMap } from '../world/map.ts';
 import { sight, type Aim } from './aim.ts';
@@ -67,7 +67,7 @@ export class Sim {
     this.story.reset(); this.story.play('intro', () => { this.hint('move'); this.timers.push({ t: 7, f: () => this.hint('sprint') }, { t: 15, f: () => this.hint('roll') }); }); this.flags.add('kindled_wl_village');
   }
   load(d: SaveData): void {
-    this.flags.clear(); for (const f of d.flags) this.flags.add(f); this.items = { ...d.items }; this.charms = [...d.charms]; this.xp = d.xp; this.wind = d.wind; this.waylight = d.waylight; this.order = d.order; this.stats = { ...d.stats }; this.markers = d.markers.map((m) => ({ ...m })); for (const h of d.hints) this.hints.add(h); this.lantern = d.lantern; this.playSeconds = d.time; this.time = d.time;
+    this.flags.clear(); for (const f of d.flags) this.flags.add(f); if (this.flags.has('seen_chasm')) for (const f of ['ww_pin', 'ww_flow', 'ww_brake', 'ww_power', 'lift_on']) this.flags.add(f); /* earlier versions let people climb past the works: nobody is left behind a gate that cannot be opened from there */ this.items = { ...d.items }; this.charms = [...d.charms]; this.xp = d.xp; this.wind = d.wind; this.waylight = d.waylight; this.order = d.order; this.stats = { ...d.stats }; this.markers = d.markers.map((m) => ({ ...m })); for (const h of d.hints) this.hints.add(h); this.lantern = d.lantern; this.playSeconds = d.time; this.time = d.time;
     this.slain = new Map(Object.entries(d.slain)); if (d.map) this.disc.load(d.map);
     this.liftY = this.liftGoal = LIFT[d.lift]; this.recalc(true); this.syncWorld(true);
     let h: Vec3 = { x: d.pos[0], y: d.pos[1], z: d.pos[2] }, c: Vec3 = { x: d.compPos[0], y: d.compPos[1], z: d.compPos[2] };
@@ -211,8 +211,8 @@ export class Sim {
   // ---- partner control ---------------------------------------------------------------------------------------
   switchTo(to: 'human' | 'companion', forced = false): boolean {
     if (to === this.control) return false; const t = to === 'human' ? this.hero : this.comp; if (!t.alive && !forced) { this.sfx('denied', this.actor.p, 0.5); return false; }
-    const was = this.actor; was.guarding = false; this.control = to; this.stats.switches++; this.lockId = 0; this.assistId = 0; this.aiHero.reset(); this.aiComp.reset(); this.emit({ t: 'switch', to }); this.sfx('switch'); this.sfx(this.comp.def.id + (to === 'companion' ? '_call' : '_soft'), this.comp.p, 0.5); this.hintDone('switch');
-    if (this.flags.has('seen_hall') || this.flags.has('entered_mines')) this.story.set('learned_switch'); if (to === 'companion') { this.hint('sense'); if (this.flags.has('seen_hall')) this.hint({ fen: 'dig', bristle: 'dig', onyx: 'climb', rune: 'fly' }[this.comp.def.id]); } else if (this.comp.flying) this.comp.vel.y = 0;
+    const was = this.actor; was.guarding = false; this.control = to; this.stats.switches++; this.lockId = 0; this.assistId = 0; this.aiHero.reset(); this.aiComp.reset(); this.emit({ t: 'switch', to }); this.sfx('switch'); this.sfx(this.comp.def.id + (to === 'companion' ? '_call' : '_soft'), this.comp.p, 0.5); this.hintDone('switch'); this.hintDone(to === 'companion' ? 'become' : 'back');
+    if (this.flags.has('seen_hall') || this.flags.has('entered_mines')) this.story.set('learned_switch'); if (to === 'companion') { this.hint('sense'); const way = { fen: 'dig', bristle: 'dig', onyx: 'climb', rune: 'fly' }[this.comp.def.id]; if (this.temp.delete('nudged')) this.emit({ t: 'hint', id: way }); else if (this.flags.has('seen_hall')) this.hint(way); } else if (this.comp.flying) this.comp.vel.y = 0;
     return true;
   }
   /**
@@ -364,7 +364,7 @@ export class Sim {
       const r = regionAt(a.p.x, a.p.y + 0.5, a.p.z); if (r !== this.region) { this.region = r; const first = !this.flags.has('visited_' + r.id); this.flags.add('visited_' + r.id); if (first || this.time - (this.lastRegion.get(r.id) ?? -1e9) > 240) this.emit({ t: 'region', id: r.id, name: r.name }); if (first) { this.addXp(8); if (r.id !== 'chasm' && r.id !== 'warden') this.requestSave(true); if (r.id === 'den') this.emit({ t: 'achievement', id: 'ACH_HIDDEN_DEN' }); } this.lastRegion.set(r.id, this.time); } }
     if (this.lightT <= 0) { this.lightT = 0.3; if (!this.temp.has('boss_on')) for (const w of WAYLIGHTS) { if (w.need && !this.has(w.need)) continue; if (dist(a.p, fromA(w.p)) < 2.9 && this.waylight !== w.id && a === this.hero) this.kindle(w.id); }
       if (this.combatT > 0) { this.hint('combat'); if (a.hp < a.maxHp * 0.55) this.hint('heal'); if (this.stats.kills > 0) this.hint('lock'); if (this.stats.kills > 0 && a === this.hero && this.foes.some((f) => f.alive && f.engaged && dist(f.p, a.p) > 6)) this.hint('aim'); if (this.stats.kills > 2) this.hint('signature'); if (this.stats.kills > 3 && this.control === 'human') this.hint('chain'); if (this.stats.kills > 4) this.hint('distract'); }
-      if (a === this.hero && this.hero.p.z < 17 && this.hero.p.z > 12) this.hint('jump'); if (this.control === 'companion' && this.aiHero.status === 'wait' && this.flags.has('gate1_open')) this.hint('recall'); if (this.region.id === 'upper_works' && this.has('visited_upper_works')) this.hint('approach'); }
+      if (a === this.hero && this.hero.p.z < 17 && this.hero.p.z > 12) this.hint('jump'); if (a === this.hero && this.combatT <= 0) for (const l of LADDERS) if (Math.abs(a.p.y - l.p[1]) < 1 && Math.hypot(a.p.x - l.p[0], a.p.z - l.p[2]) < 3.2) this.hint('ladder'); if (this.control === 'companion' && this.aiHero.status === 'wait' && this.flags.has('gate1_open')) this.hint('recall'); if (this.region.id === 'upper_works' && this.has('visited_upper_works')) this.hint('approach'); }
     if (this.comp.sensing) { if (this.trailT <= 0) { this.trailT = 1.2; this.trail = this.story.trail(); for (const f of this.foes) if (f.alive && dist(f.p, this.comp.p) < 26) f.revealed = Math.max(f.revealed, 2.4); } } else this.trailT = Math.min(this.trailT, 0);
   }
   private lastRegion = new Map<string, number>();

@@ -10,7 +10,8 @@
  * Extras read from ActorView.extra (all optional): lantern (0/1), aimPitch (rad, + = up), hitX / hitZ (direction the blow travels, local:
  * x = right, z = forward), stance (1: the second way of holding the guard), jolt (1 as a blow lands on the guard, falling to 0) with joltX (-1..1, side it came from,
  * + = left), tired (0..1, out of breath), windX / windZ (m/s, world), groundY (world floor height for cloth), listen (0/1, nods along to a speaker), speak (0/1, moves mouth and head without the gestures),
- * lids (0..1, holds the eyelids; for the viewer).
+ * lids (0..1, holds the eyelids; for the viewer), lx ly lz lh (a point on the edge being climbed and its height over the start; on a ladder
+ * the foot of its rungs and its length).
  */
 import type { Object3D } from 'three';
 import { createClothSim, type ClothOpts, type ClothSim } from './cloth.ts';
@@ -21,6 +22,7 @@ import { HumanRig } from './human_rig.ts';
 import { TALKS, TUNING, buildActions, type ActionDef, type ActionTable, type HandUse, type HumanStyle, type StyleTuning } from './human_style.ts';
 import { addEyelids } from './eyelids.ts';
 import type { ActorView, Animator } from './types.ts';
+import { LADDER } from '../../world/entities.ts';
 
 export { decodeHumanClips, loadHumanClips };
 export type { HumanClipLibrary, HumanStyle };
@@ -56,6 +58,10 @@ interface Foot {
   /** Animated ankle in character space, flat-ground corrected, and its rotation. */
   p: Float64Array; q: Float64Array; contact: number; down: boolean;
 }
+
+/** Ledges the three clips of a climb were made for (tools/assets/anim/moves_climb.py), and the part of the cycle on a ladder after which a hand or foot lets go to reach for the next rung. */
+const HAULS = [0.55, 1, 1.55], SWING = 0.64;
+const fract = (x: number): number => x - Math.floor(x);
 
 const foot = (l: boolean): Foot => ({
   thigh: l ? 14 : 18, calf: l ? 15 : 19, foot: l ? 16 : 20, toe: l ? 17 : 21, side: l ? 1 : -1, mode: 0, ax: 0, az: 0, ayaw: 0, sx: 0, sz: 0, syaw: 0, t: 0, dur: 0.2, settle: 0, lift: 0,
@@ -103,7 +109,7 @@ class Impl implements HumanAnimator {
   private first = true;
   private sm = 0; private slow = 0; private dx = 0; private dz = 1; private cyc = 0.1; private moveW = 0; private wl = 1; private psi = 0; private crouchW = 0; private readyW = 0; private armedW = 0; private lanternW = 0; private aimW = 0;
   private combat = 0; private tall = 0; private drawT = -1; private drawTo = false;
-  private ledge = 1; private ledgeY = 0; private time = 0; private idleT = 0;
+  private time = 0; private idleT = 0;
   private idleA = 0; private idleB = 0; private idleMix = 0; private idleNext = 9; private seed: number;
   private lvx = 0; private lvz = 0; private leanP = 0; private leanR = 0;
   private hipG = 0; private imp = 0; private impV = 0; private fall = 0; private shiftX = 0; private shiftZ = 0;
@@ -270,23 +276,23 @@ class Impl implements HumanAnimator {
     const fighting = !!def && (def.hands === 'weapon' || def.hands === 'bow' || def.hands === 'knives');
     if (fighting || v.alert > 0.35) this.combat = 4; else this.combat = Math.max(0, this.combat - dt); if (v.mode !== 'ground' && v.mode !== 'air') this.combat = 0;
     this.readyW = approach(this.readyW, this.combat > 0 && this.style !== 'npc' ? 1 : 0, 6, dt); this.crouchW = approach(this.crouchW, v.crouch ? 1 : 0, 9, dt); this.aimW = approach(this.aimW, def ? def.aim : 0, 12, dt);
-    this.updateArmed(dt, def, fighting);
+    this.updateArmed(dt, def, fighting, base === 2);
     const leftBusy = (!!def && def.left && !(def.hands === 'auto' && def.name === 'jump') && !(v.grip && !v.grip[3])) || (this.armed && (this.style === 'nyra' || this.style === 'bram')) || v.mode === 'downed' || v.mode === 'dead' || base === 2;
     this.lanternInHand = !!v.extra.lantern && !leftBusy; this.lanternW = approach(this.lanternW, this.lanternInHand ? 1 : 0, 10, dt);
     this.idleT += dt; this.updateIdles(dt, v);
 
     // ---- sample action, base, compose
     if (def?.name === 'talk') this.speak(dt, v.kind); else if (def) sample(this.A, def.clip, def.loop ? phase : def.hold ? 0 : phaseTime(def.clip, phase));
-    if (mantle && def) { // the ledge height shows in how far the root has come along its known path; blend the low and the high climb by it
-      if (this.def !== def) { this.ledge = 1; this.ledgeY = v.y; } const u = smooth01(phase / 0.68); if (u > 0.04) this.ledge += (clamp((v.y - this.ledgeY) / u, 0.5, 1.6) - this.ledge) * damp(30, dt);
-      const w = clamp01((1.4 - this.ledge) / 0.8), X = this.X; sample(X, this.actions.mantleLow, phaseTime(def.clip, phase)); for (let j = 0; j < HIPS; j += 4) qnlerp(this.A, j, this.A, j, X, j, w); for (let j = HIPS; j < STRIDE; j++) this.A[j] = mix(this.A[j], X[j], w); this.fall = 0;
+    if (mantle && def) { // between the two clips whose ledges are next to this one in height
+      const h = clamp(v.extra.lh ?? 1, HAULS[0], HAULS[2]), i = h > HAULS[1] ? 1 : 0, w = (h - HAULS[i]) / (HAULS[i + 1] - HAULS[i]), X = this.X, [a, b] = [this.actions.haul[i], this.actions.haul[i + 1]];
+      sample(this.A, a, phaseTime(a, phase)); sample(X, b, phaseTime(b, phase)); for (let j = 0; j < HIPS; j += 4) qnlerp(this.A, j, this.A, j, X, j, w); for (let j = HIPS; j < STRIDE; j++) this.A[j] = mix(this.A[j], X[j], w); this.fall = 0;
     }
     let psiT = 0; const auto = !def || def.legs === 'auto';
     if (def && auto && base === 0) psiT = clamp(wrapPi(2 * Math.atan2(this.A[1], this.A[3])) * 0.62, -0.62, 0.62);
     if (base === 0 && auto && this.sm > 1.2) { const a = Math.atan2(this.dx, this.dz), aa = Math.abs(a) < 1.9 ? clamp(a, -0.95, 0.95) : clamp(wrapPi(a - PI), -0.7, 0.7); psiT = mix(psiT, aa, smooth01((this.sm - 1.4) / 2)); }
     this.psi = this.first ? psiT : approach(this.psi, psiT, 9, dt);
     if (base === 1) sample(this.L, this.actions.air, clamp01(0.5 - v.vy / 9));
-    else if (base === 2) { this.cyc += (v.vy / 0.62) * dt; this.cyc -= Math.floor(this.cyc); sample(this.L, this.actions.climb, this.cyc * this.actions.climb.dur); }
+    else if (base === 2) { this.rungAt(dt, v); this.cyc = fract(this.rungC); sample(this.L, this.actions.climb, this.cyc * this.actions.climb.dur); }
     else this.locomotion(dt, v, speed, this.psi);
     let want = !def ? 1 : def.legs === 'own' && base === 0 ? 0 : base !== 0 ? 1 : smooth01((this.slow - 0.4) / 0.9);
     if (attack && want > this.wl && phase > 0.85 && phase < 2.2) want = this.wl; // a lunge inside a cut is not a run
@@ -310,7 +316,7 @@ class Impl implements HumanAnimator {
       for (let j = 6; j < 10; j++) qnlerp(F, j * 4, F, j * 4, L, j * 4, w); qypr(this.q, 0, 0, bob * w, 0); qmul(F, 28, this.q, 0, F, 28); for (let j = 0; j < 3; j++) F[C_FINGERS + j] = mix(F[C_FINGERS + j], L[C_FINGERS + j], w);
     }
     // ---- feet of the animated pose (before any body offset)
-    rig.fk(F); this.feetTargets(dt, v, cy, sy, S, grounded, def, phase);
+    rig.fk(F); this.feetTargets(dt, v, cy, sy, S, grounded, def, phase); if (base === 2) this.feetOnRungs(v, cy, sy, S); else if (mantle) this.feetOnEdge(v, cy, sy, S);
 
     // ---- body offsets
     const ax = this.first ? 0 : (v.vx - this.lvx) / dt, az = this.first ? 0 : (v.vz - this.lvz) / dt; this.lvx = v.vx; this.lvz = v.vz;
@@ -342,7 +348,7 @@ class Impl implements HumanAnimator {
     rig.fkBone(F, 2); this.twist(2, hy * 0.3 + gy * 0.35, tp * 0.4 - aim * 0.26 + hp * 0.4 + gp * 0.3 + sp * 0.4 - br * 0.5, gv * this.giveX * 0.05);
     rig.fkBone(F, 3); this.twist(3, hy * 0.7 + gy * 0.35, tp * 0.2 - aim * 0.33 + hp * 0.5 + gp * 0.3 + sp * 0.6 - br, gv * this.giveX * 0.07 - roll * 0.7);
     rig.fkBone(F, 4); this.twist(4, -hy * 0.4 - gy * 0.8, br * 0.9 - tp * 0.6 - aim * 0.1 - hp * 0.5 - gp * 0.2 - sp * 0.5 - this.leanP * 0.5, -this.leanR * 0.4);
-    rig.fkBone(F, 5); this.lookAt(dt, v, cy, sy, F[C_LOOK] * (v.mode === 'dead' ? 0 : 1), hp);
+    rig.fkBone(F, 5); if (this.downW > 0.01 && base === 2) this.twist(5, 0.5 * this.downW, 0.75 * this.downW, 0); this.lookAt(dt, v, cy, sy, F[C_LOOK] * (v.mode === 'dead' ? 0 : 1), hp);
     const carryA = tune.arms * (def ? 0 : 1) * (0.4 + 0.6 * legs);
     for (let a = 6; a < 14; a += 4) {
       const sd = a === 6 ? 1 : -1; rig.fkBone(F, a); this.twist(a, 0, 0, sd * (br * 0.9 - hp * 0.12 - heave));
@@ -351,7 +357,7 @@ class Impl implements HumanAnimator {
     }
     const two = F[C_TWOHAND]; if (two > 0.02) this.gripLeft(dt, clamp01(two), F[C_HANDDIST] * (rig.arm / REF_ARM)); else this.gripSg = 0;
 
-    this.holdOn(dt, v, cy, sy, S);
+    this.holdOn(dt, v, cy, sy, S, base === 2 ? this.handsOnRungs(v, cy, sy, S) : mantle ? this.handsOnEdge(v, cy, sy, S) : v.grip ?? null);
 
     // ---- legs
     this.solveLegs(dt, v, cy, sy, S, grounded, nx, nz, def);
@@ -359,14 +365,14 @@ class Impl implements HumanAnimator {
     rig.write(F);
     this.faceUpdate(dt, v, act);
     this.gear?.update(dt, this, def, phase, v);
-    if (this.cloth.active) { const w = this.wind; w.windX = v.extra.windX ?? 0; w.windZ = v.extra.windZ ?? 0; w.groundY = v.extra.groundY ?? (base === 0 ? v.y : undefined); this.cloth.update(real, w); }
+    if (this.cloth.active) { const w = this.wind; w.windX = v.extra.windX ?? 0; w.windZ = v.extra.windZ ?? 0; w.groundY = v.extra.groundY ?? (base === 0 && !(mantle && phase < 0.8) ? v.y : undefined); this.cloth.update(real, w); }
 
     this.def = def; this.base = base; this.phase = phase; this.lastHurt = v.hurt; this.lastX = v.x; this.lastY = v.y; this.lastZ = v.z; this.first = false;
   }
 
   // --- pieces --------------------------------------------------------------------------------------------------------------
-  private updateArmed(dt: number, def: ActionDef | null, fighting: boolean): void {
-    this.hands = def ? def.hands : 'auto'; const free = this.hands === 'free';
+  private updateArmed(dt: number, def: ActionDef | null, fighting: boolean, rungs: boolean): void {
+    this.hands = def ? def.hands : rungs ? 'free' : 'auto'; const free = this.hands === 'free';
     const want = this.style === 'npc' ? fighting : free ? false : this.style === 'elara' ? true : this.combat > 0;
     if (fighting || free) { this.armed = want; this.drawT = -1; } else if (this.drawT < 0 && want !== this.armed) { this.drawT = 0; this.drawTo = want; }
     if (this.drawT >= 0) { this.drawT += dt; if (this.drawT > 0.25) this.armed = this.drawTo; if (this.drawT >= 0.5) this.drawT = -1; }
@@ -477,8 +483,8 @@ class Impl implements HumanAnimator {
   }
 
   /** Puts the hands on what is being worked, palm to the bar and fingers round it, and takes them off again without a jump. */
-  private holdOn(dt: number, v: ActorView, cy: number, sy: number, S: number): void {
-    const { rig, q, v: t, F, goal: g, held: H } = this, { D, P } = rig, G = v.grip ?? null;
+  private holdOn(dt: number, v: ActorView, cy: number, sy: number, S: number, G: Float32Array | null): void {
+    const { rig, q, v: t, F, goal: g, held: H } = this, { D, P } = rig;
     for (let s = 0; s < 2; s++) {
       const o = s * 7, want = G ? G[s * 4 + 3] : 0, w0 = this.holdW[s] = approach(this.holdW[s], want, want ? 11 : 9, dt); if (w0 < 0.01) { this.holdW[s] = 0; continue; }
       if (G) { const x = G[s * 4] - v.x, z = G[s * 4 + 2] - v.z; H[o] = (x * cy - z * sy) / S; H[o + 1] = (G[s * 4 + 1] - v.y) / S; H[o + 2] = (x * sy + z * cy) / S; H[o + 3] = G[8] * cy - G[10] * sy; H[o + 4] = G[9]; H[o + 5] = G[8] * sy + G[10] * cy; }
@@ -492,6 +498,42 @@ class Impl implements HumanAnimator {
     }
   }
   private readonly holdW = [0, 0]; private readonly held = new Float64Array(14);
+
+  // --- ledges and ladders: hands and feet on the real edge and the real rungs ------------------------------------------------
+  private readonly own = new Float32Array(11); private rungC = 0; private restW = 0; private downW = 0;
+  /** Both hands on the edge until it is down at the hips. */
+  private handsOnEdge(v: ActorView, cy: number, sy: number, S: number): Float32Array | null {
+    const g = this.own, e = v.extra; if (e.lx === undefined) return null; const hold = (e.ly - v.y) / S > 0.5 ? 1 : 0, w = (this.style === 'bram' ? 0.29 : 0.2) * S;
+    for (let s = 0; s < 2; s++) { const x = s ? -w : w, o = s * 4; g[o] = e.lx + x * cy + 0.05 * sy; g[o + 1] = e.ly + 0.035; g[o + 2] = e.lz - x * sy + 0.05 * cy; g[o + 3] = hold; } g[8] = g[9] = g[10] = 0; return g;
+  }
+  /** No foot goes through the rock: below the edge it stays in front of it, beyond the edge on top of it. */
+  private feetOnEdge(v: ActorView, cy: number, sy: number, S: number): void {
+    const e = v.extra, t = this.v; if (e.lx === undefined) return; const ez = ((e.lx - v.x) * sy + (e.lz - v.z) * cy) / S, ey = (e.ly - v.y) / S, k = this.rig.leg / 0.92;
+    for (const f of this.feet) {
+      qrot(t, 0, f.q, 0, this.rig.off[f.toe * 3], this.rig.off[f.toe * 3 + 1], this.rig.off[f.toe * 3 + 2]); const ball = f.p[2] + t[2] + 0.05 * k, low = Math.min(f.p[1] + t[1] - 0.046 * k, f.p[1] - this.rig.ankleH);
+      if (low > ey) continue; if (f.p[2] > ez - 0.06 * k) f.p[1] += ey - low; else if (ball > ez) f.p[2] -= ball - ez;
+    }
+  }
+  /** Where on the ladder: whole numbers are pairs of rungs. */
+  private rungAt(dt: number, v: ActorView): void {
+    this.rungC = (v.y - v.extra.ly) / (LADDER.gap * 2 * (v.extra.lh / LADDER.h)); const go = Math.abs(v.vy) > 0.12; this.restW = this.base !== 2 ? 1 : approach(this.restW, go ? 0 : 1, go ? 9 : 7, dt); this.downW = approach(this.downW, v.vy < -0.25 ? 1 : 0, 6, dt);
+  }
+  /** Height in the world of hand or foot on the ladder, and how far it is off the rungs 0..1 while it moves on to the next. `lag` is its place in the cycle, `at` how high above the root it takes hold. */
+  private limb(v: ActorView, lag: number, at: number): [y: number, off: number] {
+    const e = v.extra, sv = e.lh / LADDER.h, gap = LADDER.gap * sv, first = LADDER.first * sv, c = this.rungC + lag, n = Math.floor(c), u = c - n, o = Math.round((at - first - 2 * gap * lag) / gap), y = (i: number) => (i < 0 ? e.ly : e.ly + first + Math.min(i, LADDER.rungs - 1) * gap), a = y(2 * n + o), b = y(2 * n + 2 + o);
+    if (u < SWING) return [a, 0]; const w = smooth01((u - SWING) / (1 - SWING)), r = this.restW, h = mix(a, b, w); return [mix(h, w > 0.5 ? b : a, r), Math.sin(PI * w) * (1 - r)];
+  }
+  private handsOnRungs(v: ActorView, cy: number, sy: number, S: number): Float32Array {
+    const g = this.own, e = v.extra; for (let s = 0; s < 2; s++) { const [y, off] = this.limb(v, s ? 0.5 : 0, 2.03 * this.rig.leg * S), x = (s ? -0.17 : 0.17) * S, z = -0.03 - 0.09 * off, o = s * 4; g[o] = e.lx + x * cy + z * sy; g[o + 1] = y; g[o + 2] = e.lz - x * sy + z * cy; g[o + 3] = 1; }
+    g[8] = cy; g[9] = 0; g[10] = -sy; return g;
+  }
+  private feetOnRungs(v: ActorView, cy: number, sy: number, S: number): void {
+    const e = v.extra, t = this.v, k = this.rig.leg / 0.92, ez = ((e.lx - v.x) * sy + (e.lz - v.z) * cy) / S, ex = ((e.lx - v.x) * cy - (e.lz - v.z) * sy) / S;
+    for (let i = 0; i < 2; i++) {
+      const f = this.feet[i], [y, off] = this.limb(v, i ? 0.1 : 0.6, 0.42 * k * S); qypr(f.q, 0, f.side * 0.16, -0.10 + 0.35 * off, 0); qrot(t, 0, f.q, 0, this.rig.off[f.toe * 3], this.rig.off[f.toe * 3 + 1], this.rig.off[f.toe * 3 + 2]);
+      f.p[0] = ex + f.side * 0.12 - t[0]; f.p[1] = (y - v.y) / S + 0.075 * k - t[1]; f.p[2] = ez - 0.10 * off - t[2]; f.ox = f.oz = f.oyaw = f.lift = f.contact = 0; f.mode = 0; f.valid = false;
+    }
+  }
 
   /** How far the guard is driven in right now: a sprung mass that every blow kicks. Runs past zero on the way out, so that the arms push back. */
   private recoil(dt: number, v: ActorView, def: ActionDef | null): number {

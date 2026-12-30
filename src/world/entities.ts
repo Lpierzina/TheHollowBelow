@@ -63,18 +63,33 @@ export const PLUG: Record<string, { p: V3; yaw: number; s: V3 }[]> = {
 };
 
 /** Rough surfaces only Onyx can climb. Normal points away from the wall, toward the climber. */
-export interface ClimbDef { id: string; p: V3; n: readonly [number, number]; hw: number; top: number; /** How far the timbers stand out from `p`: claws take hold there. */ out: number; region: RegionId; prop?: boolean }
+export interface ClimbDef { /** Foot of the timbers and how far the prop is stretched upwards; on high walls a second set stands on the first. */ logs: readonly [number, number]; id: string; p: V3; n: readonly [number, number]; hw: number; top: number; /** How far the timbers stand out from `p`: claws take hold there. */ out: number; region: RegionId; prop?: boolean }
 export const CLIMBS: ClimbDef[] = [
-  { id: 'c_gate1', p: [-5, -2, -7.7], n: [0, 1], hw: 1.1, top: 1.4, out: 0.33, region: 'entrance' },
-  { id: 'c_collapse', p: [35.9, -6.9, -45.9], n: [-1, 0], hw: 1.1, top: -2.4, out: 0.52, region: 'collapsed' },
-  { id: 'c_camp', p: [62.6, -10, -56.8], n: [0, 1], hw: 1.1, top: -5.6, out: 0.33, region: 'camp' },
-  { id: 'c_den', p: [30.6, -19, -82.6], n: [0, -1], hw: 1.1, top: -11.4, out: 0.53, region: 'grotto' },
-  { id: 'c_den_in', p: [29.4, -17, -79.7], n: [0, 1], hw: 1.0, top: -12.8, out: 0.38, region: 'den' },
-  { id: 'c_intake', p: [-14.2, -26, -117.1], n: [0, 1], hw: 1.1, top: -19.2, out: 0.53, region: 'waterworks' },
-  { id: 'c_brake', p: [-19.1, -26, -106], n: [1, 0], hw: 1.1, top: -21.4, out: 0.53, region: 'waterworks' },
-  { id: 'c_relic', p: [-4, -33, -168.9], n: [0, 1], hw: 1.2, top: -28, out: 0.53, region: 'workshop' },
-  { id: 'c_arena', p: [-38.05, -32, -196], n: [-1, 0], hw: 1.2, top: -25.6, out: 0.53, region: 'warden' },
+  { id: 'c_gate1', logs: [-1.835, 0.81], p: [-5, -2, -7.7], n: [0, 1], hw: 1.1, top: 1.4, out: 0.33, region: 'entrance' },
+  { id: 'c_collapse', logs: [-6.95, 1.12], p: [35.9, -6.9, -45.9], n: [-1, 0], hw: 1.1, top: -2.4, out: 0.52, region: 'collapsed' },
+  { id: 'c_camp', logs: [-10.05, 1.12], p: [62.6, -10, -56.8], n: [0, 1], hw: 1.1, top: -5.6, out: 0.33, region: 'camp' },
+  { id: 'c_den', logs: [-18.89, 0.936], p: [30.6, -19, -82.6], n: [0, -1], hw: 1.1, top: -11.4, out: 0.53, region: 'grotto' },
+  { id: 'c_den_in', logs: [-16.09, 0.985], p: [29.8, -17, -79.7], n: [0, 1], hw: 0.5, top: -12.15, out: 0.38, region: 'den' },
+  { id: 'c_intake', logs: [-26.01, 0.85], p: [-14.2, -26, -117.1], n: [0, 1], hw: 1.1, top: -19.2, out: 0.53, region: 'waterworks' },
+  { id: 'c_brake', logs: [-26.02, 1.15], p: [-19.1, -26, -106], n: [1, 0], hw: 1.1, top: -21.4, out: 0.53, region: 'waterworks' },
+  { id: 'c_relic', logs: [-33.02, 1.255], p: [-4, -33, -168.9], n: [0, 1], hw: 1.2, top: -28, out: 0.53, region: 'workshop' },
+  { id: 'c_arena', logs: [-32.03, 0.8], p: [-38.05, -32, -196], n: [-1, 0], hw: 1.2, top: -25.6, out: 0.53, region: 'warden' },
 ];
+
+/** Heights of the logs across the climbing timbers, before the prop is stretched: what claws take hold of. */
+export const LOGS = [0.36, 0.92, 1.5, 2.06, 2.64, 3.2, 3.72];
+/** Mean distance between two logs, and the height of log `i` counted from the foot; higher walls carry two sets of timbers, one on top of the other. */
+export const LOG_GAP = 4 / LOGS.length;
+export const logAt = (i: number): number => { const k = Math.floor(i / LOGS.length); return 4 * k + LOGS[i - k * LOGS.length]; };
+/** Ladders for people, only between places that can be walked to as well: a short cut, never the way past something. `p` is the foot, against the wall; `n` points at the climber. */
+export interface LadderDef { id: string; p: V3; n: readonly [number, number]; top: number; region: RegionId }
+export const LADDERS: LadderDef[] = [
+  { id: 'l_upper', p: [-9.6, -6.02, -45.9], n: [0, 1], top: -2.99, region: 'upper_works' },
+  { id: 'l_grotto', p: [53.8, -18.95, -87.4], n: [-1, 0], top: -14.56, region: 'grotto' },
+  { id: 'l_water', p: [4.54, -26, -103.6], n: [-1, 0], top: -23, region: 'waterworks' },
+];
+/** The ladder prop: height of the first rung, distance between two, how many, and how far they stand off the wall. */
+export const LADDER = { h: 4, first: 0.28, gap: 0.31, rungs: 12, out: 0.05 };
 
 /** The way each companion reaches a shared objective. Drives Fen's scent trail, sense highlights and automated playtests. */
 export type RouteId = 'gate1' | 'collapse' | 'camp' | 'den' | 'intake' | 'brake' | 'chasm' | 'relic' | 'arena';
@@ -304,6 +319,9 @@ export const JUMP_LINKS: { a: V3; b: V3 }[] = [
   { a: [0, -1.05, 13.0], b: [0, -1.3, 10.9] },
   { a: [-52, -29.35, -142.3], b: [-52, -29.95, -145.4] },
 ];
+
+/** Ledges over a drop that a person with patience could hop along, past a crossing that is meant for a partner: [min, max]. */
+export const NO_FOOTING: [number, number, number, number, number, number][] = [[-49.2, -46, -121.5, -36, -12, -111], /* under the balcony */ [-36, -46, -121.5, -34, -23.5, -111]];
 
 export const LIFT = { x: -38, z: -62, bottom: -28, top: -6, half: 2.2, speed: 2.6 };
 export const ARENA = { c: [-52, -32, -196] as V3, r: 19.5 };

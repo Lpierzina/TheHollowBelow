@@ -1,5 +1,6 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import type { Object3D } from 'three';
+import { LOG_GAP, LOGS, logAt } from '../../world/entities';
 import type { ActorView, Animator } from './types';
 
 /*
@@ -143,6 +144,7 @@ interface Leg {
   wx: number; wy: number; wz: number; wyaw: number; // locked position, world
   sx: number; sy: number; sz: number; syaw: number; // lift-off position, world
   x: number; y: number; z: number; yaw: number; m: number; p: number; // locomotion result, model space
+  n: number; // which of the logs it holds, counted in bounds
   cor: number; // extra fold of the foot that keeps the limb within its reach
 }
 
@@ -221,7 +223,7 @@ export class Quadruped implements Animator {
   private blinkT = 2; private blink = 0; private lastHurt = 99; private lastMode = 'ground'; private airV = 0; private restHind = 0; private restW = 0;
   private readonly footW = new Float64Array(4);
   private readonly footV = new Float64Array(4 * FS);
-  private climbPhase = 0; private px = 0; private pz = 0;
+  private climbN = 0; private goneOver = false; private px = 0; private pz = 0;
 
   constructor(root: Object3D, spec: QuadSpec, seed = 1) {
     this.root = root; this.spec = spec; this.rnd = new Noise(seed);
@@ -258,7 +260,7 @@ export class Quadruped implements Animator {
       const inv2 = basis(new Quaternion(), d2, new Vector3().crossVectors(nrm, d2)).invert();
       this.legs.push({ front, side: s === 'l' ? 1 : -1, b0, b1, b2, b3, b4, l1: A.distanceTo(E), l2: E.distanceTo(T), l3: T.distanceTo(F), inv1, inv2, meta: F.clone().sub(T),
         hx: F.x, hy: F.y, hz: F.z, phase: 0, load: 1, m0: 0, swing: false, u: 0, done: true, tsw: 0.3, wx: 0, wy: 0, wz: 0, wyaw: 0, sx: 0, sy: 0, sz: 0, syaw: 0,
-        x: F.x, y: F.y, z: F.z, yaw: 0, m: 0, p: 0, cor: 0 });
+        x: F.x, y: F.y, z: F.z, yaw: 0, m: 0, p: 0, n: 0, cor: 0 });
     }
   }
 
@@ -358,7 +360,7 @@ export class Quadruped implements Animator {
       for (const c of [Ch.YAW, Ch.SPIN]) { const n = TAU * Math.round((out[c] - C[c]) / TAU); out[c] -= n; this.prev[c] -= n; } // a full turn is no turn: nothing to unwind
       for (let i = 0; i < NCH; i++) { off[i] = out[i] - C[i]; this.vel[i] = dt > 1e-4 ? clamp((out[i] - this.prev[i]) / dt, -12, 12) * 0.6 : 0; }
       this.blendT = 0;
-      this.blendD = v.action === 'hit' ? 0.09 : v.mode !== m0 ? (climb || m0 === 'climb' ? 0.32 : air ? 0.14 : down ? 0.42 : 0.20)
+      this.blendD = v.action === 'hit' ? 0.09 : v.mode !== m0 ? (v.extra.over > 0 && m0 !== 'climb' ? 0.16 : climb || m0 === 'climb' ? 0.32 : air ? 0.14 : down ? 0.42 : 0.20)
         : v.action === 'sit' || v.action === 'rest' || a0 === 'sit' || a0 === 'rest' ? 0.55 : v.action === '' ? 0.28 : 0.16;
     }
     this.prev.set(out);
@@ -569,58 +571,78 @@ export class Quadruped implements Animator {
 
   // ---------------------------------------------------------------- climbing a vertical wall in front of the root
 
+  /** Which log each paw holds: the forepaws take every second log together, the hind paws the ones that put their push half a bound later. */
+  private grip(L: Leg, v: ActorView): { home: number; first: number; gap: number } {
+    const gap = LOG_GAP * (v.extra.lh || 1), f = this.climbHomeY(this.legs[0]), h = this.climbHomeY(this.legs[2]), k = Math.round((f - h) / gap), d = (k * gap - f + h) / 2;
+    return { home: L.front ? f + d : h - d, first: L.front ? 0 : (k + 1) & 1, gap };
+  }
   private climbPlant(v: ActorView): void {
-    const S = this.spec, c = Math.cos(v.yaw), s = Math.sin(v.yaw), wz = v.extra.wall ?? S.wallZ;
-    for (let i = 0; i < 4; i++) {
-      const L = this.legs[i];
-      const x = L.side * (L.front ? 0.25 : 0.27) * S.H, y = this.climbHomeY(L) + (i === 0 || i === 3 ? 0.12 : -0.12) * S.climbStride;
-      L.wx = v.x + x * c + wz * s; L.wz = v.z - x * s + wz * c; L.wy = v.y + y; L.swing = false; L.done = true;
+    const c = Math.cos(v.yaw), s = Math.sin(v.yaw), S = this.spec, wz = v.extra.wall ?? S.wallZ;
+    this.climbN = 0; this.goneOver = false;
+    for (const L of this.legs) {
+      const g = this.grip(L, v), x = L.side * (L.front ? 0.22 : 0.25) * S.H; L.n = Math.round((v.y - (v.extra.ly || 0) + g.home - LOGS[0] * (v.extra.lh || 1) - g.first * g.gap) / (2 * g.gap));
+      L.wx = v.x + x * c + wz * s; L.wz = v.z - x * s + wz * c; L.wy = this.logY(L, v, g.first); L.swing = false; L.done = true;
     }
   }
+  private logY(L: Leg, v: ActorView, first: number): number { const i = 2 * L.n + first, k = v.extra.lh || 1, b = v.extra.ly || 0; return i < 0 ? b + 0.04 : Math.min(b + logAt(i) * k + 0.03, (v.extra.lt || 1e9) - 0.06); }
 
   private climbHomeY(L: Leg): number {
     const z = this.rp[L.b1].z - this.center.z, l = L.l1 + L.l2;
     return this.spec.climbHeight + z + (L.front ? 0.64 : -0.62) * l;
   }
 
+  /** Up the timbers in bounds: both forepaws reach, the back gathers, both hind paws are set and drive the body up. Every paw stays on the log it has taken until the body has gone past. */
   private climb(dt: number, v: ActorView): void {
-    const S = this.spec, C = this.C, H = S.H, wall = v.extra.wall ?? S.wallZ;
-    const c = Math.cos(v.yaw), s = Math.sin(v.yaw), sp = Math.hypot(v.vy, this.lvx);
-    const moving = sp > 0.05, f = moving ? Math.max(sp / (S.climbStride * (1 + 0.24 * sp)), 0.7) : 0, duty = 0.64, T = f > 0 ? 1 / f : 1;
-    this.climbPhase = fract(this.climbPhase + f * dt);
-    const ph = this.climbPhase, wob = sat(sp / 0.5);
-    C[Ch.PITCH] = HALF_PI - 0.13 + 0.05 * wob * Math.cos(2 * TAU * ph);
-    C[Ch.BY] = S.climbHeight - this.center.y + 0.02 * H * wob * Math.cos(2 * TAU * (ph - 0.2));
-    C[Ch.BZ] = wall - S.climbHug - this.center.z;
+    const S = this.spec, C = this.C, H = S.H, wall = v.extra.wall ?? S.wallZ, vy = v.vy;
+    if (v.extra.over > 0) { this.clamber(v); return; }
+    const c = Math.cos(v.yaw), s = Math.sin(v.yaw), g0 = this.grip(this.legs[0], v), D = 2 * g0.gap, rel = v.y - (v.extra.ly || 0), go = sat(Math.abs(vy) / 1.6);
+    const ph = (rel + g0.home - LOGS[0] * (v.extra.lh || 1)) / D, w = TAU * ph; // whole numbers: the forepaws are level with where they work best
+    this.climbN += (go - this.climbN) * damp(9, dt); const k = this.climbN;
+    C[Ch.PITCH] = HALF_PI - 0.13 - 0.10 * k * Math.cos(w - 2.4);
+    C[Ch.BY] = S.climbHeight - this.center.y + 0.045 * H * k * Math.sin(w + 0.5);
+    C[Ch.BZ] = wall - S.climbHug - this.center.z - 0.05 * H * k * (0.5 - 0.5 * Math.cos(w - 2.6));
     C[Ch.YAW] = 0;
-    C[Ch.BEND] = 0.20 * wob * Math.cos(TAU * ph) - clamp(this.lvx * 0.12, -0.25, 0.25);
-    C[Ch.ROLL] = 0.06 * wob * Math.cos(TAU * (ph - 0.25));
-    C[Ch.NECKP] = 0.12; C[Ch.HEADP] = -0.10 + 0.1 * wob; C[Ch.TAILP] = 0.45; C[Ch.TAILC] = 0.02; C[Ch.HANG] = 1;
+    C[Ch.FLEX] = 0.06 + 0.40 * k * Math.cos(w - 0.6);
+    C[Ch.BEND] = -clamp(this.lvx * 0.14, -0.28, 0.28) + 0.05 * k * Math.sin(w / 2);
+    C[Ch.ROLL] = 0.05 * k * Math.sin(w / 2);
+    C[Ch.NECKP] = 0.12 - 0.14 * k * Math.cos(w - 0.6); C[Ch.HEADP] = -0.06 - 0.10 * k * Math.cos(w - 0.9) + (vy < -0.3 ? -0.25 : 0); C[Ch.TAILP] = 0.45 + 0.30 * k * Math.sin(w - 0.4); C[Ch.TAILC] = 0.02; C[Ch.HANG] = 1; C[Ch.EARP] += 0.10 * k;
     for (let i = 0; i < 4; i++) {
-      const L = this.legs[i], o = FEET + i * FS;
-      L.phase = fract(ph - (i === 0 ? 0 : i === 1 ? 0.5 : i === 2 ? 0.58 : 0.08));
-      const st = L.phase < duty || !moving;
-      if (st && !L.swing) L.done = false;
-      const hx = L.side * (L.front ? 0.25 : 0.27) * H, hy = this.climbHomeY(L);
-      if (!st && !L.swing && !L.done) { L.swing = true; L.u = 0; L.sx = L.wx; L.sy = L.wy; L.sz = L.wz; L.tsw = clamp((1 - duty) * T, 0.16, 0.5); }
-      let wx = L.wx, wy = L.wy, wz = L.wz, lift = 0, m = -HALF_PI - (L.front ? 0.75 : 0.60), p = -HALF_PI;
+      const L = this.legs[i], o = FEET + i * FS, g = this.grip(L, v), duty = L.front ? 0.54 : 0.50, x = L.side * (L.front ? 0.22 : 0.25) * H, late = (i === 1 ? 0.06 : i === 2 ? 0.045 : 0);
+      const at = (rel + g.home - LOGS[0] * (v.extra.lh || 1) - g.first * g.gap) / D - late * Math.sign(vy); // body height in bounds, 0 at the middle of the hold n = 0
+      const ax0 = L.wx - v.x, az0 = L.wz - v.z, side = ax0 * c - az0 * s - x;
+      if (!L.swing) {
+        const n = vy > 0.15 ? Math.max(L.n, Math.ceil(at - duty / 2)) : vy < -0.15 ? Math.min(L.n, Math.floor(at + duty / 2)) : Math.abs(at - L.n) > 0.56 ? Math.round(at) : L.n, drift = Math.abs(side) > 0.17 * H && !this.legs[i ^ 1].swing;
+        if (n !== L.n || drift) { L.n = n; L.swing = true; L.u = 0; L.sx = L.wx; L.sy = L.wy; L.sz = L.wz; L.tsw = clamp(((1 - duty) * D) / Math.max(Math.abs(vy), 0.6), 0.1, 0.26); }
+      }
+      let lift = 0, m = -HALF_PI - (L.front ? 0.75 : 0.60), p = -HALF_PI + 0.12;
       if (L.swing) {
         L.u += dt / L.tsw;
-        const u = Math.min(L.u, 1), left = (1 - u) * L.tsw, ahead = duty * T * 0.5, e = u * u * (3 - 2 * u);
-        const tx = hx + clamp(this.lvx * ahead, -0.2, 0.2) * H, ty = hy + clamp(v.vy * (ahead + left), -0.55 * H, 0.60 * H);
-        const gx = v.x + v.vx * left + tx * c + wall * s, gz = v.z + v.vz * left - tx * s + wall * c;
-        wx = mix(L.sx, gx, e); wz = mix(L.sz, gz, e); wy = mix(L.sy, v.y + ty, e);
-        lift = Math.sin(Math.PI * u) * (L.front ? 0.13 : 0.09) * H;
-        m += (L.front ? 0.9 : 0.5) * bump(u, 0.4); p += 1.0 * bump(u, 0.3) - 0.35 * smooth(0.6, 0.95, u) * (1 - smooth(0.95, 1, u));
-        L.load = Math.max(0, L.load - dt * 10);
-        if (u >= 0.999) { L.swing = false; L.done = true; L.wx = wx; L.wy = wy; L.wz = wz; }
-      } else L.load = Math.min(1, L.load + dt * 10);
-      const ax = wx - v.x, az = wz - v.z;
-      const mx = clamp(ax * c - az * s, hx - 0.35 * H, hx + 0.35 * H), my = clamp(wy - v.y, hy - 0.62 * H, hy + 0.62 * H);
-      L.yaw = 0;
-      C[o] = mx; C[o + 1] = my; C[o + 2] = wall - 0.050 * H - lift; C[o + 3] = m; C[o + 4] = p;
+        const u = Math.min(L.u, 1), e = u * u * (3 - 2 * u), tx = x + clamp(this.lvx * 0.12, -0.16, 0.16) * H, ty = this.logY(L, v, g.first);
+        L.wx = mix(L.sx, v.x + tx * c + wall * s, e); L.wz = mix(L.sz, v.z - tx * s + wall * c, e); L.wy = mix(L.sy, ty, e) + Math.sin(Math.PI * u) * 0.05 * H;
+        lift = Math.sin(Math.PI * u) * (L.front ? 0.16 : 0.12) * H; m += (L.front ? 0.9 : 0.5) * bump(u, 0.4); p += 0.9 * bump(u, 0.3) - 0.4 * smooth(0.6, 0.95, u) * (1 - smooth(0.95, 1, u));
+        L.load = Math.max(0, L.load - dt * 12); if (u >= 1) { L.swing = false; L.done = true; L.wy = ty; }
+      } else L.load = Math.min(1, L.load + dt * 12);
+      const ax = L.wx - v.x, az = L.wz - v.z; L.yaw = 0;
+      C[o] = clamp(ax * c - az * s, x - 0.35 * H, x + 0.35 * H); C[o + 1] = clamp(L.wy - v.y, g.home - 0.66 * H, g.home + 0.66 * H); C[o + 2] = wall - 0.045 * H - lift; C[o + 3] = m; C[o + 4] = p;
     }
-    C[Ch.SCL] += S.scapRise * 0.8 * this.legs[0].load * wob; C[Ch.SCR] += S.scapRise * 0.8 * this.legs[1].load * wob;
+    C[Ch.SCL] += S.scapRise * this.legs[0].load * k; C[Ch.SCR] += S.scapRise * this.legs[1].load * k;
+  }
+
+  /** Over an edge: the forepaws hook it and pull, the hind paws push off the wall, come up under the belly onto the edge and carry the body on. `extra.over` runs 0..1, `steep` says how upright it begins. */
+  private clamber(v: ActorView): void {
+    const S = this.spec, C = this.C, H = S.H, t = v.extra.over, st = v.extra.steep ?? 1, c = Math.cos(v.yaw), s = Math.sin(v.yaw), lx = (v.extra.lx - v.x) * c - (v.extra.lz - v.z) * s, lz = (v.extra.lx - v.x) * s + (v.extra.lz - v.z) * c, ly = v.extra.ly - v.y;
+    if (!this.goneOver) { this.goneOver = true; for (let i = 0; i < 4; i++) { const L = this.legs[i], o = FEET + i * FS, up = st > 0.9; // where the paws are as it begins
+      const x = up ? C[o] || this.out[o] : L.side * 0.2 * H, y = up ? this.out[o + 1] : L.front ? ly : Math.max(0.12 * H, ly - 0.75 * H), z = up ? this.out[o + 2] : L.front ? lz + 0.02 : lz - 0.03; L.sx = v.x + (up ? this.out[o] : x) * c + z * s; L.sz = v.z - (up ? this.out[o] : x) * s + z * c; L.sy = v.y + y; } }
+    const pitch0 = mix(0.55, HALF_PI - 0.13, st), up = 1 - smooth(0.18, 0.86, t), hang = 1 - smooth(0.05, 0.8, t);
+    C[Ch.PITCH] += pitch0 * up - 0.10 * bump(sat((t - 0.62) / 0.38), 0.5); C[Ch.BY] += (S.climbHeight - this.center.y) * mix(0.2, 1, st) * hang + 0.05 * H * bump(sat(t / 0.9), 0.55); C[Ch.BZ] += (S.wallZ - S.climbHug - this.center.z) * st * hang - (st < 0.9 ? 0.30 * H * (1 - smooth(0.05, 0.5, t)) : 0); // the head stays out of the rock until it is above it
+    C[Ch.FLEX] += -0.22 * bump(sat(t / 0.4), 0.5) + 0.46 * bump(sat((t - 0.25) / 0.6), 0.5); C[Ch.NECKP] += 0.18 * up - 0.12 * bump(t, 0.6); C[Ch.HEADP] += -0.28 * up; C[Ch.TAILP] += 0.5 * bump(t, 0.5); C[Ch.EARP] += 0.12 * (1 - t); C[Ch.HANG] = up;
+    for (let i = 0; i < 4; i++) {
+      const L = this.legs[i], o = FEET + i * FS, d = (i === 1 || i === 2 ? 0.07 : 0), x0 = (L.sx - v.x) * c - (L.sz - v.z) * s, z0 = (L.sx - v.x) * s + (L.sz - v.z) * c, y0 = L.sy - v.y;
+      // from the wall to the edge, from there to where it will stand
+      const a = L.front ? smooth(0.06 + d, 0.30 + d, t) : smooth(0.34 + d, 0.60 + d, t), b = L.front ? smooth(0.56 + d, 0.80 + d, t) : smooth(0.70 + d, 0.93 + d, t), ex = lx + L.side * (L.front ? 0.17 : 0.2) * H, ez = lz + (L.front ? 0.16 : 0.03) * H, ey = ly + L.hy;
+      const x = mix(mix(x0, ex, a), L.hx, b), y = mix(mix(y0, ey, a), L.hy, b) + (Math.sin(Math.PI * a) * (1 - b) * 0.12 + Math.sin(Math.PI * b) * 0.14) * H, z = mix(mix(z0, ez, a), L.hz, b) - Math.sin(Math.PI * a) * (1 - b) * 0.10 * H, w = (1 - a) * (st > 0.9 ? 1 : 0.7);
+      C[o] = x; C[o + 1] = y; C[o + 2] = z; C[o + 3] = (-HALF_PI - (L.front ? 0.75 : 0.6)) * w + (L.front ? 0.9 : 0.7) * (bump(a, 0.5) + bump(b, 0.45)) * (1 - w); C[o + 4] = (-HALF_PI + 0.12) * w + 0.9 * bump(b, 0.35); L.yaw = 0; L.swing = false; L.done = true; L.load = a > 0.98 || b > 0.98 ? 1 : 0.4;
+    }
   }
 
   // ---------------------------------------------------------------- breathing, looking, ears, blinking

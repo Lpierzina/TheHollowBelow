@@ -13,12 +13,14 @@ test('onyx goes up every timber wall, in front of the timbers all the way', asyn
   const s = new Sim(await loadWorld(), 'nyra'); s.load(parseSave(JSON.stringify(JSON.parse(readFileSync(new URL('../fixtures/nyra.json', import.meta.url), 'utf8')).quest_complete))!); s.order = 'stay'; s.switchTo('companion', true); const out: string[] = [];
   for (const c of CLIMBS) {
     const a = s.actor, mode = (): string => a.mode, n = s.nav.nearest('small', { x: c.p[0] + c.n[0] * 1.6, y: c.p[1] + 0.3, z: c.p[2] + c.n[1] * 1.6 }, 1.5); if (!n) { out.push(`${c.id}: no floor in front`); continue; }
-    a.body.teleport(n.x, n.y + 0.1, n.z); Object.assign(a.prev, a.p); Object.assign(a.vel, { x: 0, y: 0, z: 0 }); a.mode = 'ground'; let climbed = 0, near = 9;
+    a.body.teleport(n.x, n.y + 0.1, n.z); Object.assign(a.prev, a.p); Object.assign(a.vel, { x: 0, y: 0, z: 0 }); a.mode = 'ground'; let climbed = 0, near = 9, low = 9;
     for (let i = 0; i < 600 && !(climbed && mode() === 'ground' && a.body.grounded); i++) {
       for (const f of s.foes) f.dispose(); s.foes = []; s.tick({ ...emptyInput(), my: 1, camYaw: Math.atan2(c.p[0] - a.p.x, c.p[2] - a.p.z), skip: !!s.cine, interact: !!s.dialogue && i % 20 === 0 }); s.drain();
-      if (mode() === 'climb') { if (++climbed > 25) near = Math.min(near, (a.p.x - c.p[0]) * c.n[0] + (a.p.z - c.p[2]) * c.n[1] - c.out); }
+      if (mode() === 'climb' && a.extra.over > 0) { if ((a.p.x - c.p[0]) * c.n[0] + (a.p.z - c.p[2]) * c.n[1] < c.out) { const g = s.phys.ground(a.p.x, a.p.y + 0.35, a.p.z, 0.1, 2); if (Number.isFinite(g)) low = Math.min(low, a.p.y - g); } }
+      else if (mode() === 'climb') { if (++climbed > 25) near = Math.min(near, (a.p.x - c.p[0]) * c.n[0] + (a.p.z - c.p[2]) * c.n[1] - c.out); }
     }
-    if (!climbed) out.push(`${c.id}: never took hold`); else if (a.p.y < c.top - 0.6) out.push(`${c.id}: ended at ${a.p.y.toFixed(1)}, the top is at ${c.top}`); else if (near < a.radius - 0.03) out.push(`${c.id}: ${near.toFixed(2)} m from the timbers`);
+    const on = s.nav.nearest('small', a.p, 0.6);
+    if (!climbed) out.push(`${c.id}: never took hold`); else if (!on || Math.abs(on.y - a.p.y) > 0.4) out.push(`${c.id}: ended at ${[a.p.x, a.p.y, a.p.z].map((v) => v.toFixed(1)).join(' ')}, where nobody can walk`); else if (a.p.y < c.top - 0.6) out.push(`${c.id}: ended at ${a.p.y.toFixed(1)}, the top is at ${c.top}`); else if (low < -0.12) out.push(`${c.id}: ${(-low).toFixed(2)} m under the ground while passing over the edge`); else if (near < a.radius - 0.03) out.push(`${c.id}: ${near.toFixed(2)} m from the timbers`);
   }
   expect(out).toEqual([]); s.dispose();
 }, 60_000);

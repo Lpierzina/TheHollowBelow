@@ -80,6 +80,9 @@ Everyone rolls in their own way. Kael tumbles low and is up again at once. Nyra 
 shield shoulder, which hurts and staggers whoever is in the way, and rolls on. Elara blinks a few strides ahead, through creatures but never
 through walls or over an edge.
 
+**Climbing.** Jump at a ledge and hold towards it: everyone pulls up on the real edge, each in their own way. Walk into a ladder to climb it, pull back to go down, jump to let
+go. The rope-bound timbers on some walls are for the animals; no adventurer gets up there, that is what the partner is for.
+
 **Aiming.** The camera looks over the right shoulder. Hold guard and it moves in: a light attack now goes to the crosshair instead of the nearest
 creature. Kael draws his bow, Nyra throws a knife, Bram throws his shield and gets it back, Elara looses a bolt. Hold the attack and the ring round the
 crosshair fills: a full draw flies faster and hits harder, and a hit on the head counts half as much again. With something at arm's length, guard is a guard and the attack is a

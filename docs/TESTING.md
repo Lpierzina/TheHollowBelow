@@ -1,13 +1,13 @@
 # What was tested, and what was not
 
-Last full run: 29 December 2026. The browser suites ran against the committed build in `site/`, the one Shadw.cloud serves.
+Last full run: 30 December 2026. The browser suites ran against the committed build in `site/`, the one Shadw.cloud serves.
 Machine: a 4-core Linux container **without a graphics card**. Chromium drew everything in software.
 
 ## Results
 
 | Suite | What it covers | Result |
 | --- | --- | --- |
-| `npm test` | 338 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, the desktop shell, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, every lever and lock worked from several sides, aiming for all four, walking round the furniture, nothing to walk into or look through, plugs that fill their passages, animals climbing in front of the timbers, creatures finding their way back from ledges and off the top of things, the four rolls, the goblin archers, the orc guards and their vault, how varied and how fair the fighting is, that no closed door can be walked round, waiting beside the lift, capes and coats against the body, clothing layers in the right order, how the animals walk and trot, how steadily they follow, villagers standing on the ground, the smith hitting her anvil, the F3 display and its graphics card readings | 338 passed |
+| `npm test` | 353 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, the desktop shell, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, every lever and lock worked from several sides, aiming for all four, walking round the furniture, nothing to walk into or look through, plugs that fill their passages, animals climbing in front of the timbers and over the edge, nobody on two legs hopping up a wall, the three ladders up and down, the objective never falling back behind somebody who took another way, creatures finding their way back from ledges and off the top of things, the four rolls, the goblin archers, the orc guards and their vault, how varied and how fair the fighting is, that no closed door can be walked round, waiting beside the lift, capes and coats against the body, clothing layers in the right order, how the animals walk and trot, how steadily they follow, villagers standing on the ground, the smith hitting her anvil, the F3 display and its graphics card readings | 338 passed |
 | `npm run test:play` | A scripted player finishes the chapter without a browser. It saves and reloads at 17 points and finds the secrets | 4 of 4 pairs, 6.5 to 10.0 minutes of direct play. In 20 runs one defeat, and one run in which the scripted player pushed Fen against a plinth instead of walking round it; a person would not, and now it does not either. It does not visit the orc vault |
 | `npm run test:browser`, `pairs` | Every pair from title to play in the production build with real key and mouse events: previews, opening scene, walk, sprint, jump, roll, lantern, switch, companion movement, Rune's flight, pause, leave | passed |
 | ... `gamepad` | A simulated Xbox controller: menus, both sticks, dead zone, jump, roll, switch, button symbols, map, pause, unplugging and reconnecting | passed |
@@ -15,7 +15,7 @@ Machine: a 4-core Linux container **without a graphics card**. Chromium drew eve
 | ... `menus` | Mouse capture refused by the browser, settings, credits, map and marks, journal, inventory, world paused behind menus, rebinding, settings kept across a reload, four window sizes, lost focus, F3 opening and closing the performance display | passed |
 | ... `ready` | The first look at ten regions after loading: at most 2 shaders, 12 models and 12 textures may still have to be prepared in one frame | passed; the version before fails it |
 | ... `hosting` | A stand-in for Shadw.cloud's limits (100 requests in 10 seconds, its file types, headers and caching): a first visit, five quick reloads, and a host that refuses or cuts off every asset download once | passed: 25 requests for a visit, 24 for five quick reloads, none refused |
-| `npm run test:chapter` | The whole chapter in the page of the production build, once per pair, with save, leave, Continue at every stage and the secrets | 4 of 4 pairs passed, 0 defeats, 7.5 to 9.6 minutes of play. In one run Kael's scripted player ran out of its own time limit at the lift, because a goblin had led it away; that limit no longer counts the chase |
+| `npm run test:chapter` | The whole chapter in the page of the production build, once per pair, with save, leave, Continue at every stage and the secrets | 4 of 4 pairs passed, 0 defeats, 7.5 to 10.2 minutes of play. In one run Kael's scripted player ran out of its own time limit at the lift, because a goblin had led it away; that limit no longer counts the chase |
 
 The raw picture was searched for broken pixels (negative, infinite or absurdly bright), which bloom turns into a coloured burst, in 42 views
 of the title and all regions at the high preset: none found. Before the fix of 27 December, 40 of the 42 had some.
@@ -66,8 +66,8 @@ falls back and can be tried again; one that is held fast gives a little and no m
 counts half as much again, Bram is without his shield until it is back, a roll or a blow lets go of the string, and somebody at arm's length gets a blow instead of an arrow.
 
 `tests/unit/walk.test.ts` walks a person and the wolf between spots round every solid piece of furniture, without a single jump. It was written after two of four scripted
-players had stopped for good at a plank pile and a crate in the lost camp; the cause was a step that the physics engine sometimes refused. A few places ask for a jump on purpose, and
-the stream in the grotto has one steep bank.
+players had stopped for good at a plank pile and a crate in the lost camp; the cause was a step that the physics engine sometimes refused. A few places ask for a jump on purpose. The
+steep bank of the stream in the grotto used to hold the wolf up in 33 of 72 walks across it; animals now get up a low lip by themselves, and none of the 72 stops there (`climbs.test.ts` repeats this for all three that walk).
 
 On the way back over the chasm the wolf used to miss his leap in one try out of ten, because he had hardly any floor to land on. There is a stone slab now: none missed in 260 tries.
 
@@ -102,6 +102,24 @@ were looked at in still frames of the running game. `tests/unit/clip.test.ts` ke
 Solid scenery brought an old fault to light: in one browser run a creature of the camp ambush had scrambled onto a ledge that no way leads
 down from, and the fight could not be finished. Of 198 creatures set down on and between things near their homes, 39 had not found
 their way back after 15 seconds; now at most two have not. `tests/unit/stranded.test.ts` repeats this.
+
+### Climbing, and the way through the Waterworks
+
+A playtester stood in the Waterworks on 30 December and did not know how to get the sluice to work. The recording showed two faults behind that. An
+adventurer could hop up the timbers meant for the animals, and had come past the second gate that way; and the objective then stayed at the camp for good, so nothing
+on the screen spoke of the sluice. Now:
+
+- Only what a foot can rest on counts as ground, so hopping against a steep wall leads nowhere. `tests/unit/climbs.test.ts` tries it at all nine climbing walls with all four
+  adventurers; the version before fails it, by up to 10.6 metres.
+- `npx tsx tools/check/reach.ts` lets each adventurer run, jump, pull up, roll and blink at every wall and edge of eight places and goes on from wherever that leads.
+  From 15,563 starting points and 2,339 places off the floor nobody got where only a companion should, or past a gate that was still shut.
+  In the Deep Chasm a barrier that only people feel closes the ledges along the east wall.
+- A step of the story that somebody has walked past is behind them, also in a save made before. The marker leads along the companion's route, bend by bend, and the hint names the
+  companion, the place and the button. The tests put each of the four companions at every bend of its two routes and look where the marker goes next; a scripted player that saw
+  nothing but the marker flew Rune to the locking pin.
+
+Pulling up onto ledges, going up and down ladders and the animals' climbing were looked at in still frames of the running game: all four adventurers at three heights and on the
+ladders, Onyx up, resting, down and over the edge, and Fen and Bristle at low ledges. How it feels in motion is for a person to say. Rune flies and has nothing to climb.
 
 ## Load on the machine
 

@@ -1,7 +1,7 @@
 import { cineTime } from '../data/cinematics.ts';
-import { BARKS, DIALOGUE, DOCS, HINTS, QUEST, WATER_STAGES, type Line, type QuestStep } from '../data/quest.ts';
+import { BARKS, DIALOGUE, DOCS, HINTS, QUEST, STUCK, WATER_STAGES, type Line, type QuestStep } from '../data/quest.ts';
 import { RECIPES, VAULT } from '../data/items.ts';
-import { ARENA, DIGS, INTERACTS, LIFT, PICKUPS, ROUTES, TRIGGERS, WAYLIGHTS, type DigDef, type InteractDef } from '../world/entities.ts';
+import { ARENA, DIGS, INTERACTS, LIFT, PICKUPS, ROUTES, TRIGGERS, WAYLIGHTS, type DigDef, type InteractDef, type RouteId } from '../world/entities.ts';
 import type { Actor } from './actor.ts';
 import { dist, distXZ, fromA, inBox, type Vec3 } from './math.ts';
 import type { Sim } from './sim.ts';
@@ -20,18 +20,23 @@ export class Story {
   constructor(sim: Sim) { this.sim = sim; }
   fill(t: string): string { const s = this.sim; return t.replaceAll('{h}', s.hero.def.name.split(' ')[0]).replaceAll('{c}', s.comp.def.name); }
   /** The first step still ahead. One that was walked past no longer counts, so it can never hide the way on. */
-  get step(): QuestStep { const f = this.sim.flags; return QUEST.find((q) => !(q.passed && f.has(q.passed)) && !this.did(q)) ?? QUEST[QUEST.length - 1]; }
+  get step(): QuestStep { const f = this.sim.flags; return QUEST.find((q) => !q.passed?.some((x) => f.has(x)) && !this.did(q)) ?? QUEST[QUEST.length - 1]; }
   did(q: QuestStep): boolean { return q.done.every((f) => this.sim.flags.has(f)); }
   get finished(): boolean { return this.sim.flags.has('quest_complete'); }
   objective(): Objective {
     const s = this.sim, q = this.step, c = s.comp.def.id;
     if (this.finished) return { id: 'done', title: 'Echoes Beneath Stonehaven', text: 'The chapter is complete. Stonehaven and the mines remain open.', hint: '', at: fromA(q.at), who: 'any' };
-    if (q.id === 'water') { const w = WATER_STAGES.find((x) => !s.flags.has(x.until)) ?? WATER_STAGES[3]; const far = s.hero.p.z > -88 && s.hero.p.x > 0; return { id: w.until, title: q.title, text: this.fill(far ? 'Go down through the grotto to the Ancient Waterworks' : w.text), hint: far ? '' : this.fill(w.hint?.[c] ?? ''), at: far ? { x: 8, y: -23, z: -101 } : fromA(w.at), who: far ? 'any' : w.who }; }
+    if (q.id === 'water') { const w = WATER_STAGES.find((x) => !s.flags.has(x.until)) ?? WATER_STAGES[3]; const far = s.hero.p.z > -88 && s.hero.p.x > 0; return { id: w.until, title: q.title, text: this.fill(far ? 'Go down through the grotto to the Ancient Waterworks' : w.text), hint: far ? '' : this.fill(w.hint?.[c] ?? ''), at: far ? { x: 8, y: -23, z: -101 } : this.lead(w.route) ?? fromA(w.at), who: far ? 'any' : w.who }; }
     if (q.id === 'upper') { const at = !s.flags.has('clue_claws') ? q.at : [-27.4, -6, -34.6] as const; const n = +s.flags.has('clue_claws') + +s.flags.has('clue_note'); return { id: q.id, title: q.title, text: `${q.text} (${n}/2)`, hint: s.flags.has('clue_claws') ? 'The foreman kept a ledger in the west store' : 'Something scored the timbers at the back of the hall', at: fromA(at), who: 'any' }; }
     if (q.id === 'warden' && !s.temp.has('boss_on')) return { id: q.id, title: q.title, text: s.hero.p.z < -160 ? 'Enter the Warden\'s hall' : 'Go north through the open gate', hint: '', at: { x: -52, y: -32, z: -184 }, who: 'any' };
     if (q.id === 'warden') { const w = s.warden; return { id: q.id, title: q.title, text: w && w.phase_ >= 2 ? (w.exposed > 0 ? 'The core is open. Strike now.' : 'The core is sealed. Trigger a conduit as ' + s.comp.def.name) : q.text, hint: w && w.phase_ >= 2 && w.exposed <= 0 ? this.fill(q.hint?.[c] ?? '') : '', at: w ? w.p : fromA(q.at), who: 'any' }; }
     if (q.id === 'secure') return { id: q.id, title: q.title, text: q.text, hint: '', at: fromA(q.at), who: 'any' };
-    return { id: q.id, title: q.title, text: this.fill(q.text), hint: this.fill(q.hint?.[c] ?? ''), at: fromA(q.at), who: q.route ? 'companion' : 'any' };
+    return { id: q.id, title: q.title, text: this.fill(q.text), hint: this.fill(q.hint?.[c] ?? ''), at: (q.id !== 'camp' && this.lead(q.route)) || fromA(q.at), who: q.route ? 'companion' : 'any' };
+  }
+  /** The next point on the partner's own way: first the opening, then on through the passage bend by bend, so that the marker never points into solid rock. Null once the goal itself is ahead. */
+  private lead(route?: RouteId): Vec3 | null {
+    if (!route) return null; const c = this.sim.comp, r = ROUTES[route][c.def.id].map(fromA), last = r.length - 1; let bi = 0, bd = 1e9; r.forEach((p, i) => { const d = dist(p, c.p); if (d < bd) { bd = d; bi = i; } }); if (bi === last) return null;
+    const on = bd < 1.4 || dist(c.p, r[bi + 1]) < dist(r[bi], r[bi + 1]), k = bi > 1 && bd > 6 ? 1 : Math.max(1, on ? bi + 1 : bi); return k === last ? null : { x: r[k].x, y: r[k].y - 1.2, z: r[k].z };
   }
   /** Points the scent trail follows from the companion to the current goal. */
   trail(): Vec3[] {
@@ -93,7 +98,9 @@ export class Story {
     const c = Math.cos(g.yaw * D), n = Math.sin(g.yaw * D), dx = a.p.x - g.p[0], dz = a.p.z - g.p[2], side = dx * n + dz * c < 0 ? -1 : 1, lat = Math.max(-0.35, Math.min(0.35, dx * c - dz * n)), f = side * (0.5 + a.radius + (a.kind === 'fen' ? 0.32 : 0.1)), x = g.p[0] + lat * c + f * n, z = g.p[2] - lat * n + f * c;
     this.sendTo(a, { x, y: NaN, z, yaw: Math.atan2(g.p[0] - x, g.p[2] - z), t: 0, far: 0, go });
   }
-  set(f: string): void { const s = this.sim; if (s.flags.has(f)) return; s.flags.add(f); s.flagsChanged(f); }
+  set(f: string): void { const s = this.sim; if (s.flags.has(f)) return; s.flags.add(f); s.flagsChanged(f); if (f === 'ww_pin' || f === 'ww_brake') { this.bark(f); if (s.control === 'companion') { s.temp.delete('did_back'); s.emit({ t: 'hint', id: 'back' }); } } }
+  /** A machine that only the partner can free: says who and where, and which button makes the change. */
+  private stuck(k: 'ww_pin' | 'ww_brake'): void { const s = this.sim; s.emit({ t: 'bark', who: this.fill('{h}'), text: this.fill(STUCK[k][s.comp.def.id]) }); if (s.control === 'human') { s.temp.delete('did_become'); s.emit({ t: 'hint', id: 'become' }); s.temp.add('nudged'); } }
 
   // ---- scripts -----------------------------------------------------------------------------------------------
   say(id: string, then?: () => void): void { const s = this.sim; s.dialogue = { id, lines: (DIALOGUE[id] as Line[]).map((l) => ({ who: this.fill(l.who), text: this.fill(l.text) })), i: 0, t: 0, then }; s.emit({ t: 'sfx', id: 'dialogue', vol: 0.3 }); }
@@ -115,8 +122,8 @@ export class Story {
       case 'rest': s.rest('wl_village'); break;
       case 'find_miner': this.say('joss_found', () => { this.set('miner_found'); s.addXp(25); }); break;
       case 'aid_miner': this.say('joss_aid', () => { this.set('miner_rescued'); s.addXp(30); this.set('ambush'); s.sfx('stalker_alert', { x: 52, y: -10, z: -50 }, 1); s.emit({ t: 'shake', amt: 0.25 }); s.hint('combat'); s.emit({ t: 'achievement', id: 'ACH_FIRST_RESCUE' }); }); break;
-      case 'ww_crank': if (!has('ww_pin')) { s.emit({ t: 'bark', who: this.fill('{h}'), text: 'It will not budge. Something is pinning it from the far side of that wall.' }); break; } this.set('ww_flow'); this.play('water_flow'); break;
-      case 'ww_lever': if (!has('ww_flow') || !has('ww_brake')) { s.emit({ t: 'bark', who: this.fill('{h}'), text: has('ww_flow') ? 'The wheel wants to turn. There is a brake holding it, up in that loft.' : 'No water, no wheel. The sluice comes first.' }); break; } this.set('ww_power'); s.addXp(40); this.play('gears'); break;
+      case 'ww_crank': if (!has('ww_pin')) { this.stuck('ww_pin'); break; } this.set('ww_flow'); this.play('water_flow'); break;
+      case 'ww_lever': if (!has('ww_flow')) { s.emit({ t: 'bark', who: this.fill('{h}'), text: 'No water, no wheel. The sluice comes first.' }); break; } if (!has('ww_brake')) { this.stuck('ww_brake'); break; } this.set('ww_power'); s.addXp(40); this.play('gears'); break;
       case 'lift_ride': s.rideLift('top'); break;
       case 'lift_call_top': s.callLift('top'); break;
       case 'lift_call_bottom': s.callLift('bottom'); break;
@@ -131,7 +138,8 @@ export class Story {
       // ---- volumes
       case 'enter_mines': this.bark(has('supplies') ? id : 'no_supplies'); s.hint('lantern'); break;
       case 'seen_hall': s.hint('switch'); break;
-      case 'seen_grotto': case 'seen_water': case 'seen_lift': case 'seen_camp': case 'seen_workshop': case 'seen_upper': case 'seen_collapse': case 'chasm_crossed': case 'seen_vault': this.bark(id); break;
+      case 'seen_water': this.bark(has('miner_rescued') ? id : 'left_camp'); break;
+      case 'seen_grotto': case 'seen_lift': case 'seen_camp': case 'seen_workshop': case 'seen_upper': case 'seen_collapse': case 'chasm_crossed': case 'seen_vault': this.bark(id); break;
       case 'seen_chasm': this.play('chasm', () => this.bark('seen_chasm')); s.emit({ t: 'achievement', id: 'ACH_THE_DEEP' }); break;
       case 'start_boss': if (!s.temp.has('boss_on')) s.startBoss(); break;
       case 'seal_awakens': this.play('seal', () => s.emit({ t: 'achievement', id: 'ACH_FIRST_SEAL' })); this.say('seal'); s.sfx('seal_open', { x: -52, y: -30, z: -248 }, 1); break;

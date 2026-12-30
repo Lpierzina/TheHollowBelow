@@ -9,23 +9,6 @@ DOWN = dict(h=(-.03, -.60, -.10), hr=(28, -6, 4), c=(56, -10, 10), hd=(62, -14, 
 TUCK = (118, 10, 128, -10); BALL = dict(rc=(-16, -26, .60), lc=(-12, -22, .60))
 
 
-def mantle(H):
-    """Keys of a climb onto an edge H above the feet, .42 m ahead. Hands and leading foot stay fixed to the ledge while the root moves."""
-    sm = lambda x: (lambda c: c * c * (3 - 2 * c))(min(max(x, 0), 1)); lo = min(max((1.4 - H) / .8, 0), 1); m = lambda a, b: a + (b - a) * lo  # high, low
-    ey = lambda p: H * (1 - sm(p / .68)); ez = lambda p: .42 - .74 * sm((p - .45) / .55)
-    hand = lambda p, up=0., dz=0.: dict(lw=(.21, ey(p) + .06 + up, ez(p) + .05 + dz), rw=(-.21, ey(p) + .06 + up, ez(p) + .05 + dz))
-    lead = lambda p, dz=.27, up=0.: (-.13, ez(p) + dz, -6, 0, ey(p) + up)
-    flat = dict(lt=(70, -52, 0), rt=(70, -52, 0), gl=(.1, .15, .2), gr=(.1, .15, .2), look=0)
-    return [
-        (0, dict(h=(0, m(.02, -.04), .02), hr=(4, 0, 0), c=(m(2, 22), 0, 0), hd=(m(-10, 14), 0, 0), fl=(.13, -.06, 6, 40, .10), fr=(-.13, .06, -6, 30, .16), **hand(0, .10, -.10), **{**flat, 'lt': (40, -20, 0), 'rt': (40, -20, 0)})),
-        (.2, dict(h=(0, m(-.05, -.26), .0), hr=(m(8, 24), 0, 0), c=(m(16, 58), 0, 0), hd=(m(0, 30), 0, 0), fl=(.14, -.14, 10, 52, .12), fr=(-.14, .02, -8, 34, .20), **hand(.2), **flat, ls=12, rs=12)),
-        (.42, dict(h=(.02, m(-.10, -.22), .06), hr=(m(20, 28), 6, -4), c=(m(42, 62), 4, -2), hd=(m(18, 30), 0, 0), fl=(.13, -.22, 12, 58, .06), fr=(-.17, m(.24, .34), -12, 14, ey(.42) * .55 + .16), kr=20, **hand(.42), ls=16, rs=16)),
-        (.58, dict(h=(-.02, m(-.14, -.20), .08), hr=(26, 8, -4), c=(m(54, 58), 6, -2), hd=(26, 0, 0), fl=(.13, -.26, 12, 62, .10), fr=lead(.58, .22, .03), kr=16, **hand(.58), ls=10, rs=10)),
-        (.72, dict(h=(-.04, -.20, .06), hr=(22, 4, -3), c=(40, 2, -1), hd=(16, 0, 0), fl=(.14, -.16, 10, 46, .16), fr=lead(.72), kr=10, **hand(.72, .10, .02), lt=(40, -20, 0), rt=(40, -20, 0))),
-        (.88, dict(h=(-.03, -.09, .03), hr=(9, 0, -1), c=(15, 0, 0), hd=(6, 0, 0), fl=(.13, .06, 6, 14, .13), fr=lead(.88), kr=6, l=(40, -56, .84), r=(46, -58, .84), lt=(0, 8, 0), rt=(0, 8, 0), ls=0, rs=0, gl=(.4, .35, .45), gr=(.4, .35, .45), look=.6)),
-        (1, dict(h=(0, -.025, .02), hr=(3, 0, 0), c=(5, 0, 0), hd=(2, 0, 0), fl=(.12, .20, 5, 0, .0), fr=lead(1), l=(34, -74, .90), r=(36, -76, .90), look=1))]
-
-
 def build():
     out = []
     # ---- reactions
@@ -206,15 +189,6 @@ def build():
     sit = dict(h=(-.02, -.90, -.02), hr=(-24, 4, -3), c=(-6, 8, -8), hd=(10, 14, -10), fl=(.16, .84, 20, -6, .0), fr=(-.18, .40, -10, 0, 0), kl=14, kr=10, rw=(-.06, .40, .20), rt=(70, 12, 0), lw=(.34, .10, -.04), lt=(0, -48, 0), gl=.15, gr=.35, look=.5, rs=4)
     out.append(clip('sit', [(0, sit), (.35, dict(c=(-3, 8, -9), hd=(15, 12, -11), h=(-.02, -.905, -.02), rw=(-.06, .395, .215))), (.62, dict(c=(-7, 7, -7), hd=(4, 20, -8), h=(-.02, -.898, -.02), rw=(-.06, .405, .20)))], dur=5.0, loop=True))
     out.append(clip('crouch_idle', [(0, dict(h=(0, -.30, -.04), hr=(18, -10, 0), c=(36, -8, 0), hd=(6, 0, 0), fl=(.15, .20, 12, 0, 0), fr=(-.17, -.22, -26, 26, 0), kl=14, kr=10, lw=(.22, .84, .36), rw=(-.28, .78, .20), gl=.45, gr=.7))]))
-    # climbing: hands and feet alternate on rungs in front (cycle = two rungs, .6 m)
-    def climb(p):
-        a = 2 * np.pi * p; s = np.sin(a); c = np.cos(a); up = lambda x: .5 * (1 - np.cos(x))
-        yl, yr = 1.62 + .15 * s, 1.62 - .15 * s; fl, fr = .34 - .15 * s, .34 + .15 * s
-        return dict(h=(.03 * s, -.03, -.02), hr=(4, 5 * s, 3 * s), c=(6, -6 * s, -3 * s), hd=(-14, 0, 0), lw=(.17, yl, .36 - .05 * max(c, 0)), rw=(-.17, yr, .36 - .05 * max(-c, 0)), lb=(-90, 10), rb=(90, 10), gl=1 - .5 * max(c, 0), gr=1 - .5 * max(-c, 0),
-                    fl=(.12, .20 - .04 * max(-c, 0), 8, 12, fl), fr=(-.12, .20 - .04 * max(c, 0), -8, 12, fr), kl=22, kr=22, look=.4)
-    out.append(clip('climb', [(i / 8, climb(i / 8)) for i in range(8)], dur=1.2, loop=True, ch=dict(lockFeet=0, contactL=0, contactR=0)))
-    # ledge mantle for two ledge heights, authored against the root path of the simulation (up first, then forward); blended by height at runtime
-    for n, H in (('mantle_low', .6), ('mantle_high', 1.4)): out.append(clip(n, mantle(H), dur=.55, ch=dict(lockFeet=0, contactL=0, contactR=0, look=0)))
     # right-arm overlays for drawing / stowing weapons (hand arrives at the socket at .5)
     out.append(clip('draw_hip', [(0, STAND), (.5, dict(rw=(.10, 1.04, .10), rt=(10, 20, 0), gr=.9, c=(6, 10, 0))), (1, dict(STAND, gr=.9))], dur=.5))
     out.append(clip('draw_back', [(0, STAND), (.5, dict(rw=(-.17, 1.66, -.06), rt=(20, 10, 0), rs=20, gr=.9, c=(4, -8, 0))), (1, dict(STAND, gr=.9))], dur=.5))

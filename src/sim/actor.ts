@@ -56,7 +56,7 @@ export abstract class Actor {
   action: Action | null = null;
   hurt = 99; iframes = 0; stagger = 0; poise = 0;
   alert = 0; look: Vec3 | null = null;
-  airT = 0; private slideT = 0; groundN: Vec3 = v3(0, 1, 0);
+  airT = 0; protected slideT = 0; groundN: Vec3 = v3(0, 1, 0);
   /** Scales incoming motion for hit reactions. */
   readonly push: Vec3 = v3();
   extra: Record<string, number> = {};

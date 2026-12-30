@@ -52,7 +52,7 @@ const SHARED: Record<string, Row> = {
   stagger: ['stagger', 'own', 'auto', 1, 0, 30], stagger2: ['stagger2', 'own', 'auto', 1, 0, 30], downed: ['downed', 'own', 'auto', 1, 0, 22], revive: ['revive', 'own', 'auto', 1, 0, 16],
   interact: ['interact', 'auto', 'free', 0, 0, 14], lever: ['lever', 'auto', 'free', 1, 0, 14], crank: ['crank', 'auto', 'free', 1, 0, 12, 'loop'], kneel_aid: ['kneel_aid', 'own', 'free', 1, 0, 11, 'loop'],
   drink: ['drink', 'auto', 'free', 0, 0, 13], command: ['command', 'auto', 'auto', 1, 0.4, 15], jump: ['jump', 'own', 'auto', 0, 0, 24], land: ['land', 'auto', 'auto', 0, 0, 26],
-  mantle: ['mantle_high', 'own', 'free', 1, 0, 26],
+  mantle: ['kael_haul2', 'own', 'free', 1, 0, 26],
   talk: ['talk', 'auto', 'free', 1, 0, 9, 'loop'], work: ['work', 'own', 'weapon', 1, 0, 8, 'loop'], cheer: ['cheer', 'auto', 'free', 1, 0, 14], sit: ['sit', 'own', 'free', 1, 0, 9, 'loop'], hurt: ['sit', 'own', 'free', 1, 0, 9, 'loop'],
 };
 const OWN: Record<HumanStyle, Record<string, Row>> = {
@@ -100,7 +100,7 @@ export const TALKS: Record<string, [string, number][]> = {
   miner: [['talk_show', 6.1], ['talk_point', 4.2], ['talk_tell', 5.5], ['talk_beat', 4.4]],
   hero: [['talk', 5], ['talk_point', 4.2], ['talk_beat', 4.4]],
 };
-export interface ActionTable { get(action: string): ActionDef | undefined; mantleLow: HumanClip; dead: ActionDef; air: HumanClip; climb: HumanClip }
+export interface ActionTable { get(action: string): ActionDef | undefined; /** The way up onto a low, a middling and a high ledge. */ haul: HumanClip[]; dead: ActionDef; air: HumanClip; climb: HumanClip }
 
 export function buildActions(style: HumanStyle, lib: HumanClipLibrary): ActionTable {
   const map = new Map<string, ActionDef>();
@@ -110,7 +110,7 @@ export function buildActions(style: HumanStyle, lib: HumanClipLibrary): ActionTa
   };
   for (const t of [SHARED, OWN[style]]) for (const k in t) map.set(k, def(k, t[k]));
   return {
-    get: (a) => map.get(a), mantleLow: lib.clips.mantle_low,
+    get: (a) => map.get(a), haul: [0, 1, 2].map((i) => lib.clips[`${style === 'npc' ? 'kael' : style}_haul${i}`]),
     dead: def('dead', ['dead', 'own', 'auto', 1, 0, 12]), air: lib.clips.air, climb: lib.clips.climb,
   };
 }

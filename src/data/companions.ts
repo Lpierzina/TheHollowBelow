@@ -6,6 +6,8 @@ export interface CompanionDef {
   hp: number; walk: number; run: number; sprint: number; accel: number; jump: number; leapSpeed: number;
   radius: number; height: number; noise: number;
   flies?: boolean; climbs?: boolean;
+  /** Highest edge above the feet that the forepaws can hook when a leap falls short. */
+  reach: number;
   light: AttackDef; heavy: AttackDef;
   /** What takes turns with them. */
   light2: AttackDef; heavy2: AttackDef;
@@ -18,7 +20,7 @@ export interface CompanionDef {
 }
 export const COMPANIONS: Record<CompanionId, CompanionDef> = {
   fen: {
-    id: 'fen', name: 'Fen', species: 'Gray wolf', hero: 'kael', hp: 80, walk: 1.7, run: 5.2, sprint: 9, accel: 30, jump: 5.8, leapSpeed: 8.4, radius: 0.33, height: 0.84, noise: 0.6,
+    id: 'fen', name: 'Fen', species: 'Gray wolf', hero: 'kael', hp: 80, walk: 1.7, run: 5.2, sprint: 9, accel: 30, jump: 5.8, leapSpeed: 8.4, reach: 1.15, radius: 0.33, height: 0.84, noise: 0.6,
     light: { anim: 'bite', windup: 0.18, active: 0.12, recover: 0.26, dmg: 11, poise: 9, range: 1.75, arc: 110, lunge: 4, push: 1.6, sfx: 'bite' },
     heavy: { anim: 'pounce', windup: 0.32, active: 0.24, recover: 0.42, dmg: 22, poise: 34, range: 2, arc: 120, lunge: 11, push: 4, stamina: 24, sfx: 'pounce' },
     light2: { anim: 'snap', windup: 0.16, active: 0.26, recover: 0.24, dmg: 7, poise: 6, range: 1.7, arc: 120, lunge: 3.2, push: 1.2, beats: [0, 0.5], sfx: 'bite' },
@@ -29,7 +31,7 @@ export const COMPANIONS: Record<CompanionId, CompanionDef> = {
     blurb: 'Patient, watchful, and never quite off duty.', cam: { dist: 2.35, height: 0.92, fov: 64 },
   },
   onyx: {
-    id: 'onyx', name: 'Onyx', species: 'Black panther', hero: 'nyra', hp: 85, walk: 1.5, run: 5, sprint: 9.4, accel: 32, jump: 7.4, leapSpeed: 10.6, radius: 0.33, height: 0.82, noise: 0.25, climbs: true,
+    id: 'onyx', name: 'Onyx', species: 'Black panther', hero: 'nyra', hp: 85, walk: 1.5, run: 5, sprint: 9.4, accel: 32, jump: 7.4, leapSpeed: 10.6, reach: 1.5, radius: 0.33, height: 0.82, noise: 0.25, climbs: true,
     light: { anim: 'claw', windup: 0.16, active: 0.12, recover: 0.24, dmg: 13, poise: 9, range: 1.8, arc: 130, lunge: 4, push: 1.6, sfx: 'swipe_cat' },
     heavy: { anim: 'pounce', windup: 0.36, active: 0.26, recover: 0.44, dmg: 30, poise: 42, range: 2.1, arc: 120, lunge: 13, push: 5, stamina: 26, sfx: 'pounce' },
     light2: { anim: 'rake', windup: 0.2, active: 0.26, recover: 0.26, dmg: 8, poise: 7, range: 1.8, arc: 130, lunge: 3, push: 1.4, beats: [0, 0.5], sfx: 'swipe_cat' },
@@ -40,7 +42,7 @@ export const COMPANIONS: Record<CompanionId, CompanionDef> = {
     blurb: 'Chooses her company carefully. She chose Nyra.', cam: { dist: 2.4, height: 0.86, fov: 64 },
   },
   bristle: {
-    id: 'bristle', name: 'Bristle', species: 'Stoneback badger', hero: 'bram', hp: 110, walk: 1.4, run: 4.3, sprint: 7, accel: 24, jump: 4.6, leapSpeed: 6.2, radius: 0.26, height: 0.54, noise: 0.8,
+    id: 'bristle', name: 'Bristle', species: 'Stoneback badger', hero: 'bram', hp: 110, walk: 1.4, run: 4.3, sprint: 7, accel: 24, jump: 4.6, leapSpeed: 6.2, reach: 0.8, radius: 0.26, height: 0.54, noise: 0.8,
     light: { anim: 'claw', windup: 0.2, active: 0.12, recover: 0.26, dmg: 13, poise: 13, range: 1.55, arc: 120, lunge: 3, push: 1.8, armorBreak: 0.14, sfx: 'claw' },
     heavy: { anim: 'slam', windup: 0.38, active: 0.16, recover: 0.46, dmg: 24, poise: 46, range: 1.9, arc: 160, lunge: 6, push: 5, stamina: 24, armorBreak: 0.45, blast: 1.8, sfx: 'slam_small' },
     light2: { anim: 'toss', windup: 0.24, active: 0.14, recover: 0.3, dmg: 14, poise: 20, range: 1.5, arc: 90, lunge: 4, push: 3.4, armorBreak: 0.2, sfx: 'claw' },
@@ -51,7 +53,7 @@ export const COMPANIONS: Record<CompanionId, CompanionDef> = {
     blurb: 'Stubborn as bedrock, and about as easy to move.', cam: { dist: 1.95, height: 0.66, fov: 64 },
   },
   rune: {
-    id: 'rune', name: 'Rune', species: 'Raven', hero: 'elara', hp: 60, walk: 1.1, run: 2.4, sprint: 3, accel: 20, jump: 4, leapSpeed: 3, radius: 0.2, height: 0.42, noise: 0.15, flies: true,
+    id: 'rune', name: 'Rune', species: 'Raven', hero: 'elara', hp: 60, walk: 1.1, run: 2.4, sprint: 3, accel: 20, jump: 4, leapSpeed: 3, reach: 0, radius: 0.2, height: 0.42, noise: 0.15, flies: true,
     light: { anim: 'peck', windup: 0.14, active: 0.12, recover: 0.22, dmg: 9, poise: 8, range: 1.5, arc: 140, lunge: 4, push: 1, sfx: 'peck' },
     heavy: { anim: 'dive', windup: 0.24, active: 0.32, recover: 0.36, dmg: 20, poise: 30, range: 1.7, arc: 160, lunge: 13, push: 3, stamina: 24, sfx: 'dive' },
     light2: { anim: 'talons', windup: 0.16, active: 0.24, recover: 0.24, dmg: 6, poise: 5, range: 1.5, arc: 140, lunge: 3, push: 0.8, beats: [0, 0.5], sfx: 'peck' },

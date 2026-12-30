@@ -19,7 +19,7 @@ export class Nav {
     this.meshes = { human: mk(human), small: mk(small) };
     this.filter.includeFlags = 0xffff; this.filter.excludeFlags = 0;
     const D = Math.PI / 180;
-    for (const d of DOORS) this.blocks.push({ id: d.id, x: d.p[0], y: d.p[1] + (d.bridge ? 0 : d.lift), z: d.p[2], hx: d.half[0] + 0.2, hy: d.half[1] + 0.6, hz: d.half[2] + 0.15, cs: Math.cos(d.yaw * D), sn: Math.sin(d.yaw * D) });
+    for (const d of DOORS) this.blocks.push({ id: d.id, x: d.p[0], y: d.p[1] + (d.bridge ? 0 : d.lift), z: d.p[2], hx: d.half[0] + 0.2, hy: d.half[1] + (d.bridge ? 2 : 0.6), hz: d.half[2] + 0.15, cs: Math.cos(d.yaw * D), sn: Math.sin(d.yaw * D) });
     for (const d of DIGS) if (d.id !== 'dug_arena_b') this.blocks.push({ id: d.id, x: d.p[0], y: d.p[1] + 0.6, z: d.p[2], hx: 1, hy: 1, hz: 0.55, cs: Math.cos(d.yaw * D), sn: Math.sin(d.yaw * D) });
     for (const w of ['top', 'bottom'] as const) this.blocks.push({ id: 'lift_' + w, x: LIFT.x, y: LIFT[w] + 0.6, z: LIFT.z, hx: LIFT.half, hy: 1.2, hz: LIFT.half, cs: 1, sn: 0 });
   }

@@ -1,10 +1,14 @@
 import type { HeroDef } from '../data/heroes.ts';
 import { Actor, type Action, type Intent } from './actor.ts';
+import { LADDER, LADDERS, type LadderDef } from '../world/entities.ts';
+import { edge, haulAt, OFF, type Haul } from './haul.ts';
 import { angDiff, clamp, copy, dist, lerp, yawTo, type Vec3 } from './math.ts';
-import type { Physics } from './physics.ts';
+import { G, type Physics } from './physics.ts';
 import type { Sim } from './sim.ts';
 
 const STAND = 1.76, CROUCH = 1.25;
+/** Where the rungs are off the wall, and how far below the head of a ladder the feet are when it is time to climb off it. */
+const RUNG = LADDER.out, HEAD = 1.15;
 
 /** The adventurer. Driven by an Intent, whether it comes from the player or from the partner AI. */
 export class Hero extends Actor {
@@ -26,11 +30,11 @@ export class Hero extends Actor {
   aiming = false; ready = false;
   /** The last place on her way with firm ground under it. She comes back there and nowhere else. */
   private readonly foot = { x: 0, y: 0, z: 0 };
-  /** Pulling up onto a ledge: start, end and progress. */
-  private mantle: { a: Vec3; b: Vec3; t: number } | null = null; private mantleCd = 0;
+  /** Pulling up onto a ledge, and the ladder whose rungs are in hand. */
+  private haul: Haul | null = null; private mantleCd = 0; private ladder: LadderDef | null = null;
   constructor(def: HeroDef, phys: Physics) {
     super(def.id, phys, 0.34, STAND, 0.42);
-    this.def = def; this.hp = this.maxHp = def.hp; this.stamina = this.maxStamina = def.stamina;
+    this.def = def; this.hp = this.maxHp = def.hp; this.stamina = this.maxStamina = def.stamina; this.body.wall |= G.FOLK;
   }
   get busy(): boolean { return (!!this.action && !this.action.soft) || !!this.errand; }
 
@@ -38,8 +42,8 @@ export class Hero extends Actor {
     const d = this.def, regen = d.staminaRegen * (1 + sim.bonus('stamina'));
     this.iframes = Math.max(0, this.iframes - dt); this.comboT -= dt; this.queueT -= dt; this.jumpBuf -= dt; this.rollBuf -= dt; this.staminaWait -= dt; this.ambush -= dt; this.counterT -= dt; this.rolledT -= dt;
     const e = this.extra; e.jolt = Math.max(0, (e.jolt ?? 0) - dt / 0.3); e.tired = clamp((e.tired ?? 0) + (Math.max(1 - this.stamina / (this.maxStamina * 0.4), this.hp < this.maxHp * 0.3 ? 0.7 : 0) - (e.tired ?? 0)) * Math.min(1, dt * 2.5), 0, 1);
-    this.coyote = this.body.grounded ? 0.12 : this.coyote - dt;
-    this.mantleCd -= dt; if (this.mantle) { this.pull(sim, dt); return; }
+    this.coyote = this.body.grounded && this.slideT === 0 ? 0.12 : this.coyote - dt;
+    this.mantleCd -= dt; if (this.haul) { this.pull(sim, it, dt); this.recover(regen, dt); return; } if (this.mode === 'climb') { this.climbLadder(sim, it, dt); this.recover(regen, dt); return; }
     if (this.action?.name !== 'dodge') this.solid = 1; this.sights(sim, it);
     if (this.mode === 'downed' || this.mode === 'dead') { this.guarding = false; this.errand = null; this.walkMove(0, 0, 30, dt); return; }
     if (this.stagger > 0) { this.stagger -= dt; this.guarding = false; this.errand = null; this.walkMove(0, 0, 22, dt); this.recover(regen * 0.5, dt); return; }
@@ -90,6 +94,7 @@ export class Hero extends Actor {
     if (this.jumpBuf > 0 && this.coyote > 0 && !this.busy && !this.crouch) {
       this.jumpBuf = 0; this.coyote = 0; this.vel.y = d.jump; this.body.grounded = false; this.airT = 0.06; sim.sfx('jump', this.p, 0.5); sim.noise(this.p, 4 * d.noise, this);
     }
+    if (wish > 0.3 && this.takeLadder(sim, it, wish)) return;
     if (!this.body.grounded && this.airT > 0.12 && wish > 0.3 && !this.busy && this.mantleCd <= 0 && this.reach(sim, it.mx / wish, it.mz / wish)) return;
     const wasAir = this.airT, vy = this.vel.y;
     this.walkMove(wx, wz, accel, dt);
@@ -107,22 +112,66 @@ export class Hero extends Actor {
     // ---- footsteps
     if (this.body.grounded) { this.stepD += this.speed * dt; const stride = this.crouch ? 1.1 : sprint ? 2.1 : 1.45; if (this.stepD > stride) { this.stepD = 0; sim.step_(this, (this.crouch ? 0.25 : sprint ? 1 : 0.6)); sim.noise(this.p, (this.crouch ? 1.2 : sprint ? 11 : it.walk ? 3 : 6.5) * d.noise, this); } }
   }
+  // ---- ledges and ladders ------------------------------------------------------------------------------------
   /** Looks for a standable edge 0.45 to 1.6 m above the feet, straight ahead. */
   private reach(sim: Sim, dx: number, dz: number): boolean {
-    const p = this.p, near = sim.phys.cast(p.x, p.y + 0.35, p.z, dx, 0, dz, 0.75); if (near < 0 && sim.phys.cast(p.x, p.y + 0.9, p.z, dx, 0, dz, 0.75) < 0) return false;
+    const p = this.p, ph = sim.phys, near = ph.cast(p.x, p.y + 0.35, p.z, dx, 0, dz, 0.75); if (near < 0 && ph.cast(p.x, p.y + 0.9, p.z, dx, 0, dz, 0.75) < 0) return false;
     for (const f of [0.62, 0.85]) {
-      const x = p.x + dx * f, z = p.z + dz * f, g = sim.phys.ground(x, p.y, z, 2, 1.7), h = g - p.y; if (!(h > 0.45 && h < 1.6) || sim.phys.normal.y < 0.75) continue;
-      if (sim.phys.cast(p.x, p.y + 1, p.z, 0, 1, 0, h + 0.8) >= 0 || sim.phys.cast(x, g + 0.1, z, 0, 1, 0, STAND) >= 0) continue; const n = sim.nav.nearest('human', { x: x + dx * 0.3, y: g, z: z + dz * 0.3 }, 0.6); if (!n || Math.abs(n.y - g) > 0.5) continue;
-      this.mantle = { a: { x: p.x, y: p.y, z: p.z }, b: { x: x + dx * 0.12, y: g + 0.03, z: z + dz * 0.12 }, t: 0 }; this.yaw = Math.atan2(dx, dz); this.vel.x = this.vel.y = this.vel.z = 0; this.begin('mantle', 0.55); sim.sfx('mantle', p, 0.7); return true;
+      const x = p.x + dx * f, z = p.z + dz * f, g = ph.ground(x, p.y, z, 2, 1.7), h = g - p.y; if (!(h > 0.45 && h < 1.6) || ph.normal.y < 0.75) continue;
+      if (ph.cast(p.x, p.y + 1, p.z, 0, 1, 0, h + 0.8) >= 0 || ph.cast(x, g + 0.1, z, 0, 1, 0, STAND) >= 0) continue; const n = sim.nav.nearest('human', { x: x + dx * 0.3, y: g, z: z + dz * 0.3 }, 0.6); if (!n || Math.abs(n.y - g) > 0.5) continue;
+      const far = edge(ph, p, dx, dz, g, f), e = ph.ground(p.x + dx * (far + 0.05), p.y, p.z + dz * (far + 0.05), 2, 1.7);
+      this.haulUp(sim, far, (Number.isFinite(e) ? e : g) - p.y, Math.max(0.3, f + 0.12 - far), g, dx, dz); return true;
     }
     return false;
   }
-  private pull(sim: Sim, dt: number): void {
-    const m = this.mantle!; m.t = Math.min(1, m.t + dt / 0.55); const up = clamp(m.t / 0.68, 0, 1), on = clamp((m.t - 0.45) / 0.55, 0, 1), u = up * up * (3 - 2 * up), f = on * on * (3 - 2 * on);
-    this.body.teleport(lerp(m.a.x, m.b.x, f), lerp(m.a.y, m.b.y, u), lerp(m.a.z, m.b.z, f)); this.mode = 'air'; if (this.action) this.action.t = m.t * this.action.dur;
-    if (m.t >= 1) { this.mantle = null; this.mantleCd = 0.3; this.action = null; this.airT = 0; this.mode = 'ground'; this.body.setSnap(true); sim.sfx('land', this.p, 0.3); }
+  /** Begins the way up (or, with `down`, backwards over the edge and down) an edge `h` above and `far` ahead. */
+  private haulUp(sim: Sim, far: number, h: number, on: number, end: number, dx: number, dz: number, down = false, t = 0): void {
+    const p = this.p, q = this.haul = { x: p.x, y: p.y, z: p.z, dx, dz, far, h, on, end, t: down ? 1 : t, dur: (0.5 + 0.42 * clamp((h - 0.45) / 1.1, 0, 1)) * this.def.climb * (down ? 1.15 : 1), down }, e = this.extra;
+    e.lx = q.x + dx * far; e.lz = q.z + dz * far; e.ly = q.y + h; e.lh = h; this.yaw = Math.atan2(dx, dz); this.vel.x = this.vel.y = this.vel.z = 0; this.guarding = false; this.crouch = this.setCrouch(false, sim); this.begin('mantle', q.dur); sim.sfx('mantle', p, clamp(0.4 + h * 0.25, 0.5, 0.8));
   }
-  cancelMantle(): void { this.mantle = null; }
+  private pull(sim: Sim, it: Intent, dt: number): void {
+    const m = this.haul!; if (m.turn) { this.turnDown(sim, dt); return; }
+    if (this.stagger > 0) { this.cancelMantle(); this.action = null; this.mode = 'air'; this.airT = 0.13; this.vel.x = -m.dx * 1.6; this.vel.z = -m.dz * 1.6; return; }
+    m.t = clamp(m.t + (m.down ? -dt : dt) / m.dur, 0, 1); const q = haulAt(m, m.t, Hero.at), p = this.p; this.vel.x = (q.x - p.x) / dt; this.vel.y = (q.y - p.y) / dt; this.vel.z = (q.z - p.z) / dt;
+    this.body.teleport(q.x, q.y, q.z); this.mode = 'air'; this.airT = 0; if (this.action) this.action.t = Math.min(m.t, 0.999) * this.action.dur;
+    if (m.down) { if (m.t <= OFF) { this.haul = null; this.action = null; this.mode = 'climb'; this.vel.y = 0; this.rungs(this.ladder!); } return; }
+    const wish = Math.hypot(it.mx, it.mz), on = m.t > 0.88 && wish > 0.3; if (m.t < 1 && !on) return;
+    this.haul = null; this.mantleCd = this.ladder ? 0.05 : 0.3; this.ladder = null; this.action = null; this.airT = 0; this.mode = 'ground'; this.body.grounded = true; this.body.setSnap(true); this.vel.y = 0; const v = on ? Math.min(this.def.run, 2.6) : 0; this.vel.x = v * m.dx; this.vel.z = v * m.dz; sim.sfx('land', p, 0.25);
+  }
+  /** Turns round at the head of a ladder, back to the drop. */
+  private turnDown(sim: Sim, dt: number): void {
+    const m = this.haul!, l = this.ladder!, k = Math.min(1, dt * 9), x = l.p[0] - l.n[0] * m.on, z = l.p[2] - l.n[1] * m.on, p = this.p, g = this.phys.ground(p.x, p.y, p.z, 0.5, 0.7); m.turn = Math.max(0, m.turn! - dt); this.vel.x = (x - p.x) * 9; this.vel.z = (z - p.z) * 9; this.vel.y = 0;
+    this.body.teleport(p.x + (x - p.x) * k, Number.isFinite(g) ? g : p.y, p.z + (z - p.z) * k); this.face(Math.atan2(-l.n[0], -l.n[1]), 11, dt); this.mode = 'ground'; if (m.turn) return;
+    const top = l.top, y = top - HEAD, ex = l.p[0] + l.n[0] * RUNG, ez = l.p[2] + l.n[1] * RUNG, dx = -l.n[0], dz = -l.n[1]; this.haul = null; const on = (ex - p.x) * -dx + (ez - p.z) * -dz, at = p.y;
+    this.haulUp(sim, 0.37, HEAD, on, at, dx, dz, true); const q = this.haul as unknown as Haul; q.x = ex - dx * 0.37; q.z = ez - dz * 0.37; q.y = y; this.extra.lx = ex; this.extra.lz = ez; this.extra.ly = top; this.extra.lh = HEAD;
+  }
+  /** Walking into the foot of a ladder, or out over the head of one, takes hold of it. */
+  private takeLadder(sim: Sim, it: Intent, wish: number): boolean {
+    if (sim.actor !== this || this.busy || this.mantleCd > 0 || it.guard) return false; const p = this.p;
+    for (const l of LADDERS) {
+      const dx = p.x - l.p[0], dz = p.z - l.p[2], off = dx * l.n[0] + dz * l.n[1], lat = Math.abs(dx * l.n[1] - dz * l.n[0]), into = -(it.mx * l.n[0] + it.mz * l.n[1]) / wish; if (lat > 0.55 || Math.abs(off) > 1.2) continue;
+      if (off > 0.1 && off < 0.72 && into > 0.6 && p.y > l.p[1] - 0.5 && p.y < l.top - HEAD - 0.15) { this.ladder = l; this.mode = 'climb'; this.action = null; this.vel.x = this.vel.y = this.vel.z = 0; this.crouch = this.setCrouch(false, sim); this.rungs(l); sim.sfx('mantle', p, 0.4); sim.hintDone('ladder'); return true; }
+      if (off < -0.12 && off > -0.95 && into < -0.6 && !it.sprint && !it.jump && this.body.grounded && Math.abs(p.y - l.top) < 0.6) { this.ladder = l; this.haul = { x: 0, y: 0, z: 0, dx: 0, dz: 0, far: 0, h: 0, end: 0, on: 0.55, t: 1, dur: 1, down: true, turn: 0.3 }; this.action = null; this.crouch = this.setCrouch(false, sim); sim.hintDone('ladder'); return true; }
+    }
+    return false;
+  }
+  /** Tells the animation where the rungs are. */
+  private rungs(l: LadderDef): void { const e = this.extra; e.lx = l.p[0] + l.n[0] * RUNG; e.lz = l.p[2] + l.n[1] * RUNG; e.ly = l.p[1]; e.lh = l.top - l.p[1]; }
+  /** On the rungs. Towards the wall is up; the body rises in pulls, a little quicker while a leg is pushing. */
+  private climbLadder(sim: Sim, it: Intent, dt: number): void {
+    const l = this.ladder, p = this.p, e = this.extra; if (!l) { this.mode = 'air'; return; }
+    if (this.stagger > 0 || it.dodge || it.jump) { const v = it.jump ? 3.2 : 0.9; this.ladder = null; this.mantleCd = 0.7; this.mode = 'air'; this.airT = 0.13; this.body.setSnap(false); this.vel.x = l.n[0] * v; this.vel.z = l.n[1] * v; this.vel.y = it.jump ? 3 : 0; if (it.jump) this.yaw = Math.atan2(l.n[0], l.n[1]); return; }
+    const sv = (l.top - l.p[1]) / LADDER.h, step = LADDER.gap * sv * 2; let up = -(it.mx * l.n[0] + it.mz * l.n[1]); if (sim.actor !== this) up = p.y > (l.p[1] + l.top) / 2 ? 1 : -1; up = Math.abs(up) < 0.15 ? 0 : clamp(up, -1, 1);
+    const c = (p.y - l.p[1]) / step, v = up * (it.sprint ? 2.3 : 1.65) / this.def.climb * (1 + 0.42 * Math.sin(c * 4 * Math.PI)), k = Math.min(1, dt * 11), hx = l.p[0] + l.n[0] * (RUNG + 0.4), hz = l.p[2] + l.n[1] * (RUNG + 0.4); this.vel.y += (v - this.vel.y) * Math.min(1, dt * 16); this.vel.x = this.vel.z = 0;
+    this.body.teleport(p.x + (hx - p.x) * k, p.y + this.vel.y * dt, p.z + (hz - p.z) * k); this.face(Math.atan2(-l.n[0], -l.n[1]), 14, dt); this.airT = 0; this.body.grounded = false;
+    this.rungs(l); this.stepD += Math.abs(this.vel.y) * dt; if (this.stepD > step / 2) { this.stepD = 0; sim.sfx('step_wood', p, 0.35); sim.noise(p, 3 * this.def.noise, this); }
+    if (p.y >= l.top - HEAD && up > 0) { const g = this.phys.ground(l.p[0] - l.n[0] * 0.55, l.top, l.p[2] - l.n[1] * 0.55, 0.6, 0.8); this.haulUp(sim, 0.4, l.top - p.y, 0.55 + RUNG, Number.isFinite(g) ? g : l.top, -l.n[0], -l.n[1], false, OFF); const q = this.haul as unknown as Haul; q.x = hx; q.z = hz; e.lx = l.p[0] + l.n[0] * RUNG; e.lz = l.p[2] + l.n[1] * RUNG; return; }
+    if (p.y > l.top - HEAD) { this.body.teleport(p.x, l.top - HEAD, p.z); }
+    const g = this.phys.ground(p.x, p.y, p.z, 0.3, 0.5, 7); if (up < 0 && p.y - g < 0.05) { this.ladder = null; this.mantleCd = 0.4; this.mode = 'ground'; this.body.grounded = true; this.body.setSnap(true); this.vel.y = 0; }
+  }
+  private static readonly at: Vec3 = { x: 0, y: 0, z: 0 };
+  get climbing(): boolean { return this.haul !== null || this.mode === 'climb'; }
+  cancelMantle(): void { this.haul = null; this.ladder = null; }
   private recover(rate: number, dt: number): void {
     if (this.staminaWait <= 0) this.stamina = Math.min(this.maxStamina, this.stamina + rate * dt);
     if (this.exhausted && this.stamina > this.maxStamina * 0.3) this.exhausted = false;

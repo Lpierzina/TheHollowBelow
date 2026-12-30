@@ -74,6 +74,8 @@ timings are tuned. Other timed actions use 0..1; looping actions receive seconds
 Human actions: `light1`..`light6` (two strings of three) `heavy heavy2 dash riposte parry stagger2 shoot cast bash dodge hit stagger downed revive interact lever crank kneel_aid
 drink command jump land mantle talk cheer sit work`. Hold states: `guard`, `aim`. `dodge` is a different clip for each adventurer
 (`kael_roll nyra_dive bram_ram elara_blink`), always keyed straight ahead: the simulation turns the body into the direction of travel.
+`mantle` is blended from three clips for each adventurer (`kael_haul0`..`2` and so on, for ledges of rising height), and `climb` is one pair of rungs on a ladder. Hands and feet are put on the real edge and the
+real rungs while the game runs; `tools/assets/anim/moves_climb.py` and `src/sim/haul.ts` hold the same curves for the way of the body and have to be changed together.
 Quadruped actions: `bite snap shake` (Fen) `claw rake whirl` (Onyx) `toss barrel` (Bristle) `pounce slam howl dig sniff interact dodge hop hit downed revive
 shakeoff sit rest brace nuzzle climb land`.
 Raven actions: `peck talons dive gust caw grab drop interact hit downed revive preen perch takeoff land`.

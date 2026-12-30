@@ -1,5 +1,5 @@
 import type { RegionId, V3 } from './layout.ts';
-import { CLIMBS } from './entities.ts';
+import { CLIMBS, LADDER, LADDERS } from './entities.ts';
 import { rng } from './noise.ts';
 
 /** Static set dressing. y is a guess that the bake snaps to the ground below unless `fix` is set. */
@@ -80,6 +80,8 @@ const wall = (prop: string, x: number, y: number, z: number, dir: number, o: Par
 /** Stands a piece on the floor with its back pushed against that wall. */
 const by = (prop: string, x: number, y: number, z: number, dir: number, o: Partial<Placement> = {}) => put(prop, x, y, z, dir + 180, { seat: 'by', ...o });
 /** The timber frame round the mouth of an animal passage, set on the passage's own floor and roomy enough for the largest animal. */
+/** Climbing timbers for a high wall: a second set lashed on top of the first. */
+const timbers = (x: number, y: number, z: number, yaw: number, sx: number, sy: number) => { for (let i = 0; i < 2; i++) hang('climb_timbers', x, y + 4 * sy * i, z, yaw, { sv: [sx, sy, 1] }); };
 const mouth = (x: number, y: number, z: number, yaw: number) => put('crawl_frame', x, y - 0.03, z, yaw, { fix: true, sv: [1.08, 1.28, 1] });
 /** Hangs a piece from the roof above (x, y, z). */
 const roof = (prop: string, x: number, y: number, z: number, yaw = 0, o: Partial<Placement> = {}) => put(prop, x, y, z, yaw, { solid: false, seat: 'roof', ...o });
@@ -144,7 +146,7 @@ put('timber_beam', 0, -1.18, 12, 0, { s: 1.32, fix: true, sv: [1, 1.15, 1.5], id
 put('timber_post', -1.9, -1.2, 11.2, 20, { tx: 0, tz: 24 }); put('rubble_small', 2, -1.2, 11.4, 40);
 rails([[0, -1.6, 9.4], [0, -2, 6], [0, -2, -7.6]]);
 put('minecart', -2.6, -2, 3.4, 70); put('crate_a', 5.4, -2, 4, 15); put('crate_b', 6.3, -2, 3, 50); put('barrel', 5.9, -2, 1.7, 0); put('barrel_broken', -5.9, -2, 4.2, 30); put('sack_pile', -4.6, -2, 5.2, 200);
-put('climb_timbers', CLIMBS[0].p[0], -2, -7.85, 0, { sv: [1, 0.86, 1] });
+put('climb_timbers', CLIMBS[0].p[0], -2, -7.85, 0, { sv: [1, 0.81, 1] });
 hang('vent_frame', 4.6, 1.95, -6.95, 0, { solid: false, sv: [1.5, 1.5, 1] });
 mouth(-9.68, -2.11, -3.86, -122); mouth(9.04, -2.14, -3.46, 122);
 put('timber_frame_large', 0, -2, 1.6, 0); hang('hanging_lamp', 2.6, 3.4, 1.4, 0); hang('hanging_lamp', -4.4, 2.4, -3.6, 0, { s: 0.85 });
@@ -157,6 +159,8 @@ by('desk_ledger', -6.6, -2, 0.6, W); wall('wall_pegs', -6, -0.2, 3, W); put('sto
 wall('wall_tools', 6, -0.35, -0.2, E); by('lamp_crate', -6.6, -2, 2, W); hang('hanging_lamp', 5.4, 2.2, 0.2, 0, { s: 0.95 }); by('grindstone', 6.6, -2, -0.3, E); by('tarp_pile', 5.2, -2, 5, S); roof('ceiling_ropes', -4.6, 0, -0.6, 90); hang('ceiling_tackle', 1.9, 2.9, 1.6); wall('vein_ore', -4, 0.4, -5.4, W, { s: 1.2 });
 by('bunk', -3.5, -3, -13, S); by('water_butt', 3.6, -3, -15.4, E); wall('wall_shelf', 3.4, -1.5, -16.8, E); hang('candles', 3.9, -2.13, -18.1, 0); put('miner_helmet', -2.2, -3, -12.6, 60, { solid: false });
 
+for (const l of LADDERS) { region = l.region; put('ladder', l.p[0], l.p[1], l.p[2], Math.atan2(l.n[0], l.n[1]) * 180 / Math.PI, { sv: [1, (l.top + 0.02 - l.p[1]) / LADDER.h, 1], fix: true }); }
+
 // ---- Upper Works --------------------------------------------------------------------------------------------
 region = 'upper_works';
 frames([[0, -3.3, -19.6], [0, -5.8, -27.4]], 3.8, 2, 3.05, 0.4);
@@ -165,7 +169,7 @@ rails([[-15.6, -6, -36.5], [-6, -6, -36.5], [1.6, -6, -33.4]], false);
 for (const [x, z, a] of [[-8, -31, 0], [8, -31, 0], [-8, -41, 0], [9.6, -45, 0]]) put('timber_frame_large', x, -6, z, a);
 for (const [x, y, z] of [[-6, 1.6, -31], [6.4, 1.6, -34.6], [-9, 1.8, -40.4], [11.6, 1.2, -43], [-1, 2.6, -47], [-14, 1.2, -36]]) hang('hanging_lamp', x, y, z, 0, { s: 1.1 });
 put('minecart_full', 4.07, -6, -36.28, 138, { sink: BED - 0.183 }); put('minecart', -9.6, -6, -36.5, 90, { sink: BED - 0.183 }); put('minecart', 12.6, -5.5, -37, 10, { tz: 82 });
-for (const [p, x, z, a] of [['ore_pile', 14.4, -36, 0], ['ore_pile', -15.6, -40, 80], ['plank_pile', -14, -29.6, 100], ['crate_a', -4.4, -27.6, 10], ['crate_b', -5.6, -28.4, 60], ['barrel', 5.5, -27.6, 0], ['barrel', 6.2, -27.9, 0], ['tool_rack', 15.8, -30.2, -70], ['workbench', 12.4, -27.6, 180], ['wheelbarrow', 2.6, -43.6, 130], ['rubble_small', -17, -46, 0], ['boulder_a', 16.6, -47, 30], ['boulder_c', -16.8, -28.2, 0], ['ladder', -9.6, -45.9, 0], ['winch', 10.8, -30.6, 200], ['barrel_broken', -2, -45, 0], ['stool', 11, -28.8, 30]] as [string, number, number, number][]) put(p, x, -6, z, a);
+for (const [p, x, z, a] of [['ore_pile', 14.4, -36, 0], ['ore_pile', -15.6, -40, 80], ['plank_pile', -14, -29.6, 100], ['crate_a', -4.4, -27.6, 10], ['crate_b', -5.6, -28.4, 60], ['barrel', 5.5, -27.6, 0], ['barrel', 6.2, -27.9, 0], ['tool_rack', 15.8, -30.2, -70], ['workbench', 12.4, -27.6, 180], ['wheelbarrow', 2.6, -43.6, 130], ['rubble_small', -17, -46, 0], ['boulder_a', 16.6, -47, 30], ['boulder_c', -16.8, -28.2, 0], ['winch', 10.8, -30.6, 200], ['barrel_broken', -2, -45, 0], ['stool', 11, -28.8, 30]] as [string, number, number, number][]) put(p, x, -6, z, a);
 put('crate_a', -14.2, -2.9, -49.6, 30); put('barrel', -8.6, -2.9, -49.4, 0); put('rope_coil', -12, -2.9, -47.2, 0, { solid: false });
 // storage (west) and tool room (east)
 put('timber_frame_a', -20.4, -6, -33.8, 90); put('timber_frame_a', 20.4, -6, -31.9, 78);
@@ -231,11 +235,11 @@ region = 'grotto';
   for (const [x, z, s] of [[33, -86, 1.2], [48, -95.6, 0.9], [57, -106, 1], [27.6, -104.6, 1.1]]) put(['stalagmite_a', 'stalagmite_b', 'stalagmite_c'][Math.floor(r() * 3)], x, -19, z, r() * 360, { s });
   for (let i = 0; i < 16; i++) hang(['stalactite_a', 'stalactite_b', 'stalactite_c'][i % 3], 30 + r() * 32, -4.6, -107 + r() * 22, r() * 360, { s: 1 + r() * 0.9, id: 'ceil' });
   put('column_rock', 44.6, -19, -103.6, 0, { s: 1.6 }); hang('root_curtain', 30.6, -15.6, -88.9, 65, { solid: false, id: 'ceil' }); hang('root_curtain', 47.6, -14.6, -84, 10, { solid: false, id: 'ceil', s: 1.2 });
-  put('root_a', 41.8, -18.6, -83, 30); put('climb_timbers', 30.6, -19, -82.65, 180, { sv: [1, 1.9, 1] }); mouth(35.47, -18.74, -80.97, -45); mouth(18.54, -20.47, -100.79, -17);
+  put('root_a', 41.8, -18.6, -83, 30); timbers(30.6, -18.89, -82.65, 180, 1, 0.936); mouth(35.47, -18.74, -80.97, -45); mouth(18.54, -20.47, -100.79, -17);
   for (const [x, y, z] of [[43.2, -13.4, -63], [43, -16.4, -72], [44.4, -18.4, -80], [21, -20.4, -102], [13, -22, -103.4]]) { put('shroom_b', x + 1.5, y, z, r() * 360, { solid: false }); put('crystal_small_a', x - 1.5, y, z, r() * 360, { solid: false }); }
 }
 region = 'den';
-put('shroom_c', 24.6, -17, -76.6, 0, { solid: false }); put('shroom_a', 31.4, -17, -76.4, 0, { solid: false }); put('tulip_glow', 25, -17, -72.6, 60, { solid: false }); put('crystal_small_b', 32, -17, -73.6, 0, { solid: false }); put('bones_small', 28.4, -17, -72, 30, { solid: false }); put('glow_moss', 27, -17, -76, 0, { solid: false }); put('root_b', 29, -17, -72, 80); put('hay_pile', 26.4, -17, -71.5, 0, { s: 0.7 }); put('climb_timbers', 29.4, -17, -79.8, 0, { sv: [0.9, 1.05, 1] });
+put('shroom_c', 24.6, -17, -76.6, 0, { solid: false }); put('shroom_a', 31.4, -17, -76.4, 0, { solid: false }); put('tulip_glow', 25, -17, -72.6, 60, { solid: false }); put('crystal_small_b', 32, -17, -73.6, 0, { solid: false }); put('bones_small', 28.4, -17, -72, 30, { solid: false }); put('glow_moss', 27, -17, -76, 0, { solid: false }); put('root_b', 29, -17, -72, 80); put('hay_pile', 26.4, -17, -71.5, 0, { s: 0.7 }); put('climb_timbers', 29.8, -17, -79.8, 0, { sv: [0.9, 0.985, 1] });
 
 put('nest', 28.4, -17, -75.2, 0); wall('vein_crystal', 24, -15, -74, W, { s: 1.3 }); wall('vein_crystal', 29.6, -14.8, -73, S, { s: 1.2 }); wall('wall_growth', 31.4, -15, -75.4, E, { s: 1.3 }); wall('wall_growth', 26.6, -14.8, -77.6, N, { s: 1.3 }); roof('glow_strings', 27.4, -16, -73.6); roof('glow_strings', 30.8, -16, -76.8, 60); roof('glow_strings', 25.4, -16, -77.2, 120, { s: 0.8 });
 region = 'grotto';
@@ -248,11 +252,11 @@ put('offerings', 45.6, -19, -99.6, 40);
 region = 'waterworks';
 put('water_wheel', -9, -28.2, -104, 0, { id: 'wheel', sv: [1, 1, 1] });
 for (const [x, z] of [[-14.4, -98], [-14.4, -110], [2.6, -98.6], [2.6, -110.6], [-14.4, -92.85], [2.6, -92.85], [-2.6, -115.4]]) put('pillar', x, -26, z, 0, { s: 1.35 });
-hang('gear_wall', -18.9, -20.4, -98.6, 90, { id: 'gears' }); put('gear_large', -18.4, -26, -110, 90, { tz: 14 }); put('gear_small', -5.6, -26, -93.4, 0, { tx: 80 });
+hang('gear_wall', -18.9, -20.4, -98.6, 90, { id: 'gears' }); put('gear_large', -17.3, -25.9, -108.4, 0, { tx: -90 }); put('gear_small', -5.6, -26, -93.4, 0, { tx: 80 });
 for (const z of [-93, -100.8, -107, -114.4]) { put('channel_edge', -7.1, -26, z, 90, { solid: false }); put('channel_edge', -10.9, -26, z, 90, { solid: false }); }
 put('pump_column', 8.6, -26, -94, 0); put('valve', 0.6, -26, -116.4, 0); hang('pipe_straight', -16.8, -18, -116.8, 0); hang('pipe_straight', -12.6, -18, -116.8, 0); hang('counterweight_ancient', -5.4, -21.4, -115.8, 0, { id: 'cw' });
 put('statue_pair', 9.4, -26, -108.6, -70, { s: 0.9 }); put('statue_broken', 9, -26, -97.4, -110); put('block_a', 4.6, -26, -101.6, 30); put('block_b', -17, -26, -92.2, 70); put('block_c', 6, -26, -112, 10);
-put('climb_timbers', -14.2, -26, -117.05, 0, { sv: [1, 1.7, 1] }); put('climb_timbers', -19.05, -26, -106, 90, { sv: [1, 1.15, 1] });
+timbers(-14.2, -26.01, -117.05, 0, 1, 0.85); put('climb_timbers', -19.05, -26, -106, 90, { sv: [1, 1.15, 1] });
 hang('vent_frame', 1.4, -16.6, -117.1, 0, { solid: false, sv: [1.5, 1.6, 1] });
 mouth(-18.01, -25.82, -117.37, -165); mouth(10.09, -25.65, -117.43, 157); mouth(-19.59, -25.69, -98.06, -70); mouth(-19.6, -25.68, -113.41, -109);
 put('brazier_ancient', 5, -23, -100.2, 0); put('brazier_ancient', -15.6, -26, -103.6, 0, { s: 0.9 }); put('brazier_ancient', -1.4, -20, -122.6, 0, { s: 0.7 }); put('brazier_ancient', -20.4, -21.4, -108.4, 0, { s: 0.6 });
@@ -335,7 +339,7 @@ for (const [x, y, z, s] of [[-104, -61, -146, 2.6], [-128, -61, -119, 3.2], [-88
 region = 'workshop';
 put('machine_core', -4, -33, -159.6, 0, { id: 'machine' });
 for (const [x, z] of [[-13, -152], [5, -152], [-13, -165], [5, -165]]) put('pillar', x, -33, z, 0, { s: 1.45 });
-put('workbench_ancient', 6.6, -33, -156.6, -90); put('workbench_ancient', -8.6, -33, -149, 0); hang('gear_wall', 8.7, -26.6, -160, -90); put('gear_large', -16, -33, -155, 90, { tz: -12 }); put('pedestal', -4, -28, -175, 0); put('climb_timbers', -4, -33, -168.85, 0, { sv: [1.1, 1.3, 1] });
+put('workbench_ancient', 6.6, -33, -156.6, -90); put('workbench_ancient', -8.6, -33, -149, 0); hang('gear_wall', 8.7, -26.6, -160, -90); put('gear_large', -16, -33, -155, 90, { tz: -12 }); put('pedestal', -4, -28, -175, 0); put('climb_timbers', -4, -33, -168.85, 0, { sv: [1.1, 1.255, 1] });
 hang('wall_panel_glyph', 2.4, -31.4, -168.8, 0); hang('wall_panel_glyph', -10.4, -31.4, -168.8, 0); hang('wall_panel_glyph', 8.8, -31.4, -153.4, -90); hang('wall_panel_glyph', -4, -31.2, -147.3, 180);
 put('brazier_ancient', 1.6, -33, -149.6, 0); put('brazier_ancient', -15.2, -33, -163, 0); put('brazier_ancient', 4.8, -33, -167, 0, { s: 0.8 }); put('brazier_ancient', -1.6, -28, -173, 0, { s: 0.6 });
 mouth(7.91, -32.77, -169.09, 168); mouth(-15.9, -32.77, -169.04, -168);
@@ -356,7 +360,7 @@ put('warden_gate', -52, -32, -214.4, 0, { id: 'warden_gate', fix: true }); // th
 for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8; put('pillar', -52 + Math.sin(a) * 17, -32, -196 + Math.cos(a) * 16, (a * 180) / Math.PI + 180, { s: 1.7 }); }
 for (const [x, z] of [[-61, -180.2], [-43, -180.2], [-67.6, -187.4], [-67.6, -204.6], [-40.4, -186.4]]) put('brazier_ancient', x, -32, z, 0);
 put('statue_pair', -60.4, -32, -211.6, 20, { s: 1.4 }); put('statue_pair', -43.6, -32, -211.6, -20, { s: 1.4 });
-put('climb_timbers', -38.1, -32, -196, -90, { sv: [1.1, 1.6, 1] }); mouth(-72.38, -32.13, -203.38, -103); put('brazier_ancient', -73.8, -32, -193.8, 0, { s: 0.6 });
+timbers(-38.1, -32.03, -196, -90, 1.1, 0.8); mouth(-72.38, -32.13, -203.38, -103); put('brazier_ancient', -73.8, -32, -193.8, 0, { s: 0.6 });
 put('pillar_fallen', -63, -32, -201, 40); put('block_a', -45.6, -32, -184.6, 0); put('block_b', -58.6, -32, -206.4, 45); put('block_c', -65.4, -32, -192.6, 10); put('arch', -52, -31.4, -176.6, 0, { s: 1.15 });
 put('brazier_ancient', -50, -30.8, -164, 0, { s: 0.8 }); put('wall_panel_glyph', -49.6, -31.4, -168, -90, { s: 0.8 }); put('wall_panel_glyph', -54.4, -31.4, -168, 90, { s: 0.8 });
 hang('gear_wall', -52, -15.4, -196, 0, { id: 'overhead', tx: 90, solid: false, s: 1.1 }); hang('perch_lever', -52, -19.4, -196, 0, { id: 'overhead', s: 1.4, solid: false }); hang('counterweight_ancient', -52, -16.6, -196, 0, { id: 'overhead', solid: false });

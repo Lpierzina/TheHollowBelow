@@ -1,11 +1,11 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { TerrainChunk } from '../world/terrain.ts';
 import { placedBoxes, type Placed, type PropTable, type WorldBox } from '../world/props.ts';
-import { DIGS, DOORS, LIFT, WAYLIGHTS, INTERACTS } from '../world/entities.ts';
+import { DIGS, DOORS, LIFT, NO_FOOTING, WAYLIGHTS, INTERACTS } from '../world/entities.ts';
 import { PLAYFIELD } from '../world/layout_play.ts';
 import { clamp, type Vec3 } from './math.ts';
 
-export const G = { TERRAIN: 1, PROP: 2, DOOR: 4, BOUND: 8, ACTOR: 16 } as const;
+export const G = { TERRAIN: 1, PROP: 2, DOOR: 4, BOUND: 8, ACTOR: 16, /** Only people are held back by these. */ FOLK: 32 } as const;
 export const SOLID = G.TERRAIN | G.PROP | G.DOOR;
 const groups = (member: number, filter: number) => ((member << 16) | filter) >>> 0;
 const query = (mask: number) => groups(0xffff, mask);
@@ -20,6 +20,8 @@ export class Body {
   /** Horizontal wall contact normal from the last move (0 when free). */
   wallX = 0; wallZ = 0;
   headHit = false;
+  /** What this body is stopped by. */
+  wall = SOLID | G.BOUND;
   private col: RAPIER.Collider;
   private kcc: RAPIER.KinematicCharacterController;
   private snap = true;
@@ -66,9 +68,20 @@ export class Body {
   private freed(dx: number, dy: number, dz: number, mask: number): boolean {
     const l = Math.hypot(this.wallX, this.wallZ), nx = this.wallX / l, nz = this.wallZ / l, into = dx * nx + dz * nz, x = dx - nx * Math.min(0, into), z = dz - nz * Math.min(0, into), along = x * x + z * z;
     if (along < (dx * dx + dz * dz) * 0.1) return false; const m = this.sweep(nx * 0.012, 0, nz * 0.012, x, dy, z, mask), ok = Number.isFinite(m.x + m.y + m.z) && m.x * x + m.z * z > along * 0.3;
-    if (ok) { this.grounded = this.kcc.computedGrounded(); this.p.x += nx * 0.012 + m.x; this.p.y += m.y; this.p.z += nz * 0.012 + m.z; } this.sync(); return ok;
+    if (ok) { this.grounded = this.kcc.computedGrounded(); this.p.x += nx * 0.012 + m.x; this.p.y += m.y; this.p.z += nz * 0.012 + m.z; this.grounded &&= this.footing(mask); } this.sync(); return ok;
   }
-  move(dx: number, dy: number, dz: number, mask = SOLID | G.BOUND): void {
+  /**
+   * Whether there is something under the feet. To the controller every wall that leans back by a hair is ground as well, and with a
+   * fresh jump from each touch anybody could hop up a cliff.
+   */
+  private footing(mask: number): boolean { return this.probe((this.ball ??= new RAPIER.Ball(this.r * 0.9)), mask) || this.probe((this.toe ??= new RAPIER.Ball(this.r * 0.4)), mask); }
+  /** A wide ball finds the edges people stand on; a narrow one the floor where something leans against them. */
+  private probe(b: RAPIER.Ball, mask: number): boolean {
+    const h = this.w.castShape({ x: this.p.x, y: this.p.y + b.radius + 0.08, z: this.p.z }, { x: 0, y: 0, z: 0, w: 1 }, { x: 0, y: -1, z: 0 }, b, 0, 0.34, false, undefined, query(mask), this.col);
+    return !!h && h.normal1.y > 0.34;
+  }
+  private ball: RAPIER.Ball | null = null; private toe: RAPIER.Ball | null = null;
+  move(dx: number, dy: number, dz: number, mask = this.wall): void {
     const stood = this.grounded; this.sync();
     this.kcc.computeColliderMovement(this.col, { x: dx, y: dy, z: dz }, undefined, query(mask));
     const m = this.kcc.computedMovement();
@@ -85,7 +98,7 @@ export class Body {
     if (made && stood && this.snap && want > 1e-4 && ran < want * 0.3 && m.y < 0.05 && this.stepUp(dx, dz, mask)) { this.grounded = true; this.wallX = this.wallZ = 0; return; }
     if (l > 0.3 && want > 1e-6 && m.x * m.x + m.z * m.z < want * 0.02 && this.freed(dx, dy, dz, mask)) return;
     if (Number.isFinite(m.x + m.y + m.z)) { this.p.x += m.x; this.p.y += m.y; this.p.z += m.z; }
-    this.sync();
+    this.grounded &&= this.footing(mask); this.sync();
   }
   dispose(): void { this.w.removeCollider(this.col, false); this.w.removeCharacterController(this.kcc); }
 }
@@ -119,6 +132,7 @@ export class Physics {
     this.dyn.set('lift_gate', { col: this.box([LIFT.x, LIFT.top + 1.1, LIFT.z + 2.85], [2.4, 1.6, 0.12], 0, G.DOOR), enabled: true });
     const [x0, z0, x1, z1] = PLAYFIELD, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     for (const [c, h] of [[[x0 - 0.5, 4, cz], [0.5, 30, 40]], [[x1 + 0.5, 4, cz], [0.5, 30, 40]], [[cx, 4, z1 + 0.5], [44, 30, 0.5]], [[-24, 14, z0 - 1.5], [18.5, 30, 0.5]], [[24, 14, z0 - 1.5], [18.5, 30, 0.5]]] as [[number, number, number], [number, number, number]][]) this.box(c, h, 0, G.BOUND);
+    for (const b of NO_FOOTING) this.box([(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2], [(b[3] - b[0]) / 2, (b[4] - b[1]) / 2, (b[5] - b[2]) / 2], 0, G.FOLK);
     this.w.step();
   }
   private box(c: readonly number[], h: readonly number[], yaw: number, g: number): RAPIER.Collider {
