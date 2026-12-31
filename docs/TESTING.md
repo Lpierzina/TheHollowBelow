@@ -148,6 +148,9 @@ the stones and piers that stand in them, and water drips in 87 places. `tests/un
 moment it is seen to land, and that spray from a step in the stream rises from the surface; before, it was thrown up at the bed, where the water hid it. Dull grey spots on
 stream and race, there since the first version, were ripples so steep that they faced away from the viewer; no ripple does now. Wheel, race, stream, drops and rings were looked at in still frames. The new sounds (wheel, race, drops) were measured for level, seams and hiss: the loops hold almost nothing above 6 kHz. **Nobody has listened to them yet.**
 
+The browser run `pairs` failed once in this round: with other work on the same machine the picture came so slowly that the script asked for a roll while the hero was still in the air from the jump
+before, and the game drops a roll asked for more than 0.2 s before landing. The script waits for the landing now.
+
 ### The way to the conduit
 
 A recording of the Warden fight (31 December, version 0.4.0) showed the core sealed for 100 seconds, with Bristle sent back and forth and the conduit never found. Three things kept it hidden, for all four
