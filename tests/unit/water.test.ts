@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { Soundscape } from '../../src/app/soundscape.ts';
+import { U } from '../../src/render/lit.ts';
 import { DRIPS, landed, RING } from '../../src/world/drips.ts';
 import { WATERS } from '../../src/world/layout.ts';
 import { TURN, WHEEL } from '../../src/world/mill.ts';
@@ -39,5 +41,20 @@ describe('wading', () => {
     const h = s.hero, level = -19.2, spray: number[] = []; h.body.teleport(41.4, -19.1, -100.7); Object.assign(h.prev, h.p); let deepest = 0;
     for (let i = 0; i < 180; i++) { const q = emptyInput(); q.camYaw = Math.atan2(-7, -4); q.my = i > 40 ? 1 : 0; s.tick(q); deepest = Math.max(deepest, level - h.p.y); for (const e of s.drain()) if (e.t === 'fx' && e.id === 'splash') spray.push(e.y); }
     expect(deepest, 'the bed lies under the water').toBeGreaterThan(0.2); expect(spray.length).toBeGreaterThan(1); for (const y of spray) expect(Math.abs(y - level)).toBeLessThan(0.12);
+  });
+});
+
+describe('what is heard of it', () => {
+  it('drops close by, the race once the sluice is open, and the wheel once it turns', async () => {
+    const s = new Sim(await loadWorld(), 'kael'); s.load(parseSave(JSON.stringify(JSON.parse(readFileSync('tests/fixtures/kael.json', 'utf8')).seen_water))!); for (const f of ['ww_flow', 'ww_brake']) s.flags.delete(f);
+    const heard: { id: string; at: number; x: number }[] = []; let loops: string[] = []; const engine = { companion: '', sfx: (id: string, o: { x: number }) => heard.push({ id, at: U.uTime.value, x: o.x }), update: (_: number, f: { loops: { id: string }[] }) => { loops = f.loops.map((l) => l.id); } };
+    const cam = { position: { x: 0, y: 0, z: 0 }, matrixWorld: { elements: Array<number>(16).fill(0) } }, stage = { rig: { cam }, world: { water: { strikes: [] } }, dyn: { fireSpots: () => [] } }, ears = new Soundscape(() => Promise.reject(new Error('no files here'))); (ears as unknown as { e: unknown }).e = engine;
+    const stand = (x: number, y: number, z: number, seconds: number): void => { Object.assign(cam.position, { x, y, z }); for (let i = 0; i < seconds * 30; i++) { U.uTime.value += 1 / 30; ears.update(1 / 30, 'play', 'play', s, stage as never); } };
+    U.uTime.value = 50; const d = DRIPS.find((q) => q.region === 'grotto' && q.wet)!; stand(d.x + 2, d.floor + 1.6, d.z, 30); const mine = heard.filter((h) => h.x === d.x); expect(heard.every((h) => h.id === 'drip_water' || h.id === 'drip_stone')).toBe(true);
+    expect(Math.abs(mine.length - 30 / d.every)).toBeLessThanOrEqual(1); for (const h of mine) expect(((h.at % 1000) + d.off * d.every + RING) % d.every, 'heard as it lands').toBeLessThan(0.05);
+    stand(WHEEL.x + 5, -24.4, WHEEL.z + 4, 4); expect(loops).not.toContain('water_race'); expect(loops).not.toContain('water_wheel');
+    s.flags.add('ww_flow'); stand(WHEEL.x + 5, -24.4, WHEEL.z + 4, 4); expect(loops).toContain('water_race'); expect(loops).not.toContain('water_wheel');
+    s.flags.add('ww_brake'); stand(WHEEL.x + 5, -24.4, WHEEL.z + 4, 1); expect(loops).toContain('water_wheel');
+    heard.length = 0; stand(0, 1.6, 60, 10); expect(heard, 'nothing drips in the village').toHaveLength(0);
   });
 });
