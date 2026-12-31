@@ -107,7 +107,7 @@ class Impl implements HumanAnimator {
   private base = 0; // 0 ground, 1 air, 2 climb
   private phase = 0; private deadT = 0;
   private first = true;
-  private sm = 0; private slow = 0; private dx = 0; private dz = 1; private cyc = 0.1; private moveW = 0; private wl = 1; private psi = 0; private crouchW = 0; private readyW = 0; private armedW = 0; private lanternW = 0; private aimW = 0;
+  private sm = 0; private slow = 0; private dx = 0; private dz = 1; private cyc = 0.1; private moveW = 0; private wl = 1; private psi = 0; private crouchW = 0; private readyW = 0; private armedW = 0; private lanternW = 0; private aimW = 0; /** Hands were on a machine a moment ago: the lantern stays on the belt, or it would swing through the handle. */ private workT = 0;
   private combat = 0; private tall = 0; private drawT = -1; private drawTo = false;
   private time = 0; private idleT = 0;
   private idleA = 0; private idleB = 0; private idleMix = 0; private idleNext = 9; private seed: number;
@@ -277,7 +277,7 @@ class Impl implements HumanAnimator {
     if (fighting || v.alert > 0.35) this.combat = 4; else this.combat = Math.max(0, this.combat - dt); if (v.mode !== 'ground' && v.mode !== 'air') this.combat = 0;
     this.readyW = approach(this.readyW, this.combat > 0 && this.style !== 'npc' ? 1 : 0, 6, dt); this.crouchW = approach(this.crouchW, v.crouch ? 1 : 0, 9, dt); this.aimW = approach(this.aimW, def ? def.aim : 0, 12, dt);
     this.updateArmed(dt, def, fighting, base === 2);
-    const leftBusy = (!!def && def.left && !(def.hands === 'auto' && def.name === 'jump') && !(v.grip && !v.grip[3])) || (this.armed && (this.style === 'nyra' || this.style === 'bram')) || v.mode === 'downed' || v.mode === 'dead' || base === 2;
+    const leftBusy = (!!def && def.left && !(def.hands === 'auto' && def.name === 'jump') && !v.grip) || (this.workT = v.grip ? 0.9 : Math.max(0, this.workT - dt)) > 0 || (this.armed && (this.style === 'nyra' || this.style === 'bram')) || v.mode === 'downed' || v.mode === 'dead' || base === 2;
     this.lanternInHand = !!v.extra.lantern && !leftBusy; this.lanternW = approach(this.lanternW, this.lanternInHand ? 1 : 0, 10, dt);
     this.idleT += dt; this.updateIdles(dt, v);
 

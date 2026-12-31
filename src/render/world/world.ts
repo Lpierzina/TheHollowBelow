@@ -16,6 +16,7 @@ import { greenery } from './foliage.ts';
 import { buildScree } from './scree.ts';
 import { buildTerrain, terrainMaterial, TERRAIN_SETS, type RegionSet } from './terrain.ts';
 import { WaterWorld } from './water.ts';
+import { decodeFalls } from '../../world/falls.ts';
 
 /** Which regions can be seen from where. Everything else is hidden, since rock separates them. */
 const SEES: Record<RegionId, RegionId[]> = {
@@ -41,7 +42,7 @@ export class WorldView {
     step('Carving the stone', 0.25); const [arr, ...kits] = await Promise.all([this.bank.array(TERRAIN_SETS, q.groundSize), ...KITS.map((k) => glb(`props/${k}.glb`))]);
     this.kit = new PropKit(kits.map((k) => k.scene), this.lib); for (const [n, l] of Object.entries(greenery())) if (this.kit.has(n)) this.kit.replace(n, l); U.uDetail.value = this.bank.get('detail_nrm', false); s.add(buildTerrain(chunks, terrainMaterial(arr, false, q.richTerrain), terrainMaterial(arr, true, q.richTerrain), this.sets));
     step('Shoring the tunnels', 0.55); await tick(); const p = buildProps(placed, this.kit, this.lib, this.sets); s.add(p.group, buildScree(chunks, this.lib, this.sets, q.scree)); this.special = p.special;
-    step('Filling the channels', 0.75); await tick(); this.water = new WaterWorld(this.sets); s.add(this.water.group);
+    step('Filling the channels', 0.75); const falls = decodeFalls(await hbz('world/falls.hbz')); this.water = new WaterWorld(this.sets, falls, this.bank.get('waterfall', false), q.falls); s.add(this.water.group);
     this.outdoors.add(makeSky(), makeMountains()); s.add(this.outdoors); this.city.add(makeCity(this.lib)); s.add(this.city); this.setGrass(q.grass);
     const sun = this.sun; sun.castShadow = q.sun > 0; sun.shadow.mapSize.set(q.sun, q.sun); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; const c = sun.shadow.camera; c.left = c.bottom = -34; c.right = c.top = 34; c.near = 1; c.far = 150; sun.shadow.radius = 2.4; s.add(sun, sun.target);
     step('Hanging the lanterns', 0.85); await this.bank.ready();

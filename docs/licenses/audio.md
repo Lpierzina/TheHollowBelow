@@ -10,7 +10,7 @@ calculated in the browser by `src/audio/rooms.ts`.
 | `sfx_foley.mp3`, `sfx_combat.mp3`, `sfx_world.mp3`, `sfx_moves.mp3`, `sfx_ui.mp3` | `sfx_world.py` |
 | `sfx_life.mp3`, `sfx_goblin.mp3`, `sfx_orc.mp3`, `sfx_warden.mp3` | `sfx_life.py` |
 | `sfx_bouts.mp3` | `sfx_bouts.py` |
-| `sfx_air.mp3`, `loops.mp3`, `bed_*.mp3` | `sfx_air.py` |
+| `sfx_air.mp3`, `loops.mp3`, `water.mp3`, `bed_*.mp3` | `sfx_air.py` |
 | `mus_*.mp3`, `stg_*.mp3` | `score.py`, played by `instruments.py` |
 | `manifest.json` | written by `build.py` |
 
@@ -24,6 +24,8 @@ the browser test.
 
     pip install numpy scipy matplotlib             # ffmpeg with libmp3lame must be on PATH
     python tools/audio/build.py all                # renders, encodes, writes the manifest; about five minutes
+    python tools/audio/build.py loops              # only the loops that sound from a place (water, fires, the Warden's core)
+    python tools/audio/build.py sheet bouts        # only one sheet of one-shots
     python tools/audio/build.py render music menu  # or one piece at a time, then: build.py pack
     python tools/audio/measure.py --img out        # levels, seams, edges and tuning of the encoded files
     npx tsx tools/audio/check.ts                   # every sound the game can ask for exists; size budget

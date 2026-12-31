@@ -67,6 +67,19 @@ export function terrainMaterial(arr: { col: DataArrayTexture; nrm: DataArrayText
         float bed = P.y * 0.17 + sin(P.y * 0.31 + (P.x - P.z) * 0.013) * 0.42 + (mac.g - 0.5) * 1.9 + (P.x + P.z) * 0.012 + (mid - 0.5) * 0.35, k = floor(bed), q = fract(bed), hb = fract(sin(k * 12.9898) * 43758.5453), hb2 = fract(sin((k + 1.0) * 12.9898) * 43758.5453), band = mix(hb, hb2, smoothstep(0.86, 1.0, q)), lip = smoothstep(0.80, 0.93, q) * smoothstep(1.0, 0.95, q) * step(hb2, 0.62) * smoothstep(0.30, 0.62, mac.b * 0.6 + mid * 0.4);
         alb = mix(alb, vec3(dot(alb, vec3(0.3, 0.55, 0.15))) * vec3(1.02, 1.0, 0.98), w.x * 0.38); float bf = w.x * (0.35 + 0.65 * f); alb *= mix(vec3(1.0), mix(vec3(0.58, 0.60, 0.64), vec3(1.14, 1.08, 1.0), band) * (1.0 - 0.5 * lip), bf); nn.y -= lip * 1.1 * bf;
         alb *= mix(vec3(1.0), mix(vec3(0.60, 0.63, 0.68), vec3(1.0, 0.97, 0.93), smoothstep(0.3, 0.7, st)) * (0.86 + 0.28 * smoothstep(0.35, 0.65, st2)) * (0.70 + 0.5 * smoothstep(0.3, 0.62, gul)), w.x); }
+      // the great cliffs below: a larger layer of fractured rock carries them from a few metres on, with beds, stains under the lips and dust on the ledges
+      if (uGrass < 0.5 && w.x + w.y > 0.05) { float cl = smoothstep(-22.0, -30.0, P.x) * smoothstep(-86.0, -94.0, P.z) * smoothstep(-172.0, -162.0, P.z); if (cl > 0.01) {
+        float d = length(vViewPosition), f = smoothstep(5.0, 32.0, d), wall = cl * w.x; bool ex = an.x > an.z; vec2 k = vec2(1.0, -1.0) / 9.5, off = (mac.rb - 0.5) * 0.10; vec2 gx = (ex ? dPx.zy : dPx.xy) * k, gy = (ex ? dPy.zy : dPy.xy) * k, u = (ex ? P.zy : P.xy) * k + off;
+        vec4 a = textureGrad(tCol, vec3(u, 4.0), gx, gy), b = textureGrad(tNrm, vec3(u, 4.0), gx, gy); vec3 avg = textureLod(tCol, vec3(0.5, 0.5, 4.0), 9.0).rgb; avg *= avg; vec2 t = b.xy * 2.0 - 1.0;
+        alb *= mix(vec3(1.0), clamp(a.rgb * a.rgb / avg, 0.35, 1.9), wall * (0.45 + 0.45 * f)); nn = nn * mix(1.0, 0.45, f * wall) + (ex ? vec3(0.0, t.y, t.x) : vec3(t.x, t.y, 0.0)) * wall * (0.55 + 0.75 * f); ao *= mix(1.0, b.z, wall * 0.7);
+        // beds of different stone, thin seams between them
+        float lie = P.y + (P.x * 0.6 - P.z) * 0.07 + (mac.g - 0.5) * 5.5 + (mid - 0.5) * 0.8, q = lie * 0.40, hb = fract(sin(floor(q) * 12.9898) * 43758.5453), hn = fract(sin((floor(q) + 1.0) * 12.9898) * 43758.5453), fr = fract(q), band = mix(hb, hn, smoothstep(0.90, 1.0, fr)), seam = smoothstep(0.86, 0.93, fr) * smoothstep(1.0, 0.96, fr) * smoothstep(0.35, 0.6, mid);
+        alb *= mix(vec3(1.0), mix(vec3(0.62, 0.68, 0.76), vec3(1.34, 1.22, 1.06), band) * (1.0 - 0.55 * seam), wall * 0.85); nn.y -= seam * wall * 0.9;
+        // lime has run down below the seeps and left pale curtains
+        float run = texture(uNoise, vec3((P.x + P.z) * 0.21, P.y * 0.012 + 0.2, 0.6)).a, lime = smoothstep(0.56, 0.80, run) * smoothstep(0.45, 0.70, texture(uNoise, vec3(P.x * 0.03, P.y * 0.045, P.z * 0.03)).r + (mid - 0.5) * 0.3) * wall * (1.0 - an.y);
+        alb = mix(alb, vec3(0.22, 0.235, 0.215) * (0.7 + 0.6 * a.g), lime * 0.6); ro = mix(ro, 0.62, lime);
+        // whatever looks up has caught dust and grit
+        float dust = smoothstep(0.22, 0.62, N0.y + nn.y * 0.22 + (mid - 0.5) * 0.25) * cl * w.x; alb = mix(alb, vec3(0.150, 0.146, 0.132) * (0.65 + 0.7 * mid), dust * 0.6); ro = mix(ro, 0.95, dust * 0.7); } }
       // grass and scrub hold on wherever the cliff gives them a ledge
       if (uGrass > 0.5 && w.x > 0.05) { float hold = smoothstep(0.30, 0.62, N0.y + nn.y * 0.30 + (mid - 0.5) * 0.7 + (mac.g - 0.5) * 0.5) * w.x; vec3 gr = textureGrad(tCol, vec3(P.xz * 0.5, 6.0), dPx.xz * 0.5, dPy.xz * 0.5).rgb; alb = mix(alb, gr * gr * mix(vec3(0.62, 0.60, 0.42), vec3(0.95, 0.95, 0.6), mac.r), hold * 0.9); ro = mix(ro, 0.95, hold); }
       // broad colour variation keeps tiling out of sight

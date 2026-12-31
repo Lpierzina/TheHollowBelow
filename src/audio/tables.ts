@@ -34,7 +34,7 @@ export const MOODS: Record<string, Mood> = {
 export const NOWHERE: Mood = m('', 'none', '', []);
 
 /** Loops that belong to the ambience slider; the rest follow the effects slider. */
-export const SCENERY = new Set(['water_stream', 'waterfall', 'campfire', 'brazier', 'lamp', 'forge', 'water_wheel', 'crystal_hum', 'seal_hum', 'wind_chasm']);
+export const SCENERY = new Set(['water_stream', 'waterfall', 'waterfall_deep', 'waterfall_splash', 'campfire', 'brazier', 'lamp', 'forge', 'water_wheel', 'crystal_hum', 'seal_hum', 'wind_chasm']);
 /** Shared ids that only one animal ever makes: enough to learn who is travelling with the hero. */
 export const TELLS: Record<string, string> = { bite: 'fen', howl: 'fen', roar_cat: 'onyx', swipe_cat: 'onyx', slam_small: 'bristle', wing: 'rune', caw: 'rune', dive: 'rune', peck: 'rune' };
 export const SPECIES = ['fen', 'onyx', 'bristle', 'rune'];

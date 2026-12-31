@@ -234,7 +234,7 @@ export class Enemy extends Foe {
     for (let j = 0; j < A.length; j++) if (j !== i) this.cds[j] = Math.max(this.cds[j], k.windup + k.active + k.recover + rest);
     this.did.note(k.anim); if (Math.random() < 0.75) this.extra.flip = 1 - (this.extra.flip ?? 0); this.next = null; sim.sfx(this.kind + '_windup', this.p, 0.8);
     const f = k.feint; if (f && quick === 1 && Math.random() < f.p) { const a = this.begin(f.anim, f.time, at); a.done = () => { const T = this.target; if (!T) return; const y = yawTo(this.p, T.p), o = this.option0(sim, T, k.anim); if (o) this.launch(sim, o, y, 0.85); }; return; }
-    this.attack(timed(k, quick), at); let r = Math.random() * (0.7 + 0.6 * this.nerve); for (const [n, p] of k.then ?? []) { r -= p; if (r < 0) { this.next = n; break; } }
+    this.attack(timed(k, quick), at); let r = Math.random() * (0.7 + 0.6 * this.nerve); for (const [n, p] of k.then ?? []) { if (n === this.did.worn) continue; r -= p; if (r < 0) { this.next = n; break; } }
     this.easeT = Math.random() < 0.3 + 0.35 * this.nerve ? k.windup + k.active + k.recover + 0.7 + Math.random() : 0;
   }
   /** Any move that reaches `T` now, whether or not it has rested from it. */

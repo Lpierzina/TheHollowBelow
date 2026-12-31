@@ -317,7 +317,7 @@ class Creature:
             if m.any():
                 V[m] = np.minimum(V[m], b.eval(G[m], cell=res * 8))
         self.V, self.Vlo, self.Vres = V.reshape(n), lo.astype(F), res
-        loose = [b for b in sdf if getattr(b, 'attach', None)]; self.Vb = self.V   # skinned body is occluded only by itself
+        loose = [b for b in sdf if getattr(b, 'attach', None) or getattr(b, 'loose', False)]; self.Vb = self.V   # skinned body is occluded only by itself, not by what turns on it or comes off
         if loose and len(loose) < len(sdf):
             V = np.full(len(G), 9., F)
             for b in sdf:
@@ -431,7 +431,7 @@ class Creature:
                        mat=lambda k: PW[:, [i for i, m in enumerate(tags) if m == k]].sum(1) if k in tags else np.zeros(len(P), F))
             ctx['part'] = lambda name: PW[:, [i for i, q in enumerate(b.parts) if q.name.startswith(name)]].sum(1)
             ctx['t'] = lambda name: next(q for q in b.parts if q.name == name).prim.t(P)
-        ctx['ao'] = _ao(P, norm(n * .6 + hn * .4).astype(F), self.V if getattr(b, 'attach', None) else self.Vb, self.Vlo, self.Vres, dirs, self.ao_dist, self.Vres * .75)
+        ctx['ao'] = _ao(P, norm(n * .6 + hn * .4).astype(F), self.V if getattr(b, 'attach', None) or getattr(b, 'loose', False) else self.Vb, self.Vlo, self.Vres, dirs, self.ao_dist, self.Vres * .75)
         out = self.shade(ctx)
         x = np.linalg.solve(M + np.eye(3) * 1e-9, hn[:, :, None].astype(float))[:, :, 0]
         x[:, 1] *= -1; x[:, 2] = np.maximum(x[:, 2], .12); x = norm(x)

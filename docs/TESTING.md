@@ -1,13 +1,13 @@
 # What was tested, and what was not
 
-Last full run: 30 December 2026. The browser suites ran against the committed build in `site/`, the one Shadw.cloud serves.
+Last full run: 31 December 2026. The browser suites ran against the committed build in `site/`, the one Shadw.cloud serves.
 Machine: a 4-core Linux container **without a graphics card**. Chromium drew everything in software.
 
 ## Results
 
 | Suite | What it covers | Result |
 | --- | --- | --- |
-| `npm test` | 353 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, the desktop shell, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, every lever and lock worked from several sides, aiming for all four, walking round the furniture, nothing to walk into or look through, plugs that fill their passages, animals climbing in front of the timbers and over the edge, nobody on two legs hopping up a wall, the three ladders up and down, the objective never falling back behind somebody who took another way, creatures finding their way back from ledges and off the top of things, the four rolls, the goblin archers, the orc guards and their vault, how varied and how fair the fighting is, that no closed door can be walked round, waiting beside the lift, capes and coats against the body, clothing layers in the right order, how the animals walk and trot, how steadily they follow, villagers standing on the ground, the smith hitting her anvil, the F3 display and its graphics card readings | 338 passed |
+| `npm test` | 361 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, the desktop shell, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, every lever and lock worked from several sides, aiming for all four, walking round the furniture, nothing to walk into or look through, plugs that fill their passages, animals climbing in front of the timbers and over the edge, nobody on two legs hopping up a wall, the three ladders up and down, the objective never falling back behind somebody who took another way, creatures finding their way back from ledges and off the top of things, the four rolls, the goblin archers, the orc guards and their vault, how varied and how fair the fighting is, that no closed door can be walked round, waiting beside the lift, capes and coats against the body, clothing layers in the right order, how the animals walk and trot, how steadily they follow, villagers standing on the ground, the smith hitting her anvil, the F3 display and its graphics card readings | 361 passed |
 | `npm run test:play` | A scripted player finishes the chapter without a browser. It saves and reloads at 17 points and finds the secrets | 4 of 4 pairs, 6.5 to 10.0 minutes of direct play. In 20 runs one defeat, and one run in which the scripted player pushed Fen against a plinth instead of walking round it; a person would not, and now it does not either. It does not visit the orc vault |
 | `npm run test:browser`, `pairs` | Every pair from title to play in the production build with real key and mouse events: previews, opening scene, walk, sprint, jump, roll, lantern, switch, companion movement, Rune's flight, pause, leave | passed |
 | ... `gamepad` | A simulated Xbox controller: menus, both sticks, dead zone, jump, roll, switch, button symbols, map, pause, unplugging and reconnecting | passed |
@@ -28,6 +28,7 @@ by `pairs` and `menus`, and controller events by `gamepad`, over shorter stretch
 
 The roll checks cover distance, direction, breath and safety from blows for all four, Bram's ram throwing a creature out of his path once, and
 Elara's blink from several hundred places all over the mountain: she never ends up anywhere she could not have walked to, and never falls.
+(On 31 December the check found one ledge whose rounded rim she could blink onto and slip from. She now lands only where the ground around her feet carries her.)
 The look of each roll was checked in still frames of the running game, from behind and from the side.
 
 The goblin checks place an archer in five rooms and watch it for 45 seconds each: it shoots, gets out of sight, comes back and shoots again; it never
@@ -42,7 +43,7 @@ scripted fights, the careful player won 12 of 12 in 23 to 65 seconds, and the on
 chest and the messages were also walked through in the running game.
 
 The fight checks (`tests/unit/bouts.test.ts`) put each pair and each kind of creature on open floor. Every kind uses at least three or four different attacks and
-rarely the same one more than twice running, never more than four times; the Warden uses at least five, six and seven in its three phases and takes cover behind its slab when hammered
+rarely the same one more than twice running, never more than four times (the crawler could stomp four times in a row until 31 December; in 120 fights since, never more than twice); the Warden uses at least five, six and seven in its three phases and takes cover behind its slab when hammered
 on; every blow, also in the middle of a string, is announced for at least a quarter of a second; creatures defend themselves, yet at least three blows in ten
 land and fewer than half are even answered; a heavy blow goes through a block; nothing is dodged from behind; heroes alternate between two strings, strike out
 of a run and answer out of a guard; companions mix their attacks. No kind walks into the mill race of the waterworks to get at somebody, and each climbs
@@ -112,7 +113,7 @@ on the screen spoke of the sluice. Now:
 - Only what a foot can rest on counts as ground, so hopping against a steep wall leads nowhere. `tests/unit/climbs.test.ts` tries it at all nine climbing walls with all four
   adventurers; the version before fails it, by up to 10.6 metres.
 - `npx tsx tools/check/reach.ts` lets each adventurer run, jump, pull up, roll and blink at every wall and edge of eight places and goes on from wherever that leads.
-  From 15,563 starting points and 2,339 places off the floor nobody got where only a companion should, or past a gate that was still shut.
+  From 16,643 starting points and 3,443 places off the floor nobody got where only a companion should, or past a gate that was still shut.
   In the Deep Chasm a barrier that only people feel closes the ledges along the east wall.
 - A step of the story that somebody has walked past is behind them, also in a save made before. The marker leads along the companion's route, bend by bend, and the hint names the
   companion, the place and the button. The tests put each of the four companions at every bend of its two routes and look where the marker goes next; a scripted player that saw
@@ -120,6 +121,25 @@ on the screen spoke of the sluice. Now:
 
 Pulling up onto ledges, going up and down ladders and the animals' climbing were looked at in still frames of the running game: all four adventurers at three heights and on the
 ladders, Onyx up, resting, down and over the edge, and Fen and Bristle at low ledges. How it feels in motion is for a person to say. Rune flies and has nothing to climb.
+
+### Mechanisms, cliffs, falling water and the Stone Warden
+
+A fourth recording, of 31 December, showed hands and bodies passing through levers and winches. All mechanisms were gone through again:
+
+- `npx tsx tools/check/overlap.ts` compares every piece of scenery, mechanism, door (shut and open) and pickup with its neighbours and, for what is used, with the rock. Leaving out the distant ruins,
+  it named 96 places before and 74 now. What is left are joints: wall against wall, a gate in its frame, bridge decks end to end. A unit test keeps mechanisms clear of everything else.
+- Each lever, winch, wheel, lock and pedestal on the way through the chapter was looked at close up in still frames of the running game, with each of the four pairs working it.
+- Somebody who stands on a crate or on the winch itself climbs down and walks to the handle; a lever out of reach is not pulled.
+- Rock and water changed shape in the Deep Chasm, so the attempts to get up walls and past shut gates (`reach.ts`, above) were all made again.
+- One bend of Bristle's passage to the relic was only just wide enough, and a new bake of the same rock was enough to catch it. That bend and its three sisters are round now.
+
+One browser run of the chapter ended in a black screen, and the cause was older than this version: the bank of the mill race in the Waterworks counted as safe ground although the water takes everybody
+who stands there. Whoever came out at that spot was put back into the water without end, and a save made there led straight back. Such places no longer count, a save made there by an earlier
+version starts at the waylight, and three rescues in a row end at the waylight as well. `tests/unit/stranded.test.ts` tries it on the whole bank; the version before fails it.
+
+The Warden was looked at in still frames of the running game: asleep, rising, all three phases, both changes of phase, slam, stomp and fall. Tests check that armour comes off with each phase
+and stays off, that its chains stay whole, never pass through the floor and hang still within half a second of a blow. The sounds of water and of the Warden's core were measured for level, seams and hiss.
+**Nobody has listened to them yet.**
 
 ## Load on the machine
 
@@ -130,9 +150,10 @@ ladders, Onyx up, resting, down and over the edge, and Fen and Bristle at low le
 | Mine entrance, medium / high | 875 calls, 2.8 million / 884 calls, 3.2 million |
 | Deep Chasm, medium / high | 351 calls, 1.5 million / 394 calls, 1.9 million |
 | Warden's hall, medium / high | 512 calls, 2.3 million / 536 calls, 2.4 million |
+| Cost of the new cliffs and falls (0.4), Deep Chasm in play, three directions | medium 160 to 441 calls before, 186 to 468 now, 0.6 to 1.0 against 0.8 to 1.3 million triangles; high 245 to 566 calls before, 292 to 592 now, 1.4 to 1.7 against 2.0 to 2.3 million. Village and Warden's hall are unchanged. On a graphics card this is not measured |
 | Cost of the December visual upgrade, drawn in software | Village up to a fifth slower than before (medium 1.8 to 2.1 s a frame here, low 1.1 to 1.3 s); underground 0 to 14 percent. On a graphics card this is not measured |
 | Page memory during play | about 250 MB of buffers and 280 MB of textures before mipmaps; decoded sound is estimated at 170 to 185 MB |
-| Build | 88 MB; title after about 42 MB |
+| Build | 91 MB; title after about 44 MB |
 
 ### On a real graphics card
 

@@ -33,4 +33,4 @@ Open `tools/viewer/enemies.html?kind=warden` through the dev server for an inter
 | crawler | `armor` 1..0 sheds `shell_c` below 2/3, `shell_b` below 1/3, `shell_a` at 0; `glow` multiplies the underside light |
 | goblin | `eyes` 0..1 (default 1) |
 | orc | `eyes` 0..1 (default 1), `guise` 0 horned helm, 1 topknot, `clank` 1..0 jolt of a blow caught on the axe |
-| warden | `wake` 0..1, `core` 0..1 opens the shutters, `rage` 0..1 |
+| warden | `wake` 0..1, `core` 0..1 opens the shutters, `rage` 0..1, `wound` 0..1 opens the cracks in its stone, `broken` 0..3 how much armour has come off (3 plates in phase 2, 4 more in phase 3) |

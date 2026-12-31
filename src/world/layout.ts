@@ -49,12 +49,13 @@ export type Op =
   /** Passage along a polyline of floor points. */
   | { k: 'tunnel'; p: V3[]; w: number; h: number; style: Style }
   /** Plain vertical void (shafts, pits): box footprint from y0 to y1. */
-  | { k: 'void'; c: V3; hx: number; hz: number; y0: number; y1: number; r: number; style: Style }
+  | { k: 'void'; c: V3; hx: number; hz: number; y0: number; y1: number; r: number; style: Style; crag?: number }
   /** Solid platform with a flat top. taper widens (+) or narrows (-) toward the bottom. */
-  | { k: 'ledge'; c: V3; hx: number; hz: number; top: number; bottom: number; r: number; style: Style; rot?: number; taper?: number }
+  | { k: 'ledge'; c: V3; hx: number; hz: number; top: number; bottom: number; r: number; style: Style; rot?: number; taper?: number; crag?: number }
   /** Solid sloped bridge or ramp between two top-surface points. */
   | { k: 'ramp'; a: V3; b: V3; w: number; bottom: number; style: Style }
-  | { k: 'pillar'; c: V3; r: number; y0: number; y1: number; flare: number; style: Style };
+  /** `crag` on a void, ledge or pillar gives its faces beds, joints and blocks: 1 is the full relief of the great cliffs. */
+  | { k: 'pillar'; c: V3; r: number; y0: number; y1: number; flare: number; style: Style; crag?: number };
 
 const room = (c: V3, hx: number, hz: number, h: number, r: number, style: Style, dome = 0, rot = 0): Op => ({ k: 'room', c, hx, hz, h, r, style, dome, rot });
 const tunnel = (style: Style, w: number, h: number, ...p: V3[]): Op => ({ k: 'tunnel', p, w, h, style });
@@ -63,6 +64,9 @@ const crawl = (...p: V3[]): Op => ({ k: 'tunnel', p, w: 1.3, h: 1.2, style: 'cra
 const bend = (...p: V3[]): Op => ({ k: 'tunnel', p, w: 1.9, h: 1.45, style: 'crawl' });
 const vent = (...p: V3[]): Op => ({ k: 'tunnel', p, w: 1.15, h: 1.0, style: 'crawl' });
 const ledge = (c: V3, hx: number, hz: number, top: number, bottom: number, style: Style, r = 0.6, taper = 0, rot = 0): Op => ({ k: 'ledge', c, hx, hz, top, bottom, r, style, taper, rot });
+
+/** The same platform with the relief of the great cliffs on its flanks. */
+const crags = (o: Op, crag = 0.8): Op => ({ ...o, crag }) as Op;
 
 export const OPS: Op[] = [
   { k: 'terrain' },
@@ -124,6 +128,9 @@ export const OPS: Op[] = [
   { k: 'ramp', a: [57, -19, -102.8], b: [60, -14.6, -94.6], w: 3.2, bottom: -24, style: 'cave' },
   // stream bed
   tunnel('cave', 3.4, 4, [57.5, -19.55, -108], [50, -19.7, -103.5], [42, -19.75, -100.5], [35, -19.8, -104], [30, -19.9, -109.5]),
+  // the spring in the back wall, and the step its water breaks on
+  tunnel('cave', 3, 2, [59, -10.2, -119], [58.6, -11.2, -113], [58.6, -11.6, -108.6]),
+  ledge([58.5, 0, -110.9], 1.9, 1.35, -14.9, -20, 'cave', 0.5, 0.06),
   // alcove behind the root curtain
   tunnel('cave', 2.6, 3, [33, -19, -90], [27.5, -19, -87.5]),
   room([25.2, -19, -87], 2.8, 2.6, 4, 1.4, 'cave', 0.8),
@@ -143,6 +150,8 @@ export const OPS: Op[] = [
   // main channel: intake in the north wall, past the wheel, out to the south west
   { k: 'void', c: [-9, 0, -104], hx: 1.7, hz: 15.2, y0: -28.2, y1: -24, r: 0.1, style: 'masonry' },
   tunnel('masonry', 3, 3.2, [-9, -28.2, -90.5], [-9, -28.6, -84]),
+  // the mouth the water comes out of once the intake is open
+  tunnel('masonry', 2.8, 1.2, [-9, -23.3, -120], [-9, -23.4, -116.8]),
   // way out of the dry channel, and two crossings
   tunnel('masonry', 1.7, 3, [-8.4, -28.2, -100.4], [-2.8, -26, -100.4]),
   ledge([-9, 0, -111.2], 2.4, 1.3, -26, -26.32, 'masonry', 0.05),
@@ -177,35 +186,49 @@ export const OPS: Op[] = [
   room([-74.4, -28.5, -79.5], 3.4, 3.3, 4.4, 0.8, 'masonry', 0.4),
 
   // ---- I. Deep Chasm ----------------------------------------------------------------------------------------
-  { k: 'void', c: [-55, 0, -129], hx: 27, hz: 31, y0: -76, y1: 4, r: 17, style: 'cave' },
+  { k: 'void', c: [-55, 0, -129], hx: 27, hz: 31, y0: -76, y1: 4, r: 17, style: 'cave', crag: 1 },
   // the far side: a lost city glimpsed across the void (scenery, never reachable)
-  { k: 'void', c: [-120, 0, -132], hx: 32, hz: 20, y0: -62, y1: -6, r: 15, style: 'cave' },
-  { k: 'void', c: [-86, 0, -139], hx: 9, hz: 10.5, y0: -60, y1: -5, r: 5, style: 'cave' },
-  ledge([-52, 0, -103], 15, 7, -29, -52, 'cave', 3, 0.35),
-  ledge([-52, 0, -156.6], 17, 6.4, -30.6, -56, 'cave', 3, 0.35),
-  { k: 'pillar', c: [-52, 0, -129.5], r: 7.4, y0: -78, y1: -29.2, flare: 0.1, style: 'cave' },
-  { k: 'pillar', c: [-70.5, 0, -141], r: 3, y0: -78, y1: 8, flare: 0.09, style: 'cave' },
-  { k: 'pillar', c: [-35.5, 0, -115], r: 2.6, y0: -78, y1: 8, flare: 0.09, style: 'cave' },
-  { k: 'pillar', c: [-101, 0, -124], r: 5, y0: -78, y1: 2, flare: 0.06, style: 'cave' },
-  { k: 'pillar', c: [-108, 0, -145], r: 4, y0: -78, y1: 2, flare: 0.06, style: 'cave' },
+  { k: 'void', c: [-120, 0, -132], hx: 32, hz: 20, y0: -62, y1: -6, r: 15, style: 'cave', crag: 1 },
+  { k: 'void', c: [-86, 0, -139], hx: 9, hz: 10.5, y0: -60, y1: -5, r: 5, style: 'cave', crag: 1 },
+  crags(ledge([-52, 0, -103], 15, 7, -29, -52, 'cave', 3, 0.35)),
+  crags(ledge([-52, 0, -156.6], 17, 6.4, -30.6, -56, 'cave', 3, 0.35)),
+  { k: 'pillar', c: [-52, 0, -129.5], r: 7.4, y0: -78, y1: -29.2, flare: 0.1, style: 'cave', crag: 0.8 },
+  { k: 'pillar', c: [-70.5, 0, -141], r: 3, y0: -78, y1: 8, flare: 0.09, style: 'cave', crag: 0.8 },
+  { k: 'pillar', c: [-35.5, 0, -115], r: 2.6, y0: -78, y1: 8, flare: 0.09, style: 'cave', crag: 0.8 },
+  { k: 'pillar', c: [-101, 0, -124], r: 5, y0: -78, y1: 2, flare: 0.06, style: 'cave', crag: 0.8 },
+  { k: 'pillar', c: [-108, 0, -145], r: 4, y0: -78, y1: 2, flare: 0.06, style: 'cave', crag: 0.8 },
   // lower animal shelf and the stone fin that leads up to the island
-  ledge([-73.5, 0, -124], 6, 6, -33, -56, 'cave', 2, 0.4),
+  crags(ledge([-73.5, 0, -124], 6, 6, -33, -56, 'cave', 2, 0.4)),
   { k: 'ramp', a: [-69, -33, -126], b: [-59.3, -29.2, -128.7], w: 1.9, bottom: -60, style: 'cave' },
   crawl([-57.6, -29, -99], [-59.4, -29.1, -94.4], [-70, -29.8, -93.6], [-81, -31.2, -99], [-85.6, -32.4, -111], [-84.6, -33, -119], [-79, -33, -122]),
   crawl([-64.4, -29, -99], [-65.4, -29.3, -96.4], [-70, -29.8, -93.6]),
   // winding stair down to a sunken shelf
-  ledge([-40, 0, -141], 4.4, 4.4, -35.5, -58, 'cave', 1.8, 0.4),
+  crags(ledge([-40, 0, -141], 4.4, 4.4, -35.5, -58, 'cave', 1.8, 0.4)),
   { k: 'ramp', a: [-36.8, -30.6, -150.8], b: [-38.4, -35.5, -141], w: 2.8, bottom: -60, style: 'cave' },
-  // high balcony reached from the workshop
-  ledge([-31.6, 0, -127], 4.4, 8.6, -22, -40, 'masonry', 0.8, 0.3),
+  // high balcony reached from the workshop: a paved terrace on a buttress of living rock
+  ledge([-31.6, 0, -127], 4.4, 8.6, -22, -24.6, 'masonry', 0.8, 0),
+  crags(ledge([-29.6, 0, -127.2], 5.2, 7.4, -24.3, -58, 'cave', 2.4, 0.22), 1),
+  crags(ledge([-31.4, 0, -131.6], 2.4, 2.6, -24.4, -36, 'cave', 1.4, 0.3), 0.7), crags(ledge([-31.8, 0, -122.8], 2.6, 2.2, -24.4, -33, 'cave', 1.4, 0.34), 0.7),
+  // the corner behind the pilgrims' statues has fallen away; the great fall goes down through the gap
+  { k: 'void', c: [-70.4, 0, -159.4], hx: 5.2, hz: 5.4, y0: -76, y1: -26, r: 2.6, style: 'cave', crag: 0.7 },
+  // springs: where the water leaves the rock
+  tunnel('cave', 6.4, 3.4, [-69.4, -5.4, -170], [-68.4, -6.2, -161], [-68, -6.6, -156]),
+  tunnel('cave', 3.8, 2.6, [-18, -10.6, -141.6], [-24, -11.4, -141.4], [-31, -12, -141.2]),
+  tunnel('cave', 3.4, 2.6, [-92, -7.6, -112], [-86, -8.4, -111.4], [-78, -9, -111]),
+  tunnel('cave', 6, 2.8, [-94, -1.2, -141], [-86, -2, -141], [-77, -2.6, -141]),
+  tunnel('cave', 13, 5, [-168, -9, -124], [-158, -10, -124], [-148, -11, -124]),
+  // shelves that break the water, and others that only carry what grows there
+  crags(ledge([-67.6, 0, -160.6], 3.6, 3.1, -16.4, -21, 'cave', 1.3, 0.4, 8), 0.6), crags(ledge([-71.6, 0, -159.8], 2.6, 3.4, -23.2, -30, 'cave', 1.2, 0.35, -14), 0.6), crags(ledge([-68.4, 0, -163], 3.4, 3.2, -39, -47, 'cave', 1.4, 0.3), 0.6),
+  crags(ledge([-29.4, 0, -141.8], 2.6, 2.4, -20.4, -26, 'cave', 1.1, 0.4, 20), 0.6), crags(ledge([-79.6, 0, -111.4], 2.4, 2.3, -19.6, -25, 'cave', 1.1, 0.4, 12), 0.6), crags(ledge([-80.4, 0, -110], 3.2, 2.6, -41, -50, 'cave', 1.2, 0.3), 0.6),
+  crags(ledge([-46, 0, -160.6], 4.2, 2.9, -18.2, -23, 'cave', 1.4, 0.5, -6), 0.8), crags(ledge([-79.6, 0, -121], 3, 4.6, -22.4, -28, 'cave', 1.3, 0.45, 8), 0.8), crags(ledge([-29, 0, -110], 3, 4, -19, -25, 'cave', 1.2, 0.45), 0.8), crags(ledge([-39, 0, -99.6], 4.4, 2.8, -17.4, -22.4, 'cave', 1.3, 0.5, 10), 0.8), crags(ledge([-64, 0, -99.4], 4, 2.6, -14.6, -20, 'cave', 1.2, 0.5, -12), 0.8), crags(ledge([-36.4, 0, -157.6], 3.2, 3.4, -14.4, -20, 'cave', 1.2, 0.5, 30), 0.8),
 
   // ---- K. Ancient Workshop ----------------------------------------------------------------------------------
   tunnel('masonry', 4, 4.2, [-41, -30.6, -156], [-36, -30.7, -156], [-28, -31.6, -156.4], [-15.5, -33, -157.5]),
   room([-4, -33, -158], 13, 11, 12.5, 0.8, 'masonry', 1.4),
   room([-4, -28, -174], 4.4, 2.8, 4.6, 0.5, 'masonry', 0.2),
   tunnel('masonry', 3, 2.9, [-4, -28, -172], [-4, -28, -168]),
-  crawl([7.6, -33, -167.6], [8.6, -32, -172.4], [4.6, -29.6, -176], [-0.8, -28, -174.6]),
-  crawl([-15.6, -33, -167.6], [-16.6, -32, -172.4], [-12.6, -29.6, -176], [-7.2, -28, -174.6]),
+  crawl([7.6, -33, -167.6], [8.31, -32.29, -171], [7.7, -31.55, -173.2], [5.6, -30.25, -175.1], [3.2, -29.18, -175.64], [-0.8, -28, -174.6]),
+  crawl([-15.6, -33, -167.6], [-16.31, -32.29, -171], [-15.7, -31.55, -173.2], [-13.6, -30.25, -175.1], [-11.2, -29.18, -175.64], [-7.2, -28, -174.6]),
   tunnel('masonry', 2.8, 3, [-14.6, -33, -150.6], [-17.8, -33, -147], [-21.2, -30.2, -142.8], [-24.5, -25.7, -135.5], [-26.6, -22, -128], [-30, -22, -126.6]),
 
   // ---- L. Warden's Gate -------------------------------------------------------------------------------------
@@ -260,14 +283,15 @@ export const WATERS: Water[] = [
   { id: 'puddle_d', region: 'camp', kind: 'pool', w: 4, l: 3, p: [[55, -9.965, -43.5]], color: [0.03, 0.05, 0.06] },
 ];
 /** Waterfalls: top edge centre, width, bottom y, facing yaw (degrees; direction the sheet faces). */
-export interface Fall { id: string; region: RegionId; top: V3; w: number; bottom: number; yaw: number; flag?: string }
+export interface Fall { id: string; region: RegionId; top: V3; w: number; bottom: number; yaw: number; /** How hard the water leaves the lip, m/s. */ push: number; flag?: string }
 export const FALLS: Fall[] = [
-  { id: 'chasm_a', region: 'chasm', top: [-79.5, -8, -141], w: 6, bottom: -72, yaw: 80 },
-  { id: 'chasm_b', region: 'chasm', top: [-29.6, -14, -141.5], w: 3.4, bottom: -72, yaw: -84 },
-  { id: 'chasm_c', region: 'chasm', top: [-66, -4, -158], w: 4, bottom: -72, yaw: 8 },
-  { id: 'chasm_far', region: 'chasm', top: [-138, -10, -124], w: 10, bottom: -66, yaw: 88 },
-  { id: 'grotto_fall', region: 'grotto', top: [58.6, -11.5, -110], w: 3, bottom: -19.1, yaw: -4 },
-  { id: 'sluice_fall', region: 'waterworks', top: [-9, -23.2, -117], w: 2.8, bottom: -26.4, yaw: 0, flag: 'ww_flow' },
+  { id: 'chasm_great', region: 'chasm', top: [-68.2, -6.5, -158.4], w: 5.2, bottom: -72, yaw: 4, push: 2.1 },
+  { id: 'chasm_east', region: 'chasm', top: [-29.6, -11.9, -141.2], w: 2.9, bottom: -72, yaw: -90, push: 1.7 },
+  { id: 'chasm_west', region: 'chasm', top: [-80, -8.9, -111.1], w: 2.6, bottom: -72, yaw: 88, push: 1.6 },
+  { id: 'chasm_gap', region: 'chasm', top: [-79.2, -2.5, -141], w: 4.8, bottom: -72, yaw: 90, push: 1.8 },
+  { id: 'chasm_far', region: 'chasm', top: [-150, -10.9, -124], w: 11, bottom: -61.6, yaw: 90, push: 2.4 },
+  { id: 'grotto_fall', region: 'grotto', top: [58.6, -11.5, -110], w: 3, bottom: -19.1, yaw: -4, push: 1.2 },
+  { id: 'sluice_fall', region: 'waterworks', top: [-9, -23.2, -117], w: 2.8, bottom: -26.4, yaw: 0, push: 1.3, flag: 'ww_flow' },
 ];
 
 export function regionAt(x: number, y: number, z: number): Region {

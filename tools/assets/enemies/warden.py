@@ -16,6 +16,21 @@ for i, p in enumerate(FRAG):
 for s, m in (('l', 1), ('r', -1)):
     for n, p, c in (('thigh', 'hips', (.48, 1.90, 0)), ('shin', 'thigh', (.60, 1.08, .08)), ('foot', 'shin', (.66, .31, -.04)), ('toe', 'foot', (.68, .10, .44))):
         bones.append((f'{n}_{s}', p if p == 'hips' else f'{p}_{s}', (c[0] * m, c[1], c[2])))
+# armour that is knocked off as the fight goes on: each piece hangs on a bone of its own, at its own middle
+BREAK = dict(pauldron_r1=('clav_r', (-1.35, 3.78, 0)), pectoral_r=('chest', (-.60, 3.30, .515)), tasset_r=('thigh_r', (-.80, 1.70, 0)), arch_r=('chest', (-.30, 4.46, -.62)), pauldron_l1=('clav_l', (1.22, 3.75, -.02)), flank_l=('chest', (.86, 2.86, .06)), pectoral_l=('chest', (.60, 3.30, .515)))
+for n, (par, p) in BREAK.items():
+    bones.append(('brk_' + n, par, p))
+# what grows out of it: clusters of sick crystal (bone, root, direction, length, radius), each growing from its own bone
+GROW = [('clav_l', (1.22, 3.64, .02), (.30, 1, .12), .74, .100), ('clav_r', (-1.38, 3.62, .04), (-.34, 1, .10), .70, .094), ('chest', (.20, 3.30, -.70), (.25, .50, -1), .62, .092), ('farm_r', (-2.10, 1.92, .10), (-1, .42, .16), .44, .066),
+        ('chest', (-.62, 3.27, .44), (-.42, .30, 1), .36, .056), ('chest', (.82, 2.84, .10), (1, .30, .20), .42, .064), ('head', (.31, 4.20, .27), (.80, .72, -.12), .32, .046), ('shin_l', (.93, .86, .12), (1, .46, .24), .30, .048),
+        ('shield', (2.215, 2.36, .42), (.70, .34, .62), .28, .046), ('thigh_r', (-.76, 1.66, .06), (-1, .20, .24), .32, .050), ('chest', (-.46, 3.60, -.42), (-.40, 1, -.45), .46, .066), ('hand_r', (-2.32, 1.12, .52), (-.66, .40, .70), .28, .046)]
+for i, (par, p, *_) in enumerate(GROW):
+    bones.append((f'grow{i + 1}', par, p))
+# broken chains that once held it: bone names run down the chain, two links to a bone
+PITCH, CHAIN = .212, dict(a=('chest', (.92, 3.36, -.56), 4), b=('chest', (-.92, 3.36, -.56), 3), c=('chest', (.93, 3.34, .56), 3))
+for k, (par, p, n) in CHAIN.items():
+    for i in range(n):
+        bones.append((f'chain_{k}{i + 1}', par if i == 0 else f'chain_{k}{i}', (p[0], p[1] - PITCH * 2 * i, p[2])))
 BP = {b[0]: np.array(b[2], float) for b in bones}
 
 
@@ -147,13 +162,26 @@ def bronze(name, prims, bone, bb, tris=500, seed=1, res=.014, deco=None, split=N
 
 
 Vx, Vy, Vz = np.eye(3)
+
+
+def band(c, h, rot, y, taper=0., over=.020, high=.034, studs=2, faces='zx'):
+    """A bronze strap round a block at height y (-1..1), with studs on its broad faces. For `extra`."""
+    Rm = euler(*rot); c, h = np.asarray(c, float), np.asarray(h, float); k = 1 - taper * (y * .5 + .5); hx, hz = h[0] * k + over, h[2] * k + over; o = c + Rm @ np.array([0, y * h[1], 0]); out = [(rbox(o, (hx, high, hz), .012, Rm), {})]
+    for ax, a, b, t in (('z', hz, hx, 0), ('x', hx, hz, 1)):
+        if ax in faces:
+            for sg in (-1, 1):
+                for j in range(studs):
+                    u = (j - (studs - 1) / 2) * 1.44 * b / max(studs - 1, 1); q = np.array([u, 0, sg * a] if not t else [sg * a, 0, u]); out.append((cyl(o + Rm @ q, Rm[:, 2] if not t else Rm[:, 0], .024, .018, .006), {}))
+    return out
+
+
 # ---- pelvis and waist
 bronze('waist', [(cyl((0, 2.24, 0), Vy, .33, .17, .03), 0), (torus((0, 2.18, 0), Vy, .34, .055), .01), (torus((0, 2.33, 0), Vy, .31, .045), .01), (cyl((0, 2.24, 0), Vz, .13, .40, .02), .01), (cyl((0, 2.24, 0), Vx, .13, .40, .02), .01)], 'spine', ((-.5, 2.0, -.5), (.5, 2.5, .5)), tris=900, split=[Vz, -Vz, Vx, -Vx, Vy * .9, -Vy * .9])
 block('pelvis', (0, 1.90, 0), (.44, .20, .33), 'hips', chips=3, seed=2, taper=-.12, deco=[('+z', 'script', dict(cell=.13, hw=.26, hh=.065)), ('-z', 'script', dict(cell=.13, hw=.26, hh=.065))], tris=700)
 block('tasset_f', (0, 1.52, .345), (.215, .36, .060), 'hips', rot=(5, 0, 0), taper=-.18, chips=2, seed=3, deco=[('+z', 'dial', dict(R=.155, v=.13)), ('+z', 'script', dict(cell=.105, hw=.055, hh=.105, v=-.17)), ('+z', 'frame', dict(inset=.030, glow=0))], tris=700)
 block('tasset_b', (0, 1.55, -.33), (.24, .33, .06), 'hips', rot=(-6, 0, 0), taper=-.15, chips=3, seed=4, deco=[('-z', 'steps', dict(R=.2, cell=.07)), ('-z', 'frame', dict(inset=.030, glow=0))], tris=520)
 for s, m in (('l', 1), ('r', -1)):
-    block('tasset_' + s, (.80 * m, 1.70, .0), (.075, .33, .31), 'thigh_' + s, rot=(0, 0, 13 * m), taper=-.12, chips=3, seed=5 + m, deco=[('+x' if m > 0 else '-x', 'script', dict(cell=.12, hw=.12, hh=.18)), ], tris=520)
+    block('tasset_' + s, (.80 * m, 1.70, .0), (.075, .33, .31), 'thigh_l' if m > 0 else 'brk_tasset_r', rot=(0, 0, 13 * m), taper=-.12, chips=3, seed=5 + m, deco=[('+x' if m > 0 else '-x', 'script', dict(cell=.12, hw=.12, hh=.18)), ], tris=520)
 # ---- torso
 cavity = cyl((0, 2.98, .42), Vz, .415, .40, .02)
 block('chest_main', (0, 3.00, -.01), (.70, .52, .47), 'chest', taper=-.34, r=.05, chips=5, seed=11, chip=.36, res=.021, tris=3600, corrupt=.35,
@@ -164,11 +192,11 @@ block('ribs_r', (-.36, 2.45, .03), (.30, .13, .40), 'chest', rot=(0, 0, -16), ch
 block('lintel', (0, 3.50, .0), (1.04, .125, .52), 'chest', chips=5, seed=14, r=.03, taper=-.06, deco=[('+z', 'script', dict(cell=.17, hw=.85, hh=.085)), ('-z', 'script', dict(cell=.17, hw=.85, hh=.085)), ('+y', 'frame', dict(inset=.07, glow=0))], tris=1500, corrupt=.5, res=.02)
 block('collar', (0, 3.63, .06), (.62, .10, .40), 'chest', chips=3, seed=15, taper=.12, deco=[('+z', 'courses', dict(ch=.3, cw=.17, glow=0))], tris=460)
 for s, m in (('l', 1), ('r', -1)):
-    block('pectoral_' + s, (.60 * m, 3.30, .515), (.27, .155, .060), 'chest', rot=(-9, 14 * m, -17 * m), taper=-.10, chips=3, seed=18 + m, r=.022, res=.014, deco=[('+z', 'script', dict(cell=.12, hw=.18, hh=.06)), ('+z', 'frame', dict(inset=.026, glow=0, w=.009))], tris=560, corrupt=.4)
-    block('flank_' + s, (.86 * m, 2.86, .06), (.075, .33, .34), 'chest', rot=(0, 0, -15 * m), chips=3, seed=24 + m, deco=[('+x' if m > 0 else '-x', 'steps', dict(R=.22, cell=.08)), ('+x' if m > 0 else '-x', 'frame', dict(inset=.035, glow=.2))], tris=560)
+    block('pectoral_' + s, (.60 * m, 3.30, .515), (.27, .155, .060), 'brk_pectoral_' + s, rot=(-9, 14 * m, -17 * m), taper=-.10, chips=3, seed=18 + m, r=.022, res=.014, deco=[('+z', 'script', dict(cell=.12, hw=.18, hh=.06)), ('+z', 'frame', dict(inset=.026, glow=0, w=.009))], tris=560, corrupt=.4)
+    block('flank_' + s, (.86 * m, 2.86, .06), (.075, .33, .34), 'brk_flank_l' if m > 0 else 'chest', rot=(0, 0, -15 * m), chips=3, seed=24 + m, deco=[('+x' if m > 0 else '-x', 'steps', dict(R=.22, cell=.08)), ('+x' if m > 0 else '-x', 'frame', dict(inset=.035, glow=.2))], tris=560)
 # the broken gateway it carries on its back: one jamb and a stub of lintel still stand, the rest hovers
 block('jamb_r', (-.52, 3.86, -.62), (.165, .62, .155), 'chest', rot=(0, 0, 3), taper=.10, chips=3, seed=26, r=.03, tris=1000, deco=[('+z', 'script', dict(cell=.15, hw=.075, hh=.45)), ('-z', 'script', dict(cell=.15, hw=.075, hh=.45)), ('-x', 'courses', dict(ch=.31, cw=2, glow=0))], corrupt=.3)
-block('arch_r', (-.30, 4.46, -.62), (.38, .125, .185), 'chest', rot=(0, 0, 4), chips=2, seed=27, r=.03, tris=760, deco=[('+z', 'script', dict(cell=.14, hw=.28, hh=.07)), ('-z', 'script', dict(cell=.14, hw=.28, hh=.07))], corrupt=.5, cut=[(Prim(lambda p: .02 - p[:, 0] + .5 * (p[:, 1] - 4.46) + fbm(p, 6, 3, seed=31) * .16), .006)])
+block('arch_r', (-.30, 4.46, -.62), (.38, .125, .185), 'brk_arch_r', rot=(0, 0, 4), chips=2, seed=27, r=.03, tris=760, deco=[('+z', 'script', dict(cell=.14, hw=.28, hh=.07)), ('-z', 'script', dict(cell=.14, hw=.28, hh=.07))], corrupt=.5, cut=[(Prim(lambda p: .02 - p[:, 0] + .5 * (p[:, 1] - 4.46) + fbm(p, 6, 3, seed=31) * .16), .006)])
 block('jamb_l', (.52, 3.68, -.62), (.165, .46, .155), 'chest', rot=(0, 0, -3), chips=1, seed=28, r=.03, tris=800, deco=[('+z', 'script', dict(cell=.15, hw=.075, hh=.30, v=-.1)), ('-z', 'script', dict(cell=.15, hw=.075, hh=.30, v=-.1)), ('+x', 'courses', dict(ch=.31, cw=2, glow=0))], corrupt=1.0, cut=[(Prim(lambda p: 3.98 - p[:, 1] - .45 * (p[:, 0] - .52) + fbm(p, 5, 3, seed=33) * .22), .006)])
 block('backplate', (0, 2.96, -.60), (.60, .60, .13), 'chest', chips=4, seed=16, r=.04, deco=[('-z', 'dial', dict(R=.47)), ('-z', 'frame', dict(inset=.035, glow=0))], tris=1500, corrupt=.4)
 block('spineblock', (0, 2.36, -.40), (.17, .17, .14), 'spine', chips=2, seed=17, deco=[('-z', 'steps', dict(R=.13, cell=.05))], tris=300)
@@ -238,14 +266,14 @@ block('beard', (0, 3.425, .690), (.105, .125, .060), 'jaw', rot=(6, 0, 0), chips
 S, E_, Wr = BP['uarm_r'], BP['farm_r'], BP['hand_r']
 bronze('ball_r', [(sphere(S, .30), 0), (cyl(S + [.26, .02, 0], Vx, .19, .28, .02), .02), (torus(S, Vz, .30, .04), .01)], 'uarm_r', (S - .55, S + .6), tris=460)
 block('pauldron_r', (-1.42, 3.50, 0), (.50, .20, .53), 'clav_r', rot=(0, 0, 17), r=.045, chips=4, seed=51, chip=.6, taper=.10, res=.021, tris=1400, corrupt=.25, deco=[('-x', 'script', dict(cell=.17, hw=.425, hh=.085)), ('+z', 'script', dict(cell=.17, hw=.34, hh=.085)), ('-z', 'script', dict(cell=.17, hw=.34, hh=.085))])
-block('pauldron_r1', (-1.35, 3.78, 0), (.37, .13, .41), 'clav_r', rot=(0, 0, 17), r=.04, chips=4, seed=56, chip=.8, taper=.12, tris=900, corrupt=.5, deco=[('+y', 'dial', dict(R=.29)), ('-x', 'courses', dict(ch=.4, cw=.2, glow=0)), ('+z', 'courses', dict(ch=.4, cw=.2, glow=0))])
+block('pauldron_r1', (-1.35, 3.78, 0), (.37, .13, .41), 'brk_pauldron_r1', rot=(0, 0, 17), r=.04, chips=4, seed=56, chip=.8, taper=.12, tris=900, corrupt=.5, deco=[('+y', 'dial', dict(R=.29)), ('-x', 'courses', dict(ch=.4, cw=.2, glow=0)), ('+z', 'courses', dict(ch=.4, cw=.2, glow=0))])
 block('pauldron_r2', (-1.72, 3.20, 0), (.27, .085, .46), 'clav_r', rot=(0, 0, 46), chips=3, seed=52, tris=520, deco=[('+y', 'script', dict(cell=.14, hw=.14, hh=.35)), ('-x', 'frame', dict(inset=.03, glow=0))])
 ax = E_ - S; ax /= np.linalg.norm(ax)
 bronze('uarm_r_rod', [(cone(S, E_, .16, .14), 0), (cyl(S + ax * .80, ax, .18, .05, .01), .01), (cyl(S + ax * .90, ax, .165, .03, .01), .01), (cone(S + [.06, -.10, .30], E_ + [.02, .08, .36], .045, .045), .01), (cone(S + [.06, -.10, -.30], E_ + [.02, .08, -.36], .045, .045), .01)], 'uarm_r', (E_ - [.35, .25, .55], S + [.4, .3, .55]), tris=760)
-block('uarm_r_cuff', S + ax * .50 + [-.04, 0, 0], (.265, .27, .295), 'uarm_r', rot=(0, 0, -21), chips=3, seed=53, taper=.10, tris=800, deco=[('+z', 'courses', dict(ch=.18, cw=.30, glow=0)), ('-x', 'steps', dict(R=.20, cell=.07)), ('-z', 'courses', dict(ch=.18, cw=.30, glow=0))])
+block('uarm_r_cuff', S + ax * .50 + [-.04, 0, 0], (.265, .27, .295), 'uarm_r', rot=(0, 0, -21), chips=3, seed=53, taper=.10, tris=800, deco=[('+z', 'courses', dict(ch=.18, cw=.30, glow=0)), ('-x', 'steps', dict(R=.20, cell=.07)), ('-z', 'courses', dict(ch=.18, cw=.30, glow=0))], extra=band(S + ax * .50 + [-.04, 0, 0], (.265, .27, .295), (0, 0, -21), -.78, .10, high=.028))
 bronze('elbow_r', [(cyl(E_, Vz, .215, .29, .03), 0), (cyl(E_, Vz, .12, .35, .02), .01), (torus(E_ + [0, 0, .24], Vz, .205, .032), .01), (torus(E_ - [0, 0, .24], Vz, .205, .032), .01)], 'farm_r', (E_ - .45, E_ + .45), tris=560)
 FR_ROT = (-14, 0, -9); R_H = euler(*FR_ROT).astype(float)
-block('farm_r_stone', E_ * .47 + Wr * .53, (.345, .335, .360), 'farm_r', rot=FR_ROT, taper=-.24, r=.045, chips=4, seed=54, res=.02, tris=1400, deco=[('+z', 'script', dict(cell=.16, hw=.16, hh=.24)), ('-x', 'courses', dict(ch=.22, cw=.37, glow=0)), ('-z', 'courses', dict(ch=.22, cw=.37, glow=0)), ('+x', 'courses', dict(ch=.22, cw=.37, glow=0))], corrupt=.2)
+block('farm_r_stone', E_ * .47 + Wr * .53, (.345, .335, .360), 'farm_r', rot=FR_ROT, taper=-.24, r=.045, chips=4, seed=54, res=.02, tris=1400, deco=[('+z', 'script', dict(cell=.16, hw=.16, hh=.24)), ('-x', 'courses', dict(ch=.22, cw=.37, glow=0)), ('-z', 'courses', dict(ch=.22, cw=.37, glow=0)), ('+x', 'courses', dict(ch=.22, cw=.37, glow=0))], corrupt=.2, extra=band(E_ * .47 + Wr * .53, (.345, .335, .360), FR_ROT, .76, -.24, high=.032) + band(E_ * .47 + Wr * .53, (.345, .335, .360), FR_ROT, -.84, -.24, high=.026))
 HM = Wr + R_H @ np.array([0, -.50, 0])      # middle of the hammer block; striking face is its far end
 
 
@@ -266,11 +294,11 @@ hb1 = all_bodies[-1].deco; all_bodies[-1].deco = lambda p: tuple(np.where(((p - 
 S, E_, Wr = BP['uarm_l'], BP['farm_l'], BP['hand_l']; ax = E_ - S; ax /= np.linalg.norm(ax)
 bronze('ball_l', [(sphere(S, .26), 0), (cyl(S - [.23, -.02, 0], Vx, .17, .26, .02), .02), (torus(S, Vz, .26, .035), .01)], 'uarm_l', (S - .55, S + .5), tris=420)
 block('pauldron_l', (1.30, 3.52, 0), (.42, .17, .46), 'clav_l', rot=(0, 0, -15), r=.04, chips=5, seed=61, chip=.8, taper=.08, tris=1100, corrupt=.7, deco=[('+z', 'script', dict(cell=.15, hw=.30, hh=.075)), ('-z', 'script', dict(cell=.15, hw=.30, hh=.075)), ('+x', 'script', dict(cell=.15, hw=.375, hh=.075))])
-block('pauldron_l1', (1.22, 3.75, -.02), (.28, .12, .33), 'clav_l', rot=(5, 0, -20), r=.035, chips=5, seed=62, chip=1.2, taper=.12, tris=700, corrupt=1.0, deco=[('+z', 'courses', dict(ch=.4, cw=.17, glow=0)), ('+y', 'steps', dict(R=.22, cell=.08))])
+block('pauldron_l1', (1.22, 3.75, -.02), (.28, .12, .33), 'brk_pauldron_l1', rot=(5, 0, -20), r=.035, chips=5, seed=62, chip=1.2, taper=.12, tris=700, corrupt=1.0, deco=[('+z', 'courses', dict(ch=.4, cw=.17, glow=0)), ('+y', 'steps', dict(R=.22, cell=.08))])
 bronze('uarm_l_rod', [(cone(S, E_, .135, .12), 0), (cyl(S + ax * .80, ax, .15, .05, .01), .01), (cone(S + [-.05, -.08, .25], E_ + [-.02, .08, .30], .038, .038), .01), (cone(S + [-.05, -.08, -.25], E_ + [-.02, .08, -.30], .038, .038), .01)], 'uarm_l', (E_ - [.4, .25, .5], S + [.35, .3, .5]), tris=640)
-block('uarm_l_cuff', S + ax * .49 + [.02, 0, 0], (.215, .26, .245), 'uarm_l', rot=(0, 0, 18), chips=3, seed=63, taper=.10, tris=640, deco=[('+z', 'courses', dict(ch=.18, cw=.26, glow=0)), ('+x', 'script', dict(cell=.13, hw=.13, hh=.195)), ('-z', 'courses', dict(ch=.18, cw=.26, glow=0))])
+block('uarm_l_cuff', S + ax * .49 + [.02, 0, 0], (.215, .26, .245), 'uarm_l', rot=(0, 0, 18), chips=3, seed=63, taper=.10, tris=640, deco=[('+z', 'courses', dict(ch=.18, cw=.26, glow=0)), ('+x', 'script', dict(cell=.13, hw=.13, hh=.195)), ('-z', 'courses', dict(ch=.18, cw=.26, glow=0))], extra=band(S + ax * .49 + [.02, 0, 0], (.215, .26, .245), (0, 0, 18), -.78, .10, high=.026))
 bronze('elbow_l', [(cyl(E_, Vz, .18, .24, .03), 0), (cyl(E_, Vz, .10, .29, .02), .01), (torus(E_ + [0, 0, .19], Vz, .17, .03), .01), (torus(E_ - [0, 0, .19], Vz, .17, .03), .01)], 'farm_l', (E_ - .4, E_ + .4), tris=460)
-block('farm_l_stone', E_ * .46 + Wr * .54, (.24, .30, .25), 'farm_l', rot=(-17, 0, 8), taper=-.18, chips=3, seed=64, tris=760, deco=[('+z', 'courses', dict(ch=.17, cw=.30, glow=0)), ('-x', 'script', dict(cell=.13, hw=.13, hh=.195)), ('-z', 'courses', dict(ch=.17, cw=.30, glow=0))])
+block('farm_l_stone', E_ * .46 + Wr * .54, (.24, .30, .25), 'farm_l', rot=(-17, 0, 8), taper=-.18, chips=3, seed=64, tris=760, deco=[('+z', 'courses', dict(ch=.17, cw=.30, glow=0)), ('-x', 'script', dict(cell=.13, hw=.13, hh=.195)), ('-z', 'courses', dict(ch=.17, cw=.30, glow=0))], extra=band(E_ * .46 + Wr * .54, (.24, .30, .25), (-17, 0, 8), .72, -.18, high=.028))
 hp = [(rbox(Wr + [.0, -.11, .03], (.145, .13, .16), .035, euler(-17, 0, 8)), 0, 'stone')]
 for i in range(3):
     hp.append((rbox(Wr + [-.105 + .105 * i, -.27, .135], (.046, .085, .055), .018, euler(-6, 0, 8)), .004, 'stone')); hp.append((rbox(Wr + [-.095 + .105 * i, -.375, .085], (.043, .060, .060), .018, euler(38, 0, 8)), .004, 'stone'))
@@ -304,10 +332,10 @@ block('shield_slab', SC, (.70, 1.24, .095), 'shield', rot=SR, r=.03, chips=2, se
 for s, m in (('l', 1), ('r', -1)):
     T, K_, A_ = BP['thigh_' + s], BP['shin_' + s], BP['foot_' + s]; sd = 80 if m > 0 else 90; ox, inn = ('+x', '-x') if m > 0 else ('-x', '+x')
     bronze('hip_' + s, [(sphere(T, .22), 0), (cyl(T - [.12 * m, 0, 0], Vx, .15, .22, .02), .01), (cone(T, K_, .15, .12), .02)], 'thigh_' + s, (np.minimum(T, K_) - .32, np.maximum(T, K_) + .32), tris=420)
-    block('thigh_' + s, T * .52 + K_ * .48 + [.02 * m, 0, 0], (.265, .30, .295), 'thigh_' + s, rot=(-6, 0, 9 * m), taper=-.18, r=.045, chips=3, seed=sd + 1, tris=1000, deco=[('+z', 'courses', dict(ch=.21, cw=.36, glow=0)), (ox, 'script', dict(cell=.15, hw=.225, hh=.15)), ('-z', 'courses', dict(ch=.21, cw=.36, glow=0))])
+    block('thigh_' + s, T * .52 + K_ * .48 + [.02 * m, 0, 0], (.265, .30, .295), 'thigh_' + s, rot=(-6, 0, 9 * m), taper=-.18, r=.045, chips=3, seed=sd + 1, tris=1000, deco=[('+z', 'courses', dict(ch=.21, cw=.36, glow=0)), (ox, 'script', dict(cell=.15, hw=.225, hh=.15)), ('-z', 'courses', dict(ch=.21, cw=.36, glow=0))], extra=band(T * .52 + K_ * .48 + [.02 * m, 0, 0], (.265, .30, .295), (-6, 0, 9 * m), .70, -.18, high=.030))
     bronze('knee_' + s, [(cyl(K_, Vx, .175, .265, .03), 0), (cyl(K_, Vx, .10, .32, .02), .01), (torus(K_ + [.21, 0, 0], Vx, .165, .030), .01), (torus(K_ - [.21, 0, 0], Vx, .165, .030), .01)], 'shin_' + s, (K_ - .4, K_ + .4), tris=480)
     block('kneecap_' + s, K_ + [0, .06, .255], (.200, .195, .085), 'shin_' + s, rot=(-8, 0, 0), taper=-.38, chips=1, seed=sd + 2, r=.03, tris=420, deco=[('+z', 'dial', dict(R=.125, v=.03, w=.008))], density=1.2)
-    block('shin_' + s, K_ * .47 + A_ * .53 + [0, 0, .03], (.375, .315, .375), 'shin_' + s, rot=(6, 0, 5 * m), taper=.26, r=.045, chips=4, seed=sd + 3, tris=1200, deco=[('+z', 'script', dict(cell=.16, hw=.16, hh=.16, v=-.09)), (ox, 'courses', dict(ch=.21, cw=.42, glow=.55)), ('-z', 'courses', dict(ch=.21, cw=.42, glow=0)), (inn, 'courses', dict(ch=.21, cw=.42, glow=.3))])
+    block('shin_' + s, K_ * .47 + A_ * .53 + [0, 0, .03], (.375, .315, .375), 'shin_' + s, rot=(6, 0, 5 * m), taper=.26, r=.045, chips=4, seed=sd + 3, tris=1200, deco=[('+z', 'script', dict(cell=.16, hw=.16, hh=.16, v=-.09)), (ox, 'courses', dict(ch=.21, cw=.42, glow=.55)), ('-z', 'courses', dict(ch=.21, cw=.42, glow=0)), (inn, 'courses', dict(ch=.21, cw=.42, glow=.3))], extra=band(K_ * .47 + A_ * .53 + [0, 0, .03], (.375, .315, .375), (6, 0, 5 * m), -.80, .26) + band(K_ * .47 + A_ * .53 + [0, 0, .03], (.375, .315, .375), (6, 0, 5 * m), .74, .26, high=.026))
     bronze('ankle_' + s, [(sphere(A_ + [0, .02, 0], .18), 0), (cyl(A_ + [0, .02, 0], Vx, .11, .27, .02), .01)], 'foot_' + s, (A_ - .38, A_ + .38), tris=300)
     block('foot_' + s, A_ * [1, 0, 1] + [.01 * m, .150, .12], (.355, .150, .40), 'foot_' + s, r=.04, taper=.16, chips=3, seed=sd + 4, tris=860, deco=[(ox, 'script', dict(cell=.14, hw=.28, hh=.07)), ('+y', 'frame', dict(inset=.05, glow=0)), ('-z', 'script', dict(cell=.14, hw=.21, hh=.07))])
     for i in range(3):
@@ -315,6 +343,74 @@ for s, m in (('l', 1), ('r', -1)):
 # ---- hovering fragments torn from the left shoulder and crown
 for i, (p, h, rt) in enumerate(zip(FRAG, [(.10, .13, .09), (.075, .06, .10), (.06, .085, .055), (.075, .05, .05)], [(20, 30, 14), (-14, 50, 25), (35, 10, -20), (10, 0, -38)])):
     block(f'fragment{i + 1}', p, h, f'frag{i + 1}', rot=rt, r=.015, chips=4, seed=100 + i, chip=.8, res=.010, tris=200, corrupt=1.2, deco=[('+z', 'frame', dict(inset=.02, w=.008))])
+
+
+# ---------------------------------------------------------------- broken chains, roots and what grows on it
+def link(c, d, side, a=.066, R=.068, t=.026):
+    """One forged link: long axis d, broad side facing along `side` x d."""
+    M = np.stack([norm(np.asarray(side, float)[None])[0], norm(np.asarray(d, float)[None])[0], np.zeros(3)], 1); M[:, 2] = np.cross(M[:, 0], M[:, 1]); M = M.astype(F); c = np.asarray(c, F)
+    return Prim(lambda p: _link((p - c) @ M, float(a), float(R), float(t)))
+
+
+@nj(nogil=True, cache=True)
+def _link(q, a, R, t):
+    out = np.empty(q.shape[0], np.float32)
+    for i in range(q.shape[0]):
+        y = max(abs(q[i, 1]) - a, 0.); d = np.sqrt(q[i, 0] ** 2 + y * y) - R; out[i] = np.sqrt(d * d + q[i, 2] ** 2) - t
+    return out
+
+
+SIX = [Vz, -Vz, Vx, -Vx, Vy, -Vy]
+
+
+def rusty(p): return fbm(p, 22, 3, seed=9) * .006 + (worley(p, 24, 5)[2] - .5) * .003
+
+
+for k, (par, p, n) in CHAIN.items():
+    p = np.array(p, float); wall = -1 if p[2] < 0 else 1       # staple and plate that still hold it to the stone
+    bronze(f'staple_{k}', [(rbox(p + [0, .07, -wall * .035], (.115, .085, .030), .014), 0), (torus(p + [0, .05, wall * .02], Vx, .062, .024), .008)] + [(cyl(p + [sx * .080, .115, -wall * .004], Vz, .020, .014, .006), .003) for sx in (-1, 1)], par, (p - .3, p + .3), tris=240, seed=5, split=SIX)
+    for i in range(n):
+        o = p + [0, -PITCH * 2 * i, 0]; last = i == n - 1
+        for j in range(2):
+            c = o + [0, -PITCH * (j + .5), 0]; side = Vx if (j % 2 == 0) else Vz
+            q = [(link(c, Vy, side), 0)] + ([('sub', rbox(c + [.055, -.085, .0], (.050, .052, .050), .006, euler(0, 0, 30)), .004)] if last and j else [])      # the last link is torn open
+            bronze(f'chain_{k}{i}{j}', q, f'chain_{k}{i + 1}', (c - .2, c + .2), tris=150, seed=5 + j, res=.012, relief=rusty, split=SIX)
+HANG = bez([(-.50, 2.01, .40), (-.27, 1.80, .47), (0, 1.735, .49), (.27, 1.80, .47), (.50, 2.01, .40)], 200); sl = np.r_[0, np.cumsum(np.linalg.norm(np.diff(HANG, axis=0), axis=1))]; ns_ = int(round(sl[-1] / PITCH))
+at_ = lambda t: np.array([np.interp(t * sl[-1], sl, HANG[:, i]) for i in range(3)])
+for j in range(ns_):       # a length of it still lies across the hips
+    a_, b_ = at_(j / ns_), at_((j + 1) / ns_); d_ = b_ - a_; d_ /= np.linalg.norm(d_); s_ = np.cross(d_, Vz); s_ /= np.linalg.norm(s_); sd_ = s_ * .72 + Vz * (.70 if j % 2 else -.70)
+    bronze(f'hang{j}', [(link((a_ + b_) / 2, d_, sd_), 0)], 'hips', ((a_ + b_) / 2 - .2, (a_ + b_) / 2 + .2), tris=150, seed=5, res=.012, relief=rusty, split=SIX)
+for m in (1, -1):
+    c = np.array([.50 * m, 2.02, .36]); bronze('hook' + 'lr'[m < 0], [(cyl(c + [0, .01, -.01], Vz, .060, .045, .012), 0), (torus(c + [0, -.01, .045], Vx, .044, .020), .008)], 'hips', (c - .2, c + .2), tris=180, seed=5, split=SIX)
+
+
+def bark(p): return ridge(p, (26, 7, 26), 2, seed=3) * .006 + fbm(p, 30, 2, seed=8) * .003
+
+
+def root(name, bone, start, runs, seed, r0=.030):
+    """Roots that found their way through the joints: each run wanders over the points given and ends in a thin tip."""
+    g = np.random.default_rng(seed); q = []; lo, hi = np.full(3, 9.), np.full(3, -9.)
+    for run in runs:
+        c = bez(np.array([start if x is None else x for x in run], float), 4 * len(run)); c[1:-1] += g.normal(0, .010, (len(c) - 2, 3)); w = r0 * g.uniform(.75, 1.1) * np.linspace(1, .22, len(c)); lo, hi = np.minimum(lo, c.min(0)), np.maximum(hi, c.max(0))
+        q.append((tube(c, w), .02 if q else 0, 'root'))
+        for _ in range(2):       # side shoots
+            i = g.integers(len(c) // 3, len(c) - 1); e = c[i] + g.normal(0, .05, 3) + [0, -g.uniform(.08, .20), 0]; q.append((tube([c[i], (c[i] + e) / 2 + g.normal(0, .015, 3), e], [w[i] * .7, w[i] * .5, .005]), .012, 'root')); lo, hi = np.minimum(lo, e), np.maximum(hi, e)
+    b = bronze(name, q, bone, (lo - .12, hi + .12), tris=760, seed=seed, res=.011, relief=bark, split=[Vz, -Vz]); b.flat = False
+
+
+root('root_jamb', 'chest', (-.52, 4.50, -.44), [[None, (-.36, 4.24, -.45), (-.42, 3.98, -.445), (-.62, 3.84, -.45), (-.60, 3.68, -.47), (-.48, 3.60, -.50)], [None, (-.70, 4.30, -.48), (-.71, 4.05, -.60), (-.70, 3.86, -.72), (-.56, 3.70, -.80)], [(-.52, 4.34, -.45), (-.66, 4.20, -.46), (-.56, 4.02, -.455), (-.40, 3.80, -.455)]], 3)
+root('root_shoulder', 'clav_l', (1.05, 3.68, .40), [[None, (1.10, 3.66, .47), (1.12, 3.50, .49), (1.10, 3.32, .47), (1.16, 3.12, .44)], [(1.40, 3.62, .30), (1.44, 3.56, .47), (1.46, 3.40, .48), (1.42, 3.22, .43)], [(1.62, 3.52, .10), (1.735, 3.42, .14), (1.76, 3.24, .12), (1.72, 3.04, .10)]], 4)
+root('root_lintel', 'chest', (.42, 3.62, .53), [[None, (.44, 3.52, .555), (.40, 3.36, .60), (.36, 3.22, .60)], [(-.86, 3.62, .40), (-.88, 3.55, .56), (-.90, 3.36, .555), (-.86, 3.16, .52)], [(.70, 3.64, -.30), (.72, 3.56, -.56), (.76, 3.30, -.54), (.70, 3.02, -.50), (.74, 2.82, -.46)]], 5, .026)
+root('root_shin', 'shin_r', (-.52, .96, .44), [[None, (-.44, .78, .44), (-.52, .58, .47), (-.66, .44, .48)], [(-.84, 1.00, .34), (-.98, .86, .30), (-1.04, .62, .26), (-1.02, .40, .30)]], 6, .024)
+
+v_, f_, n_, u_, own = [], [], [], [], []
+for i, (par, p, d, L_, R_) in enumerate(GROW):
+    g = np.random.default_rng(70 + i); d = np.array(d, float); d /= np.linalg.norm(d); items = [crystal(np.array(p) - d * .05, d, L_, R_, 300 + i, tip=.24)]
+    for j in range(5 if L_ > .4 else 4):
+        o = g.normal(size=3); o -= d * (o @ d); o /= np.linalg.norm(o); items.append(crystal(np.array(p) + o * R_ * g.uniform(.9, 1.7) - d * .05, d + o * g.uniform(.30, .85), L_ * g.uniform(.28, .66), R_ * g.uniform(.38, .72), 340 + i * 9 + j, tip=.24))
+    a_, b_, c_, e_ = merge(items); f_ += [tuple(x + len(v_) for x in t) for t in b_]; own += [f'grow{i + 1}'] * len(a_); v_ += a_; n_ += c_; u_ += e_
+ix_ = {b[0]: i for i, b in enumerate(bones)}; w_ = np.zeros((len(v_), len(bones))); w_[np.arange(len(v_)), [ix_[o] for o in own]] = 1
+growth = Facets('growth', v_, f_, n_, u_, 'growth', weights=w_); growth.mesh = 'warden_growth'
 
 
 # ---------------------------------------------------------------- core crystal
@@ -339,7 +435,8 @@ TEALG, TEALH, SICK, AMB = rgb('#12c4b0'), rgb('#9ff5e4'), rgb('#b6d21c'), rgb('#
 
 
 def shade(c):
-    P = c['P']; b = c['body']; n = len(P); one = np.ones((n, 1), F); x, y, z = P.T; bz = c['mat']('bronze'); st = 1 - bz; sd = b.seed
+    c['ao'] = .40 + .60 * c['ao']          # hidden undersides show when it kneels, swings or falls apart: dark stone, not holes
+    P = c['P']; b = c['body']; n = len(P); one = np.ones((n, 1), F); x, y, z = P.T; bz = c['mat']('bronze'); rt = c['mat']('root'); st = 1 - bz - rt; sd = b.seed
     if b.deco is None:
         gr = lit = np.zeros(n, F)
     elif isinstance(b.deco, str):
@@ -354,7 +451,10 @@ def shade(c):
     s = mix(s, one * LICH, sstep(.16, .26, fbm(P, 6.5, 4, seed=19)) * .45); s = mix(s, one * MOSS * .8, sstep(.55, .0, y) * sstep(-.05, .3, b1) * .6)
     s = mix(s, one * DARK * .6, gr * .75)
     pt = sstep(-.10, .22, fbm(P, 5, 4, seed=sd + 3) + .30 * (1 - c['ao']) - .1); m = mix(one * BRZ, one * BRD, sstep(-.1, .3, fbm(P, 9, 3, seed=2)) * .5); m = mix(m, one * PAT, pt * .75); e = edges(c, .03, .2); m = mix(m, one * BRL, e * .85 * (1 - pt * .4))
-    base = s * st[:, None] + m * bz[:, None]; rough = st * (.80 - .10 * (1 - up)) + bz * (.36 + .34 * pt - .10 * e); metal = bz * (.95 - .75 * pt * (1 - e))
+    if b.name.startswith(('chain', 'hang', 'staple', 'hook')):      # iron-dark, eaten by rust, bright only where link rubs on link
+        ru = sstep(-.12, .22, fbm(P, 11, 4, seed=12)); m = mix(mix(one * rgb('#3a3632'), one * rgb('#7a4526'), ru * .85), one * rgb('#9a8f7c'), e * .55 * (1 - ru * .6)); pt = ru * .8
+    wood = mix(one * rgb('#5b4630'), one * rgb('#2b2119'), sstep(-.1, .3, ridge(P, (26, 7, 26), 2, seed=3) - .55)); wood = mix(wood, one * rgb('#4f6a34'), sstep(-.02, .22, fbm(P, 9, 3, seed=6) + .10 * up) * .75)
+    base = s * st[:, None] + m * bz[:, None] + wood * rt[:, None]; rough = rt * .88 + st * (.80 - .10 * (1 - up)) + bz * (.36 + .34 * pt - .10 * e); metal = bz * (.95 - .75 * pt * (1 - e))
     c['curv'] = c['curv'] * .45; c['cav'] = np.where(c['cav'] < 0, c['cav'] * .6, c['cav'])
     base, rough = finish(c, base, rough, seed=sd % 7, freq=5, var=.13, edge=.6, cave=.45, ao=.5)
     # light: teal in the carving, sickly amber-green bleeding from fractures
@@ -375,8 +475,11 @@ def shade(c):
 
 
 UPPER = ('chest', 'spine', 'clav', 'uarm', 'farm', 'hand', 'neck', 'head', 'jaw', 'core', 'key', 'frag', 'shield')
-creature = Creature('warden', bones, all_bodies + [core], shade, ao_dist=.7, slots={
-    'main': dict(size=2048, material='warden_body', emissive=2.2, quality=84, nq=88, pad=5, fill=.70, half_emi=False), 'core': dict(size=128, material='warden_core', emissive=4.0, paint=paint_crystal(rgb('#0f6f6c'), rgb('#22d8c4'), rgb('#d9fff4')))})
+for b in all_bodies:
+    b.loose = b.name in BREAK          # what lies beneath must not stay dark once the piece is gone
+creature = Creature('warden', bones, all_bodies + [core, growth], shade, ao_dist=.7, slots={
+    'main': dict(size=2048, material='warden_body', emissive=2.2, quality=84, nq=88, pad=5, fill=.70, half_emi=False), 'core': dict(size=128, material='warden_core', emissive=4.0, paint=paint_crystal(rgb('#0f6f6c'), rgb('#22d8c4'), rgb('#d9fff4'))),
+    'growth': dict(size=256, material='warden_growth', emissive=2.6, paint=paint_crystal(rgb('#2a1105'), rgb('#c25a0e'), rgb('#ffcf80')))})
 creature.ss = 1
 if __name__ == '__main__':
     if '--only' in sys.argv:

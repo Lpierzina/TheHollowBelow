@@ -63,12 +63,12 @@ function stations(prop: string, x: number, z: number, kind: string): Station[] {
   }
   switch (prop) {
     // beside the lever, on whichever side is nearer, and two steps back with it
-    case 'lever': return [-1, 1].sort((a, b) => Math.abs(x - a) - Math.abs(x - b)).map((s) => ({ hands: s < 0 ? 2 : 1, path: (k) => [s * 0.52, lerp(-0.22, 0.62, k), 180 + s * 14], grip: (k) => lever(k, 0.98), bar: (k) => { const [, y, t] = lever(k, 1); return [0, y - 0.2, t]; } }));
+    case 'lever': return [-1, 1].sort((a, b) => Math.abs(x - a) - Math.abs(x - b)).map((s) => ({ hands: s < 0 ? 2 : 1, path: (k) => [s * 0.58, lerp(-0.2, 0.64, k), 180 + s * 16], grip: (k) => lever(k, 0.98), bar: (k) => { const [, y, t] = lever(k, 1); return [0, y - 0.2, t]; } }));
     // hands on one of the six bars and round with it
     case 'crank_wheel': { const lag = 0.62, bar = Math.round((az + lag) / D / 60 - 0.5) * 60 + 30; return [{ hands: 3, path: (k) => { const a = bar * D - lag + CAPSTAN * k; return [Math.sin(a) * 0.84, Math.cos(a) * 0.84, a / D + 90]; }, grip: (k, side) => { const a = bar * D + CAPSTAN * k, r = side ? 0.7 : 0.44; return [Math.sin(a) * r, 1.07, Math.cos(a) * r]; }, bar: (k) => { const a = bar * D + CAPSTAN * k; return [Math.sin(a), 0, Math.cos(a)]; } }]; }
     // under the edge of the lid, and let go once it falls back of its own accord
     case 'vault_chest': return [{ hands: 3, path: () => [0, 0.82, 180], grip: (k, side) => { const a = -104 * D * k, y = -0.05, z = 0.8; return [side ? 0.26 : -0.26, 0.56 + y * Math.cos(a) - z * Math.sin(a), -0.39 + y * Math.sin(a) + z * Math.cos(a), 1 - smooth(clamp((k - 0.45) / 0.25, 0, 1))]; } }];
-    case 'pedestal': return ring(0.76, (_a, k) => [0, 1.08 - 0.04 * k, 0]);
+    case 'pedestal': return ring(0.78, (_a, k) => [0, 1.08 - 0.04 * k, 0]).map((q) => ({ hands: 2, grip: q.grip, path: (k) => { const [x, z, turn] = q.path(k); return [x, z, turn + 26]; } })); // the right shoulder towards it
     case 'joss': return [{ hands: 0, path: () => [x < 0 ? -0.72 : 0.72, 0.42, x < 0 ? 120 : -120], grip: () => [0, 0.6, 0.1] }];
     default: return [];
   }
@@ -76,9 +76,9 @@ function stations(prop: string, x: number, z: number, kind: string): Station[] {
 
 const P: Place = { x: 0, y: 0, z: 0, yaw: 0 };
 /** How `kind` works this mechanism from where they are now, or null when there is nothing to stand at or no room for it. */
-export function jobAt(i: InteractDef, kind: string, from: Vec3, phys: Physics, jam: boolean): { job: Job; via: Vec3[] } | null {
+export function jobAt(i: InteractDef, kind: string, from: Vec3, phys: Physics, jam: boolean, /** Down from wherever they are perched, straight at it. */ blunt = false): { job: Job; via: Vec3[] } | null {
   const [px, py, pz] = i.at ?? i.p, yaw = (i.yaw ?? 0) * D, c = Math.cos(yaw), s = Math.sin(yaw), dx = from.x - px, dz = from.z - pz, make = (hands: number, path: Job['path'], grip: Job['grip'], bar: Job['bar'] = (_k, o) => { o.x = o.y = o.z = 0; }): Job => ({ id: i.id, jam, hands, path, grip, bar });
-  const reach = (job: Job): { job: Job; via: Vec3[] } | null => { job.path(0, P); if (!Number.isNaN(P.y)) return { job, via: [] }; const via = wayRound(phys, from, P, px, pz, kind === 'bristle' ? 0.31 : 0.24); return via && { job, via }; };
+  const reach = (job: Job): { job: Job; via: Vec3[] } | null => { job.path(0, P); if (!Number.isNaN(P.y)) return { job, via: [] }; const via = wayRound(phys, from, P, px, pz, kind === 'bristle' ? 0.31 : 0.24); return via ? { job, via } : blunt ? { job, via: [] } : null; };
   if (i.stand && kind !== 'rune') { const [x, z, a] = i.stand, t = i.touch; return reach(make(t ? 2 : 0, (_k, o) => { o.x = x; o.y = NaN; o.z = z; o.yaw = a * D; }, (_k, _side, o) => { if (!t) return 0; o.x = t[0]; o.y = t[1]; o.z = t[2]; return 1; })); }
   for (const q of stations(i.work ?? i.prop ?? '', dx * c - dz * s, dx * s + dz * c, kind)) {
     const j = make(q.hands, (k, o) => { const [x, z, turn, y] = q.path(k); o.x = px + x * c + z * s; o.z = pz - x * s + z * c; o.y = y === undefined ? NaN : py + y; o.yaw = yaw + turn * D; }, (k, side, o) => { const [x, y, z, w] = q.grip(k, side); o.x = px + x * c + z * s; o.y = py + y; o.z = pz - x * s + z * c; return w ?? 1; }, q.bar && ((k, o) => { const [x, y, z] = q.bar!(k); o.x = x * c + z * s; o.y = y; o.z = z * c - x * s; }));

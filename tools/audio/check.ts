@@ -26,7 +26,7 @@ for (const [p, s] of text) if (p.startsWith('src/sim')) for (const m of s.matchA
 const FAMILY: [RegExp, () => Iterable<string>][] = [
   [/^'door_' \+/, () => DOORS.map((d) => d.sound)], [/^'(guard|block)_' \+/, () => heroes.map((h) => h.guard.kind)], [/^'ready_' \+/, () => heroes.map((h) => h.id)],
   [/^'step_' \+/, () => { const body = /step_\(a: Actor[\s\S]*?this\.emit/.exec(text.get('src/sim/sim.ts') ?? '')?.[0] ?? ''; return new Set([...body.matchAll(/'(stone|dirt|gravel|wood|water|[a-z]+)'(?=\s*(?:[;:)]|$))/g)].map((m) => m[1]).filter((w) => !REGIONS.some((r) => r.id === w) && !['pool', 'stream'].includes(w))); }],
-  [/\bdef\.id \+/, () => species], [/^q\.kind \+/, () => projectiles], [/\bkind \+/, () => kinds],
+  [/\bdef\.id \+/, () => species], [/^q\.kind \+/, () => [...projectiles].filter((k) => k !== 'shield')] /* a thrown shield turns round before it strikes a wall */, [/\bkind \+/, () => kinds],
 ];
 const strip = (e: string): string => e.replace(/[=!]==? *'[^']*'/g, '').replace(/\[[^\]]*\]\.includes\([^)]*\)/g, ''), lits = (e: string): string[] => [...strip(e).matchAll(/'([a-z][a-z0-9_]*|_[a-z0-9_]+)'/g)].map((m) => m[1]);
 function arg(s: string, i: number): string { let d = 0, q = ''; const a = i; for (; i < s.length; i++) { const c = s[i]; if (q) { if (c === q) q = ''; } else if (c === "'" || c === '`' || c === '"') q = c; else if ('([{'.includes(c)) d++; else if (')]}'.includes(c)) { if (!d--) break; } else if (c === ',' && !d) break; } return s.slice(a, i).trim(); }
@@ -49,7 +49,7 @@ for (const id of gather(data, 'sfx', new Set<string>())) need.set(id, 'attack da
 for (const id of ['move', 'confirm', 'back', 'tab', 'open', 'close', 'error', 'begin']) need.set('ui_' + id, 'interface');
 for (const [id, w] of need) if (!man.sfx[id] && !((id === 'level' || id === 'secret') && man.stingers[id])) bad.push(`${w}: no sound for '${id}'`);
 for (const id of ['quest', 'secret', 'level', 'region', 'defeat', 'victory', 'complete']) if (!man.stingers[id]) bad.push(`no stinger ${id}`);
-for (const id of ['water_stream', 'waterfall', 'campfire', 'forge', 'lamp', 'water_wheel', 'gears', 'lift_motor', 'crystal_hum', 'seal_hum', 'warden_beam', 'digging', 'brazier', 'wind_chasm', 'wind_rush', 'sense_bed', ...SCENERY]) if (!man.loops[id]) bad.push(`no loop ${id}`);
+for (const id of ['water_stream', 'waterfall', 'campfire', 'forge', 'lamp', 'water_wheel', 'gears', 'lift_motor', 'crystal_hum', 'seal_hum', 'warden_beam', 'warden_core', 'digging', 'brazier', 'wind_chasm', 'wind_rush', 'sense_bed', ...SCENERY]) if (!man.loops[id]) bad.push(`no loop ${id}`);
 for (const r of REGIONS) { const m = MOODS[r.id]; if (!m) { bad.push(`region ${r.id} has no mood`); continue; } if (!man.beds[m.bed]) bad.push(`${r.id}: no bed ${m.bed}`); for (const [id] of m.spots) if (!man.sfx[id]) bad.push(`${r.id}: no spot ${id}`); if (m.music && !Object.entries(man.music).some(([k, t]) => k === m.music || t.group === m.music)) bad.push(`${r.id}: no music ${m.music}`); }
 for (const id of ['menu', 'combat_a', 'combat_b', 'boss_1', 'boss_2', 'boss_3', 'origin', 'chasm', 'seal']) if (!man.music[id]) bad.push(`no music ${id}`);
 for (const id of ['intro', 'chasm', 'origin', 'warden_wake', 'warden_fall', 'seal']) if (!(id in CINEMATICS)) bad.push(`the score waits for cinematic '${id}', which no longer exists`);

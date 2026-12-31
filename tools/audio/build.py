@@ -5,6 +5,7 @@ Rebuilds public/assets/audio from nothing but these scripts.
     python tools/audio/build.py pack                              # encode, write manifest.json
     python tools/audio/build.py sheet moves                       # one sheet of effects only, everything else stays as it is
     python tools/audio/build.py score                             # music and stingers only, everything else stays as it is
+    python tools/audio/build.py loops                             # positional loops only, everything else stays as it is
     python tools/audio/build.py all
 
 Cache: $AUDIO_WORK or <tmp>/hollowbound_audio. Needs numpy, scipy and an ffmpeg with libmp3lame on PATH (or $FFMPEG).
@@ -21,7 +22,7 @@ GAP, HEAD, MARK, WRAP = 0.09, 0.2, 0.05, 0.12  # seconds: silence between sprite
 SHEETS = ['foley', 'combat', 'life', 'warden', 'world', 'ui', 'air', 'moves', 'goblin', 'orc', 'bouts']
 # rate, libmp3lame options and low-pass per kind; soft or low material needs neither 44.1 kHz nor many bits. The score does: at low
 # rates the coding error under held strings is heard as grit (measured: 5 to 15 dB under the music above 1 kHz at -q:a 7.5).
-Q = dict(crisp=(44100, '-q:a 7', 15500), sheet=(32000, '-abr 1 -b:a 36k', 14200), loops=(32000, '-abr 1 -b:a 36k', 13500), bed=(32000, '-abr 1 -b:a 36k', 10000), music=(44100, '-q:a 3', 16500), dense=(44100, '-q:a 4', 16000), sting=(44100, '-q:a 3', 16500))
+Q = dict(crisp=(44100, '-q:a 7', 15500), sheet=(32000, '-abr 1 -b:a 36k', 14200), loops=(32000, '-abr 1 -b:a 36k', 13500), water=(32000, '-q:a 3', 13500), bed=(32000, '-abr 1 -b:a 36k', 10000), music=(44100, '-q:a 3', 16500), dense=(44100, '-q:a 4', 16000), sting=(44100, '-q:a 3', 16500))
 
 
 def save(kind, id, x, extra=None):
@@ -103,13 +104,28 @@ def pack_music():
     M = json.loads((OUT / 'manifest.json').read_text()); pack_score(M); (OUT / 'manifest.json').write_text(json.dumps(M, separators=(',', ':'))); print('score', round(sum(f['bytes'] for f in M['files'].values() if f['kind'] in ('music', 'sting')) / 1e6, 2), 'MB')
 
 
+def pack_loops(M):
+    """Running water is all fine detail and falls apart at a low bit rate, so it travels in a file of its own."""
+    w = ns(WRAP); M['loops'] = {}
+    for file, q in (('loops', 'loops'), ('water', 'water')):
+        parts, at = [pulse(ns(HEAD))], ns(HEAD)
+        for id, d in LOOPS.items():
+            if d['file'] != file: continue
+            x = load('loop', id); n = len(x); parts += [np.resize(np.roll(x, w), n + 2 * w), np.zeros(ns(GAP))]; M['loops'][id] = dict(f=file, s=r5((at + w) / SR), e=r5((at + w + n) / SR), g=r5(db(d['mix'] + 7)), ref=d['ref'], far=d['far']); at += n + 2 * w + ns(GAP)
+        M['files'][file] = dict(url=f'{file}.mp3', bytes=encode(np.concatenate(parts), f'{file}.mp3', q), kind='sfx', mark=True)
+
+
+def pack_only_loops():
+    """Renders and encodes the positional loops and leaves every other sound alone."""
+    M = json.loads((OUT / 'manifest.json').read_text())
+    for k in LOOPS: save('loop', k, render_loop(k))
+    pack_loops(M); (OUT / 'manifest.json').write_text(json.dumps(M, separators=(',', ':'))); print({k: M['files'][k]['bytes'] for k in ('loops', 'water')})
+
+
 def pack():
     if OUT.exists(): shutil.rmtree(OUT)
     OUT.mkdir(parents=True); M = dict(version=1, rate=SR, mark=MARK, files={}, sfx={}, loops={}, beds={}, music={}, stingers={}); pack_sheets(M, SHEETS)
-    parts, at = [pulse(ns(HEAD))], ns(HEAD); w = ns(WRAP)
-    for id, d in LOOPS.items():
-        x = load('loop', id); n = len(x); parts += [np.resize(np.roll(x, w), n + 2 * w), np.zeros(ns(GAP))]; M['loops'][id] = dict(f='loops', s=r5((at + w) / SR), e=r5((at + w + n) / SR), g=r5(db(d['mix'] + 7)), ref=d['ref'], far=d['far']); at += n + 2 * w + ns(GAP)
-    M['files']['loops'] = dict(url='loops.mp3', bytes=encode(np.concatenate(parts), 'loops.mp3', 'loops'), kind='sfx', mark=True)
+    pack_loops(M); w = ns(WRAP)
     wrapped = lambda x: np.concatenate([x[:, -w:], x, x[:, :w]], 1)
     for id, d in BEDS.items(): x = load('bed', id); M['files'][id] = dict(url=f'{id}.mp3', bytes=encode(wrapped(x), f'{id}.mp3', 'bed'), kind='bed'); M['beds'][id] = dict(f=id, s=WRAP, e=r5(WRAP + x.shape[1] / SR), g=r5(db(d['mix'] + 24 - 14)))
     pack_score(M)
@@ -123,6 +139,7 @@ if __name__ == '__main__':
     if a[0] == 'pack': pack()
     elif a[0] == 'sheet': pack_sheet(a[1])
     elif a[0] == 'score': pack_music()
+    elif a[0] == 'loops': pack_only_loops()
     elif a[0] == 'render': render_all(a[1] if len(a) > 1 else 'all', a[2:])
     elif a[0] == 'all': render_all('all', []); pack()
     else: sys.exit(__doc__)

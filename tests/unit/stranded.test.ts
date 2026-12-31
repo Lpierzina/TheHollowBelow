@@ -51,3 +51,23 @@ describe('creatures and the ground', () => {
     console.log(`${n} creatures set down off the walkable floor, ${out.length} not back in time`); expect(n).toBeGreaterThan(120); expect(out.length, out.join('\n')).toBeLessThanOrEqual(2);
   }, 120000);
 });
+
+describe('falling is always over at some point', () => {
+  const fall = (who: 'hero' | 'comp', at: Vec3, seconds: number): { falls: number; last: number } => {
+    const a = s[who], from = s.stats.falls; let last = 0, was = from; a.body.teleport(at.x, at.y + 0.05, at.z); Object.assign(a.prev, a.p); a.mode = 'ground'; a.action = null;
+    for (let i = 0; i < seconds * 60; i++) { for (const f of s.foes) f.dispose(); s.foes.length = 0; (s as unknown as { spawnT: number }).spawnT = 1e9; s.dialogue = null; s.cine = null; s.tick(emptyInput()); s.drain(); if (s.stats.falls > was) { was = s.stats.falls; last = i / 60; } } return { falls: was - from, last };
+  };
+  it('the bank of the mill race never counts as safe ground, wherever somebody comes to stand on it', () => {
+    let n = 0; for (const who of ['hero', 'comp'] as const) for (let x = -7.6; x < -5.4; x += 0.2) for (const z of [-100.9, -100.5, -100.1, -99.8]) {
+      const g = s.phys.ground(x, -25.6, z, 0.2, 3); if (!Number.isFinite(g)) continue; n++; const r = fall(who, { x, y: g, z }, 3); expect(r.falls, `${who} ${x.toFixed(1)} ${z}`).toBeLessThanOrEqual(3); expect(r.last, `${who} ${x.toFixed(1)} ${z}`).toBeLessThan(2);
+    }
+    expect(n).toBeGreaterThan(40);
+  }, 60_000);
+  it('a save made down there by an earlier version leads out again', () => {
+    const d = s.capture(1), bad = parseSave(JSON.stringify({ ...d, pos: [-6.9, -27.5, -100.5], compPos: [-7.1, -27.6, -100.5], control: 'human' }))!; s.load(bad); const from = s.stats.falls;
+    for (let i = 0; i < 300; i++) { for (const f of s.foes) f.dispose(); s.foes.length = 0; s.tick(emptyInput()); s.drain(); } expect(s.stats.falls).toBe(from); expect(s.hero.body.grounded).toBe(true); expect(s.hero.p.y).toBeGreaterThan(-27.3);
+  });
+  it('and if even the last safe place gives way, it ends at the waylight', () => {
+    (s as unknown as { safePos: { h: Vec3 } }).safePos.h = { x: -9, y: -27.9, z: -108 }; const r = fall('hero', { x: -9, y: -27.9, z: -108 }, 5); expect(r.falls).toBeGreaterThan(1); expect(r.last).toBeLessThan(2.5); expect(s.hero.p.y).toBeGreaterThan(-27); expect(s.hero.body.grounded).toBe(true);
+  });
+});

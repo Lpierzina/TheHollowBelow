@@ -117,6 +117,9 @@ blow is raised for a full second first. Blows from the front glance off the axe:
 by their gate and leave travellers on the road alone. The key falls once both are down. The chest holds the Belt of the Deep Kings (more health, heavier
 blows, room for two more draughts) and the ore and glowquartz to reforge a weapon.
 
+**The Stone Warden** carries its age: straps of bronze, rusted chains, roots. Every wound opens glowing cracks in it, and with each new phase plates of its armour break off and lie on the
+floor of the hall, crystals push out from underneath, and its blows split the ground.
+
 **Creatures.** A defeated creature stays gone for 15 minutes of play and never comes back while you are near its home. Resting at a
 waylight brings all of them back. The ambush at the lost camp, the orc guards and the Warden happen once and never return.
 

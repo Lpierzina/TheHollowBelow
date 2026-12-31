@@ -78,9 +78,10 @@ export class Story {
     if (q.id === 'lift_down') { s.rideLift('bottom'); return; }
     const i = q.def!; const go = () => { for (const f of i.set ?? []) this.set(f); if (i.script) this.run(i.script, i); };
     if (!i.time) { go(); return; }
-    const jam = this.jammed(i.id), time = jam ? 1.5 : i.time, w = jobAt(i, a.kind, a.p, s.phys, jam), job = w?.job;
+    const jam = this.jammed(i.id), time = jam ? 1.5 : i.time, w = jobAt(i, a.kind, a.p, s.phys, jam) ?? jobAt(i, a.kind, a.p, s.phys, jam, true), job = w?.job;
     const start = (there: boolean): void => {
-      if (!this.avail(i)) return; const up = a.kind === 'bristle' && i.anim === 'interact' && i.prop !== 'pressure_drum', loop = up || i.anim === 'crank' || i.anim === 'kneel_aid', act = a.begin(up ? 'scrabble' : i.anim ?? 'interact', time, { loop, job: there && job ? job : undefined, done: () => { if (m) { m.t = 1; m.done = true; } go(); } });
+      if (!this.avail(i)) return; if (!there && i.prop && (Math.hypot(i.p[0] - a.p.x, i.p[2] - a.p.z) > 1.35 || Math.abs(i.p[1] - a.p.y) > 0.9)) { s.sfx('denied', a.p, 0.4); return; } // nobody pulls a lever that is out of reach
+      const up = a.kind === 'bristle' && i.anim === 'interact' && i.prop !== 'pressure_drum', loop = up || i.anim === 'crank' || i.anim === 'kneel_aid', act = a.begin(up ? 'scrabble' : i.anim ?? 'interact', time, { loop, job: there && job ? job : undefined, done: () => { if (m) { m.t = 1; m.done = true; } go(); } });
       const m = i.motion ? { t: 0, dur: time, done: false, jam, spring: i.spring || jam, by: () => a.action === act } : null; if (m) s.mech.set(i.mech ?? i.id, m); s.sfx(jam ? 'stuck' : i.sfx ?? (i.motion === 'spin' ? 'winch' : i.motion === 'pull' ? 'lever' : 'rustle'), a.p, 0.8);
     };
     if (!job) { turn(); start(false); return; } const o = this.spot; job.path(0, o); this.sendTo(a, { ...o, t: 0, far: 0, via: w!.via, go: start });

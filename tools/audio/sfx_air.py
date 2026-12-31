@@ -1,11 +1,12 @@
 """Positional loops, region beds and the scattered one-shots that keep a place from repeating itself."""
 from bank import *
+from scipy.fft import rfft, irfft
 
 LOOPS, BEDS = {}, {}
 
 
-def loop(id, dur, mix=-16.0, ref=3.0, far=22.0, store=-22.0):
-    def deco(fn): LOOPS[id] = dict(fn=fn, dur=dur, mix=mix, ref=ref, far=far, store=store); return fn
+def loop(id, dur, mix=-16.0, ref=3.0, far=22.0, store=-22.0, file='loops'):
+    def deco(fn): LOOPS[id] = dict(fn=fn, dur=dur, mix=mix, ref=ref, far=far, store=store, file=file); return fn
     return deco
 
 
@@ -38,12 +39,35 @@ norm = lambda x: x / (x.std() + 1e-9)
 
 
 # ================================================================ positional loops
-@loop('water_stream', 8, -15, 4, 26)
-def _(r, n): return norm(colored(r, n, -4, 260, 4200)) * sway(r, n, 1.4, .7) * .55 + norm(bubbles(r, n / SR, 420, 380, 2400, circular=True)) * .75 + norm(colored(r, n, -3, 1500, 7000)) * sway(r, n, 5, .2) * .16
+def torrent(r, n, bands):
+    """Rushing water as what it is: countless separate slaps. Each band (low, high, slaps per second, seconds each rings, gain) is noise
+    that only sounds while something strikes. Steady noise of the same colour is heard as hiss; this is heard as water."""
+    y = np.zeros(n); t = np.arange(n) / SR
+    for lo, hi, rate, ring, g in bands:
+        k = int(rate * n / SR); hit = np.zeros(n); np.add.at(hit, r.integers(0, n, k), np.exp(r.normal(0, .75, k)))
+        env = irfft(rfft(hit) * rfft(np.exp(-t / ring) * np.clip(t / (ring * .12), 0, 1)), n); y += g * norm(colored(r, n, -3, lo, hi)) * (np.maximum(env, 0) / (env.mean() + 1e-9)) ** .85
+    return y
+soft = lambda x, f=3200: spectral(x, lambda q: 1 / (1 + (q / f) ** 2) ** 1.1, True)
 
 
-@loop('waterfall', 7, -13, 9, 75)
-def _(r, n): return norm(colored(r, n, -5, 60, 5200)) * sway(r, n, 2.2, .8) + norm(colored(r, n, -2, 1800, 9000)) * sway(r, n, 6, .5) * .3 + norm(bubbles(r, n / SR, 260, 180, 900, circular=True, long=1.4)) * .3
+@loop('water_stream', 10, -15.5, 4, 26, file='water')
+def _(r, n): return norm(soft(torrent(r, n, [(180, 460, 34, .07, .6), (420, 1000, 90, .035, .6), (900, 2300, 170, .016, .34), (2100, 4200, 260, .008, .13)]), 5000)) * sway(r, n, 1.1, .6) * .55 + norm(bubbles(r, n / SR, 760, 300, 1900, circular=True, long=1.2)) * .8
+
+
+@loop('waterfall', 11, -12.5, 5, 48, file='water')
+def _(r, n):
+    y = torrent(r, n, [(90, 230, 46, .10, .95), (200, 520, 120, .055, 1), (450, 1100, 300, .03, .72), (1000, 2300, 640, .016, .44), (2000, 4300, 1300, .009, .27), (3800, 7600, 2100, .006, .10)])
+    return norm(soft(y, 7000)) * sway(r, n, .7, .74) + norm(bubbles(r, n / SR, 520, 170, 850, circular=True, long=1.4)) * .24
+
+
+@loop('waterfall_deep', 13, -11, 13, 125, file='water')
+def _(r, n): return norm(colored(r, n, -7, 34, 420)) * sway(r, n, .35, .62) + norm(soft(torrent(r, n, [(60, 170, 14, .24, 1), (140, 380, 36, .13, .75), (340, 820, 80, .06, .30)]), 1100)) * sway(r, n, .5, .7) * .9
+
+
+@loop('waterfall_splash', 9, -13.5, 4, 30, file='water')
+def _(r, n):
+    y = torrent(r, n, [(120, 340, 26, .11, 1), (300, 900, 70, .05, .85), (800, 2200, 160, .022, .50), (1800, 3800, 300, .010, .28), (3400, 6800, 520, .006, .09)])
+    return norm(soft(y, 6500)) * sway(r, n, 1.3, .6) + norm(bubbles(r, n / SR, 420, 240, 1200, circular=True, long=1.5)) * .42 + norm(bubbles(r, n / SR, 70, 900, 2400, circular=True, long=.8)) * .10
 
 
 @loop('campfire', 8, -15, 3, 20)
@@ -95,6 +119,12 @@ def _(r, n):
 
 @loop('warden_beam', 5, -8, 8, 60)
 def _(r, n): return norm(hum(r, n, [(hz('D3'), 1), (hz('Ab3'), .8), (hz('D4'), .6), (hz('Ab4'), .45)], 2.6, (.4, .25)) * sway(r, n, 14, .55)) + norm(colored(r, n, -3, 500, 5200)) * sway(r, n, 18, .4) * .5 + norm(colored(r, n, -8, 40, 200)) * .5
+
+
+@loop('warden_core', 9.6, -15, 6, 42)
+def _(r, n):
+    # what is awake inside it: the sagging fifth, very low, swelling like slow breath over stone that never quite lies still
+    t = np.arange(n) / n; br = (.5 - .5 * np.cos(TAU * 4 * t)) ** 1.6; g = unit(grind(r, n / SR + 1, 7, 'stone', 6.5, None, .5, .2)); return norm(hum(r, n, [(hz('D2'), 1), (hz('Ab2'), .75), (hz('D3'), .4), (hz('Ab3'), .16)], 1.4, (.22, .12))) * (.45 + .55 * br) + norm(loopify(g, 1.0)) * .22 + norm(colored(r, n, -7, 60, 420)) * br * .4
 
 
 @loop('digging', 2.16, -11, 4, 28)

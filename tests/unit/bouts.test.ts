@@ -99,6 +99,11 @@ describe('the Stone Warden', () => {
     let up = 0, shoved = 0; for (let n = 0; n < 4; n++) { const [s, w] = boss(1), hp = w.hp, [seen, look] = log(() => w); let was = false, stopped = 0, full = 0; run(s, 40, () => ({ camYaw: yawTo(s.hero.p, w.p), my: distXZ(s.hero.p, w.p) > 2.8 ? 1 : 0, light: s.playSeconds % 0.4 < 0.03 }), () => { look(); if (w.guarding && !was) up++; const lost = hp - w.hp; if (lost > 0) { if (w.guarding) stopped = Math.max(stopped, lost); else full = Math.max(full, lost); } was = w.guarding; w.hp = hp; }); if (stopped && full) expect(stopped).toBeLessThan(full); if (seen.includes('shove')) shoved++; }
     expect(up).toBeGreaterThan(1); expect(shoved).toBeGreaterThan(0);
   });
+  it('loses armour with each phase, where it stands, and shows how far it has been worn down', () => {
+    const [s, w] = boss(1); run(s, 4, () => ({})); const fell: number[] = [], step = (): void => { s.tick(emptyInput()); for (const e of s.drain()) if (e.t === 'fx' && e.id === 'shed') { fell.push(w.phase_); expect(Math.hypot(e.x - w.p.x, e.z - w.p.z)).toBeLessThan(2); expect(e.y - w.p.y).toBeGreaterThan(1); } };
+    expect(w.extra.broken).toBe(0); w.hp = w.maxHp * 0.69; for (let i = 0; i < 90; i++) step(); expect(w.phase_).toBe(2); expect(w.extra.broken).toBe(2); expect(w.extra.wound).toBeGreaterThan(0.25);
+    w.hp = w.maxHp * 0.33; w.exposed = 0; for (let i = 0; i < 90; i++) step(); expect(w.phase_).toBe(3); expect(w.extra.broken).toBe(3); expect(fell.filter((n) => n === 2).length).toBe(3); expect(fell.filter((n) => n === 3).length).toBe(4);
+  });
 });
 
 describe('edges and channels', () => {
@@ -110,6 +115,6 @@ describe('edges and channels', () => {
   });
   it.each(KINDS)('%s: climbs out again when it is knocked in', (kind) => {
     const [s, e] = bout('bram', kind); s.god = true; put(s.hero, -12.6, -26, -106); put(s.comp, 4, -23, -101); put(e, -12, -26, -108.5); Object.assign(e.home, { x: -12, y: -26, z: -108.5 }); run(s, 0.6, () => ({})); put(e, -9.6, -28.2, -108.3); let out = 99, n = 0;
-    run(s, 8, () => ({}), () => { n++; if (e.body.grounded && e.p.y > -26.6) { out = Math.min(out, n / 60); } }); expect(out).toBeLessThan(5); expect(e.p.y).toBeGreaterThan(-26.6);
+    run(s, 8, () => ({}), () => { n++; if (e.body.grounded && e.p.y > -26.6) { out = Math.min(out, n / 60); } }); expect(out).toBeLessThan(kind === 'goblin' ? 7 : 5) /* one archer in twenty first keeps its head down for about five seconds */; expect(e.p.y).toBeGreaterThan(-26.6);
   });
 });

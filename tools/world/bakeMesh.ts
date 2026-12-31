@@ -3,7 +3,8 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { Worker } from 'node:worker_threads';
-import { save } from './common.ts';
+import { load, save } from './common.ts';
+import { decodeFalls } from '../../src/world/falls.ts';
 import { BOUNDS, PATHS, WATERS, terrainHeight } from '../../src/world/layout.ts';
 import { primsIn } from '../../src/world/sdf.ts';
 import { decodeTerrain, encodeTerrain, type TerrainChunk } from '../../src/world/terrain.ts';
@@ -16,7 +17,9 @@ const res: (TerrainChunk | null)[] = new Array(jobs.length).fill(null);
 const CACHE = 'node_modules/.cache/hollowbound-world';
 mkdirSync(CACHE, { recursive: true });
 const code = ['src/world/sdf.ts', 'src/world/noise.ts', 'tools/world/mesher.ts', 'tools/world/meshWorker.ts', 'src/world/terrain.ts'].map((f) => readFileSync(f, 'utf8')).join('') + terrainHeight.toString() + JSON.stringify([PATHS, WATERS]);
-const key = (j: (typeof jobs)[number]) => createHash('sha1').update(code).update(JSON.stringify([j.x, j.y, j.z, primsIn(j.x - 6, j.y - 6, j.z - 6, j.x + S + 6, j.y + S + 6, j.z + S + 6).map((p) => p.op)])).digest('hex');
+const soak = decodeFalls(load('falls.hbz')); // run bakeFalls first: the rock its water touches is baked wet
+const near = (j: { x: number; y: number; z: number }): string => soak.filter((f) => { for (let i = 0; i < f.pos.length; i += 3) if (f.pos[i] > j.x - 8 && f.pos[i] < j.x + S + 8 && f.pos[i + 1] > j.y - 8 && f.pos[i + 1] < j.y + S + 8 && f.pos[i + 2] > j.z - 8 && f.pos[i + 2] < j.z + S + 8) return true; return false; }).map((f) => createHash('sha1').update(new Uint8Array(f.pos.buffer)).digest('hex')).join();
+const key = (j: (typeof jobs)[number]) => createHash('sha1').update(code).update(JSON.stringify([j.x, j.y, j.z, primsIn(j.x - 6, j.y - 6, j.z - 6, j.x + S + 6, j.y + S + 6, j.z + S + 6).map((p) => p.op)]) + near(j)).digest('hex');
 const files = jobs.map((j) => `${CACHE}/${key(j)}`);
 const todo = jobs.filter((j) => { if (!existsSync(files[j.id])) return true; const b = readFileSync(files[j.id]); res[j.id] = b.length ? decodeTerrain(new Uint8Array(b))[0] : null; return false; });
 let next = 0;

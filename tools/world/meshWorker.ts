@@ -1,11 +1,17 @@
 import { parentPort } from 'node:worker_threads';
 import { MeshoptSimplifier } from 'meshoptimizer';
+import { existsSync } from 'node:fs';
+import { decodeFalls } from '../../src/world/falls.ts';
+import { load } from './common.ts';
 import { PATHS, WATERS } from '../../src/world/layout.ts';
 import { noise3, fbm3 } from '../../src/world/noise.ts';
 import { primsIn, rock } from '../../src/world/sdf.ts';
 import type { TerrainChunk } from '../../src/world/terrain.ts';
 import { meshChunk, STYLES, VOX } from './mesher.ts';
 
+/** Points along every waterfall and the reach of its water: the rock around them is soaked. */
+const COURSE: [number, number, number, number][] = existsSync('public/assets/world/falls.hbz') ? decodeFalls(load('falls.hbz')).flatMap((f) => Array.from({ length: Math.ceil(f.rows / 2) }, (_, r) => { const a = r * 2 * f.cols * 3, b = a + (f.cols - 1) * 3, p = f.pos; return [(p[a] + p[b]) / 2, (p[a + 1] + p[b + 1]) / 2, (p[a + 2] + p[b + 2]) / 2, Math.min(4, Math.hypot(p[a] - p[b], p[a + 2] - p[b + 2]) / 2 + 0.4)] as [number, number, number, number]; })) : [];
+let SOAKED = COURSE;
 const SUB = 32, S = SUB * VOX;
 const clamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 const ss = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -39,6 +45,7 @@ function materials(x: number, y: number, z: number, ny: number, style: string, o
     const d = w.p.length > 1 ? Math.min(...w.p.slice(1).map((b, i) => segDist(x, z, w.p[i], b, 0, 2))) - w.w / 2 : Math.hypot((x - w.p[0][0]) / w.w, (z - w.p[0][2]) / (w.l ?? w.w)) * 2 - 1;
     wet = Math.max(wet, 1 - ss(0, 1.6, d + n * 0.5));
   }
+  for (const q of SOAKED) { const d = Math.hypot(x - q[0], (y - q[1]) * 0.8, z - q[2]); if (d < q[3] + 3.4) wet = Math.max(wet, 1 - ss(q[3], q[3] + 3.4, d + n * 1.6)); }
   out[0] = r; out[1] = g; out[2] = m; out[3] = p; out[4] = clamp(wet);
 }
 
@@ -59,6 +66,7 @@ export function group(ox: number, oy: number, oz: number, subs: number): Terrain
     for (let q = 0; q < m.idx.length; q += 3) { const a = map[m.idx[q]], b = map[m.idx[q + 1]], c = map[m.idx[q + 2]]; if (a !== b && b !== c && a !== c && !(lid(a) && lid(b) && lid(c))) I.push(a, b, c); }
   }
   if (!I.length) return null;
+  SOAKED = COURSE.filter((q) => [ox, oy, oz].every((o, a) => q[a] > o - 8 && q[a] < o + subs * S + 8));
   const n = P.length / 3, pos = new Float32Array(P), attr = new Float32Array(n * 6), mat: number[] = [], W = new Float32Array(n * 5);
   for (let q = 0; q < n; q++) {
     materials(P[q * 3], P[q * 3 + 1], P[q * 3 + 2], N[q * 3 + 1], STYLES[St[q]], mat);
@@ -67,7 +75,7 @@ export function group(ox: number, oy: number, oz: number, subs: number): Terrain
   }
   const cx = ox + (subs * S) / 2, cy = oy + (subs * S) / 2, cz = oz + (subs * S) / 2;
   const far = cx < -92 || cy < -58 || cy > 24 || (cz > 21 && (Math.abs(cx) > 52 || cz > 112));
-  const err = far ? 0.16 : 0.045, wN = far ? 0.12 : 0.05, wM = far ? 0.12 : 0.09;
+  const high = cx < -26 && cz < -90 && cz > -166 && (cy < -40 || cy > -20), err = far ? 0.16 : high ? 0.085 : 0.045, wN = far ? 0.12 : high ? 0.08 : 0.05, wM = far ? 0.12 : 0.09;
   const [idx] = MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(I), pos, 3, attr, 6, [wN, wN, wN, wM, wM, wM], null, 0, err, ['LockBorder', 'ErrorAbsolute']);
   const [remap, cnt] = MeshoptSimplifier.compactMesh(idx);
   const o: TerrainChunk = { surface: cz > 21 && cy > -40, far, min: [1e9, 1e9, 1e9], max: [-1e9, -1e9, -1e9], positions: new Float32Array(cnt * 3), normals: new Int8Array(cnt * 4), weights: new Uint8Array(cnt * 4), ao: new Uint8Array(cnt), indices: idx };

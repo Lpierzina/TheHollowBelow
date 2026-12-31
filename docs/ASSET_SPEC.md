@@ -15,7 +15,7 @@ Reference paintings supplied by the client guide mood only. They are never copie
 - Characters rest in a relaxed A-pose (arms ~40 degrees below horizontal), identical bone directions between humans.
 - Textures: WebP, power of two, max 2048 for characters / 1024 for tiling sets. Base colour sRGB; normal OpenGL (+Y).
 - ORM packing: R = ambient occlusion, G = roughness, B = metalness.
-- Budgets (LOD0): hero 35-50k tris, NPC 15-25k, companion 12-20k (fur shells multiply this), enemy 5-14k, Warden 40-60k,
+- Budgets (LOD0): hero 35-50k tris, NPC 15-25k, companion 12-20k (fur shells multiply this), enemy 5-14k, Warden 50-65k,
   large prop <= 4k, small prop <= 1k. File budget: hero <= 5 MB, companion <= 3 MB, enemy <= 2 MB, all props <= 12 MB.
 - No bones named with dots. Left/right suffix `_l` / `_r`, from the character's point of view (left = +X when facing +Z).
 - Blender: `pip install bpy==5.3.1`; Cycles CPU baking is fine (use <= 2 threads per job, low samples + denoise).
@@ -53,6 +53,13 @@ Fur length 0..1 per vertex in custom attribute `_FUR` (arrives as `_fur` in thre
 | `public/assets/props/*.glb` | Prop kits; every prop is a named top-level node |
 | `public/assets/tex/{name}_{albedo,nrm,orm}.webp` | Tiling material sets |
 
+### Falling water
+
+Waterfalls are listed in `src/world/layout.ts`. `npx tsx tools/world/bakeFalls.ts` lets the water run down the finished rock, strand by strand, and writes where it clings, leaves the
+edge, strikes a ledge and lands to `public/assets/world/falls.hbz`. The rock is worn where the water runs, so this comes first of all world bakes:
+`bakeFalls`, `bakeMesh`, `bakePlace`, `bakeNav human` and `small`, `bakeLight`, `bakeMap`. `src/render/world/water.ts` draws sheets, foam, spray, mist and wet rock from it, and
+`src/app/soundscape.ts` takes the places the sound comes from.
+
 ### Prop kits: material library
 
 Props do not embed textures. Each primitive uses a material **named** from the shared library, UVs in metres (1 UV = 1 m,
@@ -82,7 +89,8 @@ Raven actions: `peck talons dive gust caw grab drop interact hit downed revive p
 Enemy actions: `attack1`..`attack5` (as many as the kind has) `special taunt hit stagger death emerge`, and its ways out of trouble: `hop block` (skitterer)
 `feint special slip parry` (stalker) `tuck` (crawler) `tumble duck` (goblin). `src/data/enemies.ts` says which is which.
 `ActorView.extra` carries what a clip cannot know: `flip` mirrors a one-sided move, `way` is the side it goes to, `jolt` the recoil of a stopped blow
-(1 falling to 0), `stance` which of two guards, `nerve build hue` what makes one creature differ from the next. Warden: see `src/render/anim/warden.ts`.
+(1 falling to 0), `stance` which of two guards, `nerve build hue` what makes one creature differ from the next. Warden: see `src/render/anim/warden.ts`;
+its model carries every plate that can come off on a bone of its own (`brk_*`), the crystals that grow underneath (`grow1..12`) and three chains (`chain_a1..`), which swing at runtime.
 Streaks behind weapons (`src/render/fx/ribbon.ts`) are laid through the real path of the blade, axe or claws (`ActorsView.edge`), so a new clip needs no extra data.
 Runtime materials are patched through `addPatch` in `src/render/shaderPatch.ts`; never assign `onBeforeCompile` directly.
 

@@ -73,8 +73,8 @@ export class Sim {
     let h: Vec3 = { x: d.pos[0], y: d.pos[1], z: d.pos[2] }, c: Vec3 = { x: d.compPos[0], y: d.compPos[1], z: d.compPos[2] };
     const wl = WAYLIGHTS.find((w) => w.id === d.waylight)!, home = { x: wl.p[0], y: wl.p[1], z: wl.p[2] };
     const hs = this.nav.nearest('human', h, 2.5), cs = this.nav.nearest('small', c, 2.5);
-    if (!hs || Math.abs(hs.y - h.y) > 2 || (regionAt(h.x, h.y + 0.5, h.z).id === 'warden' && h.z < -176 && !this.flags.has('warden_dead'))) { h = this.nav.nearest('human', { x: home.x + 1.4, y: home.y, z: home.z + 1.4 }, 3) ?? home; c = { ...h }; } else h = hs;
-    if (!cs || Math.abs(cs.y - c.y) > 2) c = { ...h }; else c = cs;
+    if (!hs || Math.abs(hs.y - h.y) > 2 || this.swept(hs) || (regionAt(h.x, h.y + 0.5, h.z).id === 'warden' && h.z < -176 && !this.flags.has('warden_dead'))) { h = this.nav.nearest('human', { x: home.x + 1.4, y: home.y, z: home.z + 1.4 }, 3) ?? home; c = { ...h }; } else h = hs;
+    if (!cs || Math.abs(cs.y - c.y) > 2 || this.swept(cs)) c = { ...h }; else c = cs;
     this.placeParty(h, d.yaw); this.comp.body.teleport(c.x, c.y + 0.08, c.z); if (distXZ(h, c) < 0.8 || (d.control === 'human' && d.order === 'follow' && distXZ(h, c) > 12)) this.bringPartner(true, true); this.settle(); this.control = d.control;
     this.hero.hp = clamp(d.hp, 1, this.hero.maxHp); this.comp.hp = clamp(d.compHp, 1, this.comp.maxHp); this.hero.focus = d.focus; this.story.reset(); this.region = regionAt(this.actor.p.x, this.actor.p.y + 0.5, this.actor.p.z);
   }
@@ -326,7 +326,7 @@ export class Sim {
     t = (want && moved < 0.0015) || hang ? t + dt : Math.max(0, t - dt * 4); if (t > (hang ? 0.6 : 1.8)) {
       const k = a === this.hero ? 'human' as const : 'small' as const, n = this.nav.nearest(k, a.p, 1), l = Math.hypot(it.mx, it.mz) || 1, wall = !hang && this.phys.cast(a.p.x, a.p.y + a.height * 0.5, a.p.z, it.mx / l, 0, it.mz / l, a.radius + 0.25) >= 0; t = 0;
       const off = !n || distXZ(n, a.p) > 0.45 || Math.abs(n.y - a.p.y) > 0.7;
-      if (hang || !wall || off) { const to = n && dist(n, a.p) > 0.02 && Math.abs(n.y - a.p.y) < 1.4 ? n : a === this.hero ? this.safePos.h : this.safePos.c; a.body.teleport(to.x, to.y + 0.08, to.z); a.vel.y = 0; a.airT = 0; this.stats.unwedged++; }
+      if (hang || !wall || off) { const to = n && dist(n, a.p) > 0.02 && Math.abs(n.y - a.p.y) < 1.4 && !this.swept(n) ? n : a === this.hero ? this.safePos.h : this.safePos.c; a.body.teleport(to.x, to.y + 0.08, to.z); a.vel.y = 0; a.airT = 0; this.stats.unwedged++; }
     }
     this.wedge.set(a, t);
   }
@@ -341,12 +341,17 @@ export class Sim {
     let t = this.strand.get(a) ?? 0; const was = t; if (!a.body.grounded || a.mode !== 'ground' || !a.alive || this.inputLocked || this.temp.has('riding') || this.onLift(a) || (a instanceof Companion && a.def.flies)) t = 0; else { t += dt; if (Math.floor(t * 2) !== Math.floor(was * 2) && this.nav.connected(a === this.hero ? 'human' : 'small', a.p)) t = 0; }
     this.strand.set(a, t > 3 ? 0 : t); return t > 3;
   }
+  /** Whether somebody here would be carried off at once: down in the mill race, or over the edge. The paths reach a little way in, for creatures climbing out. */
+  private swept(p: Vec3): boolean { return FALL_LIMITS.some((f) => p.x > f.box[0] - 0.2 && p.x < f.box[2] + 0.2 && p.z > f.box[1] - 0.2 && p.z < f.box[3] + 0.2 && p.y < f.y + 0.35); }
+  private fell = new Map<Actor, { at: number; n: number }>();
   private falls(dt: number): void {
     this.safeT -= dt; const ok = (a: Actor) => a.body.grounded && a.mode === 'ground' && a.alive;
-    if (this.safeT <= 0) { this.safeT = 0.4; if (ok(this.hero) && !this.temp.has('riding')) { const n = this.nav.nearest('human', this.hero.p, 0.5); if (n && Math.abs(n.y - this.hero.p.y) < 0.6) copy(this.safePos.h, n); } if ((ok(this.comp) || this.comp.mode === 'perch') && !this.temp.has('riding')) { const n = this.nav.nearest('small', this.comp.p, 0.5); if (n && Math.abs(n.y - this.comp.p.y) < 0.6) copy(this.safePos.c, n); } }
+    if (this.safeT <= 0) { this.safeT = 0.4; if (ok(this.hero) && !this.temp.has('riding')) { const n = this.nav.nearest('human', this.hero.p, 0.5); if (n && Math.abs(n.y - this.hero.p.y) < 0.6 && !this.swept(n)) copy(this.safePos.h, n); } if ((ok(this.comp) || this.comp.mode === 'perch') && !this.temp.has('riding')) { const n = this.nav.nearest('small', this.comp.p, 0.5); if (n && Math.abs(n.y - this.comp.p.y) < 0.6 && !this.swept(n)) copy(this.safePos.c, n); } }
     for (const a of this.party) {
       if (a instanceof Companion && (a.flying || a.mode === 'climb') && a.p.y > -58) continue; let wet = false; const lost = this.stranded(a, dt); let low = lost || a.p.y < -62 || a.airT > 4.5 || !Number.isFinite(a.p.y); for (const f of FALL_LIMITS) if (a.p.x > f.box[0] && a.p.x < f.box[2] && a.p.z > f.box[1] && a.p.z < f.box[3] && a.p.y < f.y) { low = true; wet = !!f.soft; } if (!low) continue; if (a instanceof Hero) a.cancelMantle();
-      const to = a === this.hero ? this.safePos.h : this.safePos.c; a.body.teleport(to.x, to.y + 0.08, to.z); copy(a.prev, a.p); a.vel.x = a.vel.y = a.vel.z = 0; a.airT = 0; a.action = null; if (a instanceof Companion) { a.mode = 'ground'; a.climb = null; }
+      const last = this.fell.get(a), again = last && this.time - last.at < 2.5 ? last.n + 1 : 1, to = a === this.hero ? this.safePos.h : this.safePos.c; this.fell.set(a, { at: this.time, n: again });
+      if (again > 2) { const w = WAYLIGHTS.find((x) => x.id === this.waylight)!, home = fromA(w.p); copy(to, this.nav.nearest(a === this.hero ? 'human' : 'small', { x: home.x + 1.4, y: home.y, z: home.z + 1.4 }, 3) ?? home); } // no footing where it was thought to be: back to the last light, not down the same hole for ever
+      a.body.teleport(to.x, to.y + 0.08, to.z); copy(a.prev, a.p); a.vel.x = a.vel.y = a.vel.z = 0; a.airT = 0; a.action = null; if (a instanceof Companion) { a.mode = 'ground'; a.climb = null; }
       this.stats.falls++; if (a === this.actor) { this.emit({ t: 'fade', time: 1.1 }); this.fadeT = 0.7; if (a.hp > 14 && !wet && !lost) a.hp -= 12; this.sfx(wet ? 'splash_big' : 'fall', a.p, 0.9); }
     }
   }

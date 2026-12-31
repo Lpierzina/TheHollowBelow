@@ -22,6 +22,8 @@ const MOVES = {
 type Name = keyof typeof MOVES;
 /** What one blow may run on into, and how likely that is at most. */
 const THEN: Partial<Record<Name, [Name, number][]>> = { sweep: [['hook', 0.4], ['slam', 0.15]], hook: [['sweep', 0.35]], slam: [['stomp', 0.3]], shove: [['slam', 0.35], ['hook', 0.2]] };
+/** Where the armour sits that goes with the second and with the third phase, and how much of it. */
+const LOOSE = [[[-1.35, 3.8, 0, 1.3], [-0.6, 3.3, 0.55, 0.7], [-0.9, 1.7, 0, 0.8]], [[-0.3, 4.4, -0.6, 1.1], [1.25, 3.75, 0, 1.1], [0.95, 2.9, 0.1, 0.8], [0.6, 3.3, 0.55, 0.7]]] as const;
 export const WARDEN_HP = 1050;
 /** Where the Warden kneels before it wakes. */
 export const WARDEN_HOME: Vec3 = { x: -52, y: -32, z: -206.6 };
@@ -33,12 +35,12 @@ export interface FallingStone { x: number; y: number; z: number; t: number; dur:
  */
 export class Warden extends Foe {
   readonly name = 'The Stone Warden'; readonly xp = 180;
-  phase_ = 0; exposed = 0; asleep = true; private cd = 1.6; private next = 0; private pace = 0; beamYaw = 0; private beamHit = 0; private invuln = 0; private stepD = 0; private wakeT = 0; private pending = 0; private lastHint = 0; ringR = -1; private ringHits = new Set<Actor>();
+  phase_ = 0; exposed = 0; asleep = true; private cd = 1.6; private next = 0; private pace = 0; beamYaw = 0; private beamHit = 0; private invuln = 0; private stepD = 0; private foot = 1; private wakeT = 0; private pending = 0; private lastHint = 0; ringR = -1; private ringHits = new Set<Actor>();
   /** Seconds until each conduit can fire again. */
-  conduitCd = 0; stones: FallingStone[] = []; private stoneCd = 9; private readonly did = new Repertoire(); private on: Name | null = null; private beaten = 0; private guardCd = 6; /** Seconds left behind the slab, and how often that has been struck. */ private shield = 0; private rung = 0;
+  conduitCd = 0; stones: FallingStone[] = []; private stoneCd = 9; private readonly did = new Repertoire(); private on: Name | null = null; private beaten = 0; private guardCd = 6; /** Seconds left behind the slab, and how often that has been struck. */ private shield = 0; private rung = 0; /** Seconds until loosened armour falls. */ private loose = 0;
   constructor(phys: Physics) {
     super('warden', phys, 1.5, 5.2, 0.5); this.hp = this.maxHp = WARDEN_HP; this.body.teleport(WARDEN_HOME.x, WARDEN_HOME.y + 0.05, WARDEN_HOME.z); copy(this.prev, this.p); this.begin('sleep', 1e9, { loop: true });
-    this.extra = { core: 0, rage: 0, wake: 0, beam: 0, beamYaw: 0, beamPitch: 0 };
+    this.extra = { core: 0, rage: 0, wake: 0, beam: 0, beamYaw: 0, beamPitch: 0, wound: 0, broken: 0 };
   }
   get engaged(): boolean { return !this.asleep && this.alive; }
   hear(): void { /* The Warden hears everything already. */ }
@@ -60,7 +62,7 @@ export class Warden extends Foe {
     this.exposed = Math.max(0, this.exposed - dt);
     const open = this.phase_ === 1 ? 0.35 : this.exposed > 0 ? 1 : 0; e.core += clamp(open - e.core, -dt * 2, dt * 3); e.rage += clamp((this.phase_ === 3 ? 1 : this.phase_ === 2 ? 0.45 : 0) - e.rage, -dt, dt);
     this.rings(sim, dt); this.fallStones(sim, dt);
-    const f = this.hp / this.maxHp;
+    const f = this.hp / this.maxHp; e.wound = 1 - f; if (this.loose > 0 && (this.loose -= dt) <= 0) this.shed(sim);
     if (this.phase_ === 1 && f <= 0.7) this.shift(sim, 2); else if (this.phase_ === 2 && f <= 0.34 && this.exposed <= 0) this.shift(sim, 3);
     if (this.stagger > 0) { this.stagger -= dt; if (this.action) this.action.t += dt; this.walkMove(0, 0, 10, dt); if (this.stagger <= 0) this.action = null; return; }
     if (this.action) { this.act(sim, dt); return; }
@@ -78,7 +80,7 @@ export class Warden extends Foe {
     this.pace = clamp((gap - 1.6) * 0.8, 0, this.phase_ === 3 ? 3.1 : 2.3); if (off > 0.9) this.pace *= 0.2;
     const c = ARENA.c, nx = this.p.x + Math.sin(this.yaw) * 2, nz = this.p.z + Math.cos(this.yaw) * 2; if (Math.hypot(nx - c[0], nz - c[2]) > ARENA.r - 2.6) this.pace = 0;
     this.walkMove(Math.sin(this.yaw) * this.pace, Math.cos(this.yaw) * this.pace, 6, dt); this.face(yaw, 1.5 / fast, dt);
-    this.stepD += this.speed * dt; if (this.stepD > 1.9) { this.stepD = 0; sim.sfx('warden_step', this.p, 0.8); sim.emit({ t: 'shake', amt: 0.18, x: this.p.x, y: this.p.y, z: this.p.z }); }
+    this.stepD += this.speed * dt; if (this.stepD > 1.9) { this.stepD = 0; sim.sfx('warden_step', this.p, 0.8); { const m = (this.foot = -this.foot) * 0.66; sim.fx('dust', { x: this.p.x + Math.cos(this.yaw) * m, y: this.p.y, z: this.p.z - Math.sin(this.yaw) * m }, 1.6); } sim.emit({ t: 'shake', amt: 0.18, x: this.p.x, y: this.p.y, z: this.p.z }); }
   }
   /** What suits the distance, and is not what it has just done. */
   private move(gap: number): Name | null {
@@ -100,8 +102,13 @@ export class Warden extends Foe {
     return Math.random() < (sim.control === 'companion' ? 0.72 : 0.7) ? h : c;
   }
   private shift(sim: Sim, n: number): void {
-    this.phase_ = n; this.exposed = 0; this.shield = 0; this.guarding = false; this.on = null; this.stagger = 0; this.conduitCd = Math.min(this.conduitCd, 2); this.begin('roar', 2.6); this.invuln = 2.6; this.cd = 1.2;
+    this.phase_ = n; this.exposed = 0; this.shield = 0; this.guarding = false; this.on = null; this.stagger = 0; this.conduitCd = Math.min(this.conduitCd, 2); this.begin('roar', 2.6); this.invuln = 2.6; this.cd = 1.2; this.loose = 0.62;
     sim.wardenPhase(n); sim.sfx('warden_roar', this.p, 1); sim.emit({ t: 'shake', amt: 1, x: this.p.x, y: this.p.y, z: this.p.z }); sim.fx('core_burst', { x: this.p.x, y: this.p.y + 3.4, z: this.p.z }, 1);
+  }
+  /** The roar shakes off what the blows have loosened. */
+  private shed(sim: Sim): void {
+    this.extra.broken = this.phase_; const c = Math.cos(this.yaw), n = Math.sin(this.yaw); sim.sfx('warden_break', this.p, 1); sim.emit({ t: 'shake', amt: 0.55, x: this.p.x, y: this.p.y, z: this.p.z });
+    for (const [x, y, z, k] of LOOSE[this.phase_ === 2 ? 0 : 1]) sim.fx('shed', { x: this.p.x + x * c + z * n, y: this.p.y + y, z: this.p.z - x * n + z * c }, k);
   }
   private act(sim: Sim, dt: number): void {
     const a = this.action!, k = a.atk; a.t += dt; let v = 0;
@@ -113,9 +120,9 @@ export class Warden extends Foe {
       if (a.t < k.windup * 0.78 && a.name !== 'beam' && a.name !== 'summon') { this.face(yawTo(this.p, T.p), a.name === 'charge' ? 2.4 : 1.5, dt); a.dirX = Math.sin(this.yaw); a.dirZ = Math.cos(this.yaw); }
       if (on && !a.fired) {
         a.fired = true; sim.sfx(k.sfx, this.p, 1); if (k.shake) sim.emit({ t: 'shake', amt: k.shake, x: this.p.x, y: this.p.y, z: this.p.z });
-        if (a.name === 'slam') { const at = { x: this.p.x + a.dirX * 3.1, y: this.p.y, z: this.p.z + a.dirZ * 3.1 }; sim.blast(this, at, k, a); sim.fx('slam', at, 1.6); }
+        if (a.name === 'slam') { const at = { x: this.p.x + a.dirX * 3.1, y: this.p.y, z: this.p.z + a.dirZ * 3.1 }; sim.blast(this, at, k, a); sim.fx('slam', at, 1.6, 'warden'); }
         if (a.name === 'summon') this.quarry(sim, true);
-        if (a.name === 'stomp') { this.ringR = 1.2; this.ringHits.clear(); sim.fx('stomp', this.p, 2); }
+        if (a.name === 'stomp') { this.ringR = 1.2; this.ringHits.clear(); sim.fx('stomp', this.p, 2, 'warden'); }
       }
       if (k.range && active) sim.melee(this, k, a); if (a.name === 'shove' && active) v = k.lunge!;
       if (a.name === 'charge' && active) {
@@ -173,6 +180,6 @@ export class Warden extends Foe {
     if (sim.time - this.lastHint > 9 && !comp) { this.lastHint = sim.time; sim.wardenSealedHint(); }
     return { dmg: dmg * (this.phase_ === 3 ? 0.22 : 0.12), crit: false, blocked: true };
   }
-  die(sim: Sim): void { this.mode = 'dead'; this.hp = 0; this.stagger = 0; this.ringR = -1; this.extra.ring = -1; this.extra.beam = 0; this.beamLen = 0; this.stones = []; this.begin('death', 4.5); sim.sfx('warden_death', this.p, 1); }
+  die(sim: Sim): void { this.extra.wound = 1; this.mode = 'dead'; this.hp = 0; this.stagger = 0; this.ringR = -1; this.extra.ring = -1; this.extra.beam = 0; this.beamLen = 0; this.stones = []; this.begin('death', 4.5); sim.sfx('warden_death', this.p, 1); sim.fx('growth_break', { x: this.p.x, y: this.p.y + 3.2, z: this.p.z }, 1.6); }
 }
 export const _unused = [dist, LIFT];

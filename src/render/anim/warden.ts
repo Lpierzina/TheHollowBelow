@@ -1,4 +1,5 @@
 import type { MeshStandardMaterial, Object3D } from 'three';
+import { U } from '../lit';
 import { addPatch } from '../shaderPatch';
 import { channels, clamp, Clip, ease, Feet, glow, lerp, Limb, Motion, ownMaterials, qeuler, qmul, qrot, Rig, slope, smooth, twitch, wobble, type Gait } from './skitterer';
 import type { ActorView, Animator } from './types';
@@ -8,6 +9,8 @@ import type { ActorView, Animator } from './types';
  * extra.wake 0..1 light spreading out from the core (defaults to 0 while asleep, 1 otherwise)
  * extra.core 0..1 opens the chest shutters; stagger, beam and death open them by themselves
  * extra.rage 0..1 corrupted cracks flare, stones jitter
+ * extra.wound 0..1 share of its strength already taken: fractures spread over the stone, outward from the core
+ * extra.broken 0, 2 or 3: armour that came off with that phase is gone, and what grew beneath it shows
  * `stagger`, `sleep` and `guard` take seconds and hold; every other action uses the shared phase convention.
  */
 const S = channels('x', 'y', 'z', 'pitch', 'yaw', 'roll', 'sp', 'sy', 'sr', 'cp', 'cy', 'cr', 'np', 'ny', 'hp', 'hy', 'hr', 'jaw', 'live', 'shake', 'core', 'teal', 'sick', 'heart', 'spin', 'float',
@@ -111,36 +114,106 @@ const FALL: [string, number, number, number, number, number, number, number, num
 ];
 
 const NOISE = /* glsl */`
-varying vec3 vBind; uniform vec4 uGlow; uniform float uWTime;
+varying vec3 vBind, vBindN; uniform vec4 uGlow; uniform float uWTime, uWound; uniform sampler2D uDetail; float wFire = 0.;
 float wH(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float wN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(mix(wH(i), wH(i + vec3(1, 0, 0)), f.x), mix(wH(i + vec3(0, 1, 0)), wH(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(wH(i + vec3(0, 0, 1)), wH(i + vec3(1, 0, 1)), f.x), mix(wH(i + vec3(0, 1, 1)), wH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+vec3 wH3(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
+/** Distance to the nearest edge between two broken pieces, and a number that belongs to that edge. */
+vec2 wBreak(vec3 x) {
+  vec3 n = floor(x), f = fract(x); float a = 9., b = 9.; vec3 ca = vec3(0.), cb = vec3(0.), ia = vec3(0.), ib = vec3(0.);
+  for (int k = -1; k <= 1; k++) for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec3 g = vec3(i, j, k), o = g + wH3(n + g) - f; float d = dot(o, o); if (d < a) { b = a; cb = ca; ib = ia; a = d; ca = o; ia = n + g; } else if (d < b) { b = d; cb = o; ib = n + g; } }
+  return vec2(dot(.5 * (ca + cb), normalize(cb - ca + 1e-5)), wH3(ia + ib + .5).x);
+}
+vec4 wDet(vec3 p, vec3 a, vec3 dx, vec3 dy, float s) { return a.y > max(a.x, a.z) ? textureGrad(uDetail, p.xz * s, dx.xz * s, dy.xz * s) : a.x > a.z ? textureGrad(uDetail, p.zy * s, dx.zy * s, dy.zy * s) : textureGrad(uDetail, p.xy * s, dx.xy * s, dy.xy * s); }
+/** Height of the worn surface in metres: pits and scratches over broad dents. */
+float wRough(vec3 p, vec3 a, vec3 dx, vec3 dy) { return wDet(p, a, dx, dy, 2.1).b * .010 + wDet(p + .37, a, dx, dy, .62).b * .030; }
 `;
 /** Splits the emissive map into its two hues (teal seams, corrupted cracks), lets the light spread from the core, and adds stone grain up close. */
-function wardenGlow(m: MeshStandardMaterial | undefined): { g: { x: number; y: number; z: number; w: number }; t: { value: number } } {
-  const g = { x: 1, y: 1, z: 1, w: 0 }, t = { value: 0 };
+function wardenGlow(m: MeshStandardMaterial | undefined): { g: { x: number; y: number; z: number; w: number }; t: { value: number }; wound: { value: number } } {
+  const g = { x: 1, y: 1, z: 1, w: 0 }, t = { value: 0 }, wound = { value: 0 };
   if (m) addPatch(m, 'wardenGlow', (s) => {
-    s.uniforms.uGlow = { value: g }; s.uniforms.uWTime = t;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;');
+    s.uniforms.uGlow = { value: g }; s.uniforms.uWTime = t; s.uniforms.uWound = wound; s.uniforms.uDetail = U.uDetail;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind, vBindN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position; vBindN = normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}`)
-      .replace('#include <roughnessmap_fragment>', /* glsl */`#include <roughnessmap_fragment>
-        float wNear = 1. - smoothstep(4., 11., length(vViewPosition)); if (wNear > 0.) { float n = wN(vBind * 46.) * .6 + wN(vBind * 118.) * .4 - .5; diffuseColor.rgb *= 1. + n * .34 * wNear; roughnessFactor = clamp(roughnessFactor + n * .22 * wNear, .05, 1.); }`)
+      .replace('#include <metalnessmap_fragment>', /* glsl */`#include <metalnessmap_fragment>
+        float wDist = length(vViewPosition), wNear = 1. - smoothstep(5., 15., wDist), wStone = 1. - smoothstep(.12, .45, metalnessFactor); vec3 wA = abs(normalize(vBindN)), wDx = dFdx(vBind), wDy = dFdy(vBind); float wH0 = 0.;
+        if (wNear > 0.) { // close up the stone is pitted and scratched, not smooth
+          float d1 = wDet(vBind, wA, wDx, wDy, 2.1).b, d2 = wDet(vBind + .37, wA, wDx, wDy, .62).b, n = wN(vBind * 46.) * .6 + wN(vBind * 118.) * .4 - .5; wH0 = d1 * .010 + d2 * .030;
+          diffuseColor.rgb *= mix(1., (.42 + 1.16 * d1) * (.62 + .76 * d2), wNear * (.35 + .65 * wStone)); diffuseColor.rgb *= 1. + n * .28 * wNear; roughnessFactor = clamp(roughnessFactor + (n * .22 + (.5 - d1) * .30) * wNear, .05, 1.); }
+        if (uWound > .01) { // fractures run outward from the core as it takes harm; fire shows in them
+          vec3 q = vBind + .11 * vec3(wN(vBind * 4.), wN(vBind * 4. + 7.), wN(vBind * 4. + 13.)) + .034 * vec3(wN(vBind * 19.), wN(vBind * 19. + 7.), wN(vBind * 19. + 13.)); vec2 c = wBreak(q * 2.3);
+          float reach = distance(vBind, vec3(0., 2.98, .22)) / 4.6, open = smoothstep(c.y * .95, c.y * .95 + .30, uWound * 1.12 - reach * .42 + .10 - .30 * wN(vBind * 1.7 + 4.)), w = .030 * open * (.25 + 1.1 * wN(q * 9.)), l = (1. - smoothstep(w * .5, w + .003, c.x)) * step(.03, open), rim = (1. - smoothstep(w, w + .05, c.x)) * open;
+          l *= wStone; rim *= wStone; diffuseColor.rgb *= (1. - .45 * rim) * (1. - .80 * l); wFire = l * (.18 + .82 * smoothstep(w * .75, 0., c.x)) * open; roughnessFactor = mix(roughnessFactor, 1., rim * .5); }`)
+      .replace('#include <normal_fragment_maps>', /* glsl */`#include <normal_fragment_maps>
+        if (wNear > 0.) { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1) * faceDirection, hx = wRough(vBind + wDx, wA, wDx, wDy) - wRough(vBind, wA, wDx, wDy), hy = wRough(vBind + wDy, wA, wDx, wDy) - wRough(vBind, wA, wDx, wDy); hx += clamp(dFdx(wFire), -1., 1.) * -.012; hy += clamp(dFdy(wFire), -1., 1.) * -.012;
+          vec3 gr = sign(det) * (hx * r1 + hy * r2) * wNear * (.18 + .57 * wStone); normal = normalize(abs(det) * normal - gr); }`)
       .replace('#include <emissivemap_fragment>', /* glsl */`
         vec3 wE = texture2D(emissiveMap, vEmissiveMapUv).rgb; float wSick = smoothstep(-.18, .18, (wE.r - wE.b) / (wE.r + wE.b + .02)), wD = distance(vBind, vec3(0., 2.98, .22));
         float wFront = uGlow.z * 5.4, wOn = smoothstep(wFront, wFront - .9, wD), wEdge = wOn * (1. - smoothstep(0., .9, abs(wD - wFront + .5))) * step(.01, uGlow.z) * step(uGlow.z, .995);
         float wPulse = .86 + .14 * sin(wD * 3.2 - uWTime * 2.1), wFlick = .80 + .30 * wN(vec3(vBind.xy * 2.3, uWTime * (1.1 + uGlow.w * 5.)));
-        totalEmissiveRadiance *= wE * mix(uGlow.x * wPulse, uGlow.y * wFlick, wSick) * (wOn + wEdge * 2.5);`);
+        vec3 wBase = totalEmissiveRadiance; totalEmissiveRadiance *= wE * mix(uGlow.x * wPulse, uGlow.y * wFlick, wSick) * (wOn + wEdge * 2.5);
+        if (wFire > 0.) totalEmissiveRadiance += wBase * mix(vec3(.50, .34, .04), vec3(1., .26, .03), clamp(uGlow.w * .9 + .5 * wN(vBind * 2. + uWTime * .3) - .15, 0., 1.)) * wFire * wOn * (.30 + .75 * uGlow.w) * (.55 + .9 * wN(vec3(vBind.xy * 3., uWTime * 2.2)));`);
   });
-  return { g, t };
+  return { g, t, wound };
 }
 
+/** Armour that comes off, with the phase it goes in; and how large each cluster of crystal has grown by phase 1, 2 and 3. */
+const LOST: [string, number][] = [['pauldron_r1', 2], ['pectoral_r', 2], ['tasset_r', 2], ['arch_r', 3], ['pauldron_l1', 3], ['flank_l', 3], ['pectoral_l', 3]];
+const GROWN = [[.5, .72, 1.15], [0, .92, 1.1], [.6, .85, 1.1], [.45, .8, 1.1], [0, .9, 1.1], [0, 0, 1], [.6, .8, 1.1], [0, .7, 1], [0, .6, 1], [0, .9, 1], [.5, .8, 1.1], [0, .6, 1]];
+const LINKS = .424;
+/** Three broken chains, hung in the world from the bones of the chest. They swing with every step and lie down with the body. */
+class Chains {
+  private readonly set: { b: number[]; p: Float32Array; o: Float32Array }[]; private readonly chest: number; private left = 0; private fresh = true;
+  constructor(private readonly rig: Rig) { this.chest = rig.i('chest'); this.set = (['a4', 'b3', 'c3'] as const).map((c) => { const n = Number(c[1]); return { b: Array.from({ length: n }, (_, i) => rig.i(`chain_${c[0]}${i + 1}`)), p: new Float32Array((n + 1) * 3), o: new Float32Array((n + 1) * 3) }; }); }
+  update(dt: number, v: ActorView, place: (b: number, x: number, y: number, z: number, q: Float32Array) => void): void {
+    const rig = this.rig, cs = Math.cos(v.yaw), sn = Math.sin(v.yaw), c3 = this.chest * 3, c4 = this.chest * 4, cq = rig.mq, H = 1 / 90; this.left = Math.min(this.left + dt, H * 6); const steps = Math.floor(this.left / H); this.left -= steps * H;
+    for (const c of this.set) {
+      const { b, p, o } = c, n = b.length, a3 = b[0] * 3; rig.fk(b[0]); const mx = rig.mp[a3], my = rig.mp[a3 + 1], mz = rig.mp[a3 + 2], ax = v.x + mx * cs + mz * sn, ay = v.y + my, az = v.z - mx * sn + mz * cs;
+      if (this.fresh || Math.hypot(ax - p[0], ay - p[1], az - p[2]) > 1.6) for (let i = 0; i <= n; i++) { p[i * 3] = o[i * 3] = ax; p[i * 3 + 1] = o[i * 3 + 1] = Math.max(v.y + .05, ay - i * LINKS); p[i * 3 + 2] = o[i * 3 + 2] = az; }
+      const sx = p[0], sy = p[1], sz = p[2];
+      for (let s = 1; s <= steps; s++) {
+        const f = s / steps; p[0] = lerp(sx, ax, f); p[1] = lerp(sy, ay, f); p[2] = lerp(sz, az, f);
+        for (let i = 1; i <= n; i++) for (let k = 0; k < 3; k++) { const j = i * 3 + k, q = p[j]; p[j] += (q - o[j]) * .955 - (k === 1 ? 20 * H * H : 0); o[j] = q; }
+        for (let it = 0; it < 5; it++) {
+          for (let i = 0; i < n; i++) { const j = i * 3, e = j + 3, dx = p[e] - p[j], dy = p[e + 1] - p[j + 1], dz = p[e + 2] - p[j + 2], d = Math.hypot(dx, dy, dz) || 1e-6, m = (d - LINKS) / d, w = i ? .5 : 0; p[j] += dx * m * w; p[j + 1] += dy * m * w; p[j + 2] += dz * m * w; p[e] -= dx * m * (1 - w); p[e + 1] -= dy * m * (1 - w); p[e + 2] -= dz * m * (1 - w); }
+          for (let i = 1; i <= n; i++) this.out(p, i * 3, v, cs, sn, c3, c4);
+        }
+      }
+      if (!steps) { p[0] = ax; p[1] = ay; p[2] = az; }
+      for (let i = 0; i < n; i++) {
+        const j = i * 3; let dx = p[j + 3] - p[j], dy = p[j + 4] - p[j + 1], dz = p[j + 5] - p[j + 2]; const l = Math.hypot(dx, dy, dz) || 1, wx = dx / l, wz = dz / l; dx = wx * cs - wz * sn; dy /= l; dz = wx * sn + wz * cs;
+        // turn the chest's own frame until its downward axis lies along the link
+        DN[0] = 0; DN[1] = -1; DN[2] = 0; qrot(DN, 0, cq.subarray(c4, c4 + 4) as Float32Array, 0, 0, -1, 0); const d = DN[0] * dx + DN[1] * dy + DN[2] * dz; CQ[0] = DN[1] * dz - DN[2] * dy; CQ[1] = DN[2] * dx - DN[0] * dz; CQ[2] = DN[0] * dy - DN[1] * dx; CQ[3] = 1 + d; if (CQ[3] < 1e-4) { CQ[0] = 1; CQ[1] = CQ[2] = CQ[3] = 0; } const m = Math.hypot(CQ[0], CQ[1], CQ[2], CQ[3]); for (let k = 0; k < 4; k++) CQ[k] /= m; qmul(CQ, 0, CQ, 0, cq as Float32Array, c4);
+        const ox = p[j] - v.x, oz = p[j + 2] - v.z; place(b[i], ox * cs - oz * sn, p[j + 1] - v.y, ox * sn + oz * cs, CQ);
+      }
+    }
+    this.fresh = false;
+  }
+  /** Out of the chest, and off the floor. */
+  private out(p: Float32Array, j: number, v: ActorView, cs: number, sn: number, c3: number, c4: number): void {
+    const rig = this.rig, wx = p[j] - v.x, wz = p[j + 2] - v.z; IQ[0] = -rig.mq[c4]; IQ[1] = -rig.mq[c4 + 1]; IQ[2] = -rig.mq[c4 + 2]; IQ[3] = rig.mq[c4 + 3]; qrot(DN, 0, IQ, 0, wx * cs - wz * sn - rig.mp[c3], p[j + 1] - v.y - rig.mp[c3 + 1], wx * sn + wz * cs - rig.mp[c3 + 2]);
+    const y = DN[1] + rig.rest[c3 + 1]; let x = DN[0], z = DN[2], hit = false; if (y > 2.2 && y < 3.7) for (const [hx, z0, z1] of BULK) if (Math.abs(x) < hx && z > z0 && z < z1) { const a = hx - Math.abs(x), b = z - z0, c = z1 - z; hit = true; if (a < b && a < c) x = Math.sign(x) * hx; else if (b < c) z = z0; else z = z1; }
+    if (hit) { for (let k = 0; k < 4; k++) IQ[k] = rig.mq[c4 + k]; qrot(DN, 0, IQ, 0, x, DN[1], z); const mx = DN[0] + rig.mp[c3], mz = DN[2] + rig.mp[c3 + 2]; p[j] = v.x + mx * cs + mz * sn; p[j + 1] = v.y + DN[1] + rig.mp[c3 + 1]; p[j + 2] = v.z - mx * sn + mz * cs; }
+    if (p[j + 1] < v.y + .05) p[j + 1] = v.y + .05;
+  }
+}
+/** Crystal lit from within: hot at the root, bright where the edge is seen against the dark. */
+function growthGlow(m: MeshStandardMaterial | undefined): { value: number } {
+  const k = { value: 0 }; if (m) { m.roughness = .55; addPatch(m, 'growthGlow', (s) => { s.uniforms.uHeat = k; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uHeat;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    { float f = 1. - abs(dot(normalize(normal), normalize(vViewPosition))), b = smoothstep(.45, 1., vEmissiveMapUv.y); totalEmissiveRadiance += uHeat * (vec3(1., .34, .05) * (.10 + .55 * f * f) + vec3(1., .24, .03) * b * .9); }`); }); }
+  return k;
+}
+const DN = new Float32Array(3), CQ = new Float32Array(4), IQ = new Float32Array(4), BULK = [[.99, -.50, .55], [.70, -.82, 0]] as const;
+
 export function createWardenAnimator(root: Object3D): Animator {
-  const rig = new Rig(root), mats = ownMaterials(root), light = wardenGlow(mats.get('warden_body')), m = new Motion(S.count), V = new Float32Array(3), Q = new Float32Array(4), Q2 = new Float32Array(4), SL = new Float32Array(2), i = (n: string): number => rig.i(n);
-  const hips = i('hips'), spine = i('spine'), chest = i('chest'), neck = i('neck'), head = i('head'), jaw = i('jaw'), pivot = i('core_pivot'), ring = i('key_ring'), keys = [1, 2, 3, 4, 5, 6].map((n) => i('key' + n)), frags = [1, 2, 3, 4].map((n) => i('frag' + n)), sL = i('core_shutter_l'), sR = i('core_shutter_r'), shield = i('shield'), slab = i('farm_l');
+  const rig = new Rig(root), mats = ownMaterials(root), light = wardenGlow(mats.get('warden_body')), heat = growthGlow(mats.get('warden_growth')), m = new Motion(S.count), V = new Float32Array(3), Q = new Float32Array(4), Q2 = new Float32Array(4), SL = new Float32Array(2), i = (n: string): number => rig.i(n);
+  const hips = i('hips'), spine = i('spine'), chest = i('chest'), neck = i('neck'), head = i('head'), jaw = i('jaw'), pivot = i('core_pivot'), ring = i('key_ring'), keys = [1, 2, 3, 4, 5, 6].map((n) => i('key' + n)), frags = [1, 2, 3, 4].map((n) => i('frag' + n)), lost = LOST.map(([n, at]) => ({ b: i('brk_' + n), at })), grow = GROWN.map((g, n) => ({ b: i(`grow${n + 1}`), g, s: g[0] })), chains = new Chains(rig), sL = i('core_shutter_l'), sR = i('core_shutter_r'), shield = i('shield'), slab = i('farm_l');
   const limb = (a: string, b: string, e: string): Limb => { const h = i(e) * 3; return new Limb(rig, i(a), i(b), rig.rest[h], rig.rest[h + 1], rig.rest[h + 2]); };
   const arms = [{ side: 1, clav: i('clav_l'), hand: i('hand_l'), limb: limb('uarm_l', 'farm_l', 'hand_l'), o: S.lw }, { side: -1, clav: i('clav_r'), hand: i('hand_r'), limb: limb('uarm_r', 'farm_r', 'hand_r'), o: S.rw }];
   const legs = [{ side: 1, foot: i('foot_l'), toe: i('toe_l'), limb: limb('thigh_l', 'shin_l', 'foot_l'), o: S.aw }, { side: -1, foot: i('foot_r'), toe: i('toe_r'), limb: limb('thigh_r', 'shin_r', 'foot_r'), o: S.bw }];
   const fall = FALL.map(([n, at, dur, x, y, z, a, b, c, hop]) => { const q = new Float32Array(4); qeuler(q, 0, a, b, c); if (n === 'shield') { const y = new Float32Array(4); qeuler(y, 0, 0, -1.012, 0); qmul(q, 0, q, 0, y, 0); } return { b: i(n), at, dur, x, y, z, hop, q, p0: new Float32Array(3), q0: new Float32Array([0, 0, 0, 1]) }; });
   const feet = new Feet(HOME, [0, .5]), gait: Gait = { duty: .64, stride: 1.5, lift: .28, settle: .62, slack: .30 }, seed = Math.random() * 40;
+  { const b = mats.get('warden_body'); if (b) b.aoMapIntensity = .72; } // joints that are hidden until it falls apart are not black holes
   let time = seed, spinA = 0, spinV = .3, lookY = 0, lookP = 0, turn = 0, lean = 0, last = 0, slP = 0, slR = 0, sway = 0, thud = 0, thudV = 0, wake = -1, core = 0, rage = 0, fl = 0, prev = '', slow = 0;
 
   /** Put a bone at a model-space transform regardless of what its parent is doing. */
@@ -198,10 +271,13 @@ export function createWardenAnimator(root: Object3D): Animator {
           place(r.b, lerp(r.p0[0], r.x, side), lerp(r.p0[1], r.y, drop) + r.hop * Math.sin(Math.PI * Math.min(1, t / .66)), lerp(r.p0[2], r.z, side), Q);
         }
       }
-      rig.apply();
+      // ---- what has come off, and what grows out of it
+      const stage = v.extra.broken ?? 0; for (const l of lost) rig.s[l.b] = stage >= l.at ? 1e-4 : 1;
+      for (const [n, e] of grow.entries()) { const to = act === 'death' ? e.g[Math.max(0, stage - 1)] * (1 - smooth(.10, .34, ph)) : e.g[Math.max(0, stage - 1)]; e.s += (to - e.s) * ease(dt, act === 'death' ? .05 : .55); rig.s[e.b] = Math.max(1e-4, e.s * (1 + .025 * Math.sin(time * (1.3 + rage) + n * 1.7) * on)); }
+      chains.update(dt, v, place); rig.apply();
       // ---- light
-      const beat = Math.pow(.5 + .5 * Math.sin(time * (2.0 + rage * 2.2)), 3); light.t.value = time; light.g.z = wake; light.g.w = rage; light.g.x = Math.max(0, 1 + c[S.teal]) * lerp(1, .55, rage); light.g.y = Math.max(0, .75 + rage * 1.5 + c[S.sick]);
-      glow(mats.get('warden_body'), 1); glow(mats.get('warden_core'), Math.max(.02, (.35 + .45 * core + .22 * beat + c[S.heart]) * smooth(0, .25, wake)));
+      const beat = Math.pow(.5 + .5 * Math.sin(time * (2.0 + rage * 2.2)), 3); light.t.value = time; light.g.z = wake; light.g.w = rage; light.wound.value += (clamp(v.extra.wound ?? 0) - light.wound.value) * ease(dt, .25); light.g.x = Math.max(0, 1 + c[S.teal]) * lerp(1, .55, rage); light.g.y = Math.max(0, .75 + rage * 1.5 + c[S.sick]);
+      heat.value = act === 'death' ? Math.max(.02, 1 - ph * 2.5) : .10 + (.35 + 1.1 * rage) * on * (.7 + .45 * beat); glow(mats.get('warden_body'), 1); glow(mats.get('warden_growth'), .3 + heat.value); glow(mats.get('warden_core'), Math.max(.02, (.35 + .45 * core + .22 * beat + c[S.heart]) * smooth(0, .25, wake)));
     },
   };
 }

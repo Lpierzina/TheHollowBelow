@@ -67,7 +67,7 @@ If you set a Content-Security-Policy, this one is enough:
 
 ## Download size
 
-The whole build is about 87 MB. The title screen appears after about 40 MB (code, sound effects, world, textures, the first pair); the
+The whole build is about 91 MB. The title screen appears after about 44 MB (code, sound effects, world, textures, the first pair); the
 other characters, enemies and music follow in the background while the player is in the menus. Nothing else is fetched during play. A
 host close to the players and HTTP/2 matter more here than anything else.
 

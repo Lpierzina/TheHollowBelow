@@ -231,7 +231,7 @@ export class Hero extends Actor {
         const x = this.p.x, z = this.p.z; b.move(a.dirX * step, -0.02, a.dirZ * step);
         const g = sim.phys.ground(this.p.x, this.p.y, this.p.z, 0.4, 0.6), firm = sim.phys.normal.y > 0.74; if (Number.isFinite(g) && !b.grounded) b.move(0, g - this.p.y - 0.02, 0);
         if (!Number.isFinite(g) || Math.hypot(this.p.x - x, this.p.z - z) < step * 0.35) a.fired = true; // a drop or a wall
-        else if (firm && Number.isFinite(sim.phys.ground(this.p.x + a.dirX * 0.4, this.p.y, this.p.z + a.dirZ * 0.4, 0.8, 0.9))) copy(this.foot, this.p);
+        else if (firm && [[a.dirX, a.dirZ], [a.dirZ, -a.dirX], [-a.dirZ, a.dirX]].every(([ex, ez]) => Number.isFinite(sim.phys.ground(this.p.x + ex * 0.35, this.p.y, this.p.z + ez * 0.35, 0.8, 0.3)))) copy(this.foot, this.p); // not on a rim she would slip from
       }
     } else this.walkMove(0, 0, 60, dt);
     if (was < on && a.t >= on) { if (dist(this.p, this.foot) > 0.3) b.teleport(this.foot.x, this.foot.y, this.foot.z); sim.fx('blink_in', this.p, 1); sim.noise(this.p, 3 * this.def.noise, this); }

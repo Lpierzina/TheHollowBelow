@@ -82,5 +82,11 @@ def _(r, i): return mix((heft(r, .26, 190, 700), .7), (gruff(r, .24, 150 + 8 * i
 def _(r, i): return mix((heft(r, .7, 70, 300, 1.0), 1), (boom(r, 44, .8), .9, .26), (unit(grind(r, .6, 22, 'stone', 3.6, [(0, 0), (.2, 1), (.6, 0)], .55, .3)), .5), (strike('iron', r, 3.0, 1.0, .4, .5), .25, .27))
 
 
+@sfx('warden_break', 2, -2, **{**B, 'far': 90, 'ref': 10, 'prio': 3, 'send': 1.3, 'cut': 24})
+def _(r, i):
+    # a slab lets go with a dull crack, slides, and lands in pieces
+    return mix((strike('stone', r, 6.5, hard=.6, click=.9), .8), (unit(grind(r, .7, 24, 'stone', 5, [(0, 1), (.35, .7), (.7, 0)], .5, .3)), .55, .04), (boom(r, 37, 1.2), .95, .42), (strike('stone', r, 8, hard=.45, click=.7), .8, .43), (unit(rubble(r, 1.7, 70, 'stone', (.4, 3.2), [(0, .9), (.2, .7), (.8, .3), (1.7, .02)], .45)), .6, .45), (strike('crystal', r, 2.6, 1.0, .5, .6), .16, .5))
+
+
 @sfx('spit_wall', 2, -13, **{**B, 'prio': 1})
 def _(r, i): return mix((thump(240, 110, .09), .7), (unit(rubble(r, .22, 9, 'chitin', (.3, .7), [(0, 1), (.22, .1)], .4)), .25, .01), (shimmer(r, .3, [hz('F5')], [(0, 0), (.02, 1), (.3, 0)]), .14))

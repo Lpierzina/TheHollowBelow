@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { U } from '../../src/render/lit';
 import { restView, type ActorView, type Animator } from '../../src/render/anim/types';
 
 type Seg = { a?: string; from?: number; to?: number; t: number; speed?: number; turn?: number; label?: string; set?: Partial<ActorView>; extra?: Record<string, number>; hop?: number };
@@ -23,7 +24,7 @@ const grid = new THREE.CanvasTexture(g); grid.wrapS = grid.wrapT = THREE.RepeatW
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ map: grid, roughness: .9 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 const cam = new THREE.PerspectiveCamera(30, 1, .05, 100), root = (await new GLTFLoader().loadAsync(`/public/assets/chars/${kind}.glb`)).scene;
 root.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } }); const holder = new THREE.Group(); holder.add(root); scene.add(holder);   // as in the game: the holder is moved, the animator owns what is inside
-const make = await makers[kind](), fresh = root.clone; void fresh;
+U.uDetail.value = await new THREE.TextureLoader().loadAsync('/public/assets/tex/detail_nrm.webp'); U.uDetail.value.wrapS = U.uDetail.value.wrapT = THREE.RepeatWrapping; const make = await makers[kind](), fresh = root.clone; void fresh;
 const anim: Animator = make(root); const v = restView(kind); v.alert = 1; let yawRate = 0;
 
 function step(dt: number, seg: Seg, k: number): void {

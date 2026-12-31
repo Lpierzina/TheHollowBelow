@@ -7,6 +7,7 @@ import { Sim } from '../../src/sim/sim.ts';
 import { CLIMBS } from '../../src/world/entities.ts';
 import { room } from '../../src/render/room.ts';
 import { clips, gaps, lens } from '../../tools/check/clip.ts';
+import { overlaps } from '../../tools/check/overlap.ts';
 import { loadWorld } from '../world.ts';
 
 test('onyx goes up every timber wall, in front of the timbers all the way', async () => {
@@ -46,3 +47,9 @@ test('a figure goes as a whole when the camera is inside it, and is all there fr
     let was = 0; for (let z = 0; z < 1.6; z += 0.05) { const r = room(k, v, h, { x: 0, y, z: -z }); expect(r).toBeGreaterThanOrEqual(was); was = r; }
   }
 });
+
+test('no lever, wheel, door or button stands inside something else, and no two pieces of scenery share one place', async () => {
+  // joined on purpose: walls end to end, bridge decks on their stumps, the seal and what lies on the rings, rails under wheels, and the ruins far down that nobody gets near
+  const joined = /bridge|stone_wall|fence|floor_ring|first_seal|rail_|channel_edge|^far$/, bad = (await overlaps()).filter((o) => o.b && !(joined.test(o.a.name) || joined.test(o.a.prop) || joined.test(o.b.prop) || joined.test(o.b.name)) && o.area > (o.a.key || o.b.key ? 0.08 : 0.5));
+  expect(bad.map((o) => `${o.a.name} at ${o.a.p.map((x) => x.toFixed(1)).join(' ')} in ${o.b!.name}: ${o.area.toFixed(2)} m2`)).toEqual([]);
+}, 90000);
