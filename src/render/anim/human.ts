@@ -262,7 +262,7 @@ class Impl implements HumanAnimator {
     if (speed > 0.12) { const k = damp(13, dt); this.dx += (mx / speed - this.dx) * k; this.dz += (mz / speed - this.dz) * k; const l = len2(this.dx, this.dz); if (l > 0.05) { this.dx /= l; this.dz /= l; } else { this.dx = mx / speed; this.dz = mz / speed; } }
 
     // ---- which action
-    let def: ActionDef | null = null, phase = v.phase; const act = v.action, mantle = act === 'mantle', base = mantle || act === 'dodge' ? 0 : v.mode === 'air' ? 1 : v.mode === 'climb' ? 2 : 0;
+    let def: ActionDef | null = null, phase = v.phase; const act = v.action, mantle = act === 'mantle', off = act === 'leap_on' || act === 'stab_on' || (act === 'vault_off' && v.mode === 'air'), base = mantle || off || act === 'dodge' ? 0 : v.mode === 'air' ? 1 : v.mode === 'climb' ? 2 : 0;
     if (v.mode === 'dead') { def = this.actions.dead; this.deadT = this.def === def ? this.deadT + dt : 0; phase = this.deadT; }
     else if (v.mode === 'downed' && act !== 'revive') { def = this.actions.get('downed')!; if (act !== 'downed') phase = 1; }
     else if (act) def = this.actions.get(act) ?? null;
@@ -274,7 +274,7 @@ class Impl implements HumanAnimator {
     // ---- slow state variables
     const attack = !!def && !def.hold && def.clip.marks.length > 2, fresh = v.hurt < this.lastHurt - 0.02 && v.hurt < 0.5;
     const fighting = !!def && (def.hands === 'weapon' || def.hands === 'bow' || def.hands === 'knives');
-    if (fighting || v.alert > 0.35) this.combat = 4; else this.combat = Math.max(0, this.combat - dt); if (v.mode !== 'ground' && v.mode !== 'air') this.combat = 0;
+    if (fighting || v.alert > 0.35) this.combat = 4; else this.combat = Math.max(0, this.combat - dt); if (v.mode !== 'ground' && v.mode !== 'air' && !off) this.combat = 0;
     this.readyW = approach(this.readyW, this.combat > 0 && this.style !== 'npc' ? 1 : 0, 6, dt); this.crouchW = approach(this.crouchW, v.crouch ? 1 : 0, 9, dt); this.aimW = approach(this.aimW, def ? def.aim : 0, 12, dt);
     this.updateArmed(dt, def, fighting, base === 2);
     const leftBusy = (!!def && def.left && !(def.hands === 'auto' && def.name === 'jump') && !v.grip) || (this.workT = v.grip ? 0.9 : Math.max(0, this.workT - dt)) > 0 || (this.armed && (this.style === 'nyra' || this.style === 'bram')) || v.mode === 'downed' || v.mode === 'dead' || base === 2;
@@ -305,7 +305,7 @@ class Impl implements HumanAnimator {
     }
     if (this.first) { this.cur.set(T); this.prev.set(T); this.it = 9; } else if (changed) this.startFade(def ? def.blend : base === 1 ? 18 : this.base === 1 ? 24 : this.def && this.def.hold ? 16 : 11);
     this.fade(dt); this.dtPrev = dt;
-    const grounded = base === 0 && v.mode !== 'dead' && !mantle;
+    const grounded = base === 0 && v.mode !== 'dead' && !mantle && !off;
 
     // ---- working copy: additive layers in local space
     F.set(this.cur); const c = this.c, L = this.lantern;
@@ -365,7 +365,7 @@ class Impl implements HumanAnimator {
     rig.write(F);
     this.faceUpdate(dt, v, act);
     this.gear?.update(dt, this, def, phase, v);
-    if (this.cloth.active) { const w = this.wind; w.windX = v.extra.windX ?? 0; w.windZ = v.extra.windZ ?? 0; w.groundY = v.extra.groundY ?? (base === 0 && !(mantle && phase < 0.8) ? v.y : undefined); this.cloth.update(real, w); }
+    if (this.cloth.active) { const w = this.wind; w.windX = v.extra.windX ?? 0; w.windZ = v.extra.windZ ?? 0; w.groundY = v.extra.groundY ?? (base === 0 && !off && !(mantle && phase < 0.8) ? v.y : undefined); this.cloth.update(real, w); }
 
     this.def = def; this.base = base; this.phase = phase; this.lastHurt = v.hurt; this.lastX = v.x; this.lastY = v.y; this.lastZ = v.z; this.first = false;
   }

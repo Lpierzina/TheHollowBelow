@@ -7,7 +7,7 @@ Machine: a 4-core Linux container **without a graphics card**. Chromium drew eve
 
 | Suite | What it covers | Result |
 | --- | --- | --- |
-| `npm test` | 375 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, the desktop shell, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, every lever and lock worked from several sides, aiming for all four, walking round the furniture, nothing to walk into or look through, plugs that fill their passages, animals climbing in front of the timbers and over the edge, nobody on two legs hopping up a wall, the three ladders up and down, the objective never falling back behind somebody who took another way, creatures finding their way back from ledges and off the top of things, the four rolls, the goblin archers, the orc guards and their vault, how varied and how fair the fighting is, that no closed door can be walked round, waiting beside the lift, capes and coats against the body, clothing layers in the right order, how the animals walk and trot, how steadily they follow, villagers standing on the ground, the smith hitting her anvil, the F3 display and its graphics card readings, the way to the conduit in the Warden fight, running water, drips, wading and their sounds | 375 passed |
+| `npm test` | 390 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, the desktop shell, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, every lever and lock worked from several sides, aiming for all four, walking round the furniture, nothing to walk into or look through, plugs that fill their passages, animals climbing in front of the timbers and over the edge, nobody on two legs hopping up a wall, the three ladders up and down, the objective never falling back behind somebody who took another way, creatures finding their way back from ledges and off the top of things, the four rolls, the goblin archers, the orc guards and their vault, how varied and how fair the fighting is, that no closed door can be walked round, waiting beside the lift, capes and coats against the body, clothing layers in the right order, how the animals walk and trot, how steadily they follow, villagers standing on the ground, the smith hitting her anvil, the F3 display and its graphics card readings, the way to the conduit in the Warden fight, running water, drips, wading and their sounds, the panther's leaps, hunting and riding, Nyra's part in it, the mark on every mechanism behind a passage | 390 passed |
 | `npm run test:play` | A scripted player finishes the chapter without a browser. It saves and reloads at 17 points and finds the secrets | 4 of 4 pairs, 6.5 to 10.0 minutes of direct play. In 20 runs one defeat, and one run in which the scripted player pushed Fen against a plinth instead of walking round it; a person would not, and now it does not either. It does not visit the orc vault |
 | `npm run test:browser`, `pairs` | Every pair from title to play in the production build with real key and mouse events: previews, opening scene, walk, sprint, jump, roll, lantern, switch, companion movement, Rune's flight, pause, leave | passed |
 | ... `gamepad` | A simulated Xbox controller: menus, both sticks, dead zone, jump, roll, switch, button symbols, map, pause, unplugging and reconnecting | passed |
@@ -51,6 +51,14 @@ out again when it is knocked in. The new moves were looked at in still frames, i
 
 `tests/unit/doors.test.ts` floods the floor in front of every closed door and looks for a way past it. It was written on 28 December, after the scripted player had
 strolled round the gate to the chasm. Three more doors had such a gap, the Warden's among them; all four were turned or moved into their openings.
+
+Two limits in it rest on chance. One asked for at least five attacks in every single fight of 26 seconds and failed about once in thirty runs, with the old rules as with the new ones; it now asks for that on
+average, and for three in the quietest fight.
+
+`tests/unit/prowl.test.ts` is about Onyx and Nyra. Onyx leaps off a ledge and runs on without getting hurt, stops at the rim while creeping, and keeps her head out of the rock. In 100 scripted hunts from behind she
+reached 82 creatures, had been noticed by 7 of them, and brought down all 82 in one leap. On the back of an orc she holds on at every post and from both sides, and is unhurt and out of its reach half a second after letting go; the
+same goes for the Warden in each of its three phases. Nyra is let onto a back only when it is a large one and its owner minds Onyx: not while it looks at her, and not onto goblins or smaller creatures. She rides at every orc post from both sides
+and on the Warden in each phase after a roar from Onyx, lands on her feet, and does it of her own accord while the player is Onyx. A defeat or a loaded save in the middle of a ride ends it for both. Leaps, stabs and somersault were looked at in still frames, in the viewer and in the running game.
 
 The unusual sequences in `npm test` include rapid switching, saving at each stage and saving again, defeat and return to the last waylight, a
 downed companion, recall, falling into the chasm, landing on a ledge with no way out, approaching the seal alone, collecting an item twice, forging twice, leaving and
@@ -121,6 +129,14 @@ on the screen spoke of the sluice. Now:
 
 Pulling up onto ledges, going up and down ladders and the animals' climbing were looked at in still frames of the running game: all four adventurers at three heights and on the
 ladders, Onyx up, resting, down and over the edge, and Fen and Bristle at low ledges. How it feels in motion is for a person to say. Rune flies and has nothing to climb.
+
+### Behind the companion's passage
+
+A recording made with version 0.4.0 showed a playtester going back and forth as the panther behind the second gate. The marker had led her through the passage and then pointed at the shut gate again, not at the lever a few steps
+away, and one of the openings she tried belonged to another animal's passage and led nowhere. Both faults were still there in 0.5.0, for all four pairs.
+
+- At all seven such places the objective now names the mechanism (lever, winch, pin, brake), the marker and the trail end at it, and a shaft of light stands on it. The tests put all four companions at the far end of all seven passages.
+- The far ends of passages that belong to other animals are filled with rubble. The tests look for gaps around it (none wider than 3 centimetres) and load a save made behind it.
 
 ### Mechanisms, cliffs, falling water and the Stone Warden
 

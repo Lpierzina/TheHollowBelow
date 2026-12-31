@@ -49,7 +49,7 @@ It needs WebGL 2 and a real graphics card. Chrome, Edge and Firefox on a desktop
 | Adventurer | Fights with | Companion | Only the companion can |
 | --- | --- | --- | --- |
 | Kael Thornwood, ranger | Sword and bow | Fen, gray wolf | Follow scents, dig through rubble, slip through low passages |
-| Nyra Voss, shadowblade | Twin blades | Onyx, black panther | See in the dark, climb, leap across chasms, stalk |
+| Nyra Voss, shadowblade | Twin blades, and from the backs of giants | Onyx, black panther | See in the dark, climb, leap across chasms, stalk |
 | Bram Stoneheart, guardian | Warhammer and shield | Bristle, stoneback badger | Tunnel through soft earth, break mineral crust, feel tremors |
 | Elara Moonveil, arcanist | Elemental magic | Rune, raven | Fly over any gap, carry small things, work delicate switches |
 
@@ -79,6 +79,12 @@ Each pair gets through the mine by its own routes and opens the Warden's core in
 Everyone rolls in their own way. Kael tumbles low and is up again at once. Nyra dives flat and rolls out of the landing. Bram rams with his
 shield shoulder, which hurts and staggers whoever is in the way, and rolls on. Elara blinks a few strides ahead, through creatures but never
 through walls or over an edge.
+
+**Onyx hunts.** Crouch and come from behind: a heavy attack on somebody who has not noticed her is one leap, and the end of it. On an orc or the Warden, a heavy attack from the side or from behind takes her onto its back,
+where she tears at it and springs away. Run at a drop and she leaps down.
+
+**Nyra and Onyx together.** While an orc or the Warden is after Onyx, Nyra's heavy attack from the side or from behind takes her up on its back too: four stabs, and a somersault out of its reach. Onyx's call draws their eye. Whichever of the two you
+are not playing does her part by herself.
 
 **Climbing.** Jump at a ledge and hold towards it: everyone pulls up on the real edge, each in their own way. Walk into a ladder to climb it, pull back to go down, jump to let
 go. The rope-bound timbers on some walls are for the animals; no adventurer gets up there, that is what the partner is for.

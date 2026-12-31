@@ -2,8 +2,10 @@ import type { HeroDef } from '../data/heroes.ts';
 import { Actor, type Action, type Intent } from './actor.ts';
 import { LADDER, LADDERS, type LadderDef } from '../world/entities.ts';
 import { edge, haulAt, OFF, type Haul } from './haul.ts';
+import type { Leap } from './leap.ts';
 import { angDiff, clamp, copy, dist, lerp, yawTo, type Vec3 } from './math.ts';
 import { G, type Physics } from './physics.ts';
+import { Prowl } from './prowl.ts';
 import type { Sim } from './sim.ts';
 
 const STAND = 1.76, CROUCH = 1.25;
@@ -32,17 +34,20 @@ export class Hero extends Actor {
   private readonly foot = { x: 0, y: 0, z: 0 };
   /** Pulling up onto a ledge, and the ladder whose rungs are in hand. */
   private haul: Haul | null = null; private mantleCd = 0; private ladder: LadderDef | null = null;
+  /** Onto the backs of the big ones, for whoever has learned it; and the way off again, over backwards through the air. */
+  readonly prowl: Prowl | null; private flip: { l: Leap; t: number } | null = null;
   constructor(def: HeroDef, phys: Physics) {
     super(def.id, phys, 0.34, STAND, 0.42);
-    this.def = def; this.hp = this.maxHp = def.hp; this.stamina = this.maxStamina = def.stamina; this.body.wall |= G.FOLK;
+    this.def = def; this.hp = this.maxHp = def.hp; this.stamina = this.maxStamina = def.stamina; this.body.wall |= G.FOLK; this.prowl = def.backs ? new Prowl(this, def.backs.reach, true) : null;
   }
-  get busy(): boolean { return (!!this.action && !this.action.soft) || !!this.errand; }
+  get busy(): boolean { return (!!this.action && !this.action.soft) || !!this.errand || !!this.prowl?.ride || !!this.flip; }
 
   update(sim: Sim, it: Intent, dt: number): void {
     const d = this.def, regen = d.staminaRegen * (1 + sim.bonus('stamina'));
     this.iframes = Math.max(0, this.iframes - dt); this.comboT -= dt; this.queueT -= dt; this.jumpBuf -= dt; this.rollBuf -= dt; this.staminaWait -= dt; this.ambush -= dt; this.counterT -= dt; this.rolledT -= dt;
     const e = this.extra; e.jolt = Math.max(0, (e.jolt ?? 0) - dt / 0.3); e.tired = clamp((e.tired ?? 0) + (Math.max(1 - this.stamina / (this.maxStamina * 0.4), this.hp < this.maxHp * 0.3 ? 0.7 : 0) - (e.tired ?? 0)) * Math.min(1, dt * 2.5), 0, 1);
     this.coyote = this.body.grounded && this.slideT === 0 ? 0.12 : this.coyote - dt;
+    if (this.prowl) { this.prowl.watch(sim, it, dt); if (this.prowl.ride) { this.stagger = 0; this.errand = null; this.queued = null; this.crouch = this.setCrouch(false, sim); this.prowl.hold(sim, it, dt); return; } if (this.flip) { this.flying(sim, dt); return; } }
     this.mantleCd -= dt; if (this.haul) { this.pull(sim, it, dt); this.recover(regen, dt); return; } if (this.mode === 'climb') { this.climbLadder(sim, it, dt); this.recover(regen, dt); return; }
     if (this.action?.name !== 'dodge') this.solid = 1; this.sights(sim, it);
     if (this.mode === 'downed' || this.mode === 'dead') { this.guarding = false; this.errand = null; this.walkMove(0, 0, 30, dt); return; }
@@ -112,6 +117,15 @@ export class Hero extends Actor {
     // ---- footsteps
     if (this.body.grounded) { this.stepD += this.speed * dt; const stride = this.crouch ? 1.1 : sprint ? 2.1 : 1.45; if (this.stepD > stride) { this.stepD = 0; sim.step_(this, (this.crouch ? 0.25 : sprint ? 1 : 0.6)); sim.noise(this.p, (this.crouch ? 1.2 : sprint ? 11 : it.walk ? 3 : 6.5) * d.noise, this); } }
   }
+  /** Off somebody's back, on this path. */
+  aloft(l: Leap): void { this.flip = { l, t: 0 }; this.begin('vault_off', l.t / 0.84); }
+  /** Over backwards, eyes on whoever she leaves behind, and down on both feet. */
+  private flying(sim: Sim, dt: number): void {
+    const q = this.flip!, l = q.l; q.t += dt; if (this.stagger > 0 || this.mode === 'downed') { this.flip = null; this.action = null; this.body.setSnap(true); return; }
+    const vy = this.vel.y; this.body.grounded = false; this.airT = Math.max(this.airT, 0.06); this.walkMove(l.vx, l.vz, 400, dt); this.face(Math.atan2(-l.vx, -l.vz), 14, dt); this.mode = 'air'; if (this.action) this.action.t = Math.min(q.t, l.t);
+    if (!(this.body.grounded && q.t > 0.12) && q.t < l.t + 0.7) return;
+    this.flip = null; this.body.setSnap(true); this.mode = 'ground'; this.vel.x *= 0.25; this.vel.z *= 0.25; if (this.action) this.action.soft = true; sim.sfx('land', this.p, clamp(-vy / 9, 0.3, 0.8)); sim.fx('dust', this.p, 0.8);
+  }
   // ---- ledges and ladders ------------------------------------------------------------------------------------
   /** Looks for a standable edge 0.45 to 1.6 m above the feet, straight ahead. */
   private reach(sim: Sim, dx: number, dz: number): boolean {
@@ -171,7 +185,7 @@ export class Hero extends Actor {
   }
   private static readonly at: Vec3 = { x: 0, y: 0, z: 0 };
   get climbing(): boolean { return this.haul !== null || this.mode === 'climb'; }
-  cancelMantle(): void { this.haul = null; this.ladder = null; }
+  cancelMantle(): void { this.haul = null; this.ladder = null; this.flip = null; this.prowl?.cancel(); }
   private recover(rate: number, dt: number): void {
     if (this.staminaWait <= 0) this.stamina = Math.min(this.maxStamina, this.stamina + rate * dt);
     if (this.exhausted && this.stamina > this.maxStamina * 0.3) this.exhausted = false;
@@ -239,7 +253,7 @@ export class Hero extends Actor {
     if (a.t >= a.dur) { this.action = null; this.solid = 1; this.rolledT = 0.22; }
   }
   private swing(sim: Sim, it: Intent): void {
-    const q = this.queued!; this.queued = null;
+    const q = this.queued!; this.queued = null; if (q === 'heavy' && this.prowl?.spring(sim, it)) return;
     const d = this.def, stealth = this.ambush > 0 || (this.crouch && !sim.foesAware());
     let k = d.lights[0], mult = 1; const near = sim.pickTarget(this, it.aimYaw, it.mx, it.mz, 4), fast = this.speed > d.run * 1.12 || this.rolledT > 0;
     if (q === 'light') {

@@ -30,7 +30,7 @@ export function clear(ph: Physics, p: Vec3, l: Leap, r: number, h: number): bool
  * Where an animal comes down when it leaps off an edge: open, level ground that leads on, with room for the whole body and
  * nothing in the way. As straight ahead as possible, and about as far out as the drop is deep, or as far as `want`.
  */
-export function leapDown(ph: Physics, nav: Nav, p: Vec3, dx: number, dz: number, r: number, h: number, far: number, least: number, turns: readonly number[] = [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1], rise = 0.16, pace = 0, want = 0): Leap | null {
+export function leapDown(ph: Physics, nav: Nav, p: Vec3, dx: number, dz: number, r: number, h: number, far: number, least: number, turns: readonly number[] = [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1], rise = 0.16, pace = 0, want = 0, who: 'human' | 'small' = 'small'): Leap | null {
   let best: Leap | null = null, bs = 1e9;
   for (const a of turns) {
     const s = Math.sin(a), c = Math.cos(a), ux = dx * c + dz * s, uz = dz * c - dx * s;
@@ -38,7 +38,7 @@ export function leapDown(ph: Physics, nav: Nav, p: Vec3, dx: number, dz: number,
       const x = p.x + ux * d, z = p.z + uz * d, g = ph.ground(x, p.y, z, Math.max(0.1, -least), 7.5), drop = p.y - g; if (!(drop >= least && drop < 7) || ph.normal.y < 0.8) continue;
       const cost = Math.abs(a) * 2.2 + Math.abs(d - Math.min(far, Math.max(want, 1.3 + drop * 0.42, pace * Math.sqrt(Math.max(0, drop) / 7.5) * 0.9))); if (cost >= bs) continue;
       let ok = true; for (let i = 0; i < 6 && ok; i++) { const q = i * Math.PI / 3, k = ph.ground(x + Math.cos(q) * (r + 0.06), g, z + Math.sin(q) * (r + 0.06), 0.6, 0.6); ok = Math.abs(k - g) < 0.3; } if (!ok) continue;
-      const to = { x, y: g, z }, n = nav.nearest('small', to, 0.4); if (!n || Math.abs(n.y - g) > 0.4 || !nav.connected('small', n)) continue;
+      const to = { x, y: g, z }, n = nav.nearest(who, to, 0.4); if (!n || Math.abs(n.y - g) > 0.4 || !nav.connected(who, n)) continue;
       if (ph.cast(x, g + h * 0.7, z, ux, 0, uz, r + 0.55) >= 0) continue; // room for the head as well
       const l = arc(p, to, rise); if (!clear(ph, p, l, r * 0.85, h)) continue; bs = cost; best = l;
     }

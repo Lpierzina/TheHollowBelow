@@ -1,7 +1,7 @@
 {
   "name": "hollowbound",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "HOLLOWBOUND, a single-player fantasy adventure about two beings who depend on one another",
   "type": "module",
   "scripts": {

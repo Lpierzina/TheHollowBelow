@@ -172,7 +172,7 @@ export class Warden extends Foe {
     if (this.asleep || this.invuln > 0) return { dmg: 0, crit: false, blocked: true };
     const comp = src === sim.comp;
     if (this.exposed > 0) return { dmg: dmg * 2.1, crit: true, blocked: false };
-    if (src instanceof Companion && src.prowl?.ride?.foe === this) { this.poise += this.phase_ === 1 ? poise : 0; return { dmg: dmg * (this.phase_ === 1 ? 1.25 : 0.5), crit: true, blocked: false }; } // between the stones, where neither slab nor armour reaches
+    if (src && 'prowl' in src && (src as Companion).prowl?.ride?.foe === this) { this.poise += this.phase_ === 1 ? poise : 0; return { dmg: dmg * (this.phase_ === 1 ? 1.25 : 0.5), crit: true, blocked: false }; } // between the stones, where neither slab nor armour reaches
     // hammered on for long enough it puts the slab between itself and them
     this.beaten += dmg; if (this.shield > 0 && Math.abs(angDiff(yawTo(this.p, from), this.yaw)) < 1.1) {
       if (ab >= 0.3) { this.shield = 0; this.guarding = false; sim.sfx('guard_break', this.p, 1); sim.fx('block', this.chest(), 2); this.stagger = 1.3; this.begin('hit', 1.3); return { dmg: dmg * 0.8, crit: false, blocked: false }; }

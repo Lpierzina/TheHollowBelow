@@ -36,10 +36,10 @@ describe('what they do', () => {
     expect(l.filter((x, i) => i && l[i - 1] === x).length / l.length).toBeLessThan(0.16); for (const x of 'abc') expect(l.filter((y) => y === x).length).toBeGreaterThan(90); expect(r.pick([])).toBeNull(); expect(r.pick([{ id: 'a', w: 0 }])).toBe('a');
   });
   it.each(KINDS)('%s: has several ways to attack, uses them, and does not repeat itself', (kind) => {
-    const all = ENEMIES[kind].attacks.map((k) => k.anim); expect(all.length).toBeGreaterThanOrEqual(kind === 'crawler' ? 4 : 5 - (kind === 'stalker' ? 1 : 0)); const used = new Set<string>(); let l: string[] = [];
+    const all = ENEMIES[kind].attacks.map((k) => k.anim); expect(all.length).toBeGreaterThanOrEqual(kind === 'crawler' ? 4 : 5 - (kind === 'stalker' ? 1 : 0)); const used = new Set<string>(); let l: string[] = [], sum = 0, n = 0;
     const least = Math.min(4, all.length - 1); // the rarer moves are given three to eight fights to turn up
-    for (let n = 0; n < 8 && (n < 3 || used.size < least); n++) { const [s, e] = bout('bram', kind, 3 + (n % 3) * 1.5); s.god = true; const [seen, look] = log(() => e); let t = 0; run(s, kind === 'goblin' ? 45 : 26, () => ({ camYaw: yawTo(s.hero.p, e.p), my: (t++ % 200) < 40 ? (t % 400 < 200 ? -1 : 1) : 0, mx: (t % 330) > 280 ? 1 : 0 }), look); l = seen.filter((x) => all.includes(x)); l.forEach((x) => used.add(x)); if (process.env.SAY) console.log(kind, l.join(' ')); expect(l.length).toBeGreaterThan(kind === 'goblin' ? 1 : 4); expect(most(l)).toBeLessThanOrEqual(4); }
-    expect(used.size).toBeGreaterThanOrEqual(least);
+    for (; n < 8 && (n < 3 || used.size < least); n++) { const [s, e] = bout('bram', kind, 3 + (n % 3) * 1.5); s.god = true; const [seen, look] = log(() => e); let t = 0; run(s, kind === 'goblin' ? 45 : 26, () => ({ camYaw: yawTo(s.hero.p, e.p), my: (t++ % 200) < 40 ? (t % 400 < 200 ? -1 : 1) : 0, mx: (t % 330) > 280 ? 1 : 0 }), look); l = seen.filter((x) => all.includes(x)); l.forEach((x) => used.add(x)); if (process.env.SAY) console.log(kind, l.join(' ')); sum += l.length; expect(l.length).toBeGreaterThan(kind === 'goblin' ? 0 : 2); expect(most(l)).toBeLessThanOrEqual(4); }
+    expect(used.size).toBeGreaterThanOrEqual(least); expect(sum / n, 'attacks in a fight, on average').toBeGreaterThan(kind === 'goblin' ? 1 : 4); // one fight may be quiet, not all of them
   });
   it('never strikes without a warning, not even in the middle of a string', () => {
     for (const d of Object.values(ENEMIES)) for (const k of d.attacks) { expect(k.windup * 0.72 * 0.92, `${d.kind} ${k.anim}`).toBeGreaterThan(0.24); for (const [n] of k.then ?? []) expect(d.attacks.some((m) => m.anim === n), n).toBe(true); if (k.feint) expect(k.feint.p).toBeLessThan(0.35); }

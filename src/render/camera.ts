@@ -51,7 +51,7 @@ export class CameraRig {
     const boss = !!sim.warden && !sim.warden.asleep && sim.warden.alive, fight = sim.combatT > 0, fly = !human && sim.comp.flying; let h: number, dist: number, side: number, fov = this.fov;
     if (human) { h = act.crouch ? 1.14 : 1.6; dist = boss ? 4.7 : fight ? 3.5 : 2.9; side = boss ? 0.62 : fight ? 0.72 : 0.68; if (aiming) { h += 0.04; dist = boss ? 3 : 1.95; side = sim.hero.def.guard.kind === 'shield' ? 0.92 : 0.6; /* clear of the hammer */ fov -= 12 + (sim.hero.action?.drawn ?? 0) * 6; } side *= this.hand; }
     else { const c = sim.comp.def.cam; h = c.height + (fly ? 0.25 : 0); dist = (fly ? c.dist + 0.5 + sim.comp.speed * 0.07 : c.dist) + (boss ? 1.6 : fight ? 0.6 : 0); side = 0; fov += c.fov - 62; }
-    const on = !human ? sim.comp.prowl?.ride?.foe : null; if (on) { dist = on.kind === 'warden' ? 4.9 : 3.6; h += on.kind === 'warden' ? 0.5 : 0.35; } // far enough out to see whose back that is
+    const on = act.prowl?.ride?.foe; if (on) { side *= 0.4; dist = on.kind === 'warden' ? (human ? 4.2 : 4.9) : human ? 3.2 : 3.6; h += on.kind === 'warden' ? 0.5 : 0.35; } // far enough out to see whose back that is
     if (act.mode === 'downed') { h = 0.7; dist = 3.4; }
     fov += clamp(act.speed - (human ? 4.8 : 6), 0, 4) * 1.5; this.heightK = damp(this.heightK, h, 7, dt); this.sideK = damp(this.sideK, side, aiming ? 9 : 5, dt);
     const feet = CameraRig.at(act, k, this.a), f = this.focus; if (this.fresh || Math.hypot(feet.x - f.x, feet.z - f.z) > 5) { f.copy(feet); this.heightK = h; this.sideK = side; } else { f.x = damp(f.x, feet.x, 22, dt); f.z = damp(f.z, feet.z, 22, dt); f.y = damp(f.y, feet.y, act.mode === 'ground' ? 9 : 16, dt); }

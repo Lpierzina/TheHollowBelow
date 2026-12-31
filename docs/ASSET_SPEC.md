@@ -86,6 +86,7 @@ drink command jump land mantle talk cheer sit work`. Hold states: `guard`, `aim`
 (`kael_roll nyra_dive bram_ram elara_blink`), always keyed straight ahead: the simulation turns the body into the direction of travel.
 `mantle` is blended from three clips for each adventurer (`kael_haul0`..`2` and so on, for ledges of rising height), and `climb` is one pair of rungs on a ladder. Hands and feet are put on the real edge and the
 real rungs while the game runs; `tools/assets/anim/moves_climb.py` and `src/sim/haul.ts` hold the same curves for the way of the body and have to be changed together.
+`leap_on stab_on vault_off` (Nyra only) take her onto somebody's back, keep her there and bring her off it. The seat follows the chest of whoever carries her (`SEATS` in `src/sim/prowl.ts`), and the stabs land at the times in `WAYS` there.
 Quadruped actions: `bite snap shake` (Fen) `claw rake whirl` (Onyx) `toss barrel` (Bristle) `pounce slam howl dig sniff interact dodge hop hit downed revive
 shakeoff sit rest brace nuzzle climb land`.
 Raven actions: `peck talons dive gust caw grab drop interact hit downed revive preen perch takeoff land`.

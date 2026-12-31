@@ -64,7 +64,7 @@ export class Stage {
   /** Test hook: keep everything moving but draw nothing. */
   skip = false;
   events(list: SimEvent[]): void {
-    const c = this.actors.clinch; for (const e of list) { if (c.on && e.t === 'fx' && (e.id === 'number' || e.kind === c.on) && Math.hypot(e.x - c.p.x, e.z - c.p.z) < 1.9) { e.x = c.p.x; e.y = c.p.y; e.z = c.p.z; } this.fx.event(e, this.rig.cam.position); } // claws tear where the claws are drawn
+    for (const e of list) { for (const c of this.actors.clinch) if (c.on && e.t === 'fx' && (e.id === 'number' || e.kind === c.on) && Math.hypot(e.x - c.p.x, e.z - c.p.z) < 1.9) { e.x = c.p.x; e.y = c.p.y; e.z = c.p.z; break; } this.fx.event(e, this.rig.cam.position); } // claws tear where the claws are drawn
   }
   /** World point to CSS pixels, or null when behind the camera. */
   project(x: number, y: number, z: number, out: { x: number; y: number; d: number }): boolean { this.v.set(x, y, z); const d = this.v.distanceTo(this.rig.cam.position); this.v.project(this.rig.cam); out.x = (this.v.x * 0.5 + 0.5) * this.w; out.y = (0.5 - this.v.y * 0.5) * this.h; out.d = d; return this.v.z < 1; }

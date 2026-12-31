@@ -71,6 +71,7 @@ const OWN: Record<HumanStyle, Record<string, Row>> = {
     shoot: ['nyra_shoot', 'auto', 'knives', 1, 0.8, 26], aim: ['nyra_aim', 'auto', 'knives', 1, 0.8, 22, 'hold'], guard: ['nyra_guard', 'auto', 'weapon', 1, 0, 24, 'hold'], cast: ['nyra_shoot', 'auto', 'knives', 1, 0.8, 26], bash: ['nyra_light2', 'auto', 'weapon', 1, 0.3, 32],
     light4: ['nyra_light4', 'auto', 'weapon', 1, 0.3, 36], light5: ['nyra_light5', 'own', 'weapon', 1, 0, 34], light6: ['nyra_light6', 'own', 'weapon', 1, 0, 32], heavy2: ['nyra_heavy2', 'own', 'weapon', 1, 0, 28],
     dash: ['nyra_dash', 'own', 'weapon', 1, 0, 30], riposte: ['nyra_riposte', 'own', 'weapon', 1, 0.2, 36], guard2: ['nyra_guard2', 'auto', 'weapon', 1, 0, 24, 'hold'],
+    leap_on: ['nyra_leap', 'own', 'weapon', 1, 0, 30], stab_on: ['nyra_stab', 'own', 'weapon', 1, 0, 40], vault_off: ['nyra_vault', 'own', 'weapon', 1, 0, 30],
   },
   bram: {
     mood: ['bram_mood', 'auto', 'free', 0, 0, 7],

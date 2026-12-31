@@ -24,7 +24,7 @@ import { newStats, SAVE_VERSION, type SaveData, type Stats } from './save.ts';
 import { Story, type NpcView, type Objective, type Prompt } from './story.ts';
 import { Warden, WARDEN_HP } from './warden.ts';
 import { Orc } from './orc.ts';
-import { SEATS } from './prowl.ts';
+import { big } from './prowl.ts';
 import type { Mech } from './work.ts';
 
 export const DT = 1 / 60;
@@ -92,7 +92,7 @@ export class Sim {
   private placeParty(at: Vec3, yaw: number): void {
     this.hero.body.teleport(at.x, at.y + 0.06, at.z); this.hero.yaw = yaw; copy(this.hero.prev, this.hero.p); this.hero.prevYaw = yaw; this.comp.body.teleport(at.x, at.y + 0.06, at.z); this.comp.yaw = this.comp.prevYaw = yaw; this.camYaw = yaw; this.bringPartner(true, true); this.settle();
   }
-  private settle(): void { for (const a of this.party) { a.vel.x = a.vel.y = a.vel.z = 0; copy(a.prev, a.p); a.action = null; a.stagger = 0; if (a.mode !== 'perch') a.mode = 'ground'; } this.safePos = { h: { ...this.hero.p }, c: { ...this.comp.p } }; this.comp.climb = null; }
+  private settle(): void { this.hero.cancelMantle(); this.comp.prowl?.cancel(); for (const a of this.party) { a.vel.x = a.vel.y = a.vel.z = 0; copy(a.prev, a.p); a.action = null; a.stagger = 0; if (a.mode !== 'perch') a.mode = 'ground'; } this.safePos = { h: { ...this.hero.p }, c: { ...this.comp.p } }; this.comp.climb = null; }
   recalc(full = false): void {
     const lv = this.level, h = this.hero, c = this.comp, hf = h.hp / h.maxHp, cf = c.hp / c.maxHp; h.maxHp = h.def.hp + (lv - 1) * 8 + this.bonus('hp'); c.maxHp = c.def.hp + (lv - 1) * 8; h.hp = full ? h.maxHp : Math.min(h.maxHp, Math.max(h.hp, hf * h.maxHp)); c.hp = full ? c.maxHp : Math.min(c.maxHp, Math.max(c.hp, cf * c.maxHp));
   }
@@ -197,7 +197,7 @@ export class Sim {
 
   // ---- downed, defeat, checkpoints ---------------------------------------------------------------------------
   downed(a: Actor): void {
-    a.mode = 'downed'; a.guarding = false; a.stagger = 0; a.vel.x = a.vel.z = 0; this.sfx('downed', a.p, 1);
+    if (a === this.hero) this.hero.cancelMantle(); a.mode = 'downed'; a.guarding = false; a.stagger = 0; a.vel.x = a.vel.z = 0; this.sfx('downed', a.p, 1);
     if (a === this.comp) { this.comp.down(this); if (this.control === 'companion') { if (this.hero.alive) { this.switchTo('human', true); this.emit({ t: 'toast', text: `${this.comp.def.name} is hurt`, sub: 'Help them up, or give them a moment' }); } else this.defeat(); } else if (!this.hero.alive) this.defeat(); return; }
     this.hero.action = null; this.hero.begin('downed', 1e9, { loop: true });
     if (this.control === 'companion') { this.heroDownT = 10; this.emit({ t: 'toast', text: `${this.hero.def.name.split(' ')[0]} is down`, sub: `Rouse them as ${this.comp.def.name}` }); return; }
@@ -235,7 +235,7 @@ export class Sim {
     for (let i = 0; i < 12; i++) { const ang = this.camYaw + Math.PI + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.52, r = i > 8 ? 1.1 : 1.9, q = this.nav.nearest(k, { x: base.x + Math.sin(ang) * r, y: base.y, z: base.z + Math.cos(ang) * r }, 0.7); if (!q || Math.abs(q.y - base.y) > 1.2 || distXZ(q, a.p) < a.radius + b.radius + 0.1) continue; if (!this.phys.sees({ x: base.x, y: base.y + 0.7, z: base.z }, { x: q.x, y: q.y + 0.7, z: q.z })) continue; const s = i + Math.abs(q.y - base.y) * 4; if (s < bs) { bs = s; best = q; } }
     if (!best) { const q = this.nav.nearest(k, base, 2.5); if (q && Math.abs(q.y - base.y) < 1.5) best = q; } if (!best) return false;
     if (human && !force) { const r = this.nav.path('human', this.hero.p, best); if (!r.complete || r.blocked) return false; }
-    if (b.mode === 'downed' && !force) return false; if (b instanceof Companion) { b.climb = null; if (b.mode !== 'downed') b.mode = 'ground'; }
+    if (b.mode === 'downed' && !force) return false; if (b instanceof Companion) { b.prowl?.cancel(); b.climb = null; if (b.mode !== 'downed') b.mode = 'ground'; } else b.cancelMantle();
     b.body.teleport(best.x, best.y + 0.06, best.z); copy(b.prev, b.p); b.vel.x = b.vel.y = b.vel.z = 0; b.airT = 0; b.yaw = b.prevYaw = yawTo(best, a.p); if (!b.busy || force) b.action = b.mode === 'downed' ? b.action : null; (human ? this.aiHero : this.aiComp).reset(); if (!quiet) this.fx('arrive', b.p, 0.8); return true;
   }
   private command(input: PlayerInput): void {
@@ -378,8 +378,9 @@ export class Sim {
     if (this.mapT <= 0) { this.mapT = 0.25; for (const q of this.party) { const r = q === a ? this.region : regionAt(q.p.x, q.p.y + 0.5, q.p.z); this.disc.mark(r.level, q.p.x, q.p.z, q.p.y, r.level === 0 ? 14 : r.id === 'chasm' || r.id === 'warden' ? 12 : 9); }
       const r = regionAt(a.p.x, a.p.y + 0.5, a.p.z); if (r !== this.region) { this.region = r; const first = !this.flags.has('visited_' + r.id); this.flags.add('visited_' + r.id); if (first || this.time - (this.lastRegion.get(r.id) ?? -1e9) > 240) this.emit({ t: 'region', id: r.id, name: r.name }); if (first) { this.addXp(8); if (r.id !== 'chasm' && r.id !== 'warden') this.requestSave(true); if (r.id === 'den') this.emit({ t: 'achievement', id: 'ACH_HIDDEN_DEN' }); } this.lastRegion.set(r.id, this.time); } }
     if (this.lightT <= 0) { this.lightT = 0.3; if (!this.temp.has('boss_on')) for (const w of WAYLIGHTS) { if (w.need && !this.has(w.need)) continue; if (dist(a.p, fromA(w.p)) < 2.9 && this.waylight !== w.id && a === this.hero) this.kindle(w.id); }
+      if (a === this.comp && this.comp.prowl) { const o = this.comp.prowl.opening; if (o?.kind === 'takedown') this.hint('takedown'); if (this.foes.some((f) => big(f.kind) && f.alive && dist(f.p, a.p) < 14 && !f.deaf)) this.hint('spring'); }
+      if (a === this.hero && this.hero.prowl && this.comp.alive && this.foes.some((f) => big(f.kind) && f.alive && f.engaged && dist(f.p, a.p) < 14 && !f.deaf)) this.hint('duo');
       if (this.combatT > 0) { this.hint('combat'); if (a.hp < a.maxHp * 0.55) this.hint('heal'); if (this.stats.kills > 0) this.hint('lock'); if (this.stats.kills > 0 && a === this.hero && this.foes.some((f) => f.alive && f.engaged && dist(f.p, a.p) > 6)) this.hint('aim'); if (this.stats.kills > 2) this.hint('signature'); if (this.stats.kills > 3 && this.control === 'human') this.hint('chain'); if (this.stats.kills > 4) this.hint('distract'); }
-      if (a === this.comp && this.comp.prowl) { const o = this.comp.prowl.opening; if (o?.kind === 'takedown') this.hint('takedown'); if (this.foes.some((f) => f.kind in SEATS && f.alive && dist(f.p, a.p) < 14 && !f.deaf)) this.hint('spring'); }
       if (a === this.hero && this.hero.p.z < 17 && this.hero.p.z > 12) this.hint('jump'); if (a === this.hero && this.combatT <= 0) for (const l of LADDERS) if (Math.abs(a.p.y - l.p[1]) < 1 && Math.hypot(a.p.x - l.p[0], a.p.z - l.p[2]) < 3.2) this.hint('ladder'); if (this.control === 'companion' && this.aiHero.status === 'wait' && this.flags.has('gate1_open')) this.hint('recall'); if (this.region.id === 'upper_works' && this.has('visited_upper_works')) this.hint('approach'); }
     if (this.story.conduit()?.ready && !this.digging && !this.beamFx) { this.sealT += dt; if (this.sealT > 24) this.conduitHint(); } else this.sealT = Math.min(this.sealT, 12);
     if (this.comp.sensing) { this.hintDone('scent'); if (this.trailT <= 0) { this.trailT = 1.2; this.trail = this.story.trail(); for (const f of this.foes) if (f.alive && dist(f.p, this.comp.p) < 26) f.revealed = Math.max(f.revealed, 2.4); } } else this.trailT = Math.min(this.trailT, 0);

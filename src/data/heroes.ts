@@ -43,6 +43,8 @@ export interface HeroDef {
   /** A heavy blow that follows straight on from a quick one, a strike out of a sprint or a roll, and the answer to a blow that was stopped. */
   swing: AttackDef; dash: AttackDef; riposte: AttackDef;
   signatureName: string; signatureText: string;
+  /** Gets up on the back of the largest enemies while they mind somebody else, from this far off. */
+  backs?: { reach: number };
   guard: { kind: 'parry' | 'veil' | 'shield' | 'barrier'; block: number; drain: number; arc: number; name: string; text: string };
   roll: RollDef;
   weapon: string; weaponName: string; weaponT2: string;
@@ -78,7 +80,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     traits: ['Balanced sword strings', 'Bow for distant threats', 'Tracks and trails glow brighter'],
   },
   nyra: {
-    id: 'nyra', name: 'Nyra Voss', title: 'The Shadowblade', companion: 'onyx', gender: 'female', scale: 0.96,
+    id: 'nyra', backs: { reach: 4.6 }, name: 'Nyra Voss', title: 'The Shadowblade', companion: 'onyx', gender: 'female', scale: 0.96,
     hp: 90, stamina: 115, staminaRegen: 32, armor: 0.02, poise: 16, walk: 2, run: 5, sprint: 7.4, accel: 34, jump: 6, climb: 0.8, noise: 0.45,
     lights: [
       A({ anim: 'light1', windup: 0.13, active: 0.1, recover: 0.19, dmg: 10, poise: 7, range: 2, arc: 130, lunge: 3, push: 1.4, sfx: 'swing_dagger' }),
@@ -101,7 +103,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     roll: { kind: 'dive', name: 'Diving roll', text: 'Throws herself flat through the air and rolls out of the landing. The longest of the leaps aside.', time: 0.76, speed: 9.2, iframes: 0.5, cost: 18 },
     weapon: 'nyra_blade', weaponName: 'Twin duskfangs', weaponT2: 'Twin nightglass fangs',
     style: 'Fast twin blades and ambush', blurb: 'She learned silence from a panther. The panther learned patience from her.',
-    traits: ['Quick twin-blade chains', 'Triple damage from hiding', 'Quiet footsteps'],
+    traits: ['Quick twin-blade chains', 'Quiet, with triple damage from hiding', 'Leaps on the backs of giants while Onyx holds their eye'],
   },
   bram: {
     id: 'bram', name: 'Bram Stoneheart', title: 'The Guardian', companion: 'bristle', gender: 'male', scale: 1.05,

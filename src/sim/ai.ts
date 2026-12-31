@@ -5,6 +5,7 @@ import { Enemy, type Foe } from './enemy.ts';
 import { Hero } from './hero.ts';
 import { angDiff, clamp, dist, distXZ, yawTo, type Vec3 } from './math.ts';
 import { PathFollower } from './nav.ts';
+import { big } from './prowl.ts';
 import type { Sim } from './sim.ts';
 import { Warden } from './warden.ts';
 
@@ -125,7 +126,8 @@ export class PartnerAI {
     let want = ranged ? 7 : boss ? (opening ? 0.4 : alone ? 9 : 5.5) : this.atkCd > 0.5 ? 2.4 : 0.5;
     if (me.hp < me.maxHp * 0.3) want = Math.max(want, boss ? 10 : 6);
     if (bird) { const up = this.atkCd > 0.3 ? 2.6 : 0.7, r = this.atkCd > 0.3 ? 3.6 : 0.4, ang = sim.time * 0.9 + 1.2; this.flyTo(me as Companion, { x: f.p.x + Math.cos(ang) * r, y: f.p.y + (boss ? 4 : up), z: f.p.z + Math.sin(ang) * r }, it, true); if (this.atkCd <= 0 && gap < 2.6) { if (Math.random() < 0.35) it.heavy = true; else it.light = true; this.atkCd = boss && !opening ? 3.4 : 1.7; } return; }
-    const o = me instanceof Companion ? me.prowl?.opening : null; if (o?.kind === 'back' && this.atkCd < 0.6 && (!alone || opening || Math.random() < 0.02)) { it.heavy = true; this.atkCd = 2.6; return; }
+    const pr = me.prowl, busy = !!pr && pr.cd <= 0 && big(f.kind) && f.target !== me && !f.deaf; if (busy && !ranged && me.hp > me.maxHp * 0.3) want = Math.min(want, hero ? 1.8 : 2.6); // close enough to get up on its back while it minds the other one
+    const o = pr?.opening; if (o?.kind === 'back' && this.atkCd < 0.6 && (!alone || opening || Math.random() < 0.02)) { it.heavy = true; this.atkCd = 2.6; return; }
     const err = gap - want, los = d < 11 && Math.abs(f.p.y - me.p.y) < 1.2 && (d < 2.5 || boss || sim.phys.sees(me.chest(), f.chest()));
     if (Math.abs(err) > 0.35) {
       if (err > 0 && !los) { this.goTo(sim, me, f.p, it, 0.5, err > 5, dt); it.face = null; }

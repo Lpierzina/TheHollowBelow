@@ -24,7 +24,7 @@ export class Companion extends Actor {
   /** Only hunters stalk. */ readonly prowl: Prowl | null;
   /** Rate of the turn it is in, rad/s: it builds up and dies away. */ private turnV = 0; /** Seconds for which it goes where it is pointed, wall or no wall. */ private bold = 0;
   /** On its way down from an edge: first it gathers itself (`coil` seconds), then it flies. */ private drop: { l: Leap; coil: number; full: number; t: number } | null = null; private dropCd = 0; private perchCd = 0; private aside = 0; private asideT = 0;
-  constructor(def: CompanionDef, phys: Physics) { super(def.id, phys, def.radius, def.height, 0.4); this.def = def; this.hp = this.maxHp = def.hp; this.lip = 0.95; this.prowl = def.stalk ? new Prowl(this) : null; }
+  constructor(def: CompanionDef, phys: Physics) { super(def.id, phys, def.radius, def.height, 0.4); this.def = def; this.hp = this.maxHp = def.hp; this.lip = 0.95; this.prowl = def.stalk ? new Prowl(this, def.stalk.reach) : null; }
   get busy(): boolean { return (!!this.action && !this.action.soft) || !!this.errand || !!this.prowl?.ride; }
   get flying(): boolean { return this.mode === 'fly'; }
 
