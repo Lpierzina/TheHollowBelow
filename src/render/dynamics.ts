@@ -4,7 +4,9 @@ import type { RegionId } from '../world/layout.ts';
 import type { Placed } from '../world/props.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Particles } from './fx/particles.ts';
+import { TURN, WHEEL } from '../world/mill.ts';
 import { CAPSTAN, LEVER, travel } from '../sim/work.ts';
+import { wheelWater } from './world/mill.ts';
 import { lit } from './lit.ts';
 import type { WorldView } from './world/world.ts';
 
@@ -25,7 +27,7 @@ export class Dynamics {
     const reg = (p: readonly number[]): RegionId => { let b: RegionId = 'stonehaven', bd = 1e9; for (const i of INTERACTS) { const d = Math.hypot(i.p[0] - p[0], i.p[1] - p[1], i.p[2] - p[2]); if (d < bd) { bd = d; b = i.region; } } return b; };
     for (const s of w.special) {
       const v = s.id === 'machine' ? 'machine' : s.id === 'seal' ? 'seal' : '', o = kit.spawn(s.prop, v, v === 'machine' ? { glow: this.coreGlow } : v === 'seal' ? { glow: this.sealGlow } : {}); w.matrix(s).decompose(o.position, o.quaternion, o.scale); this.group.add(o); this.specials.push({ o, region: s.region as RegionId, part: null }); const n = (k: string): Object3D | null => o.getObjectByName(k) ?? null, sp = (k: string, axis: 'x' | 'y' | 'z', r: number, of: 'wheel' | 'power' | 'machine' | 'boss') => { const c = n(k); if (c) this.spin.push({ o: c, axis, k: r, of, region: s.region as RegionId }); };
-      if (s.id === 'wheel') sp('water_wheel_rotor', 'x', 1, 'wheel'); if (s.prop === 'gear_wall') { const of = s.id === 'overhead' ? 'boss' : 'power'; sp('gw_1', 'z', 1, of); sp('gw_2', 'z', -1.6, of); sp('gw_3', 'z', 1.25, of); sp('gw_4', 'z', -2.1, of); }
+      if (s.id === 'wheel') sp('water_wheel_rotor', 'x', TURN, 'wheel'); if (s.prop === 'gear_wall') { const of = s.id === 'overhead' ? 'boss' : 'power'; sp('gw_1', 'z', 1, of); sp('gw_2', 'z', -1.6, of); sp('gw_3', 'z', 1.25, of); sp('gw_4', 'z', -2.1, of); }
       if (s.id === 'machine') { sp('mc_ring1', 'x', 0.7, 'machine'); sp('mc_ring2', 'y', -0.9, 'machine'); sp('mc_ring3', 'z', 1.2, 'machine'); sp('mc_core', 'y', 0.5, 'machine'); }
       if (s.id === 'warden_gate') { this.gateL = n('warden_gate_door_l'); this.gateR = n('warden_gate_door_r'); }
       if (s.id === 'seal') { for (let i = 1; i <= 8; i++) { const c = n('seal_petal_' + i); if (c) this.petals.push(c); } for (let i = 1; i <= 3; i++) { const c = n('seal_ring_' + i); if (c) this.rings.push(c); } }
@@ -70,7 +72,7 @@ export class Dynamics {
       if (n === 'lever_handle') p.rotation.x = (LEVER.from + (LEVER.to - LEVER.from) * k) * D; else if (n === 'winch_wheel') p.rotation.x = k * 9; else if (n === 'crank_wheel_rotor') p.rotation.y = k * CAPSTAN; else if (n === 'conduit_drum') p.rotation.y = (h.base + k) * 90 * D; else if (n === 'pressure_drum_plate') p.position.y = (p.userData.y0 ??= p.position.y) - 0.08 * k; else if (n === 'perch_lever_arm') p.rotation.x = 40 * D * k; else if (n === 'glyph_key') { p.position.y = 1.035 - 0.05 * k; this.keyGlow.emissiveIntensity = has('warden_gate') ? 1.1 + 0.35 * Math.sin(t * 2.6) * (1 - k) + 2.2 * k : 0.06; } else if (n === 'vault_chest_lid') { p.rotation.x = -104 * D * k; if (k > 0.3 && Math.random() < dt * 5) parts.burst({ n: 1, x: h.o.position.x, y: h.o.position.y + 0.55, z: h.o.position.z, r: 0.45, vy: 0.25, life: 0.9, size: 0.1, cell: 7, spin: 2, c: [1, 0.78, 0.36], add: true, fadeIn: 0.2 }); }
     }
     // machinery spins up and winds down
-    const S = this.speed, go = (k: keyof typeof S, on: boolean, v: number) => { S[k] += ((on ? v : 0) - S[k]) * Math.min(1, dt * 0.55); }; go('wheel', has('ww_flow') && has('ww_brake'), 0.75); go('power', has('ww_power'), 0.6); go('machine', has('warden_gate'), 0.9); go('boss', has('boss_on') || has('warden_dead'), 0.35);
+    const S = this.speed, go = (k: keyof typeof S, on: boolean, v: number) => { S[k] += ((on ? v : 0) - S[k]) * Math.min(1, dt * 0.55); }; go('wheel', has('ww_flow') && has('ww_brake'), WHEEL.speed); wheelWater.spin.value = S.wheel; wheelWater.run.value = (S.wheel / WHEEL.speed) * this.w.water.flow.value; wheelWater.turn.value = (wheelWater.turn.value + S.wheel * dt) % (Math.PI * 2); go('power', has('ww_power'), 0.6); go('machine', has('warden_gate'), 0.9); go('boss', has('boss_on') || has('warden_dead'), 0.35);
     for (const s of this.spin) if (S[s.of] > 0.002 && vis(s.region)) s.o.rotation[s.axis] += S[s.of] * s.k * dt; this.coreGlow.value = 0.2 + Math.min(1, S.machine) * 1.1 + Math.sin(t * 2) * 0.05;
     this.w.water.update(has('ww_flow'), dt);
     // lift

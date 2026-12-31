@@ -2,32 +2,53 @@ import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedBuf
 import type { FallMesh } from '../../world/falls.ts';
 import { rng } from '../../world/noise.ts';
 import { FALLS, WATERS, type Fall, type Water } from '../../world/layout.ts';
+import { WHEEL } from '../../world/mill.ts';
 import { lit, U, VOL_GLSL } from '../lit.ts';
+import { STONES } from '../../world/waterSpots.ts';
+import { makeDrips } from './drips.ts';
+import { makeMill, wheelWater } from './mill.ts';
 import { addPatch } from '../shaderPatch.ts';
 import { touches, type RegionSet } from './terrain.ts';
 
 /** Flowing, reflective surface: two scrolling noise layers for ripples, foam along the banks, body colour by view angle. */
-function waterMaterial(w: Water, level: { value: number }, lands: Vector4[], map: Texture): MeshStandardMaterial {
-  const m = new MeshStandardMaterial({ color: new Color(...w.color), roughness: 0.05, metalness: 0, transparent: true, opacity: w.kind === 'pool' ? 0.72 : 0.86, depthWrite: true });
+function waterMaterial(w: Water, level: { value: number }, lands: Vector4[], stones: Vector4[], map: Texture): MeshStandardMaterial {
+  const m = new MeshStandardMaterial({ color: new Color(...w.color), roughness: { stream: 0.26, channel: 0.12, pool: 0.05, abyss: 0.05, fall: 0.05 }[w.kind], metalness: 0, transparent: true, opacity: w.kind === 'pool' ? 0.72 : 0.86, depthWrite: true });
   const speed = { stream: 0.55, channel: 1.5, pool: 0.02, abyss: 0.05, fall: 1 }[w.kind], scale = w.kind === 'abyss' ? 0.05 : w.kind === 'pool' ? 0.5 : 0.42;
-  addPatch(m, `water:${w.kind}:${lands.length}`, (s) => {
-    if (lands.length) { s.uniforms.uLand = { value: lands }; s.uniforms.tFall = { value: map }; }
-    s.uniforms.uNoise = U.uNoise; s.uniforms.uLevel = level;
+  addPatch(m, `water:${w.kind}:${lands.length}:${stones.length}`, (s) => {
+    s.uniforms.tFall = { value: map }; if (lands.length) s.uniforms.uLand = { value: lands };
+    if (stones.length) s.uniforms.uStone = { value: stones };
+    s.uniforms.uNoise = U.uNoise; s.uniforms.uLevel = level; s.uniforms.uRun = wheelWater.run;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vFlow = uv;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vFlow; uniform float uLevel;${lands.length ? ` uniform vec4 uLand[${lands.length}]; uniform sampler2D tFall;` : ''}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vFlow; uniform float uLevel, uRun;${stones.length ? ` uniform vec4 uStone[${stones.length}];` : ''}${lands.length ? ` uniform vec4 uLand[${lands.length}];` : ''} uniform sampler2D tFall;`)
       .replace('#include <normal_fragment_maps>', /* glsl */`
       { float sp = ${speed.toFixed(3)} * uTime; vec2 a = vec2(vFlow.x * 1.2, vFlow.y - sp) * ${scale.toFixed(3)}, b = vec2(vFlow.x * 0.7 + 3.1, vFlow.y * 1.3 - sp * 1.35) * ${(scale * 2.3).toFixed(3)};
         float e = 0.03; float t = uTime * 0.05;
-        #define WH(p, q) (texture(uNoise, vec3(p, t)).r * 0.65 + texture(uNoise, vec3(q, t * 1.7 + 0.4)).r * 0.35)
+        #define WH(p, q) (texture(uNoise, vec3(p, t)).r * 0.65 + texture(uNoise, vec3(q, t * 1.7 + 0.4)).r * 0.35${w.kind === 'stream' || w.kind === 'channel' ? ' + (texture(uNoise, vec3(q * 2.7 + 0.2, t * 2.6 + 0.8)).r - 0.5) * 0.16' : ''})
         float h0 = WH(a, b), hx = WH(a + vec2(e, 0.0), b + vec2(e, 0.0)), hy = WH(a + vec2(0.0, e), b + vec2(0.0, e));
-        vec2 g = vec2(h0 - hx, h0 - hy) / e * ${w.kind === 'pool' ? '0.05' : w.kind === 'abyss' ? '0.12' : '0.24'};
-        normal = normalize((viewMatrix * vec4(normalize(vec3(g.x, 1.0, g.y)), 0.0)).xyz);
-        ${w.kind === 'stream' || w.kind === 'channel' ? `float edge = abs(vFlow.x) / ${(w.w / 2).toFixed(2)}, lace = texture(uNoise, vec3(vFlow.x * 0.9, (vFlow.y - sp * 1.1) * 0.55, t * 3.0)).a; float foam = smoothstep(0.80, 1.02, edge + (h0 - 0.5) * 0.7) * smoothstep(0.35, 0.62, lace) * 0.7 + smoothstep(0.60, 0.72, h0) * smoothstep(0.52, 0.7, lace) * 0.4; diffuseColor.rgb *= mix(0.22, 0.75, edge * edge); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.78, 0.78), foam * uLevel); diffuseColor.a = mix(diffuseColor.a, 0.95, foam); roughnessFactor = mix(roughnessFactor, 0.6, foam);` : ''}
+        vec2 g = vec2(h0 - hx, h0 - hy) / e * ${w.kind === 'pool' ? '0.05' : w.kind === 'abyss' ? '0.12' : w.kind === 'stream' ? '0.20' : '0.24'};
+        // no ripple is steeper than water stands, and none turns its back on the eye: that would shade as a black hole
+        g /= sqrt(1.0 + dot(g, g) * 5.0); vec3 up = normalize(vec3(g.x, 1.0, g.y)), eye = normalize(cameraPosition - vLitW); up = normalize(up + eye * max(0.0, 0.16 - dot(up, eye)));
+        normal = normalize((viewMatrix * vec4(up, 0.0)).xyz);
+        ${w.kind === 'stream' || w.kind === 'channel' ? `float edge = abs(vFlow.x) / ${(w.w / 2).toFixed(2)}; vec2 run = vec2(vFlow.x, vFlow.y - sp * 1.05); float fine = texture2D(tFall, run * vec2(0.52, 0.24)).b * 0.6 + texture2D(tFall, run * vec2(1.1, 0.62) + 0.37).b * 0.4;
+        // dark where it is deep, clear over the shallows, a broken white line along the banks and, in the stream, a fleck here and there
+        float bank = smoothstep(0.84, 1.0, edge + (h0 - 0.5) * 0.45), foam = bank * smoothstep(0.50, 0.78, fine + 0.12) * 0.7${w.kind === 'stream' ? ' + smoothstep(0.60, 0.74, h0) * smoothstep(0.55, 0.85, fine) * 0.45' : ''};
+        diffuseColor.rgb *= mix(${w.kind === 'stream' ? '0.13, 0.62' : '0.18, 0.60'}, edge * edge); diffuseColor.a = mix(0.93, ${w.kind === 'stream' ? '0.50' : '0.80'}, smoothstep(0.55, 1.0, edge)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.78, 0.78), foam * uLevel); diffuseColor.a = mix(diffuseColor.a, 0.95, foam); roughnessFactor = mix(roughnessFactor, 0.6, foam);` : ''}
         ${lands.length ? `// where a fall comes down: a boil of white that spreads outward and breaks up
         for (int i = 0; i < ${lands.length}; i++) { vec2 d = vLitW.xz - uLand[i].xy; float R = uLand[i].z, r = length(d) / R; if (r > 2.6) continue; vec2 o = d / max(length(d), 0.05); float p0 = fract(uTime * 0.45), p1 = fract(p0 + 0.5), k = abs(p0 * 2.0 - 1.0), z = 1.1 / sqrt(R);
           float fr = mix(texture2D(tFall, (vLitW.xz - o * p0 * R * 0.8) * z * 0.5).b, texture2D(tFall, (vLitW.xz - o * p1 * R * 0.8) * z * 0.5 + 0.37).b, k), rings = 0.5 + 0.5 * sin(r * 13.0 - uTime * 7.0 + h0 * 5.0);
           float boil = smoothstep(1.5, 0.35, r + (h0 - 0.5) * 0.9), lace = boil * smoothstep(0.62 - boil * 0.55, 0.9 - boil * 0.35, fr + 0.12) + smoothstep(2.5, 1.0, r) * smoothstep(0.80, 1.0, rings) * 0.16; lace *= uLevel;
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.66, 0.82, 0.83), min(lace, 1.0) * 0.9); diffuseColor.a = mix(diffuseColor.a, 0.96, min(lace, 1.0)); roughnessFactor = mix(roughnessFactor, 0.7, min(lace, 1.0)); }` : ''}
+        ${stones.length ? `// it piles up against whatever stands in it, slips round the sides and closes again behind
+        { float foam = 0.0; for (int i = 0; i < ${stones.length}; i++) { vec2 d = vFlow + (vec2(h0, hx + hy - h0) - 0.5) * 0.7 - uStone[i].xy, h = uStone[i].zw * 0.96; vec2 o = max(abs(d) - h, 0.0); float q = length(o); if (q > 3.2) continue;
+            float collar = smoothstep(0.34, 0.02, q + (h0 - 0.5) * 0.36) * (d.y < 0.0 ? 1.0 : 0.72), tail = d.y - h.y, trail = smoothstep(0.0, 0.25, tail) * exp(-max(tail, 0.0) / (0.5 + h.x)) * smoothstep(0.30, 0.05, abs(abs(d.x) - h.x * exp(-max(tail, 0.0) * 0.55)) + (h0 - 0.5) * 0.30) * smoothstep(3.2, 2.0, q);
+            foam = max(foam, max(collar, trail * 0.85)); }
+          float cut = texture2D(tFall, (vFlow - vec2(0.0, sp * 0.8)) * 0.62).b * 0.55 + texture2D(tFall, (vFlow - vec2(0.0, sp * 0.8)) * 1.3 + 0.21).b * 0.45, fleck = foam * smoothstep(0.72 - foam * 0.52, 0.95 - foam * 0.35, cut + 0.10) * uLevel;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.64, 0.80, 0.80), fleck * 0.85); diffuseColor.a = mix(diffuseColor.a, 0.96, fleck); roughnessFactor = mix(roughnessFactor, 0.65, fleck); }` : ''}
+        ${w.kind === 'channel' && lands.length ? `// the wheel beats the race white where its paddles go in, and drags a wake behind it
+        { float down = (vLitW.z - ${WHEEL.z.toFixed(2)}) * ${WHEEL.flow.toFixed(1)}, off = abs(vLitW.x - ${WHEEL.x.toFixed(2)}), beat = 0.75 + 0.25 * sin(uTime * ${(WHEEL.speed * WHEEL.paddles).toFixed(2)});
+          float wake = smoothstep(1.4, 2.7, down) * exp(-max(down - 3.0, 0.0) / 6.5) * smoothstep(1.5 + 0.04 * down, 0.3, off + (h0 - 0.5) * 0.8), dip = smoothstep(1.3, 0.2, length(vec2(down + 2.6, off * 0.8)) + (h0 - 0.5) * 0.7) * beat, churn = max(wake, dip) * uRun;
+          vec2 q = vec2(off * sign(vLitW.x - ${WHEEL.x.toFixed(2)}), vFlow.y - sp * 1.15); float fr = texture2D(tFall, q * 0.45).b * 0.6 + texture2D(tFall, q * 0.95 + 0.4).b * 0.4, lace = churn * smoothstep(0.70 - churn * 0.55, 0.95 - churn * 0.35, fr + 0.10);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.64, 0.80, 0.81), min(lace, 1.0) * 0.9); diffuseColor.a = mix(diffuseColor.a, 0.96, min(lace, 1.0)); roughnessFactor = mix(roughnessFactor, 0.7, min(lace, 1.0)); }` : ''}
         ${w.kind === 'pool' ? 'float r = length(vFlow); diffuseColor.a *= smoothstep(1.0, 0.72, r + (h0 - 0.5) * 0.5);' : ''} }`);
   });
   lit(m); return m;
@@ -43,6 +64,12 @@ function ribbon(p: readonly (readonly [number, number, number])[], w: number): B
 /** Smooth a polyline so streams bend instead of kinking. */
 function curve(p: readonly (readonly [number, number, number])[], n = 6): [number, number, number][] {
   const o: [number, number, number][] = []; for (let i = 0; i + 1 < p.length; i++) { const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)]; for (let k = 0; k < n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t; o.push([0, 1, 2].map((q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t2 + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t3)) as [number, number, number]); } } o.push([...p[p.length - 1]] as [number, number, number]); return o;
+}
+
+/** Where something stands, told the way the water sees it: across the course, along it, and half its size in both directions. */
+function onCourse(p: readonly (readonly [number, number, number])[], [x, z, across, along]: readonly number[]): Vector4 {
+  let run = 0, near = 1e9, at = [0, 0]; for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, t = Math.max(0, Math.min(l, ((x - a[0]) * dx + (z - a[2]) * dz) / l)), ox = x - a[0] - (dx / l) * t, oz = z - a[2] - (dz / l) * t, d = Math.hypot(ox, oz); if (d < near) { near = d; at = [(-ox * dz + oz * dx) / l, run + t]; } run += l; }
+  const k = across > 1.2 ? 0.78 : 1; return new Vector4(at[0], at[1], across * k, along * k); // great rocks are narrower at the water than their boxes
 }
 
 /** Everything a fall shares: its look at a moment is only a matter of when the water passed the lip. */
@@ -104,14 +131,15 @@ export class WaterWorld {
   constructor(out: RegionSet[], courses: FallMesh[], map: Texture, rich: number) {
     this.group.name = 'water';
     for (const w of WATERS) {
-      let g: BufferGeometry; const level = w.flag ? this.flow : { value: 1 };
-      if (w.kind === 'stream' || w.kind === 'channel') g = ribbon(w.kind === 'stream' ? curve(w.p) : w.p, w.w);
+      let g: BufferGeometry; const line = w.kind === 'stream' ? curve(w.p) : w.p, stones = (STONES[w.id] ?? []).map((q) => onCourse(line, q)), level = w.flag ? this.flow : { value: 1 };
+      if (w.kind === 'stream' || w.kind === 'channel') g = ribbon(line, w.w);
       else { const l = w.l ?? w.w; g = new PlaneGeometry(w.w * (w.kind === 'pool' ? 1.25 : 1), l * (w.kind === 'pool' ? 1.25 : 1), 1, 1); g.rotateX(-Math.PI / 2); g.translate(...w.p[0]); const uv = g.attributes.uv as BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, w.kind === 'pool' ? uv.getX(i) * 2 - 1 : uv.getX(i) * w.w, w.kind === 'pool' ? uv.getY(i) * 2 - 1 : uv.getY(i) * l); }
       // falls that come down in this water churn it up
       g.computeBoundingBox(); const b = g.boundingBox!, y = w.p[0][1] + (w.flag ? 0 : 0), lands = w.kind === 'pool' ? [] : FALLS.flatMap((f, i) => { const c = courses[i]; if (!c || Math.abs(f.bottom - y) > 0.6) return []; const last = (c.rows - 1) * c.cols, q = [0, 0, 0]; let n = 0; for (let k = 0; k < c.cols; k++) if (Math.abs(c.pos[(last + k) * 3 + 1] - f.bottom) < 0.6) { n++; q[0] += c.pos[(last + k) * 3]; q[1] += c.pos[(last + k) * 3 + 2]; } return n ? [new Vector4(q[0] / n, q[1] / n, f.w * 0.5 + (f.top[1] - f.bottom > 30 ? 4 : 0.7), 1)] : []; });
-      const m = new Mesh(g, waterMaterial(w, level, lands, map)); m.receiveShadow = false; m.renderOrder = 2; m.name = w.id; this.group.add(m); if (w.flag) { this.channel = m; this.chan = w; }
+      const m = new Mesh(g, waterMaterial(w, level, lands, stones, map)); m.receiveShadow = false; m.renderOrder = 2; m.name = w.id; this.group.add(m); if (w.flag) { this.channel = m; this.chan = w; }
       const rs = touches(b.min.toArray(), b.max.toArray(), 0); rs.add(w.region); out.push({ mesh: m, regions: rs, box: b });
     }
+    this.group.add(makeMill(map, rich, out), makeDrips(out));
     FALLS.forEach((f, i) => { if (courses[i]) this.fall(f, courses[i], map, rich, out, i); });
   }
   private fall(f: Fall, c: FallMesh, map: Texture, rich: number, out: RegionSet[], no: number): void {

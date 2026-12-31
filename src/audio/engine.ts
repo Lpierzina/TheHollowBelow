@@ -61,7 +61,7 @@ export class AudioEngine {
       if (id === 'secret' || id === 'level') { this.score.stinger(id); return; } // these two are musical
       const cut = id.indexOf('_'), who = TELLS[id] ?? (cut > 0 ? id.slice(0, cut) : ''); if (this.f.scene === 'play' && SPECIES.includes(who)) this.companion = who;
       const all = this.bank.man?.sfx, key = this.companion && all?.[id + '_' + this.companion] ? id + '_' + this.companion : id, d = all?.[key]; if (!all) return; if (!d) { this.warn('no sound for ' + id); return; }
-      this.play(key, d, o, 'sfx'); if (d.prio >= 3) this.score.duck(0.55, 0.9);
+      this.play(key, d, o, id.startsWith('drip_') ? 'amb' : 'sfx'); if (d.prio >= 3) this.score.duck(0.55, 0.9);
     });
   }
   ui(id: Ui): void { this.guard(() => { const d = this.bank.man?.sfx['ui_' + id]; if (d) this.play('ui_' + id, d, {}, 'head'); else if (this.bank.man) this.warn('no sound for ui ' + id); }); }

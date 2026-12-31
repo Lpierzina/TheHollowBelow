@@ -87,12 +87,24 @@ def _(r, n):
     t = np.arange(n) / n; bel = np.maximum(0, np.sin(TAU * 3 * t)) ** 1.4; air = norm(colored(r, n, -4, 180, 2600)); return norm(flames(r, n, 1, .35, 40) * (.55 + .45 * bel) + air * bel * 1.1 + .25 * air * np.maximum(0, -np.sin(TAU * 3 * t)) ** 3)
 
 
-@loop('water_wheel', 9.6, -10, 6, 42)
+@loop('water_wheel', TAU / .75, -10, 6, 42)
 def _(r, n):
-    it = [];
-    for k in range(8):
-        t = k * 1.2 + r.uniform(-.03, .03); it += [(max(0, t), unit(whoosh(r, .8, [(0, 300), (.12, 900), (.8, 380)], 1.0, [(0, 0), (.1, 1), (.8, 0)])), .8), (t + .1, unit(bubbles(r, .7, 26, 260, 1500)), .55), (t + .12, strike('wood', rng('paddle'), 3.4, hard=.25, click=.3, vary=r), .5), (t + .5, unit(creak(r, .55, [(0, 26), (.3, 40), (.55, 22)], 3.0)), .3 if k % 2 else .16)]
-    return norm(ringin(it, n)) + norm(colored(r, n, -4, 160, 3600)) * sway(r, n, 1.6, .7) * .55
+    """One full turn at 0.75 radians a second: sixteen paddles, each a dull slap, a gulp and the water running off as it comes up again."""
+    step = n / SR / 16; it = []
+    for k in range(16):
+        t = k * step + r.uniform(0, .03); g = r.uniform(.7, 1.15)
+        it += [(t, lp(thump(116, 56, .24, .03, .006), 420), .8 * g), (t, unit(whoosh(r, .34, [(0, 240), (.06, 640), (.34, 260)], .9, [(0, 0), (.04, 1), (.34, 0)])), .75 * g), (t + .07, unit(bubbles(r, .44, 15, 180, 900, long=1.5)), .55 * g)]
+        if k % 4 == 1: it.append((t + .05, strike('wood', rng('paddle'), 3.6, hard=.18, click=.12, vary=r), .34))
+    for t in (1.2, 5.3): it.append((t, unit(creak(r, 1.5, [(0, 16), (.7, 25), (1.5, 14)], 3.6)), .24))
+    pour = norm(soft(torrent(r, n, [(150, 420, 60, .06, .85), (380, 950, 150, .03, .7), (900, 2200, 300, .014, .50), (2000, 4200, 420, .007, .24)]), 6000))
+    return norm(ringin(it, n)) * .8 + pour * (.70 + .30 * np.cos(TAU * 16 * np.arange(n) / n - 2.4)) * sway(r, n, .8, .75) * .8
+
+
+@loop('water_race', 10, -14, 5, 34, file='water')
+def _(r, n):
+    """A deep, quick channel between walls: more body and less patter than the stream in the grotto."""
+    y = torrent(r, n, [(70, 190, 26, .15, .9), (170, 460, 64, .075, 1), (420, 1000, 140, .034, .62), (900, 2100, 240, .017, .44), (2000, 3900, 380, .009, .22)])
+    return norm(soft(y, 5600)) * sway(r, n, 1.0, .64) + norm(bubbles(r, n / SR, 380, 170, 820, circular=True, long=1.6)) * .45
 
 
 @loop('gears', 7.2, -13, 5, 34)
@@ -199,6 +211,18 @@ O = dict(sheet='air', prio=0, cd=.1, poly=3, vary=(.06, 3), ref=5, far=60, send=
 @sfx('amb_drip', 6, -20, **O)
 def _(r, i):
     f = r.uniform(700, 1500); return mix((bubble(f, .07, .5, .001), 1), (bubble(f * r.uniform(1.2, 1.5), .05, .6, .001), .5, r.uniform(.03, .06)), (unit(hp(white(r, 260), 2500, 1) * np.exp(-np.arange(260) / 40)), .12), (bubble(f * .6, .06, .3), .3, .09))
+
+
+@sfx('drip_water', 6, -22, **{**O, 'cd': .04, 'poly': 4, 'ref': 2.5, 'far': 20})
+def _(r, i):
+    """A drop into standing water: the little gulp of air it takes down with it is the note."""
+    f = r.uniform(620, 1350); return mix((bubble(f, .09, .45, .001), 1), (bubble(f * r.uniform(1.25, 1.6), .05, .7, .001), .34, r.uniform(.035, .07)), (lp(thump(300, 170, .03, .008, .001), 1400), .30), (bubble(f * .55, .07, .3), .22, .1))
+
+
+@sfx('drip_stone', 6, -26, **{**O, 'cd': .04, 'poly': 4, 'ref': 2, 'far': 15})
+def _(r, i):
+    """A drop on wet stone: a small flat pat, no ring."""
+    f = r.uniform(480, 820); return mix((lp(thump(f, f * .55, .035, .01, .001), 2600), 1), (unit(bp(white(r, ns(.03)), 900, 3200) * np.exp(-np.arange(ns(.03)) / (SR * .006))), .35), (bubble(f * 2.2, .03, .5, .001), .18, r.uniform(.02, .04)))
 
 
 @sfx('amb_creak', 4, -21, **O)

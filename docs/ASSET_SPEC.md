@@ -55,6 +55,9 @@ Fur length 0..1 per vertex in custom attribute `_FUR` (arrives as `_fur` in thre
 
 ### Falling water
 
+`npx tsx tools/world/bakeWater.ts`, run after props have moved, finds what stands in running water and where water can drip, and writes `src/world/waterSpots.ts`. The great wheel's numbers are
+in `src/world/mill.ts`.
+
 Waterfalls are listed in `src/world/layout.ts`. `npx tsx tools/world/bakeFalls.ts` lets the water run down the finished rock, strand by strand, and writes where it clings, leaves the
 edge, strikes a ledge and lands to `public/assets/world/falls.hbz`. The rock is worn where the water runs, so this comes first of all world bakes:
 `bakeFalls`, `bakeMesh`, `bakePlace`, `bakeNav human` and `small`, `bakeLight`, `bakeMap`. `src/render/world/water.ts` draws sheets, foam, spray, mist and wet rock from it, and
