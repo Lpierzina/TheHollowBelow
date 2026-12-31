@@ -1,5 +1,5 @@
 import { cineTime } from '../data/cinematics.ts';
-import { BARKS, DIALOGUE, DOCS, HINTS, QUEST, STUCK, WATER_STAGES, type Line, type QuestStep } from '../data/quest.ts';
+import { BARKS, DIALOGUE, DOCS, DUG, HINTS, QUEST, STUCK, WATER_STAGES, type Line, type QuestStep } from '../data/quest.ts';
 import { RECIPES, VAULT } from '../data/items.ts';
 import { ARENA, DIGS, INTERACTS, LIFT, PICKUPS, ROUTES, TRIGGERS, WAYLIGHTS, type DigDef, type InteractDef, type RouteId } from '../world/entities.ts';
 import type { Actor } from './actor.ts';
@@ -13,6 +13,8 @@ export interface NpcView { id: string; kind: string; p: Vec3; yaw: number; anim:
 /** Behind the anvil, with the hearth at her back; and against the rock where the injured miner is found. */
 const SMITH: Vec3 = { x: 21.565, y: 0.03, z: 48.2 }, JOSS: Vec3 = { x: 70.2, y: -10, z: -65.5 };
 const D = Math.PI / 180;
+/** How far a point is from the stretch between two others. */
+function toSegment(p: Vec3, a: Vec3, b: Vec3): number { const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, t = Math.max(0, Math.min(1, ((p.x - a.x) * x + (p.y - a.y) * y + (p.z - a.z) * z) / (x * x + y * y + z * z || 1))); return Math.hypot(p.x - a.x - x * t, p.y - a.y - y * t, p.z - a.z - z * t); }
 
 /** Quest logic: interactions, triggers, dialogue and objectives. All progress is stored as named flags. */
 export class Story {
@@ -29,7 +31,11 @@ export class Story {
     if (q.id === 'water') { const w = WATER_STAGES.find((x) => !s.flags.has(x.until)) ?? WATER_STAGES[3]; const far = s.hero.p.z > -88 && s.hero.p.x > 0; return { id: w.until, title: q.title, text: this.fill(far ? 'Go down through the grotto to the Ancient Waterworks' : w.text), hint: far ? '' : this.fill(w.hint?.[c] ?? ''), at: far ? { x: 8, y: -23, z: -101 } : this.lead(w.route) ?? fromA(w.at), who: far ? 'any' : w.who }; }
     if (q.id === 'upper') { const at = !s.flags.has('clue_claws') ? q.at : [-27.4, -6, -34.6] as const; const n = +s.flags.has('clue_claws') + +s.flags.has('clue_note'); return { id: q.id, title: q.title, text: `${q.text} (${n}/2)`, hint: s.flags.has('clue_claws') ? 'The foreman kept a ledger in the west store' : 'Something scored the timbers at the back of the hall', at: fromA(at), who: 'any' }; }
     if (q.id === 'warden' && !s.temp.has('boss_on')) return { id: q.id, title: q.title, text: s.hero.p.z < -160 ? 'Enter the Warden\'s hall' : 'Go north through the open gate', hint: '', at: { x: -52, y: -32, z: -184 }, who: 'any' };
-    if (q.id === 'warden') { const w = s.warden; return { id: q.id, title: q.title, text: w && w.phase_ >= 2 ? (w.exposed > 0 ? 'The core is open. Strike now.' : 'The core is sealed. Trigger a conduit as ' + s.comp.def.name) : q.text, hint: w && w.phase_ >= 2 && w.exposed <= 0 ? this.fill(q.hint?.[c] ?? '') : '', at: w ? w.p : fromA(q.at), who: 'any' }; }
+    if (q.id === 'warden') {
+      const w = s.warden, k = this.conduit(), human = s.control === 'human', open = !!w && w.phase_ >= 2 && w.exposed > 0;
+      if (k) return { id: q.id, title: q.title, text: this.fill(human ? 'The core is sealed. Go as {c} and trigger the conduit' : 'The core is sealed. Trigger the conduit'), hint: (k.dug && DUG[c]) || this.fill(q.hint?.[c] ?? ''), at: k.at, who: 'companion' };
+      return { id: q.id, title: q.title, text: open ? 'The core is open. Strike now.' : q.text, hint: open && !human ? this.fill('Go on as {h}: a heavy arm does the most harm') : '', at: w ? w.p : fromA(q.at), who: 'any' };
+    }
     if (q.id === 'secure') return { id: q.id, title: q.title, text: q.text, hint: '', at: fromA(q.at), who: 'any' };
     return { id: q.id, title: q.title, text: this.fill(q.text), hint: this.fill(q.hint?.[c] ?? ''), at: (q.id !== 'camp' && this.lead(q.route)) || fromA(q.at), who: q.route ? 'companion' : 'any' };
   }
@@ -38,8 +44,16 @@ export class Story {
     if (!route) return null; const c = this.sim.comp, r = ROUTES[route][c.def.id].map(fromA), last = r.length - 1; let bi = 0, bd = 1e9; r.forEach((p, i) => { const d = dist(p, c.p); if (d < bd) { bd = d; bi = i; } }); if (bi === last) return null;
     const on = bd < 1.4 || dist(c.p, r[bi + 1]) < dist(r[bi], r[bi + 1]), k = bi > 1 && bd > 6 ? 1 : Math.max(1, on ? bi + 1 : bi); return k === last ? null : { x: r[k].x, y: r[k].y - 1.2, z: r[k].z };
   }
+  /** While the Warden's core is sealed: the partner's conduit, and the next point worth walking to, which is the conduit itself unless a passage leads there. Null at any other time. */
+  conduit(): { p: Vec3; at: Vec3; ready: boolean; dug: boolean; rest: Vec3[] | null } | null {
+    const s = this.sim, w = s.warden; if (!w || !w.engaged || !w.sealed || !s.temp.has('boss_on')) return null;
+    const c = s.comp, id = c.def.id, i = INTERACTS.find((x) => x.script === 'conduit' && x.only?.includes(id)); if (!i) return null;
+    const p = fromA(i.p), r = ROUTES.arena[id].map(fromA); let on = -1; for (let k = 0; k + 1 < r.length; k++) if (toSegment(c.p, r[k], r[k + 1]) < 1.6) on = k;
+    const rest = on < 0 ? null : [...r.slice(on + 1), p]; return { p, at: id !== 'fen' ? p : rest ? rest[0] : r[0], ready: w.conduitCd <= 0, dug: DIGS.some((g) => g.region === 'warden' && g.who === id && s.has(g.id)), rest };
+  }
   /** Points the scent trail follows from the companion to the current goal. */
   trail(): Vec3[] {
+    const k = this.conduit(); if (k) { const c = this.sim.comp, r = ROUTES.arena[c.def.id].map(fromA); return k.rest ? [{ ...c.p }, ...k.rest] : c.def.flies ? [{ ...c.p }, k.p] : [...this.sim.nav.path('small', c.p, r[0]).pts, ...r.slice(1), k.p]; }
     const s = this.sim, q = this.step, c = s.comp, o = this.objective(); let route = q.route;
     if (q.id === 'water') route = WATER_STAGES.find((x) => !s.flags.has(x.until))?.route;
     if (route) { const r = ROUTES[route][c.def.id].map(fromA); let bi = 0, bd = 1e9; r.forEach((p, i) => { const d = dist(p, c.p); if (d < bd) { bd = d; bi = i; } }); const lead = bd > 4 && bi === 0 ? s.nav.path('small', c.p, r[0]).pts : [{ ...c.p }]; return [...lead, ...r.slice(Math.min(bi + (bd < 1.5 ? 1 : 0), r.length - 1))]; }
@@ -56,8 +70,8 @@ export class Story {
       const dy = Math.abs(i.p[1] - a.p.y); if (dy > (a.mode === 'fly' ? 2.6 : 1.7)) continue; const d = Math.hypot(i.p[0] - a.p.x, i.p[2] - a.p.z); if (d > i.r || !this.avail(i)) continue;
       if (i.only && !i.only.includes(s.comp.def.id)) continue; const p = { x: i.p[0], y: i.p[1] + 1.1, z: i.p[2] };
       if (i.id.startsWith('lift') && s.liftMoving) continue; if (i.id === 'lift_ride' && !s.liftAt('bottom')) continue; if (i.id === 'lift_call_bottom' && s.liftAt('bottom')) continue; if (i.id === 'lift_call_top' && s.liftAt('top')) continue;
-      if (i.who !== 'any' && (i.who === 'human') !== human) { if (i.wrong) put({ id: i.id, kind: 'info', label: this.fill(i.wrong), p }, d + 2); continue; }
       if (i.script === 'conduit') { const w = s.warden; if (!w || w.asleep || !w.alive) continue; if (w.phase_ < 2) { put({ id: i.id, kind: 'info', label: 'The conduit is cold. The core is not yet sealed', p }, d); continue; } if (w.exposed > 0 || w.conduitCd > 0) { put({ id: i.id, kind: 'info', label: w.exposed > 0 ? 'The core is open. Strike now!' : 'The conduit is gathering charge', p }, d); continue; } }
+      if (i.who !== 'any' && (i.who === 'human') !== human) { if (i.wrong) put({ id: i.id, kind: 'info', label: this.fill(i.wrong), p }, d + 2); continue; }
       put({ id: i.id, kind: 'interact', label: this.fill(i.label), p, def: i }, d);
     }
     if (s.liftAt('top') && !s.liftMoving && s.has('lift_on') && s.onLift(a)) put({ id: 'lift_down', kind: 'interact', label: 'Ride the lift', p: { x: LIFT.x, y: LIFT.top + 1.1, z: LIFT.z } }, 0.5);
@@ -130,7 +144,7 @@ export class Story {
       case 'lift_call_bottom': s.callLift('bottom'); break;
       case 'take_relic': s.give('heartstone', 1); break;
       case 'install_relic': s.items.heartstone = 0; this.play('origin', () => { this.set('warden_gate'); }); this.say('origin'); s.sfx('machine_start', s.actor.p, 1); s.addXp(40); break;
-      case 'conduit': if (i && s.warden) { s.warden.expose(s, 11.5); s.sfx('conduit_fire', fromA(i.p), 1); s.beamFx = { from: fromA(i.p), t: 1.6 }; s.emit({ t: 'rumble', strong: 0.6, weak: 0.8, time: 0.5 }); } break;
+      case 'conduit': if (i && s.warden) { s.warden.expose(s, 11.5); s.coreOpened(); s.sfx('conduit_fire', fromA(i.p), 1); s.beamFx = { from: fromA(i.p), t: 1.6 }; s.emit({ t: 'rumble', strong: 0.6, weak: 0.8, time: 0.5 }); } break;
       // ---- the guarded vault
       case 'vault_locked': s.sfx('vault_locked', s.actor.p, 0.9); s.emit({ t: 'bark', who: this.fill('{h}'), text: 'Locked. One of those two has a ring of keys on its belt.' }); break;
       case 'vault_key': s.give('vault_key', 1); this.bark(id); s.requestSave(true); break;

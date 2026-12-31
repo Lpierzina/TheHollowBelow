@@ -8,7 +8,7 @@ import type { ActorsView } from '../actors.ts';
 import { lit, U } from '../lit.ts';
 import type { PropKit } from '../world/props.ts';
 import { climbBoxes } from '../world/props.ts';
-import { ARENA } from '../../world/entities.ts';
+import { ARENA, ROUTES } from '../../world/entities.ts';
 import { Debris, Fissures } from './debris.ts';
 import { Ribbon } from './ribbon.ts';
 import { Particles } from './particles.ts';
@@ -60,7 +60,7 @@ const CORAL: RGB = [0.72, 0.86, 0.12];
 export class Effects {
   readonly group = new Group(); readonly parts: Particles; readonly pool: LightPool; readonly numbers: NumberLabel[] = []; shake = 0; stop = 0; private t = 0;
   private readonly rings: { m: Mesh; t: number; life: number; r: number }[] = []; private readonly shots = new Map<number, Object3D>(); private whirl = 0; /** Gives the thrown shield its looks. */ shield: ((a: Actor) => Object3D | null) | null = null; private readonly stuck: { m: Mesh; t: number }[] = []; private readonly geo: Record<string, BufferGeometry>; private readonly mats: Record<string, MeshStandardMaterial | ShaderMaterial>;
-  private readonly beam: Mesh; private readonly bossBeam: Mesh; private readonly bossRing: Mesh; private readonly marks: InstancedMesh; private readonly stones: InstancedMesh; private readonly shell: Mesh; private readonly trail: Mesh; private readonly paths: InstancedMesh; private readonly ribbons: { r: Ribbon; key: string }[] = []; private readonly arcs: { m: Mesh; t: number; of: unknown; foe: number }[] = []; private readonly fullArc: BufferGeometry; private readonly fanArc: BufferGeometry; private readonly climb: Group; private readonly climbs = climbBoxes();
+  private readonly shafts: Mesh[]; private lure = 0; private readonly beam: Mesh; private readonly bossBeam: Mesh; private readonly bossRing: Mesh; private readonly marks: InstancedMesh; private readonly stones: InstancedMesh; private readonly shell: Mesh; private readonly trail: Mesh; private readonly paths: InstancedMesh; private readonly ribbons: { r: Ribbon; key: string }[] = []; private readonly arcs: { m: Mesh; t: number; of: unknown; foe: number }[] = []; private readonly fullArc: BufferGeometry; private readonly fanArc: BufferGeometry; private readonly climb: Group; private readonly climbs = climbBoxes();
   private readonly debris = new Debris(); private readonly cracks = new Fissures(8); private crumb = 0;
   constructor(cap: number, tex: Texture, kit: PropKit, lights: number) {
     this.group.add(this.debris.group, this.cracks.group);
@@ -85,6 +85,10 @@ export class Effects {
     const fg = new BufferGeometry(), fp: number[] = [], fu: number[] = [], fi: number[] = []; for (let i = 0; i <= 48; i++) { const a = (i / 48) * 6.2832; fp.push(Math.sin(a) * 0.72, 0, Math.cos(a) * 0.72, Math.sin(a), 0, Math.cos(a)); fu.push(i / 48, 0, i / 48, 1); if (i) { const k = i * 2; fi.push(k - 2, k - 1, k, k - 1, k + 1, k); } } fg.setAttribute('position', new BufferAttribute(new Float32Array(fp), 3)); fg.setAttribute('uv', new BufferAttribute(new Float32Array(fu), 2)); fg.setIndex(fi); fg.computeVertexNormals(); this.fullArc = fg; this.fanArc = sg;
     for (let i = 0; i < 4; i++) { const m = new Mesh<BufferGeometry, ShaderMaterial>(sg, sm.clone()); m.visible = m.frustumCulled = false; this.group.add(m); this.arcs.push({ m, t: 9, of: null, foe: 0 }); }
     this.climb = new Group(); for (const c of this.climbs) { const g = new PlaneGeometry(c.w * 2, c.h), m = glowMat([0.75, 0.86, 1], 0.7); m.depthTest = false; m.fragmentShader = 'uniform vec3 c; uniform float a, uTime; varying vec2 vUv; varying vec3 vN, vV; void main() { vec2 e = min(vUv, 1.0 - vUv); float b = smoothstep(0.0, 0.12, e.x) * smoothstep(0.0, 0.05, e.y), l = smoothstep(0.8, 1.0, sin(vUv.y * 26.0 - uTime * 3.0)); gl_FragColor = vec4(c * (0.25 + l), a * b * 0.6); }'; const q = new Mesh(g, m); q.position.copy(c.p).addScaledVector(c.n, 0.1); q.position.y += c.h / 2; q.lookAt(V.copy(q.position).add(c.n)); this.climb.add(q); }
+    // a shaft of light over the conduit that can open the Warden's core, and one over the way in where a passage leads there
+    const shaftGeo = new CylinderGeometry(1, 0.62, 1, 20, 1, true); shaftGeo.translate(0, 0.5, 0); const shaftMat = glowMat(TEAL, 1.5, 0);
+    shaftMat.fragmentShader = 'uniform vec3 c; uniform float a, uTime; uniform highp sampler3D uNoise; varying vec2 vUv; varying vec3 vN, vV, vW; void main() { float f = abs(dot(normalize(vN), normalize(vV))), n = texture(uNoise, vec3(vUv.x * 2.0, vUv.y * 0.6 - uTime * 0.10, uTime * 0.04)).r, h = 1.0 - vUv.y; gl_FragColor = vec4(c * (0.55 + 0.9 * n), a * smoothstep(0.0, 0.9, f) * h * h * (0.35 + 0.65 * n) * smoothstep(0.0, 0.03, vUv.y)); }';
+    this.shafts = [0, 1].map(() => { const m = new Mesh(shaftGeo, shaftMat); m.visible = false; m.renderOrder = 6; this.group.add(m); return m; });
     this.group.add(this.beam, this.bossBeam, this.bossRing, this.marks, this.stones, this.shell, this.trail, this.climb); for (const m of [this.beam, this.bossBeam, this.bossRing, this.shell, this.trail]) m.visible = false; void SphereGeometry;
   }
   private ring(p: { x: number; y: number; z: number }, r: number, c: RGB, life = 0.5): void { const m = new Mesh((this.bossRing.geometry), (this.bossRing.material as ShaderMaterial).clone()); (m.material as ShaderMaterial).uniforms.c.value = new Color(...c).multiplyScalar(1.6); m.position.set(p.x, p.y + 0.08, p.z); this.group.add(m); this.rings.push({ m, t: 0, life, r }); }
@@ -184,7 +188,15 @@ export class Effects {
     for (const [id, m] of this.shots) if (!live.has(id)) { m.removeFromParent(); this.shots.delete(id); }
     for (let i = this.stuck.length - 1; i >= 0; i--) { const s = this.stuck[i]; s.t += dt; if (s.t > 16 || this.stuck.length - i > 24) { s.m.removeFromParent(); this.stuck.splice(i, 1); } else s.m.scale.setScalar(Math.min(1, (16 - s.t) * 2)); }
   }
+  /** Shows where the core can be opened, for as long as it is sealed. */
+  private lures(sim: Sim, dt: number): void {
+    const k = sim.story.conduit(), c = sim.comp.def.id; this.lure += ((k ? (k.ready ? 1 : 0.35) : 0) - this.lure) * Math.min(1, dt * 2.5); const on = this.lure > 0.01; if (on) (this.shafts[0].material as ShaderMaterial).uniforms.a.value = this.lure * (0.62 + 0.14 * Math.sin(this.t * 2.2));
+    const foot = c === 'fen' || c === 'onyx' ? ROUTES.arena[c][0] : null, at = k ? [k.p, foot && { x: foot[0], y: foot[1], z: foot[2] }] : null;
+    this.shafts.forEach((m, i) => { if (!on) { m.visible = false; return; } if (!at) return; const p = at[i]; m.visible = !!p; if (!p) return; const down = c === 'rune'; m.position.set(p.x, down ? p.y + 0.6 : p.y - 0.05, p.z); m.scale.set(down ? 1 : 0.8, down ? -9 : i ? 4.2 : 6.5, down ? 1 : 0.8);
+      if (Math.random() < dt * 9 * this.lure) this.parts.burst({ n: 1, x: p.x, y: down ? p.y - 1 : p.y + 0.2, z: p.z, r: 0.6, v: 0.1, vy: down ? -0.7 : 0.9, life: 2.4, size: 0.055, cell: 0, c: TEAL, a: 0.9, add: true }); });
+  }
   private warden(sim: Sim, dt: number): void {
+    this.lures(sim, dt);
     const w = sim.warden, bb = this.bossBeam, r = this.bossRing; bb.visible = !!w && w.beamLen > 0; r.visible = !!w && w.ringR > 0; let n = 0;
     if (w) {
       if (bb.visible) { const o = w.beamFrom, d = w.beamDir; V.set(o.x, o.y, o.z); W.set(o.x + d.x * w.beamLen, o.y + d.y * w.beamLen, o.z + d.z * w.beamLen); this.stretch(bb, V, W, 0.34 + Math.sin(this.t * 36) * 0.05); this.parts.burst({ n: 3, x: W.x, y: W.y, z: W.z, r: 0.2, v: 5, vy: 2, g: 7, life: 0.5, size: 0.1, cell: 2, stretch: 1, c: FROST, add: true }); if (Math.random() < 0.4) this.pool.flash(W, TEAL, 22, 0.2, 10); }
@@ -212,5 +224,5 @@ export class Effects {
     for (let i = 0; i + 1 < line.length && n < 398; i++) { const a = line[i], b = line[i + 1], l = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), m = Math.max(1, Math.ceil(l / 0.5)); for (let k = 1; k <= m && n < 398; k++) { const t = k / m, w = Math.sin(d * 0.9) * 0.12, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t + 0.3 + Math.sin(d * 1.4 + this.t) * 0.07, z = a.z + (b.z - a.z) * t, dx = x - px, dz = z - pz, q = Math.hypot(dx, dz) || 1, r = 0.17; d += Math.hypot(dx, y - py, dz); P.setXYZ(n * 2, x - (dz / q) * (r - w), y + 0.06, z + (dx / q) * (r - w)); P.setXYZ(n * 2 + 1, x + (dz / q) * (r + w), y - 0.06, z - (dx / q) * (r + w)); T.setXY(n * 2, 0, d); T.setXY(n * 2 + 1, 1, d); n++; px = x; py = y; pz = z; } }
     P.needsUpdate = T.needsUpdate = true; g.setDrawRange(0, Math.max(0, (n - 1) * 6));
   }
-  clear(): void { for (const o of this.ribbons) { o.r.clear(); o.key = ''; } for (const o of this.arcs) { o.t = 9; o.m.visible = false; } this.parts.clear(); this.debris.clear(); this.cracks.clear(); this.numbers.length = 0; for (const r of this.rings) r.m.removeFromParent(); this.rings.length = 0; for (const m of this.shots.values()) m.removeFromParent(); this.shots.clear(); for (const s of this.stuck) s.m.removeFromParent(); this.stuck.length = 0; this.shake = this.stop = 0; }
+  clear(): void { this.lure = 0; for (const m of this.shafts) m.visible = false; for (const o of this.ribbons) { o.r.clear(); o.key = ''; } for (const o of this.arcs) { o.t = 9; o.m.visible = false; } this.parts.clear(); this.debris.clear(); this.cracks.clear(); this.numbers.length = 0; for (const r of this.rings) r.m.removeFromParent(); this.rings.length = 0; for (const m of this.shots.values()) m.removeFromParent(); this.shots.clear(); for (const s of this.stuck) s.m.removeFromParent(); this.stuck.length = 0; this.shake = this.stop = 0; }
 }

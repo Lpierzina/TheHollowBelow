@@ -220,10 +220,10 @@ export const INTERACTS: InteractDef[] = [
   I({ id: 'tablet_2', region: 'workshop', p: [-13.6, -33, -160.6], yaw: 90, r: 1.8, who: 'human', label: 'Read the tablet', script: 'read:tablet2', prop: 'tablet' }),
   I({ id: 'hidden_switch', region: 'workshop', p: [-12.4, -33, -148.4], yaw: 180, r: 1.8, who: 'any', label: 'Press the lit glyph', need: ['warden_gate'], not: ['ws_hidden'], set: ['ws_hidden'], time: 1, anim: 'interact', prop: 'pedestal', motion: 'pull', sfx: 'rune_note' }),
   // Arena conduits: only the one your companion can reach is ever offered
-  I({ id: 'conduit_fen', region: 'warden', p: [-76.6, -32, -195.6], yaw: 90, r: 1.9, who: 'companion', only: ['fen'], label: 'Trigger the conduit', script: 'conduit', time: 1, anim: 'interact', prop: 'conduit', part: 'conduit_drum', motion: 'spin' }),
-  I({ id: 'conduit_onyx', region: 'warden', p: [-33.6, -25.6, -196], yaw: -90, r: 1.9, who: 'companion', only: ['onyx'], label: 'Trigger the conduit', script: 'conduit', time: 1, anim: 'interact', prop: 'conduit', part: 'conduit_drum', motion: 'spin' }),
-  I({ id: 'conduit_bristle', region: 'warden', p: [-41, -32, -205.4], yaw: 30, r: 2, who: 'companion', only: ['bristle'], label: 'Trigger the conduit', need: ['dug_arena_b'], script: 'conduit', time: 1, anim: 'interact', prop: 'conduit', part: 'conduit_drum', motion: 'spin' }),
-  I({ id: 'conduit_rune', region: 'warden', p: [-52, -19.2, -196], yaw: 0, r: 2.6, who: 'companion', only: ['rune'], label: 'Trigger the conduit', script: 'conduit', time: 1, anim: 'interact' }),
+  I({ id: 'conduit_fen', region: 'warden', p: [-76.6, -32, -195.6], yaw: 90, r: 1.9, who: 'companion', only: ['fen'], label: 'Trigger the conduit', wrong: '{c} must trigger the conduit', script: 'conduit', time: 1, anim: 'interact', prop: 'conduit', part: 'conduit_drum', motion: 'spin' }),
+  I({ id: 'conduit_onyx', region: 'warden', p: [-33.6, -25.6, -196], yaw: -90, r: 1.9, who: 'companion', only: ['onyx'], label: 'Trigger the conduit', wrong: '{c} must trigger the conduit', script: 'conduit', time: 1, anim: 'interact', prop: 'conduit', part: 'conduit_drum', motion: 'spin' }),
+  I({ id: 'conduit_bristle', region: 'warden', p: [-41, -32, -205.4], yaw: 30, r: 2, who: 'companion', only: ['bristle'], label: 'Trigger the conduit', need: ['dug_arena_b'], wrong: '{c} must trigger the conduit', script: 'conduit', time: 1, anim: 'interact', prop: 'conduit', part: 'conduit_drum', motion: 'spin' }),
+  I({ id: 'conduit_rune', region: 'warden', p: [-52, -19.2, -196], yaw: 0, r: 2.6, who: 'companion', only: ['rune'], label: 'Trigger the conduit', wrong: '{c} must trigger the conduit', script: 'conduit', time: 1, anim: 'interact' }),
 ];
 
 export interface Waylight { id: string; name: string; region: RegionId; p: V3; yaw: number; /** Lit from the start or by flag. */ need?: Flag }

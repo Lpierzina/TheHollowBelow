@@ -154,7 +154,11 @@ export class Sim {
   noise(p: Vec3, loud: number, who: Actor): void { for (const f of this.foes) f.hear(this, p, loud, who); }
   hint(id: string): void { if (this.hints.has(id)) return; this.hints.add(id); this.emit({ t: 'hint', id }); }
   hintDone(id: string): void { this.temp.add('did_' + id); }
-  wardenPhase(n: number): void { if (n === 2) { this.emit({ t: 'bark', who: this.story.fill('{h}'), text: this.story.fill('It sealed its core. {c}, find us a way in!') }); } else if (n === 3) this.emit({ t: 'bark', who: this.story.fill('{h}'), text: 'The roof is coming down. Keep moving!' }); }
+  wardenPhase(n: number): void { if (n === 2) { this.emit({ t: 'bark', who: this.story.fill('{h}'), text: this.story.fill('It sealed its core. {c}, get to the conduit! I will keep it busy.') }); } else if (n === 3) this.emit({ t: 'bark', who: this.story.fill('{h}'), text: 'The roof is coming down. Keep moving!' }); this.conduitHint(); }
+  /** Says how the core is opened, to whoever is being played, and again after a while if nothing has come of it. */
+  private conduitHint(): void { const id = this.control === 'human' ? 'conduit' : 'scent'; this.temp.delete('did_' + id); this.emit({ t: 'hint', id }); this.sealT = 0; }
+  private sealT = 0;
+  coreOpened(): void { this.sealT = 0; this.hintDone('conduit'); this.hintDone('scent'); if (this.control === 'companion' && this.hero.alive) { this.temp.delete('did_strike'); this.emit({ t: 'hint', id: 'strike' }); } }
   wardenSealedHint(): void { this.emit({ t: 'toast', text: 'The core is sealed', sub: this.story.objective().hint || 'Trigger a conduit with your companion' }); }
 
   // ---- shared actions ----------------------------------------------------------------------------------------
@@ -211,8 +215,8 @@ export class Sim {
   // ---- partner control ---------------------------------------------------------------------------------------
   switchTo(to: 'human' | 'companion', forced = false): boolean {
     if (to === this.control) return false; const t = to === 'human' ? this.hero : this.comp; if (!t.alive && !forced) { this.sfx('denied', this.actor.p, 0.5); return false; }
-    const was = this.actor; was.guarding = false; this.control = to; this.stats.switches++; this.lockId = 0; this.assistId = 0; this.aiHero.reset(); this.aiComp.reset(); this.emit({ t: 'switch', to }); this.sfx('switch'); this.sfx(this.comp.def.id + (to === 'companion' ? '_call' : '_soft'), this.comp.p, 0.5); this.hintDone('switch'); this.hintDone(to === 'companion' ? 'become' : 'back');
-    if (this.flags.has('seen_hall') || this.flags.has('entered_mines')) this.story.set('learned_switch'); if (to === 'companion') { this.hint('sense'); const way = { fen: 'dig', bristle: 'dig', onyx: 'climb', rune: 'fly' }[this.comp.def.id]; if (this.temp.delete('nudged')) this.emit({ t: 'hint', id: way }); else if (this.flags.has('seen_hall')) this.hint(way); } else if (this.comp.flying) this.comp.vel.y = 0;
+    const was = this.actor; was.guarding = false; this.control = to; this.stats.switches++; this.lockId = 0; this.assistId = 0; this.aiHero.reset(); this.aiComp.reset(); this.emit({ t: 'switch', to }); this.sfx('switch'); this.sfx(this.comp.def.id + (to === 'companion' ? '_call' : '_soft'), this.comp.p, 0.5); this.hintDone('switch'); this.hintDone(to === 'companion' ? 'become' : 'back'); this.hintDone(to === 'companion' ? 'conduit' : 'strike');
+    if (this.flags.has('seen_hall') || this.flags.has('entered_mines')) this.story.set('learned_switch'); if (to === 'companion' && this.story.conduit()) this.conduitHint(); else if (to === 'companion') { this.hint('sense'); const way = { fen: 'dig', bristle: 'dig', onyx: 'climb', rune: 'fly' }[this.comp.def.id]; if (this.temp.delete('nudged')) this.emit({ t: 'hint', id: way }); else if (this.flags.has('seen_hall')) this.hint(way); } else if (this.comp.flying) this.comp.vel.y = 0;
     return true;
   }
   /**
@@ -370,7 +374,8 @@ export class Sim {
     if (this.lightT <= 0) { this.lightT = 0.3; if (!this.temp.has('boss_on')) for (const w of WAYLIGHTS) { if (w.need && !this.has(w.need)) continue; if (dist(a.p, fromA(w.p)) < 2.9 && this.waylight !== w.id && a === this.hero) this.kindle(w.id); }
       if (this.combatT > 0) { this.hint('combat'); if (a.hp < a.maxHp * 0.55) this.hint('heal'); if (this.stats.kills > 0) this.hint('lock'); if (this.stats.kills > 0 && a === this.hero && this.foes.some((f) => f.alive && f.engaged && dist(f.p, a.p) > 6)) this.hint('aim'); if (this.stats.kills > 2) this.hint('signature'); if (this.stats.kills > 3 && this.control === 'human') this.hint('chain'); if (this.stats.kills > 4) this.hint('distract'); }
       if (a === this.hero && this.hero.p.z < 17 && this.hero.p.z > 12) this.hint('jump'); if (a === this.hero && this.combatT <= 0) for (const l of LADDERS) if (Math.abs(a.p.y - l.p[1]) < 1 && Math.hypot(a.p.x - l.p[0], a.p.z - l.p[2]) < 3.2) this.hint('ladder'); if (this.control === 'companion' && this.aiHero.status === 'wait' && this.flags.has('gate1_open')) this.hint('recall'); if (this.region.id === 'upper_works' && this.has('visited_upper_works')) this.hint('approach'); }
-    if (this.comp.sensing) { if (this.trailT <= 0) { this.trailT = 1.2; this.trail = this.story.trail(); for (const f of this.foes) if (f.alive && dist(f.p, this.comp.p) < 26) f.revealed = Math.max(f.revealed, 2.4); } } else this.trailT = Math.min(this.trailT, 0);
+    if (this.story.conduit()?.ready && !this.digging && !this.beamFx) { this.sealT += dt; if (this.sealT > 24) this.conduitHint(); } else this.sealT = Math.min(this.sealT, 12);
+    if (this.comp.sensing) { this.hintDone('scent'); if (this.trailT <= 0) { this.trailT = 1.2; this.trail = this.story.trail(); for (const f of this.foes) if (f.alive && dist(f.p, this.comp.p) < 26) f.revealed = Math.max(f.revealed, 2.4); } } else this.trailT = Math.min(this.trailT, 0);
   }
   private lastRegion = new Map<string, number>();
   secretsTotal(): number { return PICKUPS.filter((p) => p.secret).length; }

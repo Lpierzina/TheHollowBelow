@@ -7,7 +7,7 @@ Machine: a 4-core Linux container **without a graphics card**. Chromium drew eve
 
 | Suite | What it covers | Result |
 | --- | --- | --- |
-| `npm test` | 361 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, the desktop shell, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, every lever and lock worked from several sides, aiming for all four, walking round the furniture, nothing to walk into or look through, plugs that fill their passages, animals climbing in front of the timbers and over the edge, nobody on two legs hopping up a wall, the three ladders up and down, the objective never falling back behind somebody who took another way, creatures finding their way back from ledges and off the top of things, the four rolls, the goblin archers, the orc guards and their vault, how varied and how fair the fighting is, that no closed door can be walked round, waiting beside the lift, capes and coats against the body, clothing layers in the right order, how the animals walk and trot, how steadily they follow, villagers standing on the ground, the smith hitting her anvil, the F3 display and its graphics card readings | 361 passed |
+| `npm test` | 368 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, the desktop shell, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, every lever and lock worked from several sides, aiming for all four, walking round the furniture, nothing to walk into or look through, plugs that fill their passages, animals climbing in front of the timbers and over the edge, nobody on two legs hopping up a wall, the three ladders up and down, the objective never falling back behind somebody who took another way, creatures finding their way back from ledges and off the top of things, the four rolls, the goblin archers, the orc guards and their vault, how varied and how fair the fighting is, that no closed door can be walked round, waiting beside the lift, capes and coats against the body, clothing layers in the right order, how the animals walk and trot, how steadily they follow, villagers standing on the ground, the smith hitting her anvil, the F3 display and its graphics card readings, the way to the conduit in the Warden fight | 368 passed |
 | `npm run test:play` | A scripted player finishes the chapter without a browser. It saves and reloads at 17 points and finds the secrets | 4 of 4 pairs, 6.5 to 10.0 minutes of direct play. In 20 runs one defeat, and one run in which the scripted player pushed Fen against a plinth instead of walking round it; a person would not, and now it does not either. It does not visit the orc vault |
 | `npm run test:browser`, `pairs` | Every pair from title to play in the production build with real key and mouse events: previews, opening scene, walk, sprint, jump, roll, lantern, switch, companion movement, Rune's flight, pause, leave | passed |
 | ... `gamepad` | A simulated Xbox controller: menus, both sticks, dead zone, jump, roll, switch, button symbols, map, pause, unplugging and reconnecting | passed |
@@ -139,7 +139,15 @@ version starts at the waylight, and three rescues in a row end at the waylight a
 
 The Warden was looked at in still frames of the running game: asleep, rising, all three phases, both changes of phase, slam, stomp and fall. Tests check that armour comes off with each phase
 and stays off, that its chains stay whole, never pass through the floor and hang still within half a second of a blow. The sounds of water and of the Warden's core were measured for level, seams and hiss.
-**Nobody has listened to them yet.**
+A playtester has heard the water since and found it much better than before.
+
+### The way to the conduit
+
+A recording of the Warden fight (31 December, version 0.4.0) showed the core sealed for 100 seconds, with Bristle sent back and forth and the conduit never found. Three things kept it hidden, for all four
+pairs: the hint said "north-east" while the compass makes room for the Warden's strength, the companion's trail led to the Warden, and there was no marker. Since 0.4.1 the trail runs to the conduit
+along the way each animal takes, a marker shows it with its distance and moves to the edge of the picture when it is out of sight, a shaft of light stands over it, the texts name places in the hall, and
+hints say which button to press. `tests/unit/conduit.test.ts` follows the trail from seven places in the hall for each pair, checks that it never runs through rock, that no text names a compass
+direction, and lets Bristle open the core by following it. All four were looked at in still frames. **Whether it is clear enough in the heat of the fight has not been tried by a person yet.**
 
 ## Load on the machine
 
@@ -150,7 +158,7 @@ and stays off, that its chains stay whole, never pass through the floor and hang
 | Mine entrance, medium / high | 875 calls, 2.8 million / 884 calls, 3.2 million |
 | Deep Chasm, medium / high | 351 calls, 1.5 million / 394 calls, 1.9 million |
 | Warden's hall, medium / high | 512 calls, 2.3 million / 536 calls, 2.4 million |
-| Cost of the new cliffs and falls (0.4), Deep Chasm in play, three directions | medium 160 to 441 calls before, 186 to 468 now, 0.6 to 1.0 against 0.8 to 1.3 million triangles; high 245 to 566 calls before, 292 to 592 now, 1.4 to 1.7 against 2.0 to 2.3 million. Village and Warden's hall are unchanged. On a graphics card this is not measured |
+| Cost of the new cliffs and falls (0.4), Deep Chasm in play, three directions | medium 160 to 441 calls before, 186 to 468 now, 0.6 to 1.0 against 0.8 to 1.3 million triangles; high 245 to 566 calls before, 292 to 592 now, 1.4 to 1.7 against 2.0 to 2.3 million. Village and Warden's hall are unchanged. On the one graphics card measured there is plenty of room, see below |
 | Cost of the December visual upgrade, drawn in software | Village up to a fifth slower than before (medium 1.8 to 2.1 s a frame here, low 1.1 to 1.3 s); underground 0 to 14 percent. On a graphics card this is not measured |
 | Page memory during play | about 250 MB of buffers and 280 MB of textures before mipmaps; decoded sound is estimated at 170 to 185 MB |
 | Build | 91 MB; title after about 44 MB |
@@ -158,13 +166,15 @@ and stays off, that its chains stay whole, never pass through the floor and hang
 ### On a real graphics card
 
 Three screen recordings by a playtester (40, 112 and 113 seconds) of the desktop version on 29 December 2026, with F3 open and the recorder running: Windows laptop,
-GeForce RTX 5070 Ti Laptop GPU, 2560 × 1600, High. All three were made with 0.2; nothing has been measured with 0.3 yet.
+GeForce RTX 5070 Ti Laptop GPU, 2560 × 1600, High, all three with 0.2. Two more on 31 December with 0.4.0: the Warden fight (136 seconds) and the Deep Chasm (48 seconds).
 
 | What | Reading |
 | --- | --- |
 | Frame rate, Upper Works, collapsed tunnel and the edge of the camp | 203 to 240 fps; most likely held at 240 by the screen |
 | Village | 130 to 160 fps near the mine, 160 to 202 around the forge |
 | Mine entrance | 137 to 230 fps |
+| Deep Chasm with the new cliffs and falls (0.4.0) | 198 to 238 fps; graphics card 3.1 to 4.4 ms a frame; longest frame 12.6 ms |
+| Warden fight (0.4.0) | 167 to 240 fps, mostly above 200; graphics card 3.1 to 5.3 ms a frame; slowest 1 percent 65 to 224 fps, longest frame 16.7 ms |
 | Fights in the Upper Works | mostly 165 to 240 fps, lowest 130; slowest 1 percent down to 38 fps for about two seconds |
 | Single long frames | 58 ms on entering the mine, 46 ms leaving a crawl passage, 25 ms entering the village: models and textures reached the card only when first seen. 0.3 sends them during loading |
 | Slowest 1 percent | mostly 8.4 ms (119 fps); longest single frame 20.9 ms, on reaching the camp while the game saved |
@@ -172,7 +182,7 @@ GeForce RTX 5070 Ti Laptop GPU, 2560 × 1600, High. All three were made with 0.2
 | Processor | 0.1 to 0.3 ms for the game's rules, 2.8 to 4.9 ms for drawing |
 | Views | 316 to 534 draw calls, 0.9 to 1.5 million triangles |
 
-The grotto, the Deep Chasm and the Warden's hall were not in the recordings.
+The grotto, the Waterworks and the workshop were not in the recordings.
 
 ## Not verified
 
@@ -180,7 +190,7 @@ The grotto, the Deep Chasm and the Warden's hall were not in the recordings.
   nothing slower has been measured. The game picks a preset from the graphics card's name on first run and
   lowers its resolution when frames take too long; both need checking on modest hardware: press F3.
 - **The new fighting by hand.** How the varied attacks, parries and answers feel, and whether their warnings are easy to read, was judged from
-  numbers and still pictures. Nobody has played against them yet.
+  numbers and still pictures. A playtester has fought the Warden and called it a good fight; the others have not been judged by hand.
 - **Real people.** The scripted player knows the way. The 25 to 40 minute estimate for a first visit, the difficulty and the clarity of the
   hints need human playtests.
 - **Sound by ear.** The first listener found the music on the title and the choice of pairs scratchy. Its coding errors were measured, the

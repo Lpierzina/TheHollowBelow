@@ -42,7 +42,8 @@ export const QUEST: QuestStep[] = [
     hint: { fen: 'Dig out the low passage behind the machine', onyx: 'Climb the timbers to the alcove', bristle: 'Break the mineral crust behind the machine', rune: 'Fly up to the alcove' } },
   { id: 'origin', title: 'What Woke It', text: 'Set the relic in the great machine', done: ['warden_gate'], at: [-4, -33, -155.2], log: 'Put the heart back. See what remembers.' },
   { id: 'warden', title: 'The Stone Warden', text: 'Defeat the Stone Warden', done: ['warden_dead'], at: [-52, -32, -196], log: 'The miners broke the seal\'s song when they dug here. The Warden has been answering it wrong ever since.',
-    hint: { fen: 'Fen can reach a conduit through the low passage to the west', onyx: 'Onyx can climb to the conduit on the east ledge', bristle: 'Bristle can uncover a conduit buried in the north-east floor', rune: 'Rune can reach the control assembly overhead' } },
+    /* the compass gives way to the Warden's strength here, so the places are named by what can be seen from the way in */
+    hint: { fen: 'Rubble low in the left wall, as you face the great round gate. Dig in and follow the passage', onyx: 'Rough timber on the right wall, as you face the great round gate. Climb it to the ledge', bristle: 'Loose earth to the right of the great round gate, by the stone figures. Dig there', rune: 'High above the middle of the hall. Fly up to it' } },
   { id: 'seal', title: 'The First Seal', text: 'Approach the gateway together', done: ['seal_seen'], at: [-52, -33, -240], log: 'Beyond the Warden, a gateway. It leans toward both of us, or toward neither.' },
   { id: 'home', title: 'The Long Way Up', text: 'Return to Stonehaven', done: ['returned'], at: [0, 0, 40], log: 'The lift will carry us. Maren needs to hear this from someone who saw it.' },
   { id: 'report', title: 'What We Found', text: 'Report to Elder Maren', done: ['quest_complete'], at: [3.2, 0, 57.5], log: 'Tell her everything.' },
@@ -58,6 +59,8 @@ export const WATER_STAGES: { until: string; who: 'human' | 'companion'; text: st
 ];
 
 /** What the hero says at a machine that is held fast: what holds it, who can get there, and where. */
+/** The way to the conduit once it has been dug free. */
+export const DUG: Partial<Record<CompanionId, string>> = { fen: 'Through the low passage in the left wall, as you face the great round gate', bristle: 'The conduit you dug up, to the right of the great round gate' };
 export const STUCK: Record<'ww_pin' | 'ww_brake', Record<CompanionId, string>> = {
   ww_pin: { fen: 'Pinned, from behind that wall. {c}, the drain in the north-west corner. Dig us a way in.', onyx: 'Pinned, from behind that wall. {c}, the opening at the top of those timbers. Up you go.', bristle: 'Pinned, from behind that wall. {c}, the soft ground in the north-east corner. Dig.', rune: 'Pinned, from behind that wall. {c}, the vent, high up on the right. In you go.' },
   ww_brake: { fen: 'There is a brake on the wheel, up in that loft. {c}, the culvert in the west wall. Dig.', onyx: 'There is a brake on the wheel, up in that loft. {c}, climb the timbers and let it go.', bristle: 'There is a brake on the wheel, up in that loft. {c}, that crust on the west wall will not stop you.', rune: 'There is a brake on the wheel, up in that loft. {c}, fly up and let it go.' },
@@ -122,5 +125,6 @@ export const HINTS: Record<string, string> = {
   combat: '{light} strike, {heavy} heavy strike, {dodge} roll, {guard} guard', lock: '{lock} locks on to an enemy', signature: 'Hold {guard} and press {heavy}: signature attack', heal: '{heal} to drink a draught',
   fly: '{jump} to rise, {dodge} to descend, move to glide', climb: 'Walk into rough timber to climb', leap: 'Sprint and {jump} to make a great leap', dig: '{interact} to dig', approach: 'Stay low with {crouch} to move unseen', waylight: 'Waylights keep your place. Rest at one to recover', wait: '{c} cannot follow here and will wait. Hold {command} to call', distract: '{ability} draws enemies away', archer: 'Arrows can be rolled through with {dodge} or caught on a guard with {guard}',
   aim: 'Hold {guard} to take aim and {light} to loose at the crosshair. Keep {light} held for a harder shot, and go for the head',
+  conduit: '{switch} to go as {c}, who can open the core', scent: 'Hold {guard} to see {c}\'s trail to the conduit', strike: '{switch} to go on as {h}. Strike the core while it is open',
   guarded: 'It guards itself. A heavy strike with {heavy} breaks through', counter: 'Stop a blow on your guard, then {light} at once to strike back', chain: '{light} out of a sprint or a roll strikes on the run. {heavy} right after a quick strike sweeps wide',
 };
