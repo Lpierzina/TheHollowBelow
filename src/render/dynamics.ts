@@ -1,5 +1,5 @@
 import { Box3, BoxGeometry, Color, CylinderGeometry, Group, LatheGeometry, Mesh, MeshStandardMaterial, Object3D, RingGeometry, Vector2, Vector3 } from 'three';
-import { DIGS, DOORS, INTERACTS, LIFT, PICKUPS, WAYLIGHTS, PLUG } from '../world/entities.ts';
+import { DIGS, DOORS, INTERACTS, LIFT, PICKUPS, WAYLIGHTS, PLUG, SHUT } from '../world/entities.ts';
 import type { RegionId } from '../world/layout.ts';
 import type { Placed } from '../world/props.ts';
 import type { Sim } from '../sim/sim.ts';
@@ -34,6 +34,7 @@ export class Dynamics {
     }
     for (const d of DOORS) { if (d.id === 'warden_door') continue; const o = put(d.prop, d.p, d.yaw); if (d.motion.kind === 'extend') o.scale.x = 1.006; /* its ends lie inside the old stumps: a hair wider, or their faces would flicker */ this.doors.set(d.id, { o, region: reg(d.p), part: d.part ? o.getObjectByName(d.part) ?? null : o, extra: d.prop === 'survivor_door' ? o.getObjectByName('survivor_door_barricade') : null }); }
     for (const d of DIGS) { const o = new Group(); for (const q of PLUG[d.prop]) { const e = kit.spawn(d.prop); e.position.set(...q.p); e.rotation.y = q.yaw * D; e.scale.set(...q.s); o.add(e); } o.position.set(...d.p); o.rotation.y = d.yaw * D; o.scale.setScalar(d.s ?? 1); this.group.add(o); this.digs.set(d.id, { o, region: d.region, part: null }); }
+    for (const d of SHUT) { const o = new Group(); for (const q of PLUG.debris_pile) { const e = kit.spawn('debris_pile'); e.position.set(...q.p); e.rotation.y = q.yaw * D; e.scale.set(...q.s); o.add(e); } o.position.set(...d.p); o.rotation.y = d.yaw * D; this.group.add(o); this.digs.set(d.id, { o, region: d.region, part: null }); }
     for (const i of INTERACTS) if (i.prop && kit.has(i.prop)) { const o = put(i.prop, i.p, i.yaw ?? 0); this.mech.set(i.id, { o, region: i.region, part: i.part ? o.getObjectByName(i.part) ?? null : null, last: 0, base: 0 }); }
     { const h = this.mech.get('hidden_switch'); if (h) { h.part = this.button(); h.part.position.y = 1.035; h.o.add(h.part); } }
     for (const p of PICKUPS) { const def = ITEM[p.item], o = p.item === 'draught' ? this.bottle() : kit.spawn(p.prop ?? def?.[0] ?? 'relic_shard'); o.position.set(p.p[0], p.p[1], p.p[2]); o.scale.setScalar(p.item === 'draught' ? 1 : def?.[1] ?? 1); o.rotation.y = p.p[0] * 3.7; this.group.add(o); this.picks.set(p.id, { o, region: p.region, part: null }); }
@@ -67,6 +68,7 @@ export class Dynamics {
       if (jit && m.kind === 'up' && Math.random() < 0.25) parts.burst({ n: 2, x: d.p[0] + (Math.random() - 0.5) * 3, y: d.p[1] + 3, z: d.p[2], v: 0.3, vy: -0.8, life: 1, size: 0.16, grow: 0.4, cell: 1, c: [0.6, 0.55, 0.48], a: 0.4 });
     }
     for (const d of DIGS) { const h = this.digs.get(d.id)!, gone = sim.flags.has(d.id), on = vis(d.region), dig = sim.digging?.id === d.id ? sim.digging.t / sim.digging.dur : 0; h.o.visible = on && (!gone || d.prop !== 'mineral_wall'); if (!h.o.visible) continue; const s = d.s ?? 1, k = gone ? 0.12 : 1 - dig * 0.75; h.o.scale.set(s * (gone ? 1.05 : 1), s * k, s * (gone ? 1.25 : 1 + dig * 0.12)); h.o.position.x = d.p[0] + (dig ? Math.sin(t * 40) * 0.012 : 0); h.o.position.y = d.p[1] - (gone ? 0.02 : dig * 0.1); }
+    for (const d of SHUT) this.digs.get(d.id)!.o.visible = vis(d.region) && !d.who.includes(sim.comp.def.id);
     for (const [id, h] of this.mech) {
       h.o.visible = vis(h.region) && (id !== 'conduit_bristle' || has('dug_arena_b')); if (!h.o.visible || !h.part) continue; const k = this.progress(sim, id), p = h.part, n = p.name; if (h.last - k > 0.5) h.base += 1; h.last = k;
       if (n === 'lever_handle') p.rotation.x = (LEVER.from + (LEVER.to - LEVER.from) * k) * D; else if (n === 'winch_wheel') p.rotation.x = k * 9; else if (n === 'crank_wheel_rotor') p.rotation.y = k * CAPSTAN; else if (n === 'conduit_drum') p.rotation.y = (h.base + k) * 90 * D; else if (n === 'pressure_drum_plate') p.position.y = (p.userData.y0 ??= p.position.y) - 0.08 * k; else if (n === 'perch_lever_arm') p.rotation.x = 40 * D * k; else if (n === 'glyph_key') { p.position.y = 1.035 - 0.05 * k; this.keyGlow.emissiveIntensity = has('warden_gate') ? 1.1 + 0.35 * Math.sin(t * 2.6) * (1 - k) + 2.2 * k : 0.06; } else if (n === 'vault_chest_lid') { p.rotation.x = -104 * D * k; if (k > 0.3 && Math.random() < dt * 5) parts.burst({ n: 1, x: h.o.position.x, y: h.o.position.y + 0.55, z: h.o.position.z, r: 0.45, vy: 0.25, life: 0.9, size: 0.1, cell: 7, spin: 2, c: [1, 0.78, 0.36], add: true, fadeIn: 0.2 }); }

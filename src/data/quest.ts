@@ -50,6 +50,16 @@ export const QUEST: QuestStep[] = [
 ];
 export const EPILOGUE = { title: 'Chapter Two: The Fungal Kingdom', text: 'The First Seal is awake, and something beneath it is growing. The way down opens in the next chapter.' };
 
+/** What waits at the far end of each of the partner's ways, and what is said once it has got there. `id` is the thing to be used. */
+export const GOALS: Partial<Record<RouteId, { id: string; name: string; text: string; hint: string; from: string }>> = {
+  gate1: { id: 'gate1_release', name: 'Winch', text: 'Open the first gate', hint: 'The winch is beside the gate, on this side. Let the counterweight go', from: 'the winch beside the gate' },
+  collapse: { id: 'gate2_release', name: 'Lever', text: 'Open the maintenance gate for {h}', hint: 'You are past the cave-in. Drag down the iron lever beside the way into the camp', from: 'the iron lever' },
+  camp: { id: 'survivor', name: 'Survivor', text: 'Go to the survivor', hint: 'You are inside the powder store. Go up to him', from: 'the survivor' },
+  intake: { id: 'ww_pin', name: 'Locking pin', text: 'Free the locking pin', hint: 'This is the intake chamber. Pull the pin out of the great drum', from: 'the locking pin' },
+  brake: { id: 'ww_brake', name: 'Wheel brake', text: 'Release the wheel brake', hint: 'This is the loft. Pull the brake lever beside the wheel', from: 'the brake lever' },
+  chasm: { id: 'chasm_mech', name: 'Bridge mechanism', text: 'Wake the bridge for {h}', hint: 'You are across. Turn the old mechanism on the pillar and the bridge will rise', from: 'the bridge mechanism' },
+  relic: { id: 'relic', name: 'Relic', text: 'Take the relic', hint: 'This is the alcove. The relic lies on the pedestal', from: 'the relic' },
+};
 /** Waterworks alternates partners; the HUD follows the live stage. */
 export const WATER_STAGES: { until: string; who: 'human' | 'companion'; text: string; at: V3; route?: RouteId; hint?: Partial<Record<CompanionId, string>> }[] = [
   { until: 'ww_pin', who: 'companion', text: 'Free the locking pin in the intake chamber as {c}', at: [-4, -20, -125], route: 'intake', hint: { fen: 'Dig into the drain in the north-west corner', onyx: 'Climb the timbers to the opening in the north wall', bristle: 'Dig in the north-east corner', rune: 'Fly through the vent high in the north wall, up to the right of the capstan' } },
@@ -126,5 +136,6 @@ export const HINTS: Record<string, string> = {
   fly: '{jump} to rise, {dodge} to descend, move to glide', climb: 'Walk into rough timber to climb', leap: 'Sprint and {jump} to make a great leap', dig: '{interact} to dig', approach: 'Stay low with {crouch} to move unseen', waylight: 'Waylights keep your place. Rest at one to recover', wait: '{c} cannot follow here and will wait. Hold {command} to call', distract: '{ability} draws enemies away', archer: 'Arrows can be rolled through with {dodge} or caught on a guard with {guard}',
   aim: 'Hold {guard} to take aim and {light} to loose at the crosshair. Keep {light} held for a harder shot, and go for the head',
   conduit: '{switch} to go as {c}, who can open the core', scent: 'Hold {guard} to see {c}\'s trail to the conduit', strike: '{switch} to go on as {h}. Strike the core while it is open',
+  takedown: '{heavy} while it has not noticed {c}: one pounce brings it down', spring: 'Get behind it, then {heavy}: {c} leaps onto its back, tears at it and springs away. {jump} lets go sooner', brink: 'Run at the edge, or {jump}, to leap down',
   guarded: 'It guards itself. A heavy strike with {heavy} breaks through', counter: 'Stop a blow on your guard, then {light} at once to strike back', chain: '{light} out of a sprint or a roll strikes on the run. {heavy} right after a quick strike sweeps wide',
 };

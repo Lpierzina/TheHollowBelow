@@ -1,6 +1,7 @@
 import { Bone, BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, Quaternion, SkinnedMesh, Vector3, type Material } from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Actor } from '../sim/actor.ts';
+import { SEATS } from '../sim/prowl.ts';
 import { Companion } from '../sim/companion.ts';
 import { Enemy } from '../sim/enemy.ts';
 import { Hero } from '../sim/hero.ts';
@@ -76,6 +77,12 @@ export class Model {
     patch(body); for (const m of mats.values()) if (!seen.has(m) && (m as MeshStandardMaterial).isMeshStandardMaterial) lit(m, { rim: 0.35, flash: this.flash, dissolve: this.dissolve, nearFade: this.near, solid: this.solid });
   }
   update(dt: number): void { const v = this.view; this.root.position.set(v.x, v.y, v.z); this.root.rotation.set(0, v.yaw, 0); if (this.kind === 'rune') { /* the raven animator owns pitch and roll */ } this.flash.value = Math.max(0, 1 - v.hurt / 0.16) * (this.kind === 'warden' ? 0.22 : 0.8); this.anim.update(dt, v); }
+  /** Melts into the dark: everything but the eyes. */
+  dark(k: number): void {
+    if (Math.abs(k - this.dim) < 0.004) return; this.dim = k; if (!this.coats) { this.coats = []; const seen = new Set<Material>(); this.root.traverse((n) => { const m = n as Mesh; if (m.isMesh) for (const x of (Array.isArray(m.material) ? m.material : [m.material]) as MeshStandardMaterial[]) if (x.color && !seen.has(x) && !/eye/i.test(x.name + n.name)) { seen.add(x); this.coats!.push([x, x.color.clone()]); } }); }
+    for (const [m, c] of this.coats) m.color.copy(c).multiplyScalar(1 - 0.5 * k);
+  }
+  private dim = 0; private coats: [MeshStandardMaterial, MeshStandardMaterial['color']][] | null = null;
   private shade = true;
   /** The lantern hangs at the adventurer's side; underground they would mostly shadow their own light. */
 shadows(on: boolean): void { if (on === this.shade && (on || this.tick++ % 24)) return; this.shade = on; this.root.traverse((n) => { const m = n as Mesh; if (m.isMesh) { m.userData.cast ??= m.castShadow; m.castShadow = on && !!m.userData.cast; } }); }
@@ -84,6 +91,8 @@ shadows(on: boolean): void { if (on === this.shade && (on || this.tick++ % 24)) 
   dispose(): void { this.root.removeFromParent(); for (const f of this.fur) f.dispose(); this.root.traverse((n) => { const m = n as Mesh; if (m.isMesh) for (const x of Array.isArray(m.material) ? m.material : [m.material]) x.dispose(); const s = n as SkinnedMesh; if (s.isSkinnedMesh) s.skeleton.dispose(); }); }
 }
 
+/** Where the chest is in the rest pose: height, and how far forward. */
+const CHEST: Record<string, [number, number]> = { warden: [2.6, 0], orc: [1.38, -0.06] };
 const Q = new Quaternion(), UP = new Vector3(0, 1, 0), P = new Vector3(), S = new Vector3(), N = new Vector3();
 /** Mirrors simulated actors into the scene, interpolated between ticks. */
 export class ActorsView {
@@ -115,19 +124,31 @@ export class ActorsView {
     const live = new Set<number | string>(), tier = sim.items.weapon_t2 ? 2 : 1, near = sim.actor.p; let nb = 0;
     if (tier !== this.tier) { this.tier = tier; const m = this.models.get(sim.hero.uid); if (m) { m.dispose(); this.models.delete(sim.hero.uid); } }
     const blob = (x: number, y: number, z: number, r: number, o: number, n: { x: number; y: number; z: number }): void => { if (nb >= 24 || o < 0.02) return; const M = new Matrix4().compose(P.set(x, y + 0.025, z), Q.setFromUnitVectors(UP, N.set(n.x, n.y, n.z)), S.set(r * 2, 1, r * 2)); M.elements[15] = o; this.blobs.setMatrixAt(nb++, M); };
-    for (const a of [sim.hero, sim.comp, ...sim.foes] as Actor[]) {
+    const on = sim.comp.prowl?.ride?.on ? sim.comp.prowl.ride.foe : null; // whoever carries somebody moves first
+    for (const a of (on ? [on, sim.hero, sim.comp, ...sim.foes.filter((f) => f !== on)] : [sim.hero, sim.comp, ...sim.foes]) as Actor[]) {
       const pal = a instanceof Hero || a instanceof Companion, d = Math.hypot(a.p.x - near.x, a.p.z - near.z); if (!pal && (d > 62 || (a instanceof Enemy && a.state === 'dead' && a.deadT > 5.9))) continue;
       const m = this.ensure(a.uid, a.kind, tier, pal); if (!m) continue; live.add(a.uid); const v = m.view; this.fill(v, a, alpha, sim);
       if (a instanceof Hero) m.shadows(sim.region.level === 0); if (a instanceof Hero) { v.extra.lantern = sim.lantern ? 1 : 0; const m_ = a === sim.actor ? sim.aim : null; v.extra.aimPitch = m_ && m_.far > 1.2 ? Math.atan2(m_.y - a.p.y - a.height * 0.8, Math.hypot(m_.x - a.p.x, m_.z - a.p.z)) : sim.control === 'human' ? input.camPitch : 0; v.extra.ready = a.ready ? 1 : 0; m.dissolve.value = Math.max(a === sim.actor ? 0 : a.veil * 0.62, 1 - a.solid); this.converse(v, a, sim, dt); }
-      if (a instanceof Companion) v.extra.carry = a.carrying ? 1 : 0;
+      if (a instanceof Companion) { v.extra.carry = a.carrying ? 1 : 0; if (a.def.stalk) m.dark(a.extra.stalk ?? 0); }
       if (a instanceof Enemy && a.kind !== 'warden') m.root.children[0].scale.setScalar(0.93 + 0.14 * (a.extra.build ?? 0.5));   // no two the same size
       if (a instanceof Enemy) m.dissolve.value = a.state === 'dead' ? Math.max(0, (a.deadT - 3.2) / 2.6) : 0;
-      m.root.visible = !(a instanceof Hero) || a.solid > 0.01; m.update(d > 34 && !pal ? dt : dt);
+      m.root.visible = !(a instanceof Hero) || a.solid > 0.01; m.update(d > 34 && !pal ? dt : dt); if (a instanceof Companion && a.prowl) this.seat(a, m, on, dt);
       const g = a.body.grounded ? v.y : sim.phys.ground(v.x, v.y, v.z, 0.3, 6), hgt = Number.isFinite(g) ? v.y - g : 9, w = a.kind === 'warden' ? 2.4 : a.kind === 'crawler' ? 1.3 : a.kind === 'stalker' || a.kind === 'orc' ? 0.95 : a instanceof Hero ? 0.52 : a.kind === 'rune' ? 0.3 : 0.62; if (hgt < 5) blob(v.x, Number.isFinite(g) ? g : v.y, v.z, w * (1 + hgt * 0.15), 0.62 * Math.max(0, 1 - hgt / 5) * (1 - m.dissolve.value), a.groundN);
     }
     if (show.npcs) for (const n of sim.npcs()) { const d = Math.hypot(n.p.x - near.x, n.p.z - near.z); if (d > 60) continue; const m = this.ensure('npc:' + n.id, n.kind, 1, false); if (!m) continue; live.add('npc:' + n.id); this.npc(m, n, sim, dt); m.update(dt); blob(n.p.x, n.p.y, n.p.z, 0.5, 0.55, { x: 0, y: 1, z: 0 }); }
     this.blobs.count = nb; this.blobs.instanceMatrix.needsUpdate = true; for (const [k, m] of this.models) if (!live.has(k)) { m.dispose(); this.models.delete(k); }
   }
+  /** Sits on the back of whoever it has leapt on: goes along with every move of the chest, and lets go of it gently. */
+  private seat(a: Companion, m: Model, on: Actor | null, dt: number): void {
+    const c = on && this.models.get(on.uid), b = c?.bone('chest'), q = this.slip; if (c && on.kind === 'warden') c.near.value = 2.2; else for (const o of this.models.values()) if (o.kind === 'warden') o.near.value = 4.2;
+    if (on && b) {
+      const s = SEATS[on.kind], r = CHEST[on.kind]; b.updateWorldMatrix(true, false); b.matrixWorld.decompose(P, Q, S); N.set(0, s.h - r[0], -s.back - r[1]).multiply(S).applyQuaternion(Q).add(P); this.hold = Math.min(1, this.hold + dt / 0.14); const w = this.hold * this.hold * (3 - 2 * this.hold);
+      q.p.subVectors(N, m.root.position).multiplyScalar(w); this.turned.copy(m.root.quaternion).slerp(Q, w); q.q.copy(m.root.quaternion).invert().premultiply(this.turned); this.clinch.p.set(0, 1.12, 0.2).applyQuaternion(Q).add(N); this.clinch.on = on.kind; m.root.position.add(q.p); m.root.quaternion.copy(this.turned); this.left = 1;
+    } else { this.hold = 0; if (!on) this.clinch.on = ''; if (this.left > 0) { this.left = Math.max(0, this.left - dt / 0.22); const w = this.left * this.left; m.root.position.addScaledVector(q.p, w); this.turned.identity().slerp(q.q, w); m.root.quaternion.premultiply(this.turned); } }
+  }
+  /** Where the claws are, while they are in somebody's back, and in whose. */
+  readonly clinch = { on: '', p: new Vector3() };
+  private hold = 0; private left = 0; private readonly turned = new Quaternion(); private readonly slip = { p: new Vector3(), q: new Quaternion() };
   private npc(m: Model, n: NpcView, sim: Sim, dt: number): void {
     const v = m.view, a = sim.hero, d = Math.hypot(a.p.x - n.p.x, a.p.z - n.p.z), still = n.anim === 'sit' || n.anim === 'hurt' || n.anim === 'work', want = d < 4.5 && !still ? Math.atan2(a.p.x - n.p.x, a.p.z - n.p.z) : n.yaw, off = angDiff(want, v.yaw);
     v.x = n.p.x; v.y = n.p.y; v.z = n.p.z; v.turnRate = Math.abs(off) > 0.5 || v.speed ? Math.max(-2, Math.min(2, off * 3)) : 0; v.yaw += v.turnRate * dt; if (v.phase === 0 && v.action === '') v.yaw = n.yaw; const act = n.anim === 'idle' ? '' : n.anim; if (act !== v.action) { v.action = act; v.phase = 0; } v.phase += dt;

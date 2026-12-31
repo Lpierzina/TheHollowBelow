@@ -3,11 +3,12 @@ import { RESPAWN_SECONDS } from '../data/enemies.ts';
 import { HEROES } from '../data/heroes.ts';
 import { ITEMS, LEVELS, RECIPES } from '../data/items.ts';
 import type { Line } from '../data/quest.ts';
-import { ARENA, DIGS, DOORS, FALL_LIMITS, INTERACTS, LADDERS, LIFT, PICKUPS, SPAWN_POINT, SPAWNS, WAYLIGHTS, type HeroId } from '../world/entities.ts';
+import { ARENA, DIGS, DOORS, FALL_LIMITS, INTERACTS, LADDERS, LIFT, PICKUPS, SHUT, SPAWN_POINT, SPAWNS, WAYLIGHTS, type HeroId } from '../world/entities.ts';
 import { REGIONS, regionAt, WATERS, type Region } from '../world/layout.ts';
 import { Discovery, type WorldMap } from '../world/map.ts';
 import { sight, type Aim } from './aim.ts';
-import { idle, type Actor, type Intent } from './actor.ts';
+import type { AttackDef } from '../data/heroes.ts';
+import { idle, type Action, type Actor, type Intent } from './actor.ts';
 import { PartnerAI } from './ai.ts';
 import { Combat, type HitOpts } from './combat.ts';
 import { Companion } from './companion.ts';
@@ -23,6 +24,7 @@ import { newStats, SAVE_VERSION, type SaveData, type Stats } from './save.ts';
 import { Story, type NpcView, type Objective, type Prompt } from './story.ts';
 import { Warden, WARDEN_HP } from './warden.ts';
 import { Orc } from './orc.ts';
+import { SEATS } from './prowl.ts';
 import type { Mech } from './work.ts';
 
 export const DT = 1 / 60;
@@ -59,7 +61,7 @@ export class Sim {
     const h = HEROES[hero]; this.hero = new Hero(h, this.phys); this.comp = new Companion(COMPANIONS[h.companion], this.phys); this.party = [this.hero, this.comp];
     this.combat = new Combat(this); this.story = new Story(this); this.nav.isOpen = (id) => this.passable(id);
   }
-  dispose(): void { this.hero.dispose(); this.comp.dispose(); for (const f of this.foes) f.dispose(); this.foes = []; for (const d of DIGS) this.phys.setBlocked(d.id, true); for (const d of DOORS) this.phys.setBlocked(d.id, !d.bridge); this.phys.setFlags(() => false); this.phys.setLift(LIFT.bottom); this.phys.setBlocked('lift_gate', true); }
+  dispose(): void { this.hero.dispose(); this.comp.dispose(); for (const f of this.foes) f.dispose(); this.foes = []; for (const d of DIGS) this.phys.setBlocked(d.id, true); for (const d of SHUT) this.phys.setBlocked(d.id, false); for (const d of DOORS) this.phys.setBlocked(d.id, !d.bridge); this.phys.setFlags(() => false); this.phys.setLift(LIFT.bottom); this.phys.setBlocked('lift_gate', true); }
 
   // ---- lifecycle ---------------------------------------------------------------------------------------------
   newGame(): void {
@@ -75,6 +77,7 @@ export class Sim {
     const hs = this.nav.nearest('human', h, 2.5), cs = this.nav.nearest('small', c, 2.5);
     if (!hs || Math.abs(hs.y - h.y) > 2 || this.swept(hs) || (regionAt(h.x, h.y + 0.5, h.z).id === 'warden' && h.z < -176 && !this.flags.has('warden_dead'))) { h = this.nav.nearest('human', { x: home.x + 1.4, y: home.y, z: home.z + 1.4 }, 3) ?? home; c = { ...h }; } else h = hs;
     if (!cs || Math.abs(cs.y - c.y) > 2 || this.swept(cs)) c = { ...h }; else c = cs;
+    for (const q of SHUT) if (!this.passable(q.id) && dist(c, fromA(q.p)) < 45) { const a = q.yaw * Math.PI / 180, out = { x: q.p[0] - Math.sin(a) * 1.3, y: q.p[1], z: q.p[2] - Math.cos(a) * 1.3 }, w = this.nav.path('small', c, out); if (w.complete && w.blocked === q.id && w.pts.length < 24) c = this.nav.nearest('small', out, 2) ?? { ...h }; } // was in there before there was rubble
     this.placeParty(h, d.yaw); this.comp.body.teleport(c.x, c.y + 0.08, c.z); if (distXZ(h, c) < 0.8 || (d.control === 'human' && d.order === 'follow' && distXZ(h, c) > 12)) this.bringPartner(true, true); this.settle(); this.control = d.control;
     this.hero.hp = clamp(d.hp, 1, this.hero.maxHp); this.comp.hp = clamp(d.compHp, 1, this.comp.maxHp); this.hero.focus = d.focus; this.story.reset(); this.region = regionAt(this.actor.p.x, this.actor.p.y + 0.5, this.actor.p.z);
   }
@@ -96,6 +99,7 @@ export class Sim {
   /** Aligns doors, colliders and mechanisms with the flag set. */
   private syncWorld(instant: boolean): void {
     for (const d of DOORS) { const open = this.doorOpen(d.id); if (instant) this.doorT.set(d.id, open ? 1 : 0); this.phys.setBlocked(d.id, d.bridge ? open : !open); }
+    for (const d of SHUT) this.phys.setBlocked(d.id, !this.passable(d.id));
     for (const d of DIGS) this.phys.setBlocked(d.id, !this.flags.has(d.id)); this.phys.setFlags((f) => this.flags.has(f)); this.phys.setLift(this.liftY); this.phys.setBlocked('lift_gate', !this.liftAt('top'));
     for (const i of INTERACTS) if (i.motion && !i.spring && ((i.set?.length && i.set.every((f) => this.flags.has(f))) || (i.id === 'ww_crank' && this.has('ww_flow')) || (i.id === 'ww_lever' && this.has('ww_power')))) this.mech.set(i.id, { t: 1, dur: 1, done: true });
     this.phys.step();
@@ -106,7 +110,7 @@ export class Sim {
     if (f === 'chasm_bridge') this.story.play('bridge'); /* gates that open out of sight of what opens them */ if (f === 'gate2_open') this.story.play('gate2'); if (f === 'lift_on') this.story.play('chasm_gate'); if (f === 'learned_switch' || f === 'gate1_open' || f === 'gate2_open') this.addXp(10); this.trailT = 0;
   }
   private doorOpen(id: string): boolean { const d = DOORS.find((x) => x.id === id)!; if (id === 'arena_gate' && this.temp.has('boss_on')) return false; return this.flags.has(d.flag); }
-  private passable(id: string): boolean { if (id.startsWith('dug_')) return this.flags.has(id); if (id.startsWith('lift_')) return this.liftAt(id.slice(5) as 'top' | 'bottom'); const d = DOORS.find((x) => x.id === id); if (!d) return true; return this.doorOpen(id) && (this.doorT.get(id) ?? 0) > (d.bridge ? 0.98 : 0.62); }
+  private passable(id: string): boolean { if (id.startsWith('dug_')) return this.flags.has(id); if (id.startsWith('shut_')) return SHUT.find((x) => x.id === id)!.who.includes(this.comp.def.id); if (id.startsWith('lift_')) return this.liftAt(id.slice(5) as 'top' | 'bottom'); const d = DOORS.find((x) => x.id === id); if (!d) return true; return this.doorOpen(id) && (this.doorT.get(id) ?? 0) > (d.bridge ? 0.98 : 0.62); }
 
   // ---- queries -----------------------------------------------------------------------------------------------
   get actor(): Hero | Companion { return this.control === 'human' ? this.hero : this.comp; }
@@ -121,7 +125,7 @@ export class Sim {
   get status(): PartnerAI['status'] { return (this.control === 'human' ? this.aiComp : this.aiHero).status; }
   get inputLocked(): boolean { return !!this.dialogue || !!this.cine || this.fadeT > 0 || this.defeatT > 0; }
   /** How easily creatures notice an actor, 0..1. */
-  visibility(a: Actor): number { let v = 1; if (a instanceof Hero) { if (a.veil > 0.6) return 0; if (a.crouch) v *= 0.55; if (!this.lantern && this.region.level > 0) v *= 0.8; v *= 0.6 + 0.4 * a.def.noise; } else if (a instanceof Companion) { v *= 0.55 + 0.45 * a.def.noise; if (a.crouch) v *= 0.6; if (a.flying) v *= 0.7; } return v; }
+  visibility(a: Actor): number { let v = 1; if (a instanceof Hero) { if (a.veil > 0.6) return 0; if (a.crouch) v *= 0.55; if (!this.lantern && this.region.level > 0) v *= 0.8; v *= 0.6 + 0.4 * a.def.noise; } else if (a instanceof Companion) { v *= 0.55 + 0.45 * a.def.noise; v *= a.stalking ? a.def.stalk!.seen : a.crouch ? 0.6 : 1; if (a.flying) v *= 0.7; } return v; }
   ceilingFor(p: Vec3): number { return this.region.level === 0 ? 24 : p.y + 50; }
   liftAt(w: 'top' | 'bottom'): boolean { return Math.abs(this.liftY - LIFT[w]) < 0.02; }
   get liftMoving(): boolean { return this.liftY !== this.liftGoal || this.liftHold > 0; }
@@ -152,6 +156,7 @@ export class Sim {
   /** The player's blow was caught on something hard. */
   guarded(f: Foe): void { if (f.target) this.hint('guarded'); }
   rebound(a: Actor): void { this.combat.rebound(a); }
+  rend(a: Actor, f: Foe, k: AttackDef, act: Action): void { this.combat.rend(a, f, k, act); }
   noise(p: Vec3, loud: number, who: Actor): void { for (const f of this.foes) f.hear(this, p, loud, who); }
   hint(id: string): void { if (this.hints.has(id)) return; this.hints.add(id); this.emit({ t: 'hint', id }); }
   hintDone(id: string): void { this.temp.add('did_' + id); }
@@ -374,6 +379,7 @@ export class Sim {
       const r = regionAt(a.p.x, a.p.y + 0.5, a.p.z); if (r !== this.region) { this.region = r; const first = !this.flags.has('visited_' + r.id); this.flags.add('visited_' + r.id); if (first || this.time - (this.lastRegion.get(r.id) ?? -1e9) > 240) this.emit({ t: 'region', id: r.id, name: r.name }); if (first) { this.addXp(8); if (r.id !== 'chasm' && r.id !== 'warden') this.requestSave(true); if (r.id === 'den') this.emit({ t: 'achievement', id: 'ACH_HIDDEN_DEN' }); } this.lastRegion.set(r.id, this.time); } }
     if (this.lightT <= 0) { this.lightT = 0.3; if (!this.temp.has('boss_on')) for (const w of WAYLIGHTS) { if (w.need && !this.has(w.need)) continue; if (dist(a.p, fromA(w.p)) < 2.9 && this.waylight !== w.id && a === this.hero) this.kindle(w.id); }
       if (this.combatT > 0) { this.hint('combat'); if (a.hp < a.maxHp * 0.55) this.hint('heal'); if (this.stats.kills > 0) this.hint('lock'); if (this.stats.kills > 0 && a === this.hero && this.foes.some((f) => f.alive && f.engaged && dist(f.p, a.p) > 6)) this.hint('aim'); if (this.stats.kills > 2) this.hint('signature'); if (this.stats.kills > 3 && this.control === 'human') this.hint('chain'); if (this.stats.kills > 4) this.hint('distract'); }
+      if (a === this.comp && this.comp.prowl) { const o = this.comp.prowl.opening; if (o?.kind === 'takedown') this.hint('takedown'); if (this.foes.some((f) => f.kind in SEATS && f.alive && dist(f.p, a.p) < 14 && !f.deaf)) this.hint('spring'); }
       if (a === this.hero && this.hero.p.z < 17 && this.hero.p.z > 12) this.hint('jump'); if (a === this.hero && this.combatT <= 0) for (const l of LADDERS) if (Math.abs(a.p.y - l.p[1]) < 1 && Math.hypot(a.p.x - l.p[0], a.p.z - l.p[2]) < 3.2) this.hint('ladder'); if (this.control === 'companion' && this.aiHero.status === 'wait' && this.flags.has('gate1_open')) this.hint('recall'); if (this.region.id === 'upper_works' && this.has('visited_upper_works')) this.hint('approach'); }
     if (this.story.conduit()?.ready && !this.digging && !this.beamFx) { this.sealT += dt; if (this.sealT > 24) this.conduitHint(); } else this.sealT = Math.min(this.sealT, 12);
     if (this.comp.sensing) { this.hintDone('scent'); if (this.trailT <= 0) { this.trailT = 1.2; this.trail = this.story.trail(); for (const f of this.foes) if (f.alive && dist(f.p, this.comp.p) < 26) f.revealed = Math.max(f.revealed, 2.4); } } else this.trailT = Math.min(this.trailT, 0);

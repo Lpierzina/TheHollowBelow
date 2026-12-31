@@ -70,7 +70,7 @@ export class Hero extends Actor {
     }
     // ---- locomotion
     const cur = this.action;
-    this.crouch = this.setCrouch(it.crouch || (this.guarding && d.guard.kind === 'veil'), sim);
+    this.sneak = it.crouch; this.crouch = this.setCrouch(it.crouch || (this.guarding && d.guard.kind === 'veil'), sim);
     let sprint = it.sprint && wish > 0.4 && !this.crouch && !this.guarding && !this.busy && !this.exhausted;
     if (sprint && !this.spend(dt * 11, 0.5)) sprint = false;
     let speed = (it.walk ? d.walk : sprint ? d.sprint : d.run) * Math.min(1, wish);

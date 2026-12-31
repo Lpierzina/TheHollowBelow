@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { TerrainChunk } from '../world/terrain.ts';
 import { placedBoxes, type Placed, type PropTable, type WorldBox } from '../world/props.ts';
-import { DIGS, DOORS, LIFT, NO_FOOTING, WAYLIGHTS, INTERACTS } from '../world/entities.ts';
+import { DIGS, DOORS, LIFT, NO_FOOTING, SHUT, WAYLIGHTS, INTERACTS } from '../world/entities.ts';
 import { PLAYFIELD } from '../world/layout_play.ts';
 import { clamp, type Vec3 } from './math.ts';
 
@@ -123,6 +123,7 @@ export class Physics {
     const D = Math.PI / 180;
     for (const d of DOORS) this.dyn.set(d.id, { col: this.box([d.p[0], d.p[1] + d.lift, d.p[2]], d.half, d.yaw * D, G.DOOR), enabled: true });
     for (const d of DIGS) if (d.id !== 'dug_arena_b') this.dyn.set(d.id, { col: this.box([d.p[0], d.p[1] + 0.6, d.p[2]], [0.95, 0.75, 0.45], d.yaw * D, G.DOOR), enabled: true });
+    for (const d of SHUT) { const col = this.box([d.p[0], d.p[1] + 0.6, d.p[2]], [0.95, 0.75, 0.45], d.yaw * D, G.DOOR); col.setEnabled(false); this.dyn.set(d.id, { col, enabled: false }); }
     for (const l of WAYLIGHTS) this.box([l.p[0], l.p[1] + 0.6, l.p[2]], [0.34, 0.7, 0.34], 0, G.PROP);
     for (const i of INTERACTS) if (i.prop && table[i.prop] && !['claw_marks', 'pressure_drum'].includes(i.prop)) for (const b of placedBoxes({ prop: i.prop, p: i.p, r: [0, (i.yaw ?? 0) * D, 0], s: [1, 1, 1], region: i.region, solid: true }, table)) this.box(b.c, b.h, b.yaw, G.PROP);
     // lift platform with railings on the shaft sides
@@ -170,6 +171,10 @@ export class Physics {
     return t < 0;
   }
   /** Swept sphere for the camera boom and thick projectiles. Returns travel distance up to max. */
+  /** Like `sweep`, but only what stands upright counts: neither floor that rises nor a roof that comes down. */
+  wall(o: Vec3, dx: number, dy: number, dz: number, r: number, max: number): number {
+    const s = this.w.castShape({ x: o.x, y: o.y, z: o.z }, { x: 0, y: 0, z: 0, w: 1 }, { x: dx, y: dy, z: dz }, new RAPIER.Ball(r), 0, max, true, undefined, query(SOLID)); return s && Math.abs(s.normal1.y) < 0.5 ? s.time_of_impact : max;
+  }
   sweep(o: Vec3, dx: number, dy: number, dz: number, r: number, max: number, mask: number = SOLID): number {
     const s = this.w.castShape({ x: o.x, y: o.y, z: o.z }, { x: 0, y: 0, z: 0, w: 1 }, { x: dx, y: dy, z: dz }, new RAPIER.Ball(r), 0, max, true, undefined, query(mask));
     return s ? clamp(s.time_of_impact, 0, max) : max;

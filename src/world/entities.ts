@@ -55,6 +55,26 @@ export const DIGS: DigDef[] = [
   dig('arena_b', 'bristle', 'soft_earth', [-41, -32, -205], 30, 'warden', 'Uncover the buried conduit', 1.25),
 ];
 
+/** The far ends of those passages. Whoever did not come through them finds them choked with rubble, not a way that leads nowhere. (The one to the intake stays open: there is something in it.) */
+export interface ShutDef { id: string; /** Open for these. */ who: CompanionId[]; p: V3; yaw: number; region: RegionId }
+const shut = (id: string, who: CompanionId[], p: V3, yaw: number, region: RegionId): ShutDef => ({ id: `shut_${id}`, who, p, yaw, region });
+export const SHUT: ShutDef[] = [
+  shut('gate1_f', ['fen'], [-6.13, -2.98, -14.67], -83, 'entrance'),
+  shut('gate1_b', ['bristle'], [6.07, -2.98, -14.37], 76, 'entrance'),
+  shut('collapse_f', ['fen'], [42.92, -7.99, -49.35], -159, 'collapsed'),
+  shut('collapse_b', ['bristle'], [39.56, -7.95, -40.62], -80, 'collapsed'),
+  shut('camp_f', ['fen'], [65.27, -10.06, -65.26], -112, 'camp'),
+  shut('camp_b', ['bristle'], [74.63, -10.17, -59.92], 47, 'camp'),
+  shut('den_f', ['fen'], [33.80, -18.18, -79.30], 135, 'den'),
+  shut('den_b', ['bristle'], [22.12, -17.38, -78.78], -145, 'den'),
+  shut('intake_b', ['bristle'], [1.55, -20.50, -124.45], 92, 'waterworks'),
+  shut('brake_f', ['fen'], [-26.00, -22.11, -101.72], -19, 'waterworks'),
+  shut('brake_b', ['bristle'], [-26.00, -22.11, -110.02], -159, 'waterworks'),
+  shut('chasm', ['fen', 'bristle'], [-83.71, -33.00, -119.47], -62, 'chasm'),
+  shut('relic_f', ['fen'], [1.18, -28.56, -175.12], 105, 'workshop'),
+  shut('relic_b', ['bristle'], [-9.18, -28.56, -175.12], -105, 'workshop'),
+];
+
 /** What a plug is built from: pieces stacked until no daylight shows past them, from either side. */
 export const PLUG: Record<string, { p: V3; yaw: number; s: V3 }[]> = {
   debris_pile: [{ p: [0, 0, 0], yaw: 0, s: [1.6, 1.25, 1.05] }, { p: [-0.6, 0.5, -0.05], yaw: 172, s: [1.15, 1.12, 0.85] }, { p: [0.62, 0.5, 0.06], yaw: 10, s: [1.15, 1.1, 0.8] }],

@@ -1,6 +1,7 @@
 import type { AttackDef } from '../data/heroes.ts';
 import { ARENA, LIFT } from '../world/entities.ts';
 import type { Actor } from './actor.ts';
+import { Companion } from './companion.ts';
 import { Foe } from './enemy.ts';
 import { angDiff, clamp, copy, dist, distXZ, turnTo, yawTo, type Vec3 } from './math.ts';
 import { Repertoire, timed } from './moves.ts';
@@ -43,6 +44,7 @@ export class Warden extends Foe {
     this.extra = { core: 0, rage: 0, wake: 0, beam: 0, beamYaw: 0, beamPitch: 0, wound: 0, broken: 0 };
   }
   get engaged(): boolean { return !this.asleep && this.alive; }
+  override get deaf(): boolean { return this.asleep || this.invuln > 0; }
   hear(): void { /* The Warden hears everything already. */ }
   distractBy(sim: Sim, who: Actor): void { if (this.engaged) { this.target = who; this.pending = 4; sim.sfx('warden_groan', this.p, 0.7); } }
   wake(sim: Sim): void { this.asleep = false; this.begin('rise', 3.6); this.invuln = 3.6; this.wakeT = 0; this.phase_ = 1; this.target = sim.hero; sim.sfx('warden_wake', this.p, 1); }
@@ -111,7 +113,7 @@ export class Warden extends Foe {
     for (const [x, y, z, k] of LOOSE[this.phase_ === 2 ? 0 : 1]) sim.fx('shed', { x: this.p.x + x * c + z * n, y: this.p.y + y, z: this.p.z - x * n + z * c }, k);
   }
   private act(sim: Sim, dt: number): void {
-    const a = this.action!, k = a.atk; a.t += dt; let v = 0;
+    const a = this.action!, k = a.atk; a.t += dt; let v = 0; if (a.name === 'buck') this.yaw += Math.sin(a.t * 4.6) * 1.5 * dt; // turns on the spot after what it cannot reach
     if (k && this.on && this.phase > 2.35) { // straight on into the next, with a shorter swing back
       const n = this.on, T = this.target ?? sim.hero, y = yawTo(this.p, T.p); this.on = null; if (T.alive && distXZ(this.p, T.p) < (n === 'stomp' ? 9 : 6.4) && Math.abs(angDiff(y, this.yaw)) < 1.3) { this.action = null; this.go(sim, n, y, this.phase_ === 3 ? 0.58 : 0.68); return; }
     }
@@ -170,6 +172,7 @@ export class Warden extends Foe {
     if (this.asleep || this.invuln > 0) return { dmg: 0, crit: false, blocked: true };
     const comp = src === sim.comp;
     if (this.exposed > 0) return { dmg: dmg * 2.1, crit: true, blocked: false };
+    if (src instanceof Companion && src.prowl?.ride?.foe === this) { this.poise += this.phase_ === 1 ? poise : 0; return { dmg: dmg * (this.phase_ === 1 ? 1.25 : 0.5), crit: true, blocked: false }; } // between the stones, where neither slab nor armour reaches
     // hammered on for long enough it puts the slab between itself and them
     this.beaten += dmg; if (this.shield > 0 && Math.abs(angDiff(yawTo(this.p, from), this.yaw)) < 1.1) {
       if (ab >= 0.3) { this.shield = 0; this.guarding = false; sim.sfx('guard_break', this.p, 1); sim.fx('block', this.chest(), 2); this.stagger = 1.3; this.begin('hit', 1.3); return { dmg: dmg * 0.8, crit: false, blocked: false }; }

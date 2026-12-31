@@ -90,6 +90,13 @@ const ST: Record<string, Clip> = {
   hit: Clip.of(S, [
     [0, READY], [.18, { y: -.04, z: -.10, pitch: -.08, yaw: .10, roll: .04, sp: -.06, cp: -.08, cy: .20, cr: .08, hp: -.08, hy: -.1, hr: .20, jaw: .9, eyes: -.3, ...A(-.12, 1.14, .50, -1.2, -.4) }],
     [.5, { y: -.06, z: -.05, cy: 0, hp: .10, hr: -.04, jaw: .3 }], [1, READY]]),
+  // a beast on its back: bent under the weight, wrenching round, the free hand clutching over its shoulder at nothing
+  buck: Clip.of(S, [
+    [0, READY], [.10, { y: -.16, z: .06, pitch: .18, sp: .12, cp: .14, hp: -.30, jaw: 1.2, eyes: .8, live: -.8, st: .7, fix: .6, shake: .4, ...A(-.52, .95, .30, -.6, -.9), ...F(.40, 1.40, .20, .8) }],
+    [.28, { x: .05, y: -.15, yaw: .24, roll: .06, sy: .16, cy: .32, cr: .10, hy: .45, hr: .15, jaw: .7, shake: .2, ...A(-.60, 1.02, .16, -.5, -1.2), ...F(.24, 1.86, -.12, 1.0) }],
+    [.46, { x: -.05, y: -.18, yaw: -.24, roll: -.06, sy: -.16, cy: -.32, cr: -.10, hy: -.45, hr: -.15, jaw: 1.2, shake: .5, ...A(-.62, 1.10, -.02, -.3, -1.5), ...F(.44, 1.45, .10, .8) }],
+    [.64, { x: .05, y: -.17, yaw: .22, roll: .06, sy: .16, cy: .32, cr: .10, hy: .45, hr: .12, jaw: .8, shake: .2, ...A(-.60, 1.02, .16, -.5, -1.2), ...F(.22, 1.88, -.14, 1.0) }],
+    [.82, { x: 0, y: -.20, z: .10, pitch: .26, yaw: -.06, sp: .16, cp: .16, sy: 0, cy: -.05, cr: 0, hy: 0, hr: 0, hp: -.2, jaw: 1.1, shake: .5, ...A(-.46, .92, .44, -.8, -.7), ...F(.42, 1.10, .30, .8) }], [1, READY]]),
   // on one knee behind the axe, trying to remember where it is
   stagger: Clip.of(S, [
     [0, READY], [.08, { z: -.14, y: -.02, pitch: -.18, sp: -.12, cp: -.14, cy: .25, hp: -.25, hr: .28, jaw: 1.2, eyes: -.5, live: -1, fix: .8, ...A(-.34, 1.16, .44, -1.3, -.9), ...F(.72, 1.22, .20, .8) }],

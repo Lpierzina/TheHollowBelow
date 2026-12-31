@@ -33,6 +33,8 @@ export class PartnerAI {
   private follow(sim: Sim, me: Hero | Companion, lead: Hero | Companion, it: Intent, dt: number): void {
     const d = distXZ(me.p, lead.p), dy = Math.abs(me.p.y - lead.p.y), bird = me instanceof Companion && me.def.flies, start = bird ? 5.5 : 3.4, stop = 2.1;
     this.status = 'follow';
+    // whoever leads keeps low, so the other one does too, and hangs back while somebody is near who has not noticed yet
+    if (lead.sneak) { it.crouch = true; if (lead instanceof Companion && lead.stalking && d < 11 && dy < 3 && sim.foes.some((f) => f instanceof Enemy && f.alive && !f.engaged && sim.visible(f) && dist(f.p, lead.p) < 13)) { this.status = 'wait'; this.pace = 0; this.head = null; this.path.clear(); it.face = yawTo(me.p, lead.p); return; } }
     const moving = lead.speed > 0.6, s = Math.sin(lead.yaw), c = Math.cos(lead.yaw), lat = (me.p.x - lead.p.x) * c - (me.p.z - lead.p.z) * s; if (this.strafeT <= 0 && Math.abs(lat) > 0.5) { this.strafeT = 1.5; this.side = Math.sign(lat); } // stay on the side one is on already
     // somewhere beside and behind the leader rather than at their heels
     const t = { x: lead.p.x - s * 1.3 + c * 1.1 * this.side, y: lead.p.y, z: lead.p.z - c * 1.3 - s * 1.1 * this.side }, gap = distXZ(me.p, t);
@@ -123,6 +125,7 @@ export class PartnerAI {
     let want = ranged ? 7 : boss ? (opening ? 0.4 : alone ? 9 : 5.5) : this.atkCd > 0.5 ? 2.4 : 0.5;
     if (me.hp < me.maxHp * 0.3) want = Math.max(want, boss ? 10 : 6);
     if (bird) { const up = this.atkCd > 0.3 ? 2.6 : 0.7, r = this.atkCd > 0.3 ? 3.6 : 0.4, ang = sim.time * 0.9 + 1.2; this.flyTo(me as Companion, { x: f.p.x + Math.cos(ang) * r, y: f.p.y + (boss ? 4 : up), z: f.p.z + Math.sin(ang) * r }, it, true); if (this.atkCd <= 0 && gap < 2.6) { if (Math.random() < 0.35) it.heavy = true; else it.light = true; this.atkCd = boss && !opening ? 3.4 : 1.7; } return; }
+    const o = me instanceof Companion ? me.prowl?.opening : null; if (o?.kind === 'back' && this.atkCd < 0.6 && (!alone || opening || Math.random() < 0.02)) { it.heavy = true; this.atkCd = 2.6; return; }
     const err = gap - want, los = d < 11 && Math.abs(f.p.y - me.p.y) < 1.2 && (d < 2.5 || boss || sim.phys.sees(me.chest(), f.chest()));
     if (Math.abs(err) > 0.35) {
       if (err > 0 && !los) { this.goTo(sim, me, f.p, it, 0.5, err > 5, dt); it.face = null; }

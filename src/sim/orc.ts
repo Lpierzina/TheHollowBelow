@@ -54,7 +54,7 @@ export class Orc extends Enemy {
 
   // ---- fighting
   protected override chase(sim: Sim, dt: number, visible: Actor | null): void {
-    this.crouch = false; const T = this.quarry(sim, dt, visible); if (!T) { this.guarding = false; return; }
+    this.crouch = false; const T = this.quarry(sim, dt, visible); if (!T || this.astray(sim, T, dt)) { this.guarding = false; return; }
     const d = this.def, flat = distXZ(this.p, T.p), gap = flat - T.radius - this.radius * 0.6, yaw = yawTo(this.p, T.p), off = Math.abs(angDiff(yaw, this.yaw)), los = sim.phys.sees(this.eye(), T.chest()), turn = d.turn * (1 + this.fury * 0.2), can = sim.mayAttack(this);
     this.look = T.chest(); this.chatter(sim); this.dropT -= dt; if (gap < 4 && los) this.holdT -= dt; if (this.holdT <= 0) { this.dropT = 0.9 + Math.random() * 0.6; this.holdT = 3 + Math.random() * 4 + this.nerve * 2; this.extra.stance = Math.random() < 0.5 ? 0 : 1; } this.guarding = gap < 9 && los && this.dropT <= 0;
     // three on the flat of the axe is enough: the butt of it comes straight back
@@ -84,7 +84,7 @@ export class Orc extends Enemy {
   /** What the swing it is in goes straight on to. */ private on: string | null = null;
   protected override act(sim: Sim, dt: number): void {
     const a = this.action!, k = a.atk as Move | undefined, T = this.target; a.t += dt;
-    if (!k) { if (a.name === 'taunt' && T) this.face(yawTo(this.p, T.p), this.def.turn * 0.6, dt); this.walkMove(0, 0, 12, dt); if (a.t >= a.dur && this.action === a) this.action = null; return; }
+    if (!k) { if (a.name === 'buck') this.yaw += Math.sin(a.t * 7.5) * 3.2 * dt; if (a.name === 'taunt' && T) this.face(yawTo(this.p, T.p), this.def.turn * 0.6, dt); this.walkMove(0, 0, 12, dt); if (a.t >= a.dur && this.action === a) this.action = null; return; }
     // it follows its mark while the axe goes up, then commits; a step aside in the last moment is enough
     const sure = k.anim === 'attack2' ? 0.66 : 0.72; if (a.t < k.windup * sure && T) { this.face(yawTo(this.p, T.p), this.def.turn * 0.75, dt); a.dirX = Math.sin(this.yaw); a.dirZ = Math.cos(this.yaw); }
     if (this.on && this.phase > 2.32) { const n = this.def.attacks.find((m) => m.anim === this.on)!; this.on = null; if (T?.alive) { const y = yawTo(this.p, T.p), g = distXZ(this.p, T.p) - T.radius - this.radius * 0.6; if (g >= n.min && g < n.max + 0.4 && Math.abs(angDiff(y, this.yaw)) < 1.1) { this.action = null; this.strike(sim, n, y, 0.72); return; } } }

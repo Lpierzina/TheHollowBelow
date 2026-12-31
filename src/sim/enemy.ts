@@ -24,6 +24,10 @@ export abstract class Foe extends Actor {
   abstract distractBy(sim: Sim, who: Actor, stun: number): void;
   abstract get engaged(): boolean;
   abstract die(sim: Sim): void;
+  /** Something is on its back: it tries to throw it off, unless it is in the middle of a blow. */
+  mounted(sim: Sim, time: number): void { const a = this.action; if (this.stagger > 0 || (a?.atk && a.t > a.atk.windup * 0.6)) return; this.guarding = false; this.begin('buck', time + 0.25); sim.sfx(this.kind === 'warden' ? 'warden_groan' : this.kind + '_alert', this.p, 0.8); }
+  dismounted(): void { if (this.action?.name === 'buck') this.action = null; }
+  /** Cannot be hurt just now. */ get deaf(): boolean { return false; }
 }
 
 /** The deepest step down, in metres, that anything takes of its own accord. */
@@ -33,7 +37,8 @@ export class Enemy extends Foe {
   readonly def: EnemyDef; readonly spawn: Spawn; readonly home: Vec3;
   state: FoeState = 'idle'; protected seen = 0; private lost = 0; protected lookT = 0; private wanderT = 1; protected goal: Vec3 | null = null;
   /** Seconds without a sight of anyone before the hunt is given up. */ protected patience = 7; /** How far from home it will follow. */ protected leash = 26;
-  readonly name: string; readonly xp: number;
+  readonly name: string; readonly xp: number; /** Where whoever it hunts was seen last. */ private readonly spoor: Vec3 = { x: 0, y: 0, z: 0 };
+  /** How far it has got with noticing somebody, 0..1. */ get wary(): number { return this.state === 'chase' ? 1 : this.state === 'look' ? Math.max(0.5, Math.min(0.95, this.seen)) : Math.min(0.95, this.seen); }
   armor = 0; deadT = 0; protected cds: number[]; protected path = new PathFollower(); private lockT = 0; private strafe = 1; private strafeT = 0; private stepD = 0; private stuck = 0; private readonly mark: Vec3 = v3(); private slog = 0; private hops = 0; private voice = 0; private pace = 1;
   /** What it did lately: blows and ways out of them. */ readonly did = new Repertoire(); protected readonly evaded = new Repertoire();
   /** 0 bold, 1 wary. The same creature is always the same. */ readonly nerve: number;
@@ -199,12 +204,18 @@ export class Enemy extends Foe {
   protected quarry(sim: Sim, dt: number, visible: Actor | null): Actor | null {
     this.pickTarget(sim, visible, dt);
     const t = this.target;
-    if (visible) this.lost = 0; else this.lost += dt;
+    if (visible) this.lost = 0; else this.lost += dt; if (t && !this.lostTrack(t)) copy(this.spoor, t.p); else if (t) this.lost += dt * 1.3;
     if (!t || this.lost > this.patience || distXZ(this.p, this.home) > (this.spawn.group === 'ambush' ? 60 : this.leash)) { if (this.spawn.group === 'ambush' && sim.has('camp_secured') === false) { this.target = sim.hero; this.lost = 0; } else { this.state = 'return'; this.target = null; this.look = null; this.seen = 0; this.path.clear(); return null; } }
     return this.target;
   }
+  /** It keeps so low that nobody knows where it is any more. */
+  private lostTrack(t: Actor): boolean { return t.stalking && this.lost > 0.6; }
+  /** Goes to where it saw them last and looks about. */
+  protected astray(sim: Sim, T: Actor, dt: number): boolean {
+    if (!this.lostTrack(T)) return false; this.guarding = false; this.look = this.spoor; if (this.go(sim, this.spoor, this.def.walk * 1.7, dt)) { this.walkMove(0, 0, 12, dt); this.yaw += Math.sin(sim.time * 1.9 + this.uid) * dt * 1.8; } return true;
+  }
   protected chase(sim: Sim, dt: number, visible: Actor | null): void {
-    this.crouch = false; const T = this.quarry(sim, dt, visible); if (!T) return;
+    this.crouch = false; const T = this.quarry(sim, dt, visible); if (!T || this.astray(sim, T, dt)) return;
     const d = this.def, flat = distXZ(this.p, T.p), gap = flat - T.radius - this.radius * 0.6, yaw = yawTo(this.p, T.p), off = Math.abs(angDiff(yaw, this.yaw)), los = sim.phys.sees(this.eye(), T.chest());
     this.look = T.p;
     this.chatter(sim);

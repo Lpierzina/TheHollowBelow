@@ -1,5 +1,5 @@
 import { cineTime } from '../data/cinematics.ts';
-import { BARKS, DIALOGUE, DOCS, DUG, HINTS, QUEST, STUCK, WATER_STAGES, type Line, type QuestStep } from '../data/quest.ts';
+import { BARKS, DIALOGUE, DOCS, DUG, GOALS, HINTS, QUEST, STUCK, WATER_STAGES, type Line, type QuestStep } from '../data/quest.ts';
 import { RECIPES, VAULT } from '../data/items.ts';
 import { ARENA, DIGS, INTERACTS, LIFT, PICKUPS, ROUTES, TRIGGERS, WAYLIGHTS, type DigDef, type InteractDef, type RouteId } from '../world/entities.ts';
 import type { Actor } from './actor.ts';
@@ -25,10 +25,24 @@ export class Story {
   get step(): QuestStep { const f = this.sim.flags; return QUEST.find((q) => !q.passed?.some((x) => f.has(x)) && !this.did(q)) ?? QUEST[QUEST.length - 1]; }
   did(q: QuestStep): boolean { return q.done.every((f) => this.sim.flags.has(f)); }
   get finished(): boolean { return this.sim.flags.has('quest_complete'); }
+  /** The partner's own way that the current step hangs on. None any more once what is at the end of it has been used. */
+  private get way(): RouteId | null { const s = this.sim, q = this.step, r = q.id === 'water' ? WATER_STAGES.find((x) => !s.flags.has(x.until))?.route : q.route, i = r && GOALS[r] ? INTERACTS.find((x) => x.id === GOALS[r]!.id) : null; return r && (!i || this.avail(i)) ? r : null; }
+  private readonly end = { key: '', t: -1, through: false, pts: [] as Vec3[] };
+  /** What the partner is on its way to, and whether it is through already: on the same side, with open floor all the way there. */
+  goal(): { route: RouteId; name: string; id: string; p: Vec3; through: boolean; pts: Vec3[] } | null {
+    const s = this.sim, w = this.way, g = w && GOALS[w]; if (!w || !g) return null; const i = INTERACTS.find((x) => x.id === g.id)!, p = fromA(i.p), e = this.end, c = s.comp;
+    if (e.key !== w || Math.abs(s.time - e.t) > 0.25) {
+      e.key = w; e.t = s.time; const r = ROUTES[w][c.def.id].map(fromA), y = c.def.flies && c.mode === 'fly' ? s.phys.ground(c.p.x, c.p.y, c.p.z, 0.1, 8) : c.p.y, from = { x: c.p.x, y: Number.isFinite(y) ? y : c.p.y, z: c.p.z };
+      const n = s.nav.path('small', from, p), pts = [...n.pts, p]; let on = 0, bd = 1e9; r.forEach((q, k) => { const d = dist(q, c.p); if (d < bd) { bd = d; on = k; } });
+      const inside = bd < 3 && on > 0 && on < r.length - 1, back = r.slice(1, -1).some((q) => pts.some((a, k) => k > 0 && toSegment(q, pts[k - 1], a) < 1.4)); e.through = dist(from, p) < i.r + 0.6 || (n.complete && !n.blocked && !inside && !back); e.pts = pts;
+    }
+    return { route: w, name: g.name, id: g.id, p, through: e.through, pts: e.pts };
+  }
   objective(): Objective {
-    const s = this.sim, q = this.step, c = s.comp.def.id;
+    const s = this.sim, q = this.step, c = s.comp.def.id, g = this.finished ? null : this.goal();
+    if (g?.through) { const G = GOALS[g.route]!, me = s.control === 'companion'; return { id: q.id === 'water' ? g.id : q.id, title: q.title, text: this.fill(me ? G.text : `Go as {c}, who has reached ${G.from}`), hint: me ? this.fill(G.hint) : '', at: g.p, who: 'companion' }; }
     if (this.finished) return { id: 'done', title: 'Echoes Beneath Stonehaven', text: 'The chapter is complete. Stonehaven and the mines remain open.', hint: '', at: fromA(q.at), who: 'any' };
-    if (q.id === 'water') { const w = WATER_STAGES.find((x) => !s.flags.has(x.until)) ?? WATER_STAGES[3]; const far = s.hero.p.z > -88 && s.hero.p.x > 0; return { id: w.until, title: q.title, text: this.fill(far ? 'Go down through the grotto to the Ancient Waterworks' : w.text), hint: far ? '' : this.fill(w.hint?.[c] ?? ''), at: far ? { x: 8, y: -23, z: -101 } : this.lead(w.route) ?? fromA(w.at), who: far ? 'any' : w.who }; }
+    if (q.id === 'water') { const w = WATER_STAGES.find((x) => !s.flags.has(x.until)) ?? WATER_STAGES[3]; const far = s.hero.p.z > -88 && s.hero.p.x > 0; return { id: w.until, title: q.title, text: this.fill(far ? 'Go down through the grotto to the Ancient Waterworks' : w.text), hint: far ? '' : this.fill(w.hint?.[c] ?? ''), at: far ? { x: 8, y: -23, z: -101 } : this.lead(w.route) ?? g?.p ?? fromA(w.at), who: far ? 'any' : w.who }; }
     if (q.id === 'upper') { const at = !s.flags.has('clue_claws') ? q.at : [-27.4, -6, -34.6] as const; const n = +s.flags.has('clue_claws') + +s.flags.has('clue_note'); return { id: q.id, title: q.title, text: `${q.text} (${n}/2)`, hint: s.flags.has('clue_claws') ? 'The foreman kept a ledger in the west store' : 'Something scored the timbers at the back of the hall', at: fromA(at), who: 'any' }; }
     if (q.id === 'warden' && !s.temp.has('boss_on')) return { id: q.id, title: q.title, text: s.hero.p.z < -160 ? 'Enter the Warden\'s hall' : 'Go north through the open gate', hint: '', at: { x: -52, y: -32, z: -184 }, who: 'any' };
     if (q.id === 'warden') {
@@ -37,7 +51,8 @@ export class Story {
       return { id: q.id, title: q.title, text: open ? 'The core is open. Strike now.' : q.text, hint: open && !human ? this.fill('Go on as {h}: a heavy arm does the most harm') : '', at: w ? w.p : fromA(q.at), who: 'any' };
     }
     if (q.id === 'secure') return { id: q.id, title: q.title, text: q.text, hint: '', at: fromA(q.at), who: 'any' };
-    return { id: q.id, title: q.title, text: this.fill(q.text), hint: this.fill(q.hint?.[c] ?? ''), at: (q.id !== 'camp' && this.lead(q.route)) || fromA(q.at), who: q.route ? 'companion' : 'any' };
+    if (q.route && !g) return { id: q.id, title: q.title, text: q.id === 'chasm' ? 'Cross the bridge together' : this.fill(q.text), hint: '', at: fromA(q.at), who: 'any' };
+    return { id: q.id, title: q.title, text: this.fill(q.text), hint: this.fill(q.hint?.[c] ?? ''), at: (q.id !== 'camp' && this.lead(q.route)) || g?.p || fromA(q.at), who: q.route ? 'companion' : 'any' };
   }
   /** The next point on the partner's own way: first the opening, then on through the passage bend by bend, so that the marker never points into solid rock. Null once the goal itself is ahead. */
   private lead(route?: RouteId): Vec3 | null {
@@ -54,9 +69,9 @@ export class Story {
   /** Points the scent trail follows from the companion to the current goal. */
   trail(): Vec3[] {
     const k = this.conduit(); if (k) { const c = this.sim.comp, r = ROUTES.arena[c.def.id].map(fromA); return k.rest ? [{ ...c.p }, ...k.rest] : c.def.flies ? [{ ...c.p }, k.p] : [...this.sim.nav.path('small', c.p, r[0]).pts, ...r.slice(1), k.p]; }
-    const s = this.sim, q = this.step, c = s.comp, o = this.objective(); let route = q.route;
-    if (q.id === 'water') route = WATER_STAGES.find((x) => !s.flags.has(x.until))?.route;
-    if (route) { const r = ROUTES[route][c.def.id].map(fromA); let bi = 0, bd = 1e9; r.forEach((p, i) => { const d = dist(p, c.p); if (d < bd) { bd = d; bi = i; } }); const lead = bd > 4 && bi === 0 ? s.nav.path('small', c.p, r[0]).pts : [{ ...c.p }]; return [...lead, ...r.slice(Math.min(bi + (bd < 1.5 ? 1 : 0), r.length - 1))]; }
+    const s = this.sim, c = s.comp, o = this.objective(), route = this.way, g = this.goal(); if (g?.through) return [{ ...c.p }, ...g.pts.slice(1)];
+    if (route) { const r = ROUTES[route][c.def.id].map(fromA); let bi = 0, bd = 1e9; r.forEach((p, i) => { const d = dist(p, c.p); if (d < bd) { bd = d; bi = i; } }); const lead = bd > 4 && bi === 0 ? s.nav.path('small', c.p, r[0]).pts : [{ ...c.p }]; const last = r[r.length - 1], end = g ? s.nav.path('small', { ...last, y: Number.isFinite(s.phys.ground(last.x, last.y, last.z, 0.4, 6)) ? s.phys.ground(last.x, last.y, last.z, 0.4, 6) : last.y }, g.p) : null; // right up to what has to be used, not just out of the passage
+      return [...lead, ...r.slice(Math.min(bi + (bd < 1.5 ? 1 : 0), r.length - 1)), ...(end?.complete ? end.pts.slice(1, -1) : []), ...(g ? [g.p] : [])]; }
     return s.nav.path('small', c.p, o.at).pts;
   }
 

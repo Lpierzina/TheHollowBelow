@@ -65,7 +65,7 @@ describe('the way on', () => {
   });
   it('leads the partner to the opening and through the passage, bend by bend', () => {
     for (const h of HERO) for (const [id, stage] of [['intake', 'gate1_open seen_water'], ['brake', 'gate1_open seen_water ww_pin ww_flow']] as const) {
-      const s = begin(h, `quest_started entered_mines ${stage}`), c = s.comp, r = ROUTES[id][c.def.id]; put(s, s.hero, { x: -4.4, y: -26, z: -110.6 }); put(s, c, { x: -3, y: -26, z: -108 }); const goal = id === 'intake' ? [-4, -125] : [-23.6, -106];
+      const s = begin(h, `quest_started entered_mines ${stage}`), c = s.comp, r = ROUTES[id][c.def.id]; put(s, s.hero, { x: -4.4, y: -26, z: -110.6 }); put(s, c, { x: -3, y: -26, z: -108 }); const goal = id === 'intake' ? [-4, -125] : [-25.96, -106];
       const o = s.objective(); expect(o.who).toBe('companion'); expect(o.hint).not.toBe(''); expect(Math.hypot(o.at.x - r[1][0], o.at.z - r[1][2])).toBeLessThan(0.1);
       for (let i = 1; i < r.length; i++) { put(s, c, { x: r[i][0], y: r[i][1], z: r[i][2] }); const at = s.objective().at, n = i + 1 < r.length - 1 ? [r[i + 1][0], r[i + 1][2]] : goal; expect(Math.hypot(at.x - n[0], at.z - n[1]), `${id} ${h} ${i}`).toBeLessThan(0.1); }
     }

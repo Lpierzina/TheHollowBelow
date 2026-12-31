@@ -1,5 +1,5 @@
 import type { Sim } from '../sim/sim.ts';
-import { DIGS, DOORS, JUMP_LINKS, LIFT, ROUTES, SPAWN_POINT, WAYLIGHTS, type RouteId } from '../world/entities.ts';
+import { DIGS, DOORS, JUMP_LINKS, LIFT, ROUTES, SHUT, SPAWN_POINT, WAYLIGHTS, type RouteId } from '../world/entities.ts';
 import { PATHS, REGIONS, WATERS, type RegionId, type V3 } from '../world/layout.ts';
 import type { WorldMap } from '../world/map.ts';
 import { seeded } from './paper.ts';
@@ -34,6 +34,7 @@ export function knownCells(s: Sim): Uint8Array {
     for (let l = 0; l < m.levels; l++) for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const X = cx + i, Z = cz + j; if (X < 0 || Z < 0 || X >= W || Z >= H) continue; const k = X + W * (Z + H * l); if (!m.kind[k] || (only2 && m.kind[k] !== 2) || Math.abs(m.y[k] / 2 - y) > 2.2) continue; const dx = X + 0.5 + m.x0 - x, dz = Z + 0.5 + m.z0 - z; if (Math.abs(dx * c - dz * n) <= hx && Math.abs(dx * n + dz * c) <= hz) shut[k] = 1; }
   };
   for (const d of DIGS) if (!s.flags.has(d.id)) stop(d.p[0], d.p[1], d.p[2], 1.4, 1.4, 0, true);
+  for (const d of SHUT) if (!d.who.includes(s.comp.def.id)) stop(d.p[0], d.p[1], d.p[2], 1.4, 1.4, 0, true);
   for (const d of DOORS) if (!d.bridge && !s.flags.has(d.flag)) stop(d.p[0], d.p[1], d.p[2], d.half[0] + 0.9, 0.95, (d.yaw * Math.PI) / 180, false);
   const open = (k: number): boolean => m.kind[k] > 0 && !shut[k] && !out[k] && vis[m.region[k] - 1] && disc(k), disc = (k: number): boolean => { const l = Math.floor(k / (W * H)), r = k - l * W * H, z = Math.floor(r / W); return s.disc.has(l, r - z * W + m.x0 + 0.5, z + m.z0 + 0.5); };
   const q: number[] = [], seed = (x: number, y: number, z: number, r?: number): void => { const k = near(m, x, y, z, r); if (k >= 0 && open(k)) { out[k] = 1; q.push(k); } };

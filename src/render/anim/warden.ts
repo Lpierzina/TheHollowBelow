@@ -87,6 +87,14 @@ const WD: Record<string, Clip> = {
     [0, Z], [.20, { y: -.26, z: .04, sp: .14, cp: .22, np: .16, hp: .24, live: -.8, ...Hm(1, -1.70, 1.50, .95, -.2, 0), ...Sh(1, 1.60, 1.70, .92, -.2) }], [.38, { y: .02, z: -.06, pitch: -.08, sp: -.14, cp: -.26, np: -.20, hp: -.32, jaw: 1.3, sick: 2.6, teal: .8, heart: 1, core: .35, spin: 6, shake: 1.1, float: .8, ...Hm(1, -2.72, 2.10, .10, -.15, -.6), ...Sh(1, 2.50, 2.25, .10, .6) }],
     [.56, { hr: .10, hy: .16, jaw: 1.4, shake: 1.3 }], [.74, { y: .02, cp: -.24, hp: -.28, hr: -.08, hy: -.12, jaw: 1.2, sick: 2.2, core: .3, shake: .9, float: .7, ...Hm(1, -2.70, 2.05, .12, -.15, -.6), ...Sh(1, 2.48, 2.20, .12, .6) }], [.90, { y: -.12, sp: .04, cp: .08, hp: .08, hr: 0, hy: 0, jaw: .1, core: 0, shake: .1, float: 0, ...Hm(0), ...Sh(0) }], [1, Z]]),
   hit: Clip.of(S, [[0, Z], [.16, { y: -.05, z: -.08, pitch: -.03, sp: -.05, sy: .08, cp: -.09, cy: .16, cr: .04, hp: -.12, hy: .14, jaw: .4, sick: 1.8, teal: -.4, shake: .5 }], [.50, { y: -.08, cp: .05, cy: -.03, hp: .06, sick: .4, shake: 0 }], [1, Z]]),
+  // something has got onto its back: it wrenches itself from side to side, and neither hand reaches
+  buck: Clip.of(S, [
+    [0, Z], [.10, { y: -.16, z: .10, pitch: .10, sp: .10, cp: .14, hp: -.20, jaw: .9, sick: 1.6, shake: .5, live: -.8, ...Hm(1, -2.20, 2.20, .10, -.6, -.5), ...Sh(1, 2.10, 2.10, .10, .5) }],
+    [.26, { x: .12, y: -.20, z: .06, yaw: .20, roll: .05, sy: .20, cy: .34, cr: .12, sp: .04, cp: .04, hy: .60, hr: .14, jaw: .5, shake: .3, ...Hm(1, -1.55, 4.05, -.55, -2.70, -.3), ...Sh(1, 2.45, 1.70, -.30, .9), ...Lf(1, .06, .0, .20) }],
+    [.44, { x: -.12, y: -.22, yaw: -.22, roll: -.06, sy: -.22, cy: -.36, cr: -.14, hy: -.60, hr: -.14, jaw: 1, shake: .6, ...Hm(1, -2.55, 1.90, -.20, .2, -.7), ...Sh(1, 1.70, 3.10, -.35, 1.2), ...Lf(1, .0, 0, 0), ...Rf(1, .06, 0, .24) }],
+    [.62, { x: .12, y: -.24, z: .12, yaw: .22, roll: .07, pitch: .14, sy: .22, cy: .36, cr: .14, hy: .62, hr: .12, jaw: .6, shake: .4, ...Hm(1, -1.50, 4.10, -.60, -2.75, -.3), ...Sh(1, 2.45, 1.70, -.30, .9), ...Rf(1, .02, 0, .10) }],
+    [.80, { x: -.08, y: -.26, z: .16, yaw: -.12, roll: -.05, pitch: .20, sp: .14, sy: -.10, cy: -.18, cp: .16, cr: -.08, hy: -.3, jaw: 1.1, shake: .7, ...Hm(1, -2.30, 1.70, .40, -.2, -.3), ...Sh(1, 2.10, 1.90, .30, .4) }],
+    [.92, { x: 0, y: -.10, z: .04, yaw: 0, roll: 0, pitch: .04, sy: 0, cy: 0, cr: 0, hy: 0, hr: 0, jaw: .2, shake: .1, sick: .2, ...Hm(0), ...Sh(0), ...Lf(0), ...Rf(0) }], [1, Z]]),
   // seconds: drops to one knee, propped on the hammer, the core wide open; holds until released
   stagger: Clip.of(S, [
     [0, Z], [.20, { y: .02, z: -.18, pitch: -.12, sp: -.14, cp: -.22, cy: .14, hp: -.30, jaw: 1, core: .7, sick: 1.5, teal: -.5, shake: 1, live: -1, ...Hm(1, -2.42, 1.90, -.10, .1, -.3), ...Sh(1, 2.30, 1.90, -.10, .4), ...Rf(1, 0, .06, -.20, .2) }],

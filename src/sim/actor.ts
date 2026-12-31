@@ -1,5 +1,6 @@
 import type { Defence } from '../data/enemies.ts';
 import type { AttackDef } from '../data/heroes.ts';
+import type { Leap } from './leap.ts';
 import type { Body, Physics } from './physics.ts';
 import { clamp, copy, lerp, turnTo, v3, type Vec3 } from './math.ts';
 import { travel, type Errand, type Job, type Place } from './work.ts';
@@ -23,6 +24,8 @@ export interface Action {
   head?: boolean;
   /** Strikes made so far. */
   beat: number;
+  /** Onto somebody who did not see it coming, along this path through the air. */
+  takedown?: boolean; fly?: Leap;
   /** Set while getting out of the way of something, or stopping it; `stopped` once it has worked. */
   ward?: Defence; stopped?: boolean;
 }
@@ -60,6 +63,7 @@ export abstract class Actor {
   /** Scales incoming motion for hit reactions. */
   readonly push: Vec3 = v3();
   extra: Record<string, number> = {};
+  /** Keeps low on purpose, so as not to be noticed; and low on the ground in the way of a hunter, all but invisible. */ sneak = false; stalking = false;
   /** On the way to something that is about to be used. */
   errand: Errand | null = null;
   abstract readonly foe: boolean;

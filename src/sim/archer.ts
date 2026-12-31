@@ -23,7 +23,7 @@ export class Archer extends Enemy {
   constructor(sp: Spawn, phys: Physics) { super(sp, phys); this.patience = 12; }
 
   protected override chase(sim: Sim, dt: number, visible: Actor | null): void {
-    const T = this.quarry(sim, dt, visible); this.crouch = false; this.winded -= dt; this.think -= dt; this.care = this.winded > 0 ? 0.45 : 1; // out of breath it is no longer so nimble
+    const T = this.quarry(sim, dt, visible); if (T && this.astray(sim, T, dt)) return; this.crouch = false; this.winded -= dt; this.think -= dt; this.care = this.winded > 0 ? 0.45 : 1; // out of breath it is no longer so nimble
     if (!T) { this.tactic = 'shoot'; this.spot = null; this.flights = 0; this.winded = 0; return; }
     this.look = T.chest(); this.chatter(sim);
     const near = this.nearest(sim);

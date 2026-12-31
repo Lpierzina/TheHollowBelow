@@ -342,11 +342,15 @@ export class Quadruped implements Animator {
     this.floor = !air && !climb;
     this.again = v.action !== '' && v.action === this.kAction && v.phase < this.kPhase - 0.25; this.kPhase = v.phase; // the same move straight after itself is a new move
     if (this.floor && (v.action !== this.kAction || this.again || v.mode !== this.kMode)) this.replant(v);
-    if (climb) this.climb(dt, v);
+    if (climb && v.extra.ride) this.onBack(v);
+    else if (climb) this.climb(dt, v);
     else if (air) this.airborne(v);
     else this.locomotion(dt, v, down);
     this.life(dt, v, down, climb, air);
     if (v.crouch && !climb && !air && !down) this.play(S.crouch, 1);
+    const coil = air || climb || down ? 0 : v.extra.coil ?? 0; if (coil > 0.01) { // gathers itself at the edge: haunches under, chin over the drop, eyes on where it will land
+      const C = this.C; C[Ch.BY] -= 0.17 * S.H * coil; C[Ch.BZ] -= 0.10 * S.H * coil; C[Ch.PITCH] -= 0.13 * coil; C[Ch.FLEX] += 0.34 * coil; C[Ch.NECKP] -= 0.22 * coil; C[Ch.HEADP] -= 0.10 * coil; C[Ch.EARP] += 0.15 * coil; C[Ch.TAILP] += 0.30 * coil; C[Ch.SCL] += 0.04 * coil; C[Ch.SCR] += 0.04 * coil;
+    }
     if (down && v.action !== 'revive') this.play(S.clips.downed, this.time);
     if (v.action) this.act(v, down);
     if (v.guard && S.clips.guard && v.action === '') this.play(S.clips.guard, 1);
@@ -417,10 +421,11 @@ export class Quadruped implements Animator {
     const S = this.spec, C = this.C, G = S.gaits;
     const sp = this.speed, turnV = Math.abs(this.turn) * S.H * 0.42, ve = Math.max(sp, turnV);
     // gait choice with hysteresis
-    if (this.gait === 0 && sp > S.v1 * 1.06) this.gait = 1;
+    const v1 = S.v1 * (v.crouch ? 1.4 : 1); // the stalk stays a walk, however quick
+    if (this.gait === 0 && sp > v1 * 1.06) this.gait = 1;
     if (this.gait === 1 && sp > S.v2 * 1.05) this.gait = 2;
     if (this.gait === 2 && sp < S.v2 * 0.90) this.gait = 1;
-    if (this.gait === 1 && sp < S.v1 * 0.88) this.gait = 0;
+    if (this.gait === 1 && sp < v1 * 0.88) this.gait = 0;
     const back = this.lvz < -0.15;
     const gi = back ? Math.min(this.gait, 1) : this.gait, g = G[gi], kg = damp(6.5, dt), w = this.gw;
     let duty = 0, stride = 0, liftF = 0, liftH = 0, flick = 0;
@@ -562,11 +567,31 @@ export class Quadruped implements Animator {
     C[Ch.NECKP] += -0.05 * up + 0.26 * dn; C[Ch.HEADP] += -0.18 * up + 0.10 * dn;
     C[Ch.TAILP] += 0.35 * up + 0.95 * dn + 0.55 * mid; C[Ch.EARP] += 0.12;
     C[Ch.BY] += 0.05 * H;
+    { const deep = smooth(5.5, 11, -v.vy); C[Ch.PITCH] -= 0.20 * deep; C[Ch.NECKP] += 0.16 * deep; C[Ch.FLEX] += 0.14 * deep; } // a long way down: forepaws first
     for (let i = 0; i < 2; i++) {
       const s = i ? 0.02 : -0.02; // legs never move as one
       this.setFoot(i, 1, 0, (0.26 * up + 0.24 * mid + 0.02 * dn) * H, (0.30 * up + 0.10 * mid + 0.36 * dn + s) * H, 1.35 * up + 1.5 * mid - 0.25 * dn, 1.7 * up + 1.9 * mid + 0.15 * dn, true);
       this.setFoot(i + 2, 1, 0, (0.05 * up + 0.22 * mid + 0.16 * dn) * H, (-0.52 * up - 0.02 * mid + 0.24 * dn - s) * H, 0.95 * up + 0.35 * mid - 0.1 * dn, 1.5 * up + 0.8 * mid + 0.3 * dn, true);
     }
+  }
+
+  // ---------------------------------------------------------------- on somebody's back
+  /** Holds on with all fours, body against the back, and tears at it with one forepaw after the other. The root goes with the back; `extra.rideT` is the time on it, in seconds. */
+  private onBack(v: ActorView): void {
+    const S = this.spec, C = this.C, H = S.H, t = v.extra.rideT ?? 0, wall = S.wallZ; let rake = 0, side = 0, bite = 0;
+    for (let i = 0; i < 4; i++) { const b = 0.2 + 0.35 * i, k = Math.max(0, 1 - Math.abs(t - b - 0.02) / 0.17); if (k > rake) { rake = k; side = i & 1 ? 1 : -1; } bite = Math.max(bite, Math.max(0, 1 - Math.abs(t - b - 0.05) / 0.13)); }
+    const land = Math.exp(-t * 9), sh = Math.sin(t * 7.5 + 0.6), tw = Math.sin(t * 15);
+    C[Ch.PITCH] = HALF_PI - 0.20 - 0.16 * bite - 0.25 * land; C[Ch.BY] = S.climbHeight - this.center.y - 0.09 * H * land + 0.03 * H * sh; C[Ch.BZ] = wall - S.climbHug * 0.86 - this.center.z - 0.05 * H * rake; C[Ch.YAW] = 0; C[Ch.BX] = 0.035 * H * sh;
+    C[Ch.FLEX] = 0.16 + 0.22 * land + 0.10 * tw * 0.4; C[Ch.BEND] = 0.13 * sh - 0.10 * side * rake; C[Ch.ROLL] = 0.10 * sh + 0.12 * side * rake; C[Ch.TWIST] += 0.14 * side * rake;
+    C[Ch.NECKP] = 0.30 - 0.62 * bite; C[Ch.HEADP] = 0.10 - 0.34 * bite; C[Ch.HEADR] = 0.24 * sh * bite; C[Ch.NECKY] = -0.18 * side * rake; C[Ch.JAW] = Math.max(0.35, 1 - 0.9 * smooth(0.55, 1, bite)); C[Ch.EARP] = 0.95; C[Ch.LID] = 0.3;
+    C[Ch.TAILP] = 0.75 + 0.35 * sh; C[Ch.TAILY] = 0.5 * Math.sin(t * 6); C[Ch.TAILC] = 0.05; C[Ch.HANG] = 0.7;
+    for (let i = 0; i < 4; i++) {
+      const L = this.legs[i], o = FEET + i * FS, x = L.side * (L.front ? 0.27 : 0.24) * H, y = this.climbHomeY(L); let ax = 0, ay = 0, az = 0;
+      if (L.front) { let k = 0, u = 0; for (let n = 0; n < 4; n++) if ((n & 1 ? 1 : -1) === L.side) { const d = t - (0.2 + 0.35 * n); if (d > -0.17 && d < 0.17) { k = Math.cos((d / 0.17) * HALF_PI); u = d; } } const cut = smooth(-0.05, 0.05, u); ax = -L.side * 0.22 * H * k * cut; ay = (0.34 * (1 - cut) - 0.34 * cut) * H * k; az = -0.42 * H * k * (1 - cut); }
+      else { const push = 0.05 * H * Math.sin(t * 9 + i * 2); ay = push - 0.06 * H * land; }
+      C[o] = x + ax; C[o + 1] = y + ay; C[o + 2] = wall + 0.02 * H + az; C[o + 3] = -HALF_PI - (L.front ? 0.75 : 0.60) + (az ? 0.8 : 0); C[o + 4] = -HALF_PI + 0.12 + (az ? 0.5 : 0); L.load = 1; L.swing = false; L.done = true;
+    }
+    C[Ch.SCL] += 0.03; C[Ch.SCR] += 0.03;
   }
 
   // ---------------------------------------------------------------- climbing a vertical wall in front of the root

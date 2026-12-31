@@ -12,7 +12,7 @@ import { matrixOf } from '../../src/render/world/props.ts';
 import { loadWorld } from '../../tests/world.ts';
 import { initNav, Nav } from '../../src/sim/nav.ts';
 import { G } from '../../src/sim/physics.ts';
-import { DIGS, PLUG } from '../../src/world/entities.ts';
+import { DIGS, PLUG, SHUT } from '../../src/world/entities.ts';
 import { OPS } from '../../src/world/layout.ts';
 import type { Placed } from '../../src/world/props.ts';
 
@@ -70,7 +70,7 @@ export async function lens(spots = 5000): Promise<{ looks: number; cut: { prop: 
 /** How much of each blocked passage one can see past its plug, in square metres at the plug, from places up and down the passage at the height an animal's camera has. */
 export async function gaps(draw = ''): Promise<{ id: string; gap: number; from: string }[]> {
   const w = await loadWorld(), surf = await surfaces(new Set()), D = Math.PI / 180, C = 0.05, N = 80, M = 56, out: { id: string; gap: number; from: string }[] = [], v = new Vector3(), part = new Matrix4(), whole = new Matrix4();
-  for (const d of DIGS) {
+  for (const d of [...DIGS, ...SHUT.map((q) => ({ ...q, prop: 'debris_pile', s: 1 }))]) {
     let best = 9, line: readonly (readonly number[])[] = [], at = 0; for (const o of OPS) if (o.k === 'tunnel' && o.style === 'crawl') for (let i = 0, l = 0; i + 1 < o.p.length; i++) { const a = o.p[i], b = o.p[i + 1], dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz), t = Math.max(0, Math.min(1, ((d.p[0] - a[0]) * dx + (d.p[2] - a[2]) * dz) / L / L)), e = Math.hypot(d.p[0] - a[0] - dx * t, d.p[2] - a[2] - dz * t) + Math.abs(d.p[1] - a[1] - (b[1] - a[1]) * t) * 0.3; if (e < best) { best = e; line = o.p; at = l + t * L; } l += L; } if (best > 1.5) continue;
     const walk = (k: number): Vector3 | null => { let l = at + k; if (l < 0) { const [a, b] = line, L = Math.hypot(b[0] - a[0], b[2] - a[2]); return new Vector3(a[0] + ((b[0] - a[0]) * l) / L, a[1], a[2] + ((b[2] - a[2]) * l) / L); } for (let i = 0; i + 1 < line.length; i++) { const a = line[i], b = line[i + 1], L = Math.hypot(b[0] - a[0], b[2] - a[2]); if (l <= L || i + 2 === line.length) return new Vector3(a[0] + ((b[0] - a[0]) * l) / L, a[1] + ((b[1] - a[1]) * Math.min(l, L)) / L, a[2] + ((b[2] - a[2]) * l) / L); l -= L; } return null; };
     const s = d.s ?? 1, worst = { id: d.id, gap: 0, from: '' }; let pic: string[] = []; whole.makeRotationY(d.yaw * D).setPosition(...d.p).scale(v.set(s, s, s));

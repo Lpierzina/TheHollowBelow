@@ -43,7 +43,9 @@ export class Combat {
   private apply(src: Actor, t: Actor, k: AttackDef, dmg: number, a: Action | null, from: Vec3 = src.p): void {
     const s = this.sim;
     if (t instanceof Foe) {
-      const r = t.take(s, dmg, (k.poise ?? 8) * (a?.mult && a.mult > 1.5 ? 2 : 1), k.armorBreak ?? 0, src, from); if (a?.head && !r.blocked) r.crit = true; const at = this.contact(src, t, k);
+      const cat = src instanceof Companion ? src.def.stalk : undefined, blind = !!a?.takedown && t instanceof Enemy && !t.engaged, small = blind && t.radius < 0.6 && !((t as Enemy).def.armor); // never knew what hit it
+      if (blind && !small) dmg *= 3; else if (cat && t.engaged && t.target !== src && !(t instanceof Warden)) dmg *= cat.flank; // while it minds somebody else
+      const r = small ? { dmg: t.hp + dmg * 0.5, crit: true, blocked: false } : t.take(s, dmg, (k.poise ?? 8) * (a?.mult && a.mult > 1.5 ? 2 : 1), k.armorBreak ?? 0, src, from); if (a?.head && !r.blocked) r.crit = true; const at = this.contact(src, t, k);
       t.hp -= r.dmg; if (!(r.blocked && t.guarding)) t.hurt = 0; if (r.dmg > 0.5) s.stats.damage += r.dmg;
       const yaw = yawTo(from, t.p), P = (k.push ?? 2) * (t instanceof Warden ? 0 : t.radius > 0.6 ? 0.35 : 1); t.push.x += Math.sin(yaw) * P; t.push.z += Math.cos(yaw) * P;
       s.fx(r.blocked ? 'spark' : r.crit ? 'hit_crit' : 'hit', at, clamp(dmg / 22, 0.5, 1.8), t.kind); s.sfx(r.blocked ? 'hit_stone' : r.crit ? 'hit_crit' : 'hit_flesh', at, 0.9); s.damageText(at, r.dmg, r.crit, r.blocked);
@@ -52,7 +54,9 @@ export class Combat {
       if (t.hp <= 0 && t.mode !== 'dead') { t.hp = 0; s.slay(t); }
     } else this.hurt(t, dmg, src, { poise: k.poise, push: k.push, from });
   }
-  private contact(src: Actor, t: Actor, k: AttackDef): Vec3 { const y = yawTo(t.p, src.p), r = t.radius * 0.8; return { x: t.p.x + Math.sin(y) * r, y: t instanceof Warden ? (k.proj ? t.p.y + 2.6 : src.p.y + 1.2) : t.p.y + t.height * 0.6, z: t.p.z + Math.cos(y) * r }; }
+  /** Claws in somebody's back. */
+  rend(src: Actor, t: Foe, k: AttackDef, a: Action): void { const y = t.yaw + Math.PI; this.apply(src, t, k, this.scale(src, k, a), a, { x: t.p.x + Math.sin(y) * 2, y: t.p.y, z: t.p.z + Math.cos(y) * 2 }); }
+  private contact(src: Actor, t: Actor, k: AttackDef): Vec3 { const y = yawTo(t.p, src.p), r = t.radius * 0.8; return { x: t.p.x + Math.sin(y) * r, y: k.anim === 'maul' ? src.p.y + 1.1 : t instanceof Warden ? (k.proj ? t.p.y + 2.6 : src.p.y + 1.2) : t.p.y + t.height * 0.6, z: t.p.z + Math.cos(y) * r }; }
 
   /** Damage to the player's party, with guards, dodges and downed states. */
   hurt(t: Actor, dmg: number, src: Actor | null, o: HitOpts = {}): void {

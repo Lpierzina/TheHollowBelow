@@ -3,9 +3,11 @@ import type { AttackDef } from '../data/heroes.ts';
 import { CLIMBS, type ClimbDef } from '../world/entities.ts';
 import { Actor, type Intent } from './actor.ts';
 import { edge } from './haul.ts';
-import { angDiff, clamp, damp, distXZ, yawTo } from './math.ts';
+import { leapDown, plank, rim, type Leap, arc } from './leap.ts';
+import { angDiff, clamp, damp, distXZ, lerp, yawTo } from './math.ts';
 import type { Vec3 } from './math.ts';
 import { Repertoire } from './moves.ts';
+import { Prowl } from './prowl.ts';
 import type { Physics } from './physics.ts';
 import type { Sim } from './sim.ts';
 
@@ -19,22 +21,27 @@ export class Companion extends Actor {
   climb: ClimbDef | null = null; private climbCd = 0;
   private jumpBuf = 0; private stepD = 0; private coyote = 0; private landT = 0; private flapT = 0;
   idleT = 0; private readonly did = new Repertoire();
-  constructor(def: CompanionDef, phys: Physics) { super(def.id, phys, def.radius, def.height, 0.4); this.def = def; this.hp = this.maxHp = def.hp; this.lip = 0.95; }
-  get busy(): boolean { return (!!this.action && !this.action.soft) || !!this.errand; }
+  /** Only hunters stalk. */ readonly prowl: Prowl | null;
+  /** Rate of the turn it is in, rad/s: it builds up and dies away. */ private turnV = 0; /** Seconds for which it goes where it is pointed, wall or no wall. */ private bold = 0;
+  /** On its way down from an edge: first it gathers itself (`coil` seconds), then it flies. */ private drop: { l: Leap; coil: number; full: number; t: number } | null = null; private dropCd = 0; private perchCd = 0; private aside = 0; private asideT = 0;
+  constructor(def: CompanionDef, phys: Physics) { super(def.id, phys, def.radius, def.height, 0.4); this.def = def; this.hp = this.maxHp = def.hp; this.lip = 0.95; this.prowl = def.stalk ? new Prowl(this) : null; }
+  get busy(): boolean { return (!!this.action && !this.action.soft) || !!this.errand || !!this.prowl?.ride; }
   get flying(): boolean { return this.mode === 'fly'; }
 
   update(sim: Sim, it: Intent, dt: number): void {
     const d = this.def;
-    this.iframes = Math.max(0, this.iframes - dt); this.distractCd -= dt; this.jumpBuf -= dt; this.wait -= dt; this.climbCd -= dt; this.landT -= dt;
+    this.iframes = Math.max(0, this.iframes - dt); this.distractCd -= dt; this.jumpBuf -= dt; this.wait -= dt; this.climbCd -= dt; this.landT -= dt; this.dropCd -= dt; this.perchCd -= dt; this.bold -= dt; this.extra.coil = damp(this.extra.coil ?? 0, 0, 16, dt);
     this.coyote = this.body.grounded && this.slideT === 0 ? 0.12 : this.coyote - dt;
     if (this.wait <= 0) this.stamina = Math.min(this.maxStamina, this.stamina + 24 * dt);
     this.sensing = it.guard && this.alive; this.senseAmt = damp(this.senseAmt, this.sensing ? 1 : 0, 7, dt);
+    this.sneak = it.crouch; this.stalking = false; this.extra.stalk = damp(this.extra.stalk ?? 0, 0, 5, dt);
     if (this.mode === 'downed') {
       this.errand = null;
       this.downT -= dt * (sim.has('den_token') ? 2 : 1); this.walkMove(0, 0, 30, dt); this.mode = 'downed';
       if (this.downT <= 0) this.rise(sim, 0.5);
       return;
     }
+    if (this.prowl) { this.prowl.watch(sim, it, dt); if (this.prowl.ride) { this.stagger = 0; this.errand = null; this.prowl.hold(sim, it, dt); return; } }
     if (this.stagger > 0) { this.stagger -= dt; this.errand = null; if (this.mode === 'fly') this.fly(sim, it, dt, true); else this.walkMove(0, 0, 24, dt); return; }
     if (this.errand || this.action?.job) { this.toil(sim, dt); return; }
     if (it.jump) this.jumpBuf = 0.15;
@@ -52,17 +59,21 @@ export class Companion extends Actor {
     const low = (k: number): boolean => sim.phys.cast(this.p.x + (wish > 0 ? (it.mx / wish) * k : 0), this.p.y + this.height * 0.5, this.p.z + (wish > 0 ? (it.mz / wish) * k : 0), 0, 1, 0, 1.05) >= 0;
     // head down before the shoulders reach what hangs low, not once they are under it
     this.crouch = (d.id === 'onyx' && (it.crouch || (it.guard && wish > 0))) || it.crouch || low(0) || (wish > 0.05 && low(this.radius + 0.15));
+    this.stalking = !!d.stalk && this.body.grounded && !this.busy && (it.crouch || (it.guard && wish > 0)); if (this.stalking) this.extra.stalk = damp(this.extra.stalk ?? 0, 1, 9, dt);
     const sprint = it.sprint && wish > 0.4 && !this.sensing && !it.crouch && this.stamina > 1;
     if (sprint) { this.stamina -= dt * 6; this.wait = 0.4; }
-    let speed = (it.walk || this.sensing || it.crouch ? d.walk * 1.35 : sprint ? d.sprint : d.run) * Math.min(1, wish), accel = d.accel, wx = 0, wz = 0;
+    let speed = (this.stalking ? d.stalk!.pace * (it.walk ? 0.6 : 1) : it.walk || this.sensing || it.crouch ? d.walk * 1.35 : sprint ? d.sprint : d.run) * Math.min(1, wish), accel = d.accel, wx = 0, wz = 0;
     if (it.pace !== null && !it.crouch && !this.sensing) speed = Math.min(it.pace, sprint ? d.sprint : d.run * 1.05);
     if (wish > 0.05) { wx = (it.mx / wish) * speed; wz = (it.mz / wish) * speed; }
     const cur = this.action;
     if (cur && !cur.soft) {
       if (cur.name === 'dodge' || cur.name === 'hop') { const s = (cur.name === 'hop' ? (cur.t < 0.05 ? 0 : 9.4) : 8.4) * (1 - Math.max(0, cur.t / cur.dur - 0.6)); wx = cur.dirX * s; wz = cur.dirZ * s; accel = 90; }
+      else if (cur.fly) { // through the air at somebody who has not seen it
+        const l = cur.fly, t0 = cur.atk!.windup * 0.8; if (cur.t >= t0 && cur.t < t0 + l.t) { if (cur.t - dt < t0) { this.body.setSnap(false); this.body.grounded = false; this.airT = 0.1; this.vel.y = l.vy; sim.sfx('pounce', this.p, 0.35); } wx = l.vx; wz = l.vz; } accel = this.body.grounded ? 40 : 1200; }
       else if (cur.atk) { const k = cur.atk, into = cur.t - k.windup, s = into > -k.windup * 0.3 && into < (k.anim === 'shake' ? 0.1 : k.active) ? k.lunge ?? 0 : 0; const tg = sim.foeById(cur.aimY), n = tg ? Math.hypot(tg.p.x - this.p.x, tg.p.z - this.p.z) - tg.radius - this.radius : 9; const v = n > 0.4 ? s : k.anim === 'barrel' ? s * 0.3 : 0; wx = cur.dirX * v; wz = cur.dirZ * v; /* a rolling badger keeps shoving */ accel = 80; }
       else speed = 0, wx = wz = 0;
     } else if (cur?.soft && wish > 0.2) this.action = null;
+    if (this.drop && this.dropping(sim, dt)) { this.clock(sim, dt); return; }
     // ---- jump, leap, take-off, climb
     if (this.jumpBuf > 0 && !this.busy) {
       if (d.flies) { this.takeOff(sim); return; }
@@ -79,19 +90,93 @@ export class Companion extends Actor {
     }
     if (!this.body.grounded && this.airT > 0.08 && wish > 0.3 && !this.busy && this.climbCd <= 0 && this.claw(sim, it.mx / wish, it.mz / wish)) return;
     if (!this.body.grounded && !cur?.atk) { const s = this.speed; if (s > speed && wish > 0.1) { wx = this.vel.x * 0.995 + (it.mx / wish) * 0.3; wz = this.vel.z * 0.995 + (it.mz / wish) * 0.3; const l = Math.hypot(wx, wz); if (l > s) { wx *= s / l; wz *= s / l; } } }
-    const wasAir = this.airT, vy = this.vel.y, bx = this.p.x, bz = this.p.z;
+    if (this.body.grounded && !d.flies && !this.busy) {
+      if (this.edgeAhead(sim, it, wish)) { this.clock(sim, dt); return; }
+      [wx, wz] = this.stride(sim, wx, wz, dt); accel = 400; if (this.asideT > 0) { this.asideT -= dt; if (wish > 0.05) { const a = Math.atan2(it.mx, it.mz) + this.aside, v = Math.min(3, Math.max(1, speed)); wx = Math.sin(a) * v; wz = Math.cos(a) * v; } }
+    } else this.turnV = this.yawRate;
+    const wasAir = this.airT, vy = this.vel.y, bx = this.p.x, bz = this.p.z; speed = Math.hypot(wx, wz);
     this.walkMove(wx, wz, accel, dt);
     // leaning on a lip of rock that the ground goes on above: up it goes, without having to be told to leap
-    this.balk = wish > 0.3 && !d.flies && !this.busy && this.airT < 0.25 && Math.hypot(this.p.x - bx, this.p.z - bz) < speed * wish * dt * 0.25 ? this.balk + dt : Math.min(0, this.balk + dt);
-    if (this.balk > 0.16) { this.balk = -0.4; if (this.climbCd <= 0 && this.claw(sim, it.mx / wish, it.mz / wish, 0.62)) return; }
+    this.balk = wish > 0.3 && !d.flies && !this.busy && this.airT < 0.25 && Math.abs(angDiff(Math.atan2(it.mx, it.mz), this.yaw)) < 0.7 && ((this.p.x - bx) * it.mx + (this.p.z - bz) * it.mz) / wish < Math.max(speed, 0.8) * dt * 0.25 ? this.balk + dt : Math.min(0, this.balk + dt);
+    if (this.balk > 0.16) { this.balk = -0.4; this.bold = 0.8; this.aside = this.round(it.mx / wish, it.mz / wish); if (this.aside) { this.asideT = 0.16; this.balk = 0; } if (this.climbCd <= 0 && this.claw(sim, it.mx / wish, it.mz / wish, 0.62)) return; }
+    // off a rounded lip without a leap: it comes down where it can stand, not wherever it happens to roll
+    if (!this.body.grounded && !d.flies && !this.drop && !this.busy && this.coyote > 0 && this.airT > 0.03 && this.vel.y <= 0 && this.slideT === 0 && !Number.isFinite(sim.phys.ground(this.p.x, this.p.y, this.p.z, 0.2, 1))) {
+      const v = Math.hypot(this.vel.x, this.vel.z), ux = v > 0.4 ? this.vel.x / v : Math.sin(this.yaw), uz = v > 0.4 ? this.vel.z / v : Math.cos(this.yaw), l = leapDown(sim.phys, sim.nav, this.p, ux, uz, this.radius, this.height, 3.2, 0.8, undefined, 0, v); if (l) { this.vel.y = 0; this.aloft(l); }
+    }
     if (this.body.grounded && wasAir > 0.25) { sim.sfx('land_paw', this.p, clamp(-vy / 9, 0.3, 1)); if (!this.action) this.begin('land', 0.26, { soft: true }); }
     const still = this.speed < 0.2 && this.body.grounded; this.idleT = still ? this.idleT + dt : 0;
     this.mode = this.body.grounded || this.airT < 0.12 ? (d.flies && this.idleT > 0.4 ? 'perch' : 'ground') : 'air';
     if (d.flies && this.airT > 0.35) this.takeOff(sim);
-    if (!this.busy) { if (it.face !== null && wish < 0.1) this.face(it.face, 9, dt); else if (wish > 0.08) this.face(Math.atan2(it.mx, it.mz), this.body.grounded ? 11 : 3.5, dt); }
+    if (cur && !cur.soft && (cur.atk || cur.name === 'dodge')) this.face(Math.atan2(cur.dirX, cur.dirZ), 22, dt); // round in a few frames, not in none
+    else if (!this.busy) { if (it.face !== null && wish < 0.1) this.face(it.face, 9, dt); else if (wish > 0.08 && (d.flies || !this.body.grounded)) this.face(Math.atan2(it.mx, it.mz), this.body.grounded ? 11 : 3.5, dt); }
     this.pitch = damp(this.pitch, 0, 10, dt); this.roll = damp(this.roll, 0, 10, dt);
     this.clock(sim, dt);
     if (this.body.grounded) { this.stepD += this.speed * dt; const s = d.id === 'rune' ? 0.5 : sprint ? 1.9 : 0.95; if (this.stepD > s) { this.stepD = 0; sim.step_(this, (this.crouch ? 0.2 : 0.5) * d.noise * 1.4); sim.noise(this.p, (this.crouch ? 0.6 : sprint ? 7 : 4) * d.noise, this); } }
+  }
+
+  /**
+   * Four legs go where the body points: it turns into the new way, gives up speed for a sharp turn, and pushes off again, instead
+   * of sliding round. Takes the wished velocity, turns the body, and returns the one it really gets.
+   */
+  private stride(sim: Sim, wx: number, wz: number, dt: number): [number, number] {
+    const d = this.def, want = Math.hypot(wx, wz), sp = this.speed;
+    if (want < 0.05) { this.turnV = damp(this.turnV, 0, 16, dt); this.yaw += this.turnV * dt; const l = Math.max(0, sp - 26 * dt) / (sp || 1); return [this.vel.x * l, this.vel.z * l]; }
+    let to = Math.atan2(wx, wz), room = 9; if (this.bold <= 0) [to, room] = this.nose(sim, to);
+    const off = angDiff(to, this.yaw), most = lerp(11, 4.8, clamp((sp - 1.5) / (d.sprint - 1.5), 0, 1));
+    this.turnV += clamp(clamp(off * 13, -most, most) - this.turnV, -110 * dt, 110 * dt); this.yaw += Math.abs(this.turnV * dt) > Math.abs(off) && this.turnV * off > 0 ? off : this.turnV * dt;
+    const left = angDiff(to, this.yaw), sharp = clamp((Math.abs(left) - 0.45) / 1.5, 0, 1), dir = this.yaw + clamp(left, -0.5, 0.5), ux = Math.sin(dir), uz = Math.cos(dir);
+    const go = Math.min(want * (1 - 0.86 * sharp), Math.max(0, room * 7)), now = Math.max(0, this.vel.x * ux + this.vel.z * uz), up = now < d.run ? d.accel * 0.8 : d.accel * 0.45, v = now + clamp(go - now, -34 * dt, up * dt);
+    if (room < 0) { const b = Math.max(-1.6, room * 9); return [ux * v + Math.sin(this.yaw) * b, uz * v + Math.cos(this.yaw) * b]; }
+    return [ux * v, uz * v];
+  }
+  /** Caught on a corner: which way round it, as a turn from where it wants to go, or 0 when no way leads on. Feels for it: a step aside or back, then two on. */
+  private round(dx: number, dz: number): number {
+    const b = this.body, p = this.p, x = p.x, y = p.y, z = p.z, g = b.grounded; let best = 0, bs = 0.07;
+    for (const a of [0.5, -0.5, 1, -1, 1.6, -1.6, 2.1, -2.1]) {
+      const s = Math.sin(a), c = Math.cos(a), ux = dx * c + dz * s, uz = dz * c - dx * s; for (let i = 0; i < 5; i++) b.move(i < 3 ? ux * 0.08 : dx * 0.1, -0.03, i < 3 ? uz * 0.08 : dz * 0.1);
+      const gain = (p.x - x) * dx + (p.z - z) * dz - Math.max(0, -c) * 0.02; if (gain > bs) { bs = gain; best = a; } b.teleport(x, y, z);
+    }
+    b.grounded = g; return best;
+  }
+  /** Keeps the head out of the rock. It reaches well beyond the body that is held by the floor: along a wall it turns with it, and before one it stops. */
+  private nose(sim: Sim, to: number): [number, number] {
+    const p = this.p, ph = sim.phys, L = this.def.nose, y = p.y + this.height * 0.8, s = Math.sin(this.yaw), c = Math.cos(this.yaw), o = { x: p.x, y, z: p.z }, e = ph.ground(p.x + s * L, p.y, p.z + c * L, 0.6, 0.9), up = Number.isFinite(e) ? clamp((e - p.y) / L, -1, 0.8) : 0, m = ph.wall(o, s, up, c, 0.12, L); if (m >= L) return [to, 9];
+    const f = m + 0.2, g = ph.ground(p.x + s * f, p.y, p.z + c * f, 0.7, 0.2); if (g - p.y > 0.08) return [to, 9]; // something to step up on
+    const n = [0.3, -0.3].map((a) => ph.wall(o, Math.sin(this.yaw + a), up, Math.cos(this.yaw + a), 0.12, L + 0.35)), side = n[0] >= n[1] ? 1 : -1, off = angDiff(to, this.yaw);
+    // the way along the wall, on whichever side it is open; straight at it there is none
+    if (Math.max(n[0], n[1]) > m + 0.04 && off * side > -0.9) return [this.yaw + side * clamp(0.35 + (L - m) * 1.5, 0.35, 1.2), Math.max(0.12, m - this.radius)];
+    return Math.abs(off) < 0.9 ? [to, m - L + 0.06] : [to, Math.max(0.1, m - L + 0.3)];
+  }
+  /** Comes to an edge: leaps down where there is somewhere to come down, unless it is keeping low, when it stops at the rim. */
+  private edgeAhead(sim: Sim, it: Intent, wish: number): boolean {
+    const p = this.p, ph = sim.phys, d = this.def, s = Math.sin(this.yaw), c = Math.cos(this.yaw);
+    if (this.speed < 0.6 && this.perchCd <= 0 && this.dropCd <= 0) { // on top of a fence, or of whatever else nobody could stand on for long
+      this.perchCd = 0.25; const a = plank(ph, p, this.radius), n = a === null ? null : sim.nav.nearest('small', p, 0.45);
+      if (a !== null && !(n && Math.abs(n.y - p.y) < 0.35)) { const y = wish > 0.1 ? Math.atan2(it.mx, it.mz) : this.yaw, side = Math.abs(angDiff(a, y)) < Math.PI / 2 ? a : a + Math.PI; const l = leapDown(ph, sim.nav, p, Math.sin(side), Math.cos(side), this.radius, this.height, 3.4, 0.5, [0, 0.5, -0.5, 1, -1, Math.PI, 2.6, -2.6, 1.6, -1.6]); if (l) { this.leapOff(l, 0.12); return true; } }
+    }
+    if (wish < 0.3 || this.dropCd > 0) return false; const mx = it.mx / wish, mz = it.mz / wish; if (mx * s + mz * c < 0.55) return false;
+    const ahead = this.radius + 0.1 + this.speed * 0.05, slow = it.crouch || it.walk; if (!rim(ph, p, mx, mz, ahead, slow ? 0.42 : 0.6) || Number.isFinite(ph.ground(p.x + mx * (ahead + 0.7), p.y, p.z + mz * (ahead + 0.7), 0.35, 1.05))) return false;
+    if (slow) { // looks over the edge
+      this.vel.x = this.vel.z = 0; this.walkMove(0, 0, 60, 1 / 60); this.face(Math.atan2(mx, mz), 6, 1 / 60); this.mode = 'ground'; this.idleT = 0; if (sim.actor === this) sim.hint('brink'); return true;
+    }
+    this.dropCd = 0.12; const far = clamp(1.8 + this.speed * 0.5, 2.4, d.leapSpeed * 0.45), l = leapDown(ph, sim.nav, p, mx, mz, this.radius, this.height, far, 0.8, undefined, 0.16, this.speed); if (!l) return false;
+    this.leapOff(l, this.speed > 3.6 ? 0.07 : 0.17); sim.hintDone('brink'); return true;
+  }
+  /** In the air already. */ aloft(l: Leap): void { this.drop = { l, coil: 0, full: 0, t: 0 }; this.action = null; this.dropCd = 0.5; }
+  private leapOff(l: Leap, coil: number): void { this.drop = { l, coil, full: coil, t: 0 }; this.action = null; this.dropCd = 0.5; }
+  /** Gathers itself, flies, comes down on its forepaws. */
+  private dropping(sim: Sim, dt: number): boolean {
+    const q = this.drop!, l = q.l, yaw = Math.atan2(l.vx, l.vz), e = this.extra; if (this.stagger > 0 || (this.action && !this.action.soft)) { this.drop = null; return false; }
+    if (q.coil > 0) { // weight back on the haunches, eyes on the place
+      q.coil -= dt; e.coil = damp(e.coil ?? 0, 1, 26, dt); this.face(yaw, 13, dt); const k = Math.exp(-14 * dt); this.vel.x *= k; this.vel.z *= k; if (!rim(sim.phys, this.p, Math.sin(yaw), Math.cos(yaw), 0.1, 0.5)) this.walkMove(this.vel.x, this.vel.z, 60, dt); this.mode = 'ground';
+      if (q.coil <= 0) { const n = arc(this.p, l.to, 0.16), v = this.vel; v.x = n.vx; v.y = n.vy; v.z = n.vz; q.l = n; this.body.setSnap(false); this.body.grounded = false; this.airT = 0.06; sim.sfx('leap', this.p, 0.45); }
+      return true;
+    }
+    q.t += dt; const vy = this.vel.y; this.body.grounded = false; this.airT = Math.max(this.airT, 0.06); this.walkMove(l.vx, l.vz, 400, dt); this.face(yaw, 9, dt); this.mode = 'air'; e.drop = clamp(q.t / l.t, 0, 1);
+    if (this.body.grounded && q.t > 0.08) {
+      this.drop = null; e.drop = 0; this.mode = 'ground'; const h = clamp(-vy / 9, 0.3, 1.2), k = 0.55; this.vel.x *= k; this.vel.z *= k; sim.sfx('land_paw', this.p, Math.min(1, h)); sim.fx('step_dust', this.p, 0.4 + 0.5 * h); sim.noise(this.p, 3.5 * this.def.noise, this); this.begin('land', 0.24 + 0.12 * h, { soft: true });
+    } else if (q.t > l.t + 0.7) { this.drop = null; e.drop = 0; }
+    return true;
   }
 
   /** Goes to a mechanism and works it. The raven flies there and settles on it. */
@@ -183,15 +268,15 @@ export class Companion extends Actor {
   private dodge(sim: Sim, it: Intent, wish: number): void {
     // away from what it is looking at it springs backwards without turning its back on it; any other way it throws itself round
     const yaw = wish > 0.1 ? Math.atan2(it.mx, it.mz) : this.yaw + Math.PI, back = Math.abs(angDiff(yaw, this.yaw)) > 2.4; if (back) wish = 0;
-    this.stamina -= 16; this.wait = 0.6; this.iframes = 0.34; this.begin(back ? 'hop' : 'dodge', 0.42, { dirX: Math.sin(yaw), dirZ: Math.cos(yaw) }); if (wish > 0.1) this.yaw = yaw; sim.sfx('dodge', this.p, 0.5);
+    this.stamina -= 16; this.wait = 0.6; this.iframes = 0.34; this.begin(back ? 'hop' : 'dodge', 0.42, { dirX: Math.sin(yaw), dirZ: Math.cos(yaw) }); sim.sfx('dodge', this.p, 0.5);
   }
   strike(sim: Sim, it: Intent, heavy: boolean): void {
+    const o = this.prowl?.opening; if (o && (heavy || (o.kind === 'takedown' && this.stalking)) && this.prowl!.spring(sim, it)) return;
     const k = this.choose(sim, it, heavy);
     if (heavy) { if (this.stamina < 8) return; this.stamina -= k.stamina ?? 20; this.wait = 0.8; }
     const tgt = sim.pickTarget(this, it.aimYaw, it.mx, it.mz, heavy ? 8 : 4);
     const yaw = tgt ? yawTo(this.p, tgt.p) : Math.hypot(it.mx, it.mz) > 0.1 ? Math.atan2(it.mx, it.mz) : this.yaw;
-    this.yaw = yaw;
-    const stalk = this.def.id === 'onyx' && this.crouch && !sim.foesAware();
+    const stalk = !!this.def.stalk && this.crouch && !sim.foesAware();
     this.attack(k, { dirX: Math.sin(yaw), dirZ: Math.cos(yaw), aimY: tgt?.uid ?? 0, mult: stalk ? 2.4 : 1 });
   }
   /** Takes turns between what it can do, and leans towards what suits the moment: round itself when surrounded, a long leap when far off, a hold on something small. */
@@ -214,11 +299,11 @@ export class Companion extends Actor {
       if (a.t > call.delay + 0.75) a.soft = true;
     }
     if (k) {
-      if (this.strikes(a)) { sim.sfx(k.sfx, this.p, 0.7); if (a.name === 'gust') sim.emit({ t: 'fx', id: 'gust', x: this.p.x + a.dirX * 0.6, y: this.p.y + 0.5, z: this.p.z + a.dirZ * 0.6, dx: a.dirX, dy: 0, dz: a.dirZ }); sim.noise(this.p, 6, this); if (k.blast) sim.blast(this, { x: this.p.x + a.dirX * 0.5, y: this.p.y + 0.2, z: this.p.z + a.dirZ * 0.5 }, k, a); }
+      if (this.strikes(a)) { sim.sfx(k.sfx, this.p, a.takedown ? 0.4 : 0.7); if (a.name === 'gust') sim.emit({ t: 'fx', id: 'gust', x: this.p.x + a.dirX * 0.6, y: this.p.y + 0.5, z: this.p.z + a.dirZ * 0.6, dx: a.dirX, dy: 0, dz: a.dirZ }); sim.noise(this.p, a.takedown ? 1 : 6, this); if (k.blast) sim.blast(this, { x: this.p.x + a.dirX * 0.5, y: this.p.y + 0.2, z: this.p.z + a.dirZ * 0.5 }, k, a); }
       if (k.range && a.t >= k.windup && a.t < k.windup + k.active) sim.melee(this, k, a);
     }
     if (a.t >= a.dur) { if (this.action === a) this.action = null; a.done?.(); }
   }
-  down(sim: Sim): void { this.mode = 'downed'; this.hp = 0; this.downT = 14; this.action = null; this.climb = null; this.carrying = this.carrying; sim.sfx('companion_down', this.p); }
+  down(sim: Sim): void { this.prowl?.leave(sim, null); this.drop = null; this.mode = 'downed'; this.hp = 0; this.downT = 14; this.action = null; this.climb = null; this.carrying = this.carrying; sim.sfx('companion_down', this.p); }
   rise(sim: Sim, frac: number): void { this.hp = Math.round(this.maxHp * frac); this.mode = 'ground'; this.iframes = 1.5; this.begin('revive', 0.9); sim.sfx('companion_up', this.p); }
 }
