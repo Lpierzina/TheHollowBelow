@@ -134,6 +134,7 @@ export const OPS: Op[] = [
   // alcove behind the root curtain
   tunnel('cave', 2.6, 3, [33, -19, -90], [27.5, -19, -87.5]),
   room([25.2, -19, -87], 2.8, 2.6, 4, 1.4, 'cave', 0.8),
+  room([27.7, -19, -86.5], 2.5, 2.3, 5, 1.5, 'cave', 0.6), // its mouth is as high as it is wide: no nose of rock left hanging beside it
   tunnel('cave', 4, 3.9, [28, -19, -101], [19, -20.6, -103], [11.7, -23, -104], [9, -23, -104]),
 
   // ---- J. Hidden Den ----------------------------------------------------------------------------------------

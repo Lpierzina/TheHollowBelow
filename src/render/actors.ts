@@ -60,11 +60,20 @@ const ON_ANVIL = new Vector3(0.268, 0.822, 0.556);
 const ONE_OF_EACH = { elder: 1, smith: 1, merchant: 1, miner: 1, skitterer: 1, stalker: 1, crawler: 1, goblin: 1, orc: 1, warden: 1 };
 /** From where to where along the weapon it cuts, or hits. */
 const EDGES: Record<string, [number, number]> = { kael_sword: [0.3, 0.92], nyra_blade: [0.14, 0.56], bram_hammer: [0.42, 0.82], elara_staff: [0.45, 0.95] };
+/** The loader gives every part of a body a skeleton of its own, of the same bones: one for all of them goes to the card once a frame, not once for each part. */
+function oneSkeleton(body: Object3D): void {
+  const all: SkinnedMesh['skeleton'][] = [];
+  body.traverse((n) => {
+    const m = n as SkinnedMesh; if (!m.isSkinnedMesh) return;
+    const s = all.find((x) => x.bones.length === m.skeleton.bones.length && x.bones.every((b, i) => b === m.skeleton.bones[i] && x.boneInverses[i]!.equals(m.skeleton.boneInverses[i]!)));
+    if (s) m.skeleton = s; else all.push(m.skeleton);
+  });
+}
 /** One animated character in the scene. */
 export class Model {
   readonly root: Object3D; readonly anim: Animator; readonly human: HumanAnimator | null = null; readonly fur: Fur[] = []; readonly flash = { value: 0 }; readonly dissolve = { value: 0 }; readonly glow = { value: 1 }; /** Distance at which single parts give way to the lens. */ readonly near = { value: 0.42 }; /** How much of the figure is drawn at all: it comes and goes as a whole, never piece by piece. */ readonly solid = { value: 1 }; readonly view: ActorView; readonly kind: string; lantern: Object3D | null = null; /** Hammer and tongs of a smith. */ tools: [Object3D, Object3D] | null = null; /** Where `solid` is heading while somebody steps out of the view. */ wish = 1;
   constructor(kind: string, src: Object3D, lib: CharacterLibrary, q: Quality, tier: number, hero: boolean) {
-    this.kind = kind; this.view = restView(kind); this.root = new Group(); const body = cloneSkinned(src); body.name = kind; this.root.name = `actor:${kind}`; const style = HUMANS[kind], gear = new Set<Object3D>();
+    this.kind = kind; this.view = restView(kind); this.root = new Group(); const body = cloneSkinned(src); oneSkeleton(body); body.name = kind; this.root.name = `actor:${kind}`; const style = HUMANS[kind], gear = new Set<Object3D>();
     // instances glow, flash and dissolve on their own, so each owns its materials
     const mats = new Map<Material, Material>(); const own = (o: Object3D): void => o.traverse((n) => { const m = n as Mesh; if (!m.isMesh || (n as unknown as { isInstancedMesh?: boolean }).isInstancedMesh) return; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; const f = (x: Material) => { let c = mats.get(x); if (!c) { c = x.clone(); mats.set(x, c); } return c; }; m.material = Array.isArray(m.material) ? m.material.map(f) : f(m.material); });
     own(body); this.root.add(body);

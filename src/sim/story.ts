@@ -38,11 +38,14 @@ export class Story {
     }
     return { route: w, name: g.name, id: g.id, p, through: e.through, pts: e.pts };
   }
+  /** Not down at the Waterworks yet, or off again: decided at its doors, with room between coming and going, so that nobody in the grotto next to it is told two things in turn. */
+  private off = true;
+  private get away(): boolean { const { x, y } = this.sim.hero.p; if (x > 20 || y > -14) this.off = true; else if (x < 9) this.off = false; return this.off; }
   objective(): Objective {
     const s = this.sim, q = this.step, c = s.comp.def.id, g = this.finished ? null : this.goal();
     if (g?.through) { const G = GOALS[g.route]!, me = s.control === 'companion'; return { id: q.id === 'water' ? g.id : q.id, title: q.title, text: this.fill(me ? G.text : `Go as {c}, who has reached ${G.from}`), hint: me ? this.fill(G.hint) : '', at: g.p, who: 'companion' }; }
     if (this.finished) return { id: 'done', title: 'Echoes Beneath Stonehaven', text: 'The chapter is complete. Stonehaven and the mines remain open.', hint: '', at: fromA(q.at), who: 'any' };
-    if (q.id === 'water') { const w = WATER_STAGES.find((x) => !s.flags.has(x.until)) ?? WATER_STAGES[3]; const far = s.hero.p.z > -88 && s.hero.p.x > 0; return { id: w.until, title: q.title, text: this.fill(far ? 'Go down through the grotto to the Ancient Waterworks' : w.text), hint: far ? '' : this.fill(w.hint?.[c] ?? ''), at: far ? { x: 8, y: -23, z: -101 } : this.lead(w.route) ?? g?.p ?? fromA(w.at), who: far ? 'any' : w.who }; }
+    if (q.id === 'water') { const w = WATER_STAGES.find((x) => !s.flags.has(x.until)) ?? WATER_STAGES[3]; const far = this.away; return { id: w.until, title: q.title, text: this.fill(far ? 'Go down through the grotto to the Ancient Waterworks' : w.text), hint: far ? '' : this.fill(w.hint?.[c] ?? ''), at: far ? { x: 8, y: -23, z: -101 } : this.lead(w.route) ?? g?.p ?? fromA(w.at), who: far ? 'any' : w.who }; }
     if (q.id === 'upper') { const at = !s.flags.has('clue_claws') ? q.at : [-27.4, -6, -34.6] as const; const n = +s.flags.has('clue_claws') + +s.flags.has('clue_note'); return { id: q.id, title: q.title, text: `${q.text} (${n}/2)`, hint: s.flags.has('clue_claws') ? 'The foreman kept a ledger in the west store' : 'Something scored the timbers at the back of the hall', at: fromA(at), who: 'any' }; }
     if (q.id === 'warden' && !s.temp.has('boss_on')) return { id: q.id, title: q.title, text: s.hero.p.z < -160 ? 'Enter the Warden\'s hall' : 'Go north through the open gate', hint: '', at: { x: -52, y: -32, z: -184 }, who: 'any' };
     if (q.id === 'warden') {

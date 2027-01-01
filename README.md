@@ -80,8 +80,8 @@ Everyone rolls in their own way. Kael tumbles low and is up again at once. Nyra 
 shield shoulder, which hurts and staggers whoever is in the way, and rolls on. Elara blinks a few strides ahead, through creatures but never
 through walls or over an edge.
 
-**Onyx hunts.** Crouch and come from behind: a heavy attack on somebody who has not noticed her is one leap, and the end of it. On an orc or the Warden, a heavy attack from the side or from behind takes her onto its back,
-where she tears at it and springs away. Run at a drop and she leaps down.
+**Onyx hunts.** Crouch and come from behind: a heavy attack on somebody who has not noticed her is one leap, and the end of it; the large crystal crawler takes more than one. She growls at whatever has seen her, never at prey. On an orc or the Warden, a heavy attack from the side or from behind takes her onto its back,
+where she tears at it and springs away. Run at a drop and she leaps down, forepaws first, and runs on.
 
 **Nyra and Onyx together.** While an orc or the Warden is after Onyx, Nyra's heavy attack from the side or from behind takes her up on its back too: four stabs, and a somersault out of its reach. Onyx's call draws their eye. Whichever of the two you
 are not playing does her part by herself.

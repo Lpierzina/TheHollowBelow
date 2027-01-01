@@ -4,7 +4,7 @@ import type { Companion } from './companion.ts';
 import type { Hero } from './hero.ts';
 import { Enemy, type Foe } from './enemy.ts';
 import { arc, clear, leapDown, type Leap } from './leap.ts';
-import { angDiff, clamp, dist, distXZ, yawTo, type Vec3 } from './math.ts';
+import { angDiff, clamp, damp, dist, distXZ, yawTo, type Vec3 } from './math.ts';
 import type { Sim } from './sim.ts';
 import { Warden } from './warden.ts';
 
@@ -27,12 +27,15 @@ export const WAYS: Record<string, Way> = {
   nyra: { hold: 1.5, beats: [0.05, 0.52, 0.86, 1.24], again: 8, cost: 22, cut: { anim: 'maul', ...none, dmg: 14, poise: 8, push: 0, sfx: 'swing_dagger' }, last: { anim: 'maul', ...none, dmg: 26, poise: 26, push: 0, armorBreak: 0.2, sfx: 'swing_heavy' }, part: { anim: 'maul', ...none, dmg: 6, poise: 14, push: 2, sfx: 'swing_dagger' } },
 };
 
+/** Small and soft enough to go down in one pounce. */
+export const frail = (f: Enemy): boolean => f.radius < 0.6 && !f.def.armor;
+
 /**
  * How the panther hunts: unseen up to its prey and onto it in one leap, or up on the back of whatever is too big for that, and away before it can
  * be caught. Her partner has learned the second part of it from her, and does it while she holds their eye.
  */
 export class Prowl {
-  opening: Opening | null = null; private lookT = 0; cd = 0; private readonly me: Companion | Hero; private readonly way: Way; private readonly reach: number;
+  opening: Opening | null = null; private lookT = 0; private growlT = 1.2; private growls = 0; cd = 0; private readonly me: Companion | Hero; private readonly way: Way; private readonly reach: number;
   /** Only the big ones, and only those that mind the partner. */ private readonly duo: boolean;
   /** On somebody's back, or on the way there. */
   ride: { foe: Foe; t: number; on: boolean; from: Vec3; time: number; beat: number; first: number } | null = null;
@@ -40,9 +43,15 @@ export class Prowl {
 
   /** Looks for an opening a few times a second. */
   watch(sim: Sim, it: Intent, dt: number): void {
-    this.cd -= dt; this.lookT -= dt; const me = this.me;
+    this.cd -= dt; this.lookT -= dt; const me = this.me; if (!this.duo) this.threaten(sim, dt);
     if (this.ride || me.busy || !me.alive || !me.body.grounded) { if (this.lookT < -0.4 || this.ride) this.opening = null; return; }
     if (this.lookT > 0) return; this.lookT = 0.12; this.opening = this.find(sim, it);
+  }
+  /** Lips back and a growl from deep down, as long as somebody who has seen her is in front of her and nothing else is going on. */
+  private threaten(sim: Sim, dt: number): void {
+    const me = this.me, e = me.extra; this.growlT -= dt; const at = me.alive && !me.busy && !this.ride && !me.sneak ? sim.foes.find((f) => f.alive && f.engaged && distXZ(f.p, me.p) - f.radius < 9 && Math.abs(f.p.y - me.p.y) < 4 && Math.abs(angDiff(yawTo(me.p, f.p), me.yaw)) < 1.5) : undefined;
+    e.snarl = damp(e.snarl ?? 0, at ? 1 : 0, at ? 7 : 2.5, dt); if (!at) { this.growlT = Math.max(this.growlT, 0.35); return; }
+    if (this.growlT > 0) return; this.growlT = 5.2 + 1.3 * (this.growls++ % 3); sim.sfx('onyx_growl', me.p, sim.actor === me ? 1 : 0.75);
   }
   private find(sim: Sim, it: Intent): Opening | null {
     const me = this.me, mine = sim.actor === me, wish = Math.hypot(it.mx, it.mz), yaw = mine ? it.aimYaw : it.face ?? me.yaw; let best: Opening | null = null, bs = 1e9;

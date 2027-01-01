@@ -72,7 +72,8 @@ export class Companion extends Actor {
         const l = cur.fly, t0 = cur.atk!.windup * 0.8; if (cur.t >= t0 && cur.t < t0 + l.t) { if (cur.t - dt < t0) { this.body.setSnap(false); this.body.grounded = false; this.airT = 0.1; this.vel.y = l.vy; sim.sfx('pounce', this.p, 0.35); } wx = l.vx; wz = l.vz; } accel = this.body.grounded ? 40 : 1200; }
       else if (cur.atk) { const k = cur.atk, into = cur.t - k.windup, s = into > -k.windup * 0.3 && into < (k.anim === 'shake' ? 0.1 : k.active) ? k.lunge ?? 0 : 0; const tg = sim.foeById(cur.aimY), n = tg ? Math.hypot(tg.p.x - this.p.x, tg.p.z - this.p.z) - tg.radius - this.radius : 9; const v = n > 0.4 ? s : k.anim === 'barrel' ? s * 0.3 : 0; wx = cur.dirX * v; wz = cur.dirZ * v; /* a rolling badger keeps shoving */ accel = 80; }
       else speed = 0, wx = wz = 0;
-    } else if (cur?.soft && wish > 0.2) this.action = null;
+    } else if (cur?.name === 'plunge') { const u = cur.t / cur.dur, most = lerp(2.3, d.sprint, clamp((u - 0.42) * 2, 0, 1)), l = Math.hypot(wx, wz); if (l > most) { wx *= most / l; wz *= most / l; } if (u > 0.58 && wish > 0.2) this.action = null; } // the forepaws have the weight: no running on before the hind legs are down
+    else if (cur?.soft && wish > 0.2) this.action = null;
     if (this.drop && this.dropping(sim, dt)) { this.clock(sim, dt); return; }
     // ---- jump, leap, take-off, climb
     if (this.jumpBuf > 0 && !this.busy) {
@@ -120,9 +121,9 @@ export class Companion extends Actor {
    */
   private stride(sim: Sim, wx: number, wz: number, dt: number): [number, number] {
     const d = this.def, want = Math.hypot(wx, wz), sp = this.speed;
-    if (want < 0.05) { this.turnV = damp(this.turnV, 0, 16, dt); this.yaw += this.turnV * dt; const l = Math.max(0, sp - 26 * dt) / (sp || 1); return [this.vel.x * l, this.vel.z * l]; }
+    if (want < 0.05) { this.turnV = damp(this.turnV, 0, 16, dt); this.yaw += this.turnV * dt; const l = Math.max(0, sp - (d.brake ?? 26) * dt) / (sp || 1); return [this.vel.x * l, this.vel.z * l]; }
     let to = Math.atan2(wx, wz), room = 9; if (this.bold <= 0) [to, room] = this.nose(sim, to);
-    const off = angDiff(to, this.yaw), most = lerp(11, 4.8, clamp((sp - 1.5) / (d.sprint - 1.5), 0, 1));
+    const off = angDiff(to, this.yaw), most = lerp(d.turn?.[0] ?? 11, d.turn?.[1] ?? 4.8, clamp((sp - 1.5) / (d.sprint - 1.5), 0, 1));
     this.turnV += clamp(clamp(off * 13, -most, most) - this.turnV, -110 * dt, 110 * dt); this.yaw += Math.abs(this.turnV * dt) > Math.abs(off) && this.turnV * off > 0 ? off : this.turnV * dt;
     const left = angDiff(to, this.yaw), sharp = clamp((Math.abs(left) - 0.45) / 1.5, 0, 1), dir = this.yaw + clamp(left, -0.5, 0.5), ux = Math.sin(dir), uz = Math.cos(dir);
     const go = Math.min(want * (1 - 0.86 * sharp), Math.max(0, room * 7)), now = Math.max(0, this.vel.x * ux + this.vel.z * uz), up = now < d.run ? d.accel * 0.8 : d.accel * 0.45, v = now + clamp(go - now, -34 * dt, up * dt);
@@ -160,7 +161,7 @@ export class Companion extends Actor {
       this.vel.x = this.vel.z = 0; this.walkMove(0, 0, 60, 1 / 60); this.face(Math.atan2(mx, mz), 6, 1 / 60); this.mode = 'ground'; this.idleT = 0; if (sim.actor === this) sim.hint('brink'); return true;
     }
     this.dropCd = 0.12; const far = clamp(1.8 + this.speed * 0.5, 2.4, d.leapSpeed * 0.45), l = leapDown(ph, sim.nav, p, mx, mz, this.radius, this.height, far, 0.8, undefined, 0.16, this.speed); if (!l) return false;
-    this.leapOff(l, this.speed > 3.6 ? 0.07 : 0.17); sim.hintDone('brink'); return true;
+    this.leapOff(l, this.speed > 3.6 ? 0.08 : this.def.climbs ? 0.24 : 0.17); sim.hintDone('brink'); return true;
   }
   /** In the air already. */ aloft(l: Leap): void { this.drop = { l, coil: 0, full: 0, t: 0 }; this.action = null; this.dropCd = 0.5; }
   private leapOff(l: Leap, coil: number): void { this.drop = { l, coil, full: coil, t: 0 }; this.action = null; this.dropCd = 0.5; }
@@ -174,7 +175,7 @@ export class Companion extends Actor {
     }
     q.t += dt; const vy = this.vel.y; this.body.grounded = false; this.airT = Math.max(this.airT, 0.06); this.walkMove(l.vx, l.vz, 400, dt); this.face(yaw, 9, dt); this.mode = 'air'; e.drop = clamp(q.t / l.t, 0, 1);
     if (this.body.grounded && q.t > 0.08) {
-      this.drop = null; e.drop = 0; this.mode = 'ground'; const h = clamp(-vy / 9, 0.3, 1.2), k = 0.55; this.vel.x *= k; this.vel.z *= k; sim.sfx('land_paw', this.p, Math.min(1, h)); sim.fx('step_dust', this.p, 0.4 + 0.5 * h); sim.noise(this.p, 3.5 * this.def.noise, this); this.begin('land', 0.24 + 0.12 * h, { soft: true });
+      this.drop = null; e.drop = 0; this.mode = 'ground'; const h = clamp(-vy / 9, 0.3, 1.2), k = 0.55; this.vel.x *= k; this.vel.z *= k; sim.sfx('land_paw', this.p, Math.min(1, h)); sim.fx('step_dust', this.p, 0.4 + 0.5 * h); sim.noise(this.p, 3.5 * this.def.noise, this); this.begin(this.def.climbs ? 'plunge' : 'land', (this.def.climbs ? 0.34 : 0.24) + 0.12 * h, { soft: true });
     } else if (q.t > l.t + 0.7) { this.drop = null; e.drop = 0; }
     return true;
   }

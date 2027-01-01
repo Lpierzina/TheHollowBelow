@@ -302,14 +302,26 @@ def tulip_glow():
     return dict(geo=join(gs), col=[])
 
 
+def cushion(r, x, z, R, h, seg=22):
+    """One pillow of moss: full in the middle, lobed at the edge, and the rim goes down into the ground instead of ending on it."""
+    a = np.arange(seg) / seg * 2 * np.pi; ph = r.uniform(0, 7, 4); lobe = 1 + .17 * np.sin(2 * a + ph[0]) + .12 * np.sin(3 * a + ph[1]) + .08 * np.sin(5 * a + ph[2]) + .05 * np.sin(9 * a + ph[3]); V = [(x, h, z)]
+    for q, u in ((.34, .97), (.62, .80), (.84, .47), (.97, .10), (1.10, -.75), (1.22, -2.2)):
+        rr = q * R * (1 + (lobe - 1) * min(1, q * 1.2)) * (1 + r.normal(0, .02, seg)); V += list(np.c_[x + rr * np.cos(a), h * u + h * .10 * np.sin(4 * a + ph[1]) * (u > 0) * q + r.normal(0, .05 * h, seg) * (u > 0), z + rr * np.sin(a)])
+    F = [(0, 1 + (k + 1) % seg, 1 + k) for k in range(seg)]
+    for w in range(5):
+        o = 1 + w * seg; F += [f for k in range(seg) for f in ((o + k, o + (k + 1) % seg, o + seg + (k + 1) % seg), (o + k, o + seg + (k + 1) % seg, o + seg + k))]
+    m = Geo(np.array(V), F, 'moss', 75, np.array((.34, .66, .60)) * r.uniform(.8, 1.12), wear=0); m.uv = m.v[m.f][:, :, [0, 2]] * 1.35 + r.uniform(0, 3, 2)
+    return paint(m, lambda P: .52 + .48 * np.clip(1.15 - np.hypot(P[:, 0] - x, P[:, 2] - z) / R, 0, 1) ** .7)
+
+
 @prop
 def glow_moss():
-    r = RNG(5); pl = Geo([(-1.2, 0, -1.2), (1.2, 0, -1.2), (1.2, 0, 1.2), (-1.2, 0, 1.2)], [(0, 2, 1), (0, 3, 2)]); m = moss_on(pl, 15, 5, .18, .42, .085, tint=(.42, .95, .85), region=None, seg=9)
-    # gather the cushions into one patch
-    for k in range(m.part.max() + 1): ids = np.unique(m.f[m.part == k]); c = m.v[ids].mean(0); m.v[ids] += (c * [.52, 0, .42] - c) * [1, 0, 1]
-    gs = [m]; T = bvh(m)
+    r = RNG(5); gs = []
+    for i in range(13):                                       # the large ones in the middle, stragglers round them
+        a, d = i * 2.4 + r.uniform(-.3, .3), .80 * np.sqrt(i / 12); R = r.uniform(.26, .40) * (1 - .45 * i / 12); gs.append(cushion(r, d * np.cos(a), d * .78 * np.sin(a), R, .05 + .11 * R + r.uniform(0, .015)))
+    m = join(gs); gs = [m]; T = bvh(m)
     for i in range(24):
-        a, d = i * 2.4, .72 * np.sqrt(r.uniform()); x, z = d * np.cos(a), d * .8 * np.sin(a); h = T.ray_cast(Vector((x, 1, z)), Vector((0, -1, 0)), 1.1); y = h[0].y if h[0] else 0; s = r.uniform(.05, .13); lx, lz = r.normal(0, .03, 2); gs.append(tube([(x, y - .01, z), (x + lx * .4, y + s * .6, z + lz * .4), (x + lx, y + s, z + lz)], (.004, .003), 3, 'shroom_stem', tint=(.3, .7, .6), ang=80, cap0=False, cap1=False))
+        a, d = i * 2.4, .72 * np.sqrt(r.uniform()); x, z = d * np.cos(a), d * .8 * np.sin(a); h = T.ray_cast(Vector((x, 1, z)), Vector((0, -1, 0)), 1.1); y = max(0, h[0].y) if h[0] else 0; s = r.uniform(.05, .13); lx, lz = r.normal(0, .03, 2); gs.append(tube([(x, y - .01, z), (x + lx * .4, y + s * .6, z + lz * .4), (x + lx, y + s, z + lz)], (.004, .003), 3, 'shroom_stem', tint=(.3, .7, .6), ang=80, cap0=False, cap1=False))
         q = r.uniform(.009, .018); gs.append(lathe([(0, -q), (q, 0), (0, q * 1.3)], 5, 'glow', cap0=False, cap1=False, tint=np.array((.30, 1, .80)) * r.uniform(.6, 1), ao=0, wear=0).move(x + lx, y + s, z + lz))
     return dict(geo=join(gs), col=[])
 

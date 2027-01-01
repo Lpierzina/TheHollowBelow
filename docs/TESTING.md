@@ -7,7 +7,7 @@ Machine: a 4-core Linux container **without a graphics card**. Chromium drew eve
 
 | Suite | What it covers | Result |
 | --- | --- | --- |
-| `npm test` | 390 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, the desktop shell, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, every lever and lock worked from several sides, aiming for all four, walking round the furniture, nothing to walk into or look through, plugs that fill their passages, animals climbing in front of the timbers and over the edge, nobody on two legs hopping up a wall, the three ladders up and down, the objective never falling back behind somebody who took another way, creatures finding their way back from ledges and off the top of things, the four rolls, the goblin archers, the orc guards and their vault, how varied and how fair the fighting is, that no closed door can be walked round, waiting beside the lift, capes and coats against the body, clothing layers in the right order, how the animals walk and trot, how steadily they follow, villagers standing on the ground, the smith hitting her anvil, the F3 display and its graphics card readings, the way to the conduit in the Warden fight, running water, drips, wading and their sounds, the panther's leaps, hunting and riding, Nyra's part in it, the mark on every mechanism behind a passage | 390 passed |
+| `npm test` | 396 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, the desktop shell, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, every lever and lock worked from several sides, aiming for all four, walking round the furniture, nothing to walk into or look through, plugs that fill their passages, animals climbing in front of the timbers and over the edge, nobody on two legs hopping up a wall, the three ladders up and down, the objective never falling back behind somebody who took another way, creatures finding their way back from ledges and off the top of things, the four rolls, the goblin archers, the orc guards and their vault, how varied and how fair the fighting is, that no closed door can be walked round, waiting beside the lift, capes and coats against the body, clothing layers in the right order, how the animals walk and trot, how steadily they follow, villagers standing on the ground, the smith hitting her anvil, the F3 display and its graphics card readings, the way to the conduit in the Warden fight, running water, drips, wading and their sounds, the panther's leaps, hunting and riding, Nyra's part in it, the mark on every mechanism behind a passage | 396 passed |
 | `npm run test:play` | A scripted player finishes the chapter without a browser. It saves and reloads at 17 points and finds the secrets | 4 of 4 pairs, 6.5 to 10.0 minutes of direct play. In 20 runs one defeat, and one run in which the scripted player pushed Fen against a plinth instead of walking round it; a person would not, and now it does not either. It does not visit the orc vault |
 | `npm run test:browser`, `pairs` | Every pair from title to play in the production build with real key and mouse events: previews, opening scene, walk, sprint, jump, roll, lantern, switch, companion movement, Rune's flight, pause, leave | passed |
 | ... `gamepad` | A simulated Xbox controller: menus, both sticks, dead zone, jump, roll, switch, button symbols, map, pause, unplugging and reconnecting | passed |
@@ -60,6 +60,10 @@ reached 82 creatures, had been noticed by 7 of them, and brought down all 82 in 
 same goes for the Warden in each of its three phases. Nyra is let onto a back only when it is a large one and its owner minds Onyx: not while it looks at her, and not onto goblins or smaller creatures. She rides at every orc post from both sides
 and on the Warden in each phase after a roar from Onyx, lands on her feet, and does it of her own accord while the player is Onyx. A defeat or a loaded save in the middle of a ride ends it for both. Leaps, stabs and somersault were looked at in still frames, in the viewer and in the running game.
 
+A recording of version 0.6.0 on the Ultra preset showed that the promise of one leap was too broad: two creatures marked "Take it down" lived through it. One had looked up while she was in the air, the other was the crystal crawler,
+which is too large to go down at once. A leap begun unnoticed now counts to the end, and the mark over the crawler says "Pounce on it". The same recording led to four more checks: everybody sinks to the ground when knocked down and does not
+stand on, the way to the Waterworks is one instruction and does not change back and forth, Onyx lands on her forepaws first, and an arrow no longer keeps anybody from helping the other up, while a heavy blow does.
+
 The unusual sequences in `npm test` include rapid switching, saving at each stage and saving again, defeat and return to the last waylight, a
 downed companion, recall, falling into the chasm, landing on a ledge with no way out, approaching the seal alone, collecting an item twice, forging twice, leaving and
 restarting the boss, creature return, and mashing buttons through dialogue.
@@ -88,7 +92,7 @@ Three measuring tools replace looking at still pictures alone; their limits are 
 | --- | --- | --- | --- |
 | `tools/check/cloth.ts` | Body points that come through a cape or coat, standing | Nyra 46 %, Kael 25 % | 0.6 %, 2.2 % |
 | `tools/check/layers.ts` | Outer clothing that something worn underneath shows through, mean of seven moves | Kael 5.2 %, Nyra 4.6 %, Bram 3.3 %, Elara 1.8 % | 1.0 %, 0.8 %, 0.3 %, 0.3 % |
-| `tools/check/gait.ts` | Largest hitch of a leg joint in one frame, walk and trot | Fen 74 and 122 mm, Onyx 84 and 87 mm | 50 and 51 mm, 36 and 57 mm |
+| `tools/check/gait.ts` | Largest hitch of a leg joint in one frame, walk and trot | Fen 74 and 122 mm, Onyx 84 and 87 mm | 50 and 51 mm, 43 and 63 mm |
 | `tests/unit/bodies.test.ts` | Changes of gait, Fen behind a running adventurer | 248 a minute | 45 a minute |
 
 `npx tsx tools/check/cloth.ts`, `layers.ts` and `gait.ts` print the numbers for every character and move.
@@ -208,7 +212,10 @@ GeForce RTX 5070 Ti Laptop GPU, 2560 × 1600, High, all three with 0.2. Two more
 | Processor | 0.1 to 0.3 ms for the game's rules, 2.8 to 4.9 ms for drawing |
 | Views | 316 to 534 draw calls, 0.9 to 1.5 million triangles |
 
-The grotto, the Waterworks and the workshop were not in the recordings.
+The grotto, the Waterworks and the workshop were not in these recordings. A later one of version 0.6.0 (31 December, 166 seconds, same laptop, Ultra at 2561 × 1601, full resolution) went from the camp to the grotto: mostly about 160
+frames per second, 114 to 136 in the fights of the grotto, 4 to 6 ms a frame on the graphics card, 3 to 6.4 ms of drawing and 0.2 to 1.0 ms of rules on the processor, 2.4 of 11.9 GB, 66 to 71 °C. In those fights single frames took 17 to 29
+ms. Their cause was not found: a fight replayed here makes no new shader, model or buffer on the way. What did turn up is that every part of a body sent its bones to the card by itself; 0.7 sends them once for each character, 9 times a frame
+instead of 30 in that fight.
 
 ## Not verified
 
@@ -221,7 +228,8 @@ The grotto, the Waterworks and the workshop were not in the recordings.
   hints need human playtests.
 - **Sound by ear.** The first listener found the music on the title and the choice of pairs scratchy. Its coding errors were measured, the
   instruments and the files were made again, and the errors in the high range are now 5 to 16 dB lower than before. Whether it sounds clean
-  is for ears to say.
+  is for ears to say. The same goes for Onyx's growl, which 0.7 makes deeper: the middle of its energy went from 438 to 267 Hz, that of her roar
+  from 616 to 331 Hz.
 - **Real controllers.** The automated tests use a simulated standard gamepad. The recording above was played on a real one, walking and
   looking only. Vibration and PlayStation controllers were never felt or seen on a device.
 - **Firefox and Safari.** Only Chromium was available.

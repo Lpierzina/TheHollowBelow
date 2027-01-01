@@ -5,6 +5,7 @@ import { Enemy, Foe } from './enemy.ts';
 import { Hero } from './hero.ts';
 import { angDiff, clamp, copy, dist, distXZ, yawTo, type Vec3 } from './math.ts';
 import type { Sim } from './sim.ts';
+import { frail } from './prowl.ts';
 import { Warden } from './warden.ts';
 
 export interface Projectile { id: number; kind: string; p: Vec3; prev: Vec3; v: Vec3; owner: Actor; k: AttackDef; mult: number; life: number; g: number; home: Actor | null; hits: Set<Actor>; dead: number; /** Sent by the player's own aim: where on the body it lands counts. `up` is the height it was meant for. */ aimed?: boolean; up?: number; /** On its way home to the arm it came from. */ back?: boolean }
@@ -30,7 +31,7 @@ export class Combat {
       const dy = t.p.y - src.p.y, up = k.reachY ?? 1.9; if (dy > up || dy + t.height < -0.7) continue;
       if (d > 0.35 && Math.abs(angDiff(Math.atan2(dx, dz), Math.atan2(a.dirX, a.dirZ))) * 57.3 > (k.arc ?? 100) / 2 + 8) continue;
       if (!s.phys.sees(src.chest(), t instanceof Warden ? { x: t.p.x, y: t.p.y + 1.4, z: t.p.z } : t.chest())) continue;
-      a.hits.add(t); if (this.missed(t, k)) continue; this.apply(src, t, k, this.scale(src, k, a), a);
+      a.hits.add(t); if (!(a.takedown && t.uid === a.aimY) && this.missed(t, k)) continue; this.apply(src, t, k, this.scale(src, k, a), a);
     }
     if (!src.foe && !a.hits.size && a.t > k.windup + k.active * 0.5 && !(a as { rang?: boolean }).rang) { // blade meets stone
       const h = src.p.y + src.height * 0.6, w = s.phys.cast(src.p.x, h, src.p.z, a.dirX, 0, a.dirZ, k.range! * 0.72); if (w > 0) { (a as { rang?: boolean }).rang = true; s.fx('spark', { x: src.p.x + a.dirX * w, y: h, z: src.p.z + a.dirZ * w }, 0.5); s.sfx('clang', src.p, 0.35); }
@@ -43,7 +44,7 @@ export class Combat {
   private apply(src: Actor, t: Actor, k: AttackDef, dmg: number, a: Action | null, from: Vec3 = src.p): void {
     const s = this.sim;
     if (t instanceof Foe) {
-      const cat = src instanceof Companion ? src.def.stalk : undefined, blind = !!a?.takedown && t instanceof Enemy && !t.engaged, small = blind && t.radius < 0.6 && !((t as Enemy).def.armor); // never knew what hit it
+      const cat = src instanceof Companion ? src.def.stalk : undefined, blind = !!a?.takedown && t instanceof Enemy && (!t.engaged || t.uid === a.aimY), small = blind && frail(t as Enemy); // never knew what hit it: looking up while the cat is in the air already is too late
       if (blind && !small) dmg *= 3; else if (cat && t.engaged && t.target !== src && !(t instanceof Warden)) dmg *= cat.flank; // while it minds somebody else
       const r = small ? { dmg: t.hp + dmg * 0.5, crit: true, blocked: false } : t.take(s, dmg, (k.poise ?? 8) * (a?.mult && a.mult > 1.5 ? 2 : 1), k.armorBreak ?? 0, src, from); if (a?.head && !r.blocked) r.crit = true; const at = this.contact(src, t, k);
       t.hp -= r.dmg; if (!(r.blocked && t.guarding)) t.hurt = 0; if (r.dmg > 0.5) s.stats.damage += r.dmg;
@@ -79,7 +80,7 @@ export class Combat {
     if (t === s.actor) { s.emit({ t: 'rumble', strong: 0.6, weak: 0.5, time: 0.2 }); s.emit({ t: 'shake', amt: clamp(dmg / 45, 0.15, 0.6) }); s.stats.hurt += dmg; }
     if (!o.env) { t.push.x -= Math.sin(yaw) * (o.push ?? 2); t.push.z -= Math.cos(yaw) * (o.push ?? 2); }
     if (t.hp <= 0) { t.hp = 0; s.downed(t); return; }
-    const lim = t instanceof Hero ? t.def.poise : 14; if (poise > lim && !(t.action?.atk && t.phase >= 1 && t.phase < 2)) { const big = poise > lim * 1.8; t.stagger = big ? 0.75 : 0.34; t.begin(big ? (t instanceof Hero && Math.random() < 0.5 ? 'stagger2' : 'stagger') : 'hit', t.stagger); }
+    const aid = t.action?.name === 'kneel_aid' || t.action?.name === 'nuzzle', lim = (t instanceof Hero ? t.def.poise : 14) * (aid ? 2 : 1); /* whoever is helping the other up grits their teeth: an arrow does not stop them */ if (poise > lim && !(t.action?.atk && t.phase >= 1 && t.phase < 2)) { const big = poise > lim * 1.8; t.stagger = big ? 0.75 : 0.34; t.begin(big ? (t instanceof Hero && Math.random() < 0.5 ? 'stagger2' : 'stagger') : 'hit', t.stagger); }
     s.enterCombat();
   }
   blast(src: Actor, at: Vec3, k: AttackDef, a: Action | null): void {

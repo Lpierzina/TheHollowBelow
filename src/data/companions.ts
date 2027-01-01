@@ -8,6 +8,8 @@ export interface CompanionDef {
   /** How far the nose is ahead of the middle of the body, for animals that walk. */
   nose: number;
   flies?: boolean; climbs?: boolean;
+  /** Fastest turn standing and at full speed (rad/s), and how hard it can stop (m/s²), where they differ from the others. */
+  turn?: [number, number]; brake?: number;
   /** Highest edge above the feet that the forepaws can hook when a leap falls short. */
   reach: number;
   light: AttackDef; heavy: AttackDef;
@@ -35,7 +37,7 @@ export const COMPANIONS: Record<CompanionId, CompanionDef> = {
     blurb: 'Patient, watchful, and never quite off duty.', cam: { dist: 2.35, height: 0.92, fov: 64 },
   },
   onyx: {
-    id: 'onyx', name: 'Onyx', species: 'Black panther', hero: 'nyra', hp: 85, walk: 1.5, run: 5, sprint: 9.4, accel: 32, jump: 7.4, leapSpeed: 10.6, reach: 1.5, radius: 0.33, height: 0.82, noise: 0.25, nose: 0.78, climbs: true,
+    id: 'onyx', name: 'Onyx', species: 'Black panther', hero: 'nyra', hp: 85, walk: 1.5, run: 5, sprint: 9.4, accel: 24, turn: [8.5, 4.2], brake: 19, jump: 7.4, leapSpeed: 10.6, reach: 1.5, radius: 0.33, height: 0.82, noise: 0.25, nose: 0.78, climbs: true,
     light: { anim: 'claw', windup: 0.14, active: 0.12, recover: 0.22, dmg: 15, poise: 10, range: 1.85, arc: 130, lunge: 5, push: 1.6, sfx: 'swipe_cat' },
     heavy: { anim: 'pounce', windup: 0.36, active: 0.26, recover: 0.4, dmg: 34, poise: 44, range: 2.1, arc: 120, lunge: 13, push: 5, stamina: 26, sfx: 'pounce' },
     light2: { anim: 'rake', windup: 0.2, active: 0.26, recover: 0.24, dmg: 9, poise: 8, range: 1.85, arc: 130, lunge: 4, push: 1.4, beats: [0, 0.5], sfx: 'swipe_cat' },

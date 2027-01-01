@@ -50,7 +50,7 @@ export class Hero extends Actor {
     if (this.prowl) { this.prowl.watch(sim, it, dt); if (this.prowl.ride) { this.stagger = 0; this.errand = null; this.queued = null; this.crouch = this.setCrouch(false, sim); this.prowl.hold(sim, it, dt); return; } if (this.flip) { this.flying(sim, dt); return; } }
     this.mantleCd -= dt; if (this.haul) { this.pull(sim, it, dt); this.recover(regen, dt); return; } if (this.mode === 'climb') { this.climbLadder(sim, it, dt); this.recover(regen, dt); return; }
     if (this.action?.name !== 'dodge') this.solid = 1; this.sights(sim, it);
-    if (this.mode === 'downed' || this.mode === 'dead') { this.guarding = false; this.errand = null; this.walkMove(0, 0, 30, dt); return; }
+    if (this.mode === 'downed' || this.mode === 'dead') { this.guarding = false; this.errand = null; if (this.action) this.action.t += dt; /* or they never get past the first moment of falling */ this.walkMove(0, 0, 30, dt); return; }
     if (this.stagger > 0) { this.stagger -= dt; this.guarding = false; this.errand = null; this.walkMove(0, 0, 22, dt); this.recover(regen * 0.5, dt); return; }
     if (this.errand || this.action?.job) { this.guarding = false; this.queued = null; this.crouch = this.setCrouch(false, sim); const a = this.action; if (this.errand) this.approach(dt, d.run); else if (this.labour(dt)) a!.done?.(); this.recover(regen, dt); return; }
 

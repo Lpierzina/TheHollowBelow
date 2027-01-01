@@ -79,7 +79,7 @@ export class Stage {
     // senses, wounds and grading
     const sense = sim.control === 'companion' ? sim.comp.senseAmt : 0; L.sense = sense; U.uSense.value = sense; U.uSenseTint.value.setRGB(...({ fen: [1.05, 0.92, 0.72], onyx: [0.8, 0.95, 1.2], bristle: [1.1, 0.86, 0.7], rune: [0.78, 0.9, 1.22] } as Record<string, [number, number, number]>)[sim.comp.def.id]);
     const low = a.alive ? Math.max(0, 0.32 - a.hp / a.maxHp) * 2.2 : 0.8; this.hurt = damp(this.hurt, a.hurt < 0.35 ? 0.85 : low * (0.75 + 0.25 * Math.sin(this.t * 4.4)), a.hurt < 0.35 ? 20 : 3, dt); L.hurt = this.hurt;
-    L.exposure = world.exposure * (1 + sense * (sim.comp.def.id === 'onyx' ? 1.5 : 0.7)) * (sim.control === 'companion' ? 1.14 : 1); L.bloom = 0.1 + sense * 0.05; const out = sim.region.level === 0 && cam.position.z > 14; L.grade.setRGB(out ? 0.95 : 0.93, out ? 1 : 0.99, out ? 1.06 : 1.08); L.sat = out ? 1.02 : 1.08; L.fog = out ? 1.9 : 0.68;
+    L.keen = sim.comp.def.id === 'onyx' ? 2 : 1; L.exposure = world.exposure * (sim.control === 'companion' ? 1.14 : 1); L.bloom = 0.1; const out = sim.region.level === 0 && cam.position.z > 14; L.grade.setRGB(out ? 0.95 : 0.93, out ? 1 : 0.99, out ? 1.06 : 1.08); L.sat = out ? 1.02 : 1.08; L.fog = out ? 1.9 : 0.68;
     if (this.skip) return; this.gl.info.reset(); this.vista.render(this.gl, cam, world.isVisible('seal') ? this.dyn.eye : 0, this.t, L.exposure); pipe.render(world.scene, cam); this.count();
   }
   /** The character select hall, using the same pipeline as the world. */

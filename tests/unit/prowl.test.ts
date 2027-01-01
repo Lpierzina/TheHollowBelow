@@ -33,6 +33,10 @@ describe('leaping down', () => {
     for (let i = 0; i < 90; i++) { tick(s, { my: 1, camYaw: OUT }); if (!c.body.grounded) air++; low = Math.min(low, c.p.y); if (c.hp < hp) hurt = true; }
     expect(y0 - c.p.y).toBeGreaterThan(1.2); expect(air).toBeGreaterThan(15); expect(air).toBeLessThan(70); expect(c.body.grounded).toBe(true); expect(hurt).toBe(false); expect(c.p.x).toBeGreaterThan(43);
   });
+  it('comes down forepaws first, and is away again before the landing has run its course', () => {
+    const s = s0(), c = s.comp; let down = 0, run = 0; for (let i = 0; i < 135; i++) { tick(s, { my: 1, camYaw: OUT }); if (c.action?.name === 'plunge') { down++; expect(c.speed).toBeLessThan(6); } else if (down && !run && c.speed > 4) run = i; }
+    expect(down).toBeGreaterThan(10); expect(down).toBeLessThan(30); expect(run).toBeGreaterThan(0);
+  });
   it('stops at the edge while creeping, and does not slip over it', () => {
     const s = s0(), c = s.comp, y0 = c.p.y; for (let i = 0; i < 260; i++) tick(s, { my: 1, camYaw: OUT, crouch: true }); expect(Math.abs(c.p.y - y0)).toBeLessThan(0.4); expect(c.body.grounded).toBe(true); expect(c.p.x).toBeGreaterThan(40);
   });
@@ -53,6 +57,18 @@ describe('the hunt', () => {
     for (let i = 0; i < 540 && e.hp === hp; i++) { const o = c.prowl!.opening; seen.push(...tick(s, { my: 1, camYaw: yawTo(c.p, e.p), crouch: crouch && !c.crouch, heavy: !!o && i % 2 === 0 })); if (e.engaged && e.hp === hp) noticed = true; }
     for (let i = 0; i < 20; i++) seen.push(...tick(s, {})); return { noticed, seen };
   };
+  it('looking up while the cat is in the air already is too late', () => {
+    let n = 0; for (const [kind, k] of [['goblin', 0], ['goblin', 1], ['goblin', 2], ['skitterer', 0]] as const) {
+      const s = begin('nyra'), e = prey(s, kind, k), c = s.comp, at = s.nav.nearest('small', { x: e.p.x - Math.sin(e.yaw) * 3.4, y: e.p.y, z: e.p.z - Math.cos(e.yaw) * 3.4 }, 1.5)!; put(c, at, yawTo(at, e.p)); put(s.hero, { x: -26, y: -6, z: -34 });
+      for (let i = 0; i < 40 && !c.action?.takedown; i++) tick(s, { camYaw: yawTo(c.p, e.p), crouch: i === 0, heavy: i > 12 && i % 2 === 0 }); if (!c.action?.takedown) continue; n++;
+      for (let i = 0; i < 90 && e.alive; i++) { if (c.mode === 'air' || !c.body.grounded) e.alarm(s, c, true); tick(s, {}); } expect(e.alive).toBe(false);
+    } expect(n).toBeGreaterThanOrEqual(2);
+  });
+  it('growls at whoever has seen it, not at those it hunts', () => {
+    const s = begin('nyra'), e = prey(s, 'orc'), c = s.comp, at = s.nav.nearest('small', { x: e.p.x + Math.sin(e.yaw) * 6, y: e.p.y, z: e.p.z + Math.cos(e.yaw) * 6 }, 2.5)!; put(c, at, yawTo(at, e.p)); s.god = true;
+    const heard = (on: boolean): number => { let k = 0; for (let i = 0; i < 420; i++) { put(c, at, yawTo(at, e.p)); if (on) e.alarm(s, c, true); else (e as unknown as { state: string }).state = 'idle'; for (const v of tick(s, { camYaw: c.yaw, crouch: !on && i === 0 })) if (v.t === 'sfx' && v.id === 'onyx_growl') k++; } return k; };
+    expect(heard(true)).toBe(2); expect(heard(false)).toBe(0);
+  });
   it('one leap from the dark brings down what has not noticed it', () => {
     let kills = 0, reached = 0, noticed = 0;
     for (const kind of ['skitterer', 'goblin']) for (let k = 0; k < 5; k++) { const s = begin('nyra'), e = prey(s, kind, k), hp = e.hp, r = stalk(s, e, Math.PI, 7, true); if (e.hp < hp) reached++; if (!e.alive) kills++; if (r.noticed) noticed++; }
@@ -157,5 +173,25 @@ describe('behind the passage', () => {
   });
   it('whoever is on the wrong side of the rubble in an older save stands before it', () => {
     const s = begin('nyra'); const q = SHUT.find((x) => x.id === 'shut_collapse_f')!, r = ROUTES.collapse.fen, m = r[r.length - 2], d = JSON.parse(JSON.stringify(s.capture(0))); d.pos = [44, -8, -45]; d.compPos = m; d.control = 'companion'; d.order = 'stay'; s.load(parseSave(JSON.stringify(d))!); const out = s.nav.path('small', s.comp.p, { x: 44, y: -8, z: -45 }); expect(out.complete && !out.blocked, q.id).toBe(true);
+  });
+});
+
+describe('told once and shown to the end', () => {
+  it('whoever is knocked down sinks to the ground instead of freezing in the first moment of it', () => {
+    for (const h of HERO) { const s = begin(h); s.switchTo('human', true); for (let i = 0; i < 5; i++) tick(s, {}); s.combat.hurt(s.hero, 9999, null, { env: true }); expect(s.hero.mode).toBe('downed'); const t0 = s.hero.action?.t ?? 0; for (let i = 0; i < 45; i++) tick(s, {}); if (s.hero.mode === 'downed') expect((s.hero.action?.t ?? 99) - t0).toBeGreaterThan(0.6); }
+  });
+  it('an arrow does not stop anybody from helping the other up, a heavy blow does', () => {
+    for (const [dmg, poise, up] of [[6, 24, true], [6, 90, false]] as const) {
+      const s = begin('nyra'); s.switchTo('human', true); const at = s.nav.nearest('human', { x: 40, y: -19, z: -97 }, 3)!; put(s.hero, at); put(s.comp, { x: at.x + 0.9, y: at.y, z: at.z }); s.combat.hurt(s.comp, 9999, null, { env: true }); for (let i = 0; i < 20; i++) tick(s, {}); expect(s.comp.mode).toBe('downed'); s.comp.downT = 99;
+      tick(s, { interact: true }); for (let i = 0; i < 40; i++) tick(s, {}); s.combat.hurt(s.hero, dmg, null, { poise }); for (let i = 0; i < 70; i++) tick(s, {}); expect(s.comp.alive).toBe(up);
+    }
+  });
+  it('the way to the Waterworks is one instruction all over the grotto, and changes once at their door', () => {
+    for (const h of HERO) {
+      const s = begin(h, 'seen_grotto'); s.switchTo('human', true); const said = new Set<string>(); let was = '', turns = 0;
+      const hear = (x: number, y: number, z: number): void => { const at = s.nav.nearest('human', { x, y, z }, 4); if (!at) return; put(s.hero, at); tick(s, {}); const o = s.objective().text; said.add(o); if (o !== was) turns++; was = o; };
+      for (let k = 0; k < 4; k++) for (const z of [-84, -87, -89, -92, -96, -90, -86]) hear(38 - k * 3, -19, z); expect(said.size).toBe(1);
+      for (const x of [24, 18, 14, 10, 7, 4, 7, 10, 12]) hear(x, -21, -101); expect(turns).toBe(2);
+    }
   });
 });

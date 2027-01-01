@@ -6,25 +6,26 @@ import { Ch, Quadruped, clip, commonClips, commonSpecial, hopKeys, smooth, TAU, 
 const walk: Gait = {
   fall: [0.24, 0.74, 0, 0.5], duty: 0.63, s0: 0.42, s1: 0.33, liftF: 0.075, liftH: 0.050,
   bob1: 0, bob1p: 0, bob2: 0.006, bob2p: 0.07, pitch1: 0, pitch1p: 0, pitch2: 0.010, pitch2p: 0.20, flex1: 0, flex1p: 0,
-  roll: 0.046, rollp: 0.82, sway: 0.022, bend: 0.115, bendp: 0.02, nod2: 0.040, nod2p: 0.34, twist: 0.080, twistp: 0.55, flick: 0.26, neck: -0.04, head: 0, body: -0.016, tail: 0,
+  roll: 0.060, rollp: 0.82, sway: 0.026, bend: 0.135, bendp: 0.02, nod2: 0.045, nod2p: 0.34, twist: 0.095, twistp: 0.55, flick: 0.30, neck: -0.25, head: 0.20, body: -0.048, tail: -0.02, tailc: -0.015,
 };
 const trot: Gait = {
   fall: [0.5, 0, 0, 0.5], duty: 0.48, s0: 0.58, s1: 0.255, liftF: 0.10, liftH: 0.070,
   bob1: 0, bob1p: 0, bob2: 0.011, bob2p: 0.46, pitch1: 0, pitch1p: 0, pitch2: 0.008, pitch2p: 0.1, flex1: 0, flex1p: 0,
-  roll: 0.028, rollp: 0.8, sway: 0.009, bend: 0.065, bendp: 0.0, nod2: 0.030, nod2p: 0.62, twist: 0.06, twistp: 0.5, flick: 0.16, neck: -0.06, head: 0, body: -0.014, tail: 0.15,
+  roll: 0.040, rollp: 0.8, sway: 0.012, bend: 0.085, bendp: 0.0, nod2: 0.030, nod2p: 0.62, twist: 0.06, twistp: 0.5, flick: 0.20, neck: -0.24, head: 0.18, body: -0.056, tail: 0.10, tailc: -0.05,
 };
 const gallop: Gait = {
   fall: [0.55, 0.45, 0.0, 0.10], duty: 0.24, s0: 1.08, s1: 0.275, liftF: 0.17, liftH: 0.09,
   bob1: 0.036, bob1p: 0.90, bob2: 0.016, bob2p: 0.40, pitch1: 0.115, pitch1p: 0.33, pitch2: 0, pitch2p: 0, flex1: 0.54, flex1p: 0.93,
-  roll: 0.03, rollp: 0.1, sway: 0.004, bend: 0.04, bendp: 0.2, nod1: 0.075, nod1p: 0.06, neck: -0.20, head: 0.05, body: -0.030, tail: 0.55,
+  roll: 0.03, rollp: 0.1, sway: 0.004, bend: 0.04, bendp: 0.2, nod1: 0.075, nod1p: 0.06, neck: -0.26, head: 0.12, body: -0.056, tail: 0.34, tailc: -0.085,
 };
 const plan = { cy: 0.809, lie: 0.185, sitDrop: -0.320, sitPitch: 0.84, restDrop: -0.470 };
 const common = commonClips(plan);
 const SPEC: QuadSpec = {
   H: 0.72, gaits: [walk, trot, gallop], v1: 2.1, v2: 4.4, maxReach: 0.64,
-  scapRise: 0.046, scapSwing: 0.018, headSize: 1.07, neckLen: 0.86, lope: 0.58, jawOpen: 0.66,
-  tail: { k: 8.5, z: 0.36, pitch: 0.0, curl: 0.03, sway: 0.13, swayRate: 1.05, inertia: 1.7 },
-  neckRest: -0.02, headRest: 0, eyeYaw: 0.44, wallZ: 0.39, climbHeight: 0.86, climbHug: 0.32, climbStride: 0.54, spring: 13, idleSway: 0.8, breath: 0.012, breathRate: 0.33,
+  surge: 1.8, supple: 1.45,
+  scapRise: 0.060, scapSwing: 0.022, headSize: 1.07, neckLen: 0.86, lope: 0.58, jawOpen: 0.66,
+  tail: { k: 8.5, z: 0.36, pitch: 0.0, curl: 0.03, sway: 0.13, swayRate: 1.05, inertia: 0.95 },
+  neckRest: -0.02, headRest: 0, eyeYaw: 0.44, wallZ: 0.39, climbHeight: 0.86, climbHug: 0.305, climbStride: 0.54, spring: 13, idleSway: 0.8, breath: 0.012, breathRate: 0.33,
   // the stalk: belly near the ground, blades above the spine, head carried below them
   crouch: clip({ BY: [0, -0.235], NECKP: [0, -0.34], HEADP: [0, 0.30], EARP: [0, 0.10], PITCH: [0, -0.035], FLEX: [0, 0.05], TAILP: [0, 0.10], TAILC: [0, 0.03], SCL: [0, 0.052], SCR: [0, 0.052], LID: [0, 0.10] }),
   clips: {
@@ -94,6 +95,28 @@ const SPEC: QuadSpec = {
       return true;
     }
     return commonSpecial(q, a, v);
+  },
+  air(q, v) {
+    const H = q.spec.H, d = v.extra.drop ?? 0, C = q.C;
+    if (d > 0) { // down from an edge: stretched out behind the push, gathered over the top, then forepaws first with the whole body behind them
+      const st = 1 - smooth(0, 0.40, d), re = smooth(0.40, 0.86, d), ga = Math.max(0, 1 - st - re), way = Math.atan2(v.vy, Math.max(Math.hypot(v.vx, v.vz), 2.4));
+      C[Ch.PITCH] += Math.max(-0.74, Math.min(0.12, way * 0.66)); C[Ch.BY] += 0.05 * H; C[Ch.FLEX] += -0.46 * st + 0.30 * ga - 0.06 * re; C[Ch.NECKP] += -0.10 * st + 0.10 * re; C[Ch.HEADP] += -0.10 * st + 0.05 * re;
+      C[Ch.TAILP] += 0.10 * st + 0.42 * ga + 0.74 * re; C[Ch.TAILC] += -0.07; C[Ch.TAILY] += 0.10 * Math.sin(d * 7); C[Ch.EARP] += 0.20; C[Ch.SCL] += 0.02 * re; C[Ch.SCR] += 0.02 * re;
+      for (let i = 0; i < 2; i++) {
+        const s = i ? 0.05 : -0.05, out = (i ? -1 : 1) * 0.05 * H; // one forepaw is always ahead of the other
+        q.setFoot(i, 1, out, (0.20 * st + 0.24 * ga + 0.07 * re) * H, (0.34 * st + 0.20 * ga + 0.40 * re + s) * H, 0.5 * st + 1.15 * ga - 0.20 * re, 0.8 * st + 1.5 * ga - 0.30 * re, true);
+        q.setFoot(i + 2, 1, out * 0.6, (-0.02 * st + 0.20 * ga + 0.27 * re) * H, (-0.66 * st - 0.10 * ga + 0.12 * re - s) * H, 1.0 * st + 0.45 * ga + 0.20 * re, 1.6 * st + 0.95 * ga + 0.60 * re, true);
+      }
+      return;
+    }
+    const up = smooth(0, 4.2, v.vy), dn = smooth(0, 5.5, -v.vy), mid = 1 - Math.max(up, dn), far = smooth(6, 9.5, Math.hypot(v.vx, v.vz)), deep = smooth(5.5, 11, -v.vy);
+    C[Ch.PITCH] += 0.40 * up - 0.36 * dn + 0.03 * mid - 0.22 * deep; C[Ch.FLEX] += -0.50 * up + (0.26 - 0.46 * far) * mid + 0.10 * dn + 0.12 * deep; C[Ch.BY] += 0.05 * H;
+    C[Ch.NECKP] += -0.14 * up - 0.10 * mid + 0.20 * dn + 0.14 * deep; C[Ch.HEADP] += -0.12 * up + 0.10 * dn; C[Ch.TAILP] += 0.12 * up + 0.34 * mid + 0.70 * dn; C[Ch.TAILC] += -0.07; C[Ch.EARP] += 0.16;
+    for (let i = 0; i < 2; i++) {
+      const s = i ? 0.04 : -0.04;
+      q.setFoot(i, 1, 0, (0.27 * up + (0.24 - 0.04 * far) * mid + 0.02 * dn) * H, (0.34 * up + (0.12 + 0.30 * far) * mid + 0.38 * dn + s) * H, 1.25 * up + (1.45 - 0.9 * far) * mid - 0.22 * dn, 1.6 * up + (1.8 - 0.9 * far) * mid - 0.10 * dn, true);
+      q.setFoot(i + 2, 1, 0, (0.02 * up + (0.22 - 0.10 * far) * mid + 0.18 * dn) * H, (-0.62 * up + (-0.04 - 0.42 * far) * mid + 0.24 * dn - s) * H, 1.0 * up + (0.35 + 0.45 * far) * mid - 0.1 * dn, 1.6 * up + (0.8 + 0.6 * far) * mid + 0.3 * dn, true);
+    }
   },
   idle(q, v, w) {
     // the tail tip never quite rests

@@ -3,7 +3,7 @@ from bank import *
 
 C = dict(sheet='life', ref=4, far=40, prio=2, cd=.12, poly=2, vary=(.03, 1))
 WOLF = [([(0, 620), (.08, 820), (.2, 640)], 380, 1), (1500, 520, .5), (2750, 800, .22)]
-CAT = [(480, 300, 1), (1250, 480, .45), (2500, 800, .2)]
+CAT = [(340, 230, 1), (900, 380, .45), (1750, 620, .16)]
 BADGER = [(380, 240, 1), (980, 380, .5), (2050, 600, .22)]
 RAVEN = [(1180, 420, 1), (2050, 560, .7), (3500, 900, .4)]
 gate = lambda d, a=.1, h=.55: [(0, 0), (d * a, 1), (d * h, .75), (d, 0)]
@@ -67,55 +67,71 @@ def _(r, i):   # the lunge comes out as a snarl, the teeth meet, and the growl g
                (unit(whoosh(r, .18, [(0, 400), (.08, 1100), (.18, 400)], .8, [(0, 0), (.06, 1), (.18, 0)])), .4))
 
 
-@sfx('pounce', 2, -7, **C)
-def _(r, i): return mix((unit(whoosh(r, .5, [(0, 220), (.2, 850), (.5, 260)], .8, [(0, 0), (.16, 1), (.5, 0)])), .8), (snarl(r, .42, 92, [(0, 0), (.08, 1), (.42, 0)]), .8, .02), (thump(120, 60, .14), .5))
+@sfx('pounce', 2, -6.5, **C)
+def _(r, i): return mix((unit(whoosh(r, .5, [(0, 180), (.2, 700), (.5, 220)], .8, [(0, 0), (.16, 1), (.5, 0)])), .7), (snarl_cat(r, .55, [(0, 72), (.1, 118 + 8 * i), (.55, 58)], [(0, 0), (.08, 1), (.3, .8), (.55, 0)]), .95, .02), (rumble(r, .6, 44, None, 27, .5), .5, .02), (thump(105, 50, .16), .6))
 
 
 # ================================================================ Onyx, black panther
 def chuff(r, k, gap=.115, d=.085):
     it = []
-    for j in range(k): g = [.7, 1, .8, .55, .4][j]; it += [(mix((huff(r, d, 330), .8), (unit(throat(r, d, [(0, 105), (d, 82)], CAT, 1.3, [(0, 0), (d * .2, 1), (d, 0)], .03, 60, .3, top=4000)), .6)), g, j * gap * r.uniform(.92, 1.08))]
+    for j in range(k): g = [.7, 1, .8, .55, .4][j]; it += [(mix((huff(r, d, 330), .8), (unit(throat(r, d, [(0, 74), (d, 56)], CAT, 1.2, [(0, 0), (d * .2, 1), (d, 0)], .03, 60, .26, top=3000)), .6)), g, j * gap * r.uniform(.92, 1.08))]
     return unit(mix(*it))
 def purr(r, d, f=25.5, env=None): return unit(throat(r, d, [(0, f), (d * .5, f * 1.06), (d, f * .94)], [(170, 170, 1), (470, 260, .6), (1100, 420, .16)], .35, env or [(0, 0), (d * .25, 1), (d * .8, .8), (d, 0)], .035, 9, .22, top=2400))
-def growl_cat(r, d, f=62, env=None): return unit(throat(r, d, [(0, f * .85), (d * .4, f * 1.2), (d, f * .8)], [(330, 220, 1), (860, 360, .55), (1900, 700, .25)], .85, env or gate(d, .2, .7), .045, 45, .26, am=(27, .66), sub=.7, drive=1.3, top=5000))
+def pulse(r, n, rate, depth):
+    """A growl is a row of separate blows from the chest, no two alike: it throbs instead of buzzing."""
+    f = curve(rate, n) if isinstance(rate, list) else np.full(n, float(rate)); p = np.cumsum(f * (1 + .16 * wander(r, n, 9))) / SR; k = p.astype(int); a = r.uniform(.55, 1.15, k[-1] + 2); q = p - k
+    g = lambda i, u: a[i] * np.exp(-u * 3.4) * np.clip(u / .10, 0, 1); return 1 - depth + depth * 1.9 * (g(k, q) + np.where(k > 0, g(np.maximum(k - 1, 0), q + 1), 0))
+def rumble(r, d, f=40, env=None, rate=19, depth=.72, wide=1.0):
+    """What comes out of the ribcage of something heavy: a fundamental that is felt, and the overtones by which small loudspeakers still tell how low it is."""
+    n = ns(d); env = env or gate(d, .25, .7); f0 = [(0, f * .88), (d * .4, f * 1.16), (d, f * .8)]
+    chest = unit(throat(r, d, f0, [(105, 80, 1), (235, 130, .85), (420, 190, .35)], .45, env, .05, 32, .05, sub=.5, drive=1.4, top=900))
+    mouth = unit(throat(r, d, f0, [(260 * wide, 170, 1), (640 * wide, 260, .6), (1180 * wide, 380, .22)], .55, env, .06, 40, .14, sub=.9, drive=1.5, top=2600))
+    return unit(lp(hp((chest * .85 + mouth * .75) * pulse(r, n, rate, depth), 38), 3000))
+def growl_cat(r, d, f=40, env=None): return rumble(r, d, f, env or gate(d, .2, .7), 21, .66)
 
 
 @sfx('onyx_soft', 3, -14, **C)
-def _(r, i): return [lambda: chuff(r, 4), lambda: mix((chuff(r, 2), .8), (purr(r, .9), .8, .22)), lambda: mix((unit(throat(r, .42, [(0, 135), (.18, 195), (.42, 120)], CAT, 1.5, gate(.42, .2), .02, 40, .16, am=(26, .5), top=4500)), 1), (chuff(r, 2), .4, .42))][i]()
+def _(r, i): return [lambda: chuff(r, 4), lambda: mix((chuff(r, 2), .8), (purr(r, .9), .8, .22)), lambda: mix((unit(throat(r, .5, [(0, 78), (.2, 104), (.5, 66)], CAT, 1.3, gate(.5, .2), .025, 40, .14, am=(24, .5), sub=.3, top=3200)), 1), (chuff(r, 2), .4, .5))][i]()
 
 
-@sfx('onyx_call', 2, -11, **C)
-def _(r, i): return mix((unit(throat(r, .52, [(0, 150), (.16, 270), (.52, 135)], [([(0, 420), (.16, 820), (.52, 460)], 320, 1), (1500, 480, .5), (2600, 800, .2)], 1.0, gate(.52, .16), .03, 60, .3, sub=.3, drive=1.3)), 1), *([(chuff(r, 2), .4, .5)] if i else []))
+@sfx('onyx_call', 2, -10, **C)
+def _(r, i):   # a low, carrying moan out of a half-open mouth
+    d = .8; return mix((unit(throat(r, d, [(0, 74), (.24, 124 + 8 * i), (d, 62)], [([(0, 240), (.24, 470), (d, 250)], 200, 1), (860, 340, .45), (1700, 560, .14)], .8, gate(d, .2), .035, 50, .20, am=(23, .35), sub=.6, drive=1.4, top=3600)), 1), (rumble(r, d, 42, gate(d, .25)), .5), *([(chuff(r, 2), .35, .76)] if i else []))
 
 
-@sfx('onyx_note', 2, -14, **C)
-def _(r, i): return mix((sniff(r, .16, 1, .85), .35), (unit(throat(r, .5, [(0, 120), (.2, 165), (.5, 140)], CAT, 1.4, gate(.5, .25), .02, 40, .18, am=(25, .55), top=4500)), .9, .16)) if i == 0 else mix((purr(r, .7, 27), .9), (unit(throat(r, .2, [(0, 170), (.2, 230)], CAT, 1.5, gate(.2), .015, 40, .14, top=4500)), .5, .55))
+@sfx('onyx_note', 2, -13, **C)
+def _(r, i): return mix((sniff(r, .16, 1, .8), .3), (rumble(r, .6, 46, gate(.6, .25), 24, .55), .9, .16)) if i == 0 else mix((purr(r, .7, 25), .8), (rumble(r, .42, 50, gate(.42, .2), 26, .5), .7, .5))
 
 
-@sfx('onyx_warn', 2, -9, **C)
-def _(r, i):
-    d = .75; n = ns(d); h = shape(r, n, lambda t, f: band(t, f, [(0, 2600), (.2, 3800), (d, 2700)], .75)) * curve([(0, 0), (.06, 1), (.4, .6), (d, 0)], n); return mix((unit(h), .55), (growl_cat(r, 1.1, 58 + 5 * i), .9, .08 + .1 * i))
+@sfx('onyx_warn', 2, -7, **{**C, 'far': 55, 'ref': 5, 'send': 1.2})
+def _(r, i):   # lips drawn back: it starts under everything else, swells, and breaks off in a snap of breath
+    d = 1.75; e = [(0, 0), (.35, .5), (1.05, 1), (1.45, .8), (d, 0)]; return mix((rumble(r, d, 37 + 3 * i, e, [(0, 15), (1.0, 22), (d, 17)], .78), 1), (snarl_cat(r, .5, [(0, 70), (.16, 104), (.5, 62)], [(0, 0), (.14, .8), (.3, .7), (.5, 0)], .8), .34, .92))
+
+
+@sfx('onyx_growl', 3, -9, **{**C, 'far': 45, 'ref': 4.5, 'send': 1.2, 'poly': 1, 'cd': 2})
+def _(r, i):   # facing somebody: one long breath out and a shorter one in, never quite stopping
+    a, b = [(1.5, .8), (1.9, .7), (1.2, 1.0)][i]; f = [38, 34, 41][i]
+    return mix((rumble(r, a, f, [(0, 0), (.3, .7), (a * .6, 1), (a, 0)], [(0, 17), (a * .5, 21), (a, 15)], .78), 1), (rumble(r, b, f * 1.14, [(0, 0), (.2, .7), (b * .6, .8), (b, 0)], 25, .6, 1.15), .55, a - .12))
 
 
 def snarl_cat(r, d, f, env, lift=1.0):
-    """Open-mouthed and torn: the folds flutter against each other, so the pitch is buried in rasp."""
-    n = ns(d); x = unit(throat(r, d, f, [([(0, 430), (d * .18, 860 * lift), (d * .6, 760 * lift), (d, 400)], 340, 1), ([(0, 1150), (d * .2, 1620 * lift), (d, 1050)], 460, .75), (2700 * lift, 800, .42), (4100, 1100, .16)], .8, env, .045, 70, .30, am=([(0, 44), (d * .4, 38), (d, 24)], .62), sub=1.0, drive=1.5, top=8000))
-    return x * (.85 + .15 * wander(r, n, 20))
+    """Open-mouthed and torn: the folds flutter against each other, so the pitch is buried in the throb. All of it below the range where rasp turns into hiss."""
+    n = ns(d); x = unit(throat(r, d, f, [([(0, 260), (d * .18, 600 * lift), (d * .6, 520 * lift), (d, 250)], 260, 1), ([(0, 760), (d * .2, 1180 * lift), (d, 720)], 380, .62), (2050 * lift, 620, .24)], .7, env, .055, 55, .18, sub=1.1, drive=1.8, top=4800))
+    return lp(x * pulse(r, n, [(0, 40), (d * .4, 33), (d, 20)], .55), 4600)
 
 
-@sfx('roar_cat', 2, -5, **{**C, 'far': 80, 'ref': 8, 'prio': 3, 'send': 1.4, 'poly': 1})
+@sfx('roar_cat', 2, -4, **{**C, 'far': 90, 'ref': 9, 'prio': 3, 'send': 1.7, 'poly': 1})
 def _(r, i):
-    # a rattle deep in the chest, the jaws open on a rasping roar, then two sawing breaths as it sinks back
-    d = 1.12; roar = snarl_cat(r, d, [(0, 118), (.10, 205 + 18 * i), (.42, 178), (.8, 132), (d, 78)], [(0, 0), (.07, .9), (.2, 1), (.65, .8), (d, 0)])
-    chest = unit(throat(r, 1.3, [(0, 58), (.4, 92), (1.3, 52)], [(150, 130, 1), (320, 200, .6)], .6, [(0, 0), (.3, 1), (.9, .8), (1.3, 0)], .05, 50, .25, am=(27, .4), sub=.8, drive=1.5, top=1400))
-    saw = lambda f, k: mix((growl_cat(r, .30, f, [(0, 0), (.05, 1), (.16, .8), (.30, 0)]), 1), (huff(r, .26, 340), .35, .02)) * k
-    return mix((growl_cat(r, .52, 52 + 4 * i, [(0, 0), (.16, .55), (.4, 1), (.52, 0)]), .62), (roar, 1, .30), (chest, .55, .18), (boom(r, 50, .7), .22, .32), (saw(66, 1), .42, 1.40), (saw(58, .8), .36, 1.76))
+    # a breath drawn through a rattling chest, the jaws open on the roar, it rolls out and sinks into a growl that takes its time to stop
+    d = 1.55; e = [(0, 0), (.07, .9), (.22, 1), (.75, .85), (d, 0)]; f = [(0, 62), (.12, 116 + 8 * i), (.5, 102), (1.0, 74), (d, 46)]
+    roar = snarl_cat(r, d, f, e, 1.05); under = unit(throat(r, d, [(t_, q / 2) for t_, q in f], [(95, 70, 1), (190, 110, .9), (360, 170, .5)], .35, e, .04, 30, .06, sub=.4, drive=1.7, top=900))
+    return mix((rumble(r, .5, 36 + 3 * i, [(0, 0), (.16, .5), (.4, 1), (.5, 0)], 24), .55), (roar, 1, .30), (under * pulse(r, len(under), [(0, 30), (d, 17)], .4), .85, .30), (boom(r, 44, 1.1), .30, .31), (rumble(r, 1.5, 35, [(0, 0), (.3, .9), (.7, .8), (1.5, 0)], [(0, 20), (1.5, 11)], .85), .62, 1.45))
 
 
-@sfx('swipe_cat', 3, -8, **C)
-def _(r, i):   # spat out with the blow: claws through the air, the pads landing, the snarl behind them
-    return mix((snarl_cat(r, .34, [(0, 150 + 12 * i), (.06, 235 + 14 * i), (.34, 120)], [(0, 0), (.025, 1), (.14, .8), (.34, 0)], 1.1), .85), *[(unit(whoosh(r, .17, [(0, 700), (.06, 2600), (.17, 900)], .5, [(0, 0), (.05, 1), (.17, 0)])), .42, .013 * j) for j in range(3)],
-               (unit(grind(r, .12, 260, 'chitin', 1.0, [(0, 0), (.03, 1), (.12, 0)], .7, .7)), .28, .05), (thump(150, 80, .08), .45, .05))
+@sfx('swipe_cat', 3, -7, **C)
+def _(r, i):   # torn out of the chest with the blow: claws through the air, the pads landing, the snarl behind them
+    return mix((snarl_cat(r, .42, [(0, 84 + 6 * i), (.06, 138 + 8 * i), (.42, 64)], [(0, 0), (.025, 1), (.18, .8), (.42, 0)], 1.1), 1), (rumble(r, .42, 48, [(0, 0), (.03, 1), (.2, .8), (.42, 0)], 30, .4), .6), *[(unit(whoosh(r, .17, [(0, 600), (.06, 1900), (.17, 700)], .5, [(0, 0), (.05, 1), (.17, 0)])), .26, .013 * j) for j in range(3)],
+               (unit(grind(r, .12, 220, 'chitin', 1.0, [(0, 0), (.03, 1), (.12, 0)], .7, .7)), .18, .05), (thump(120, 60, .10), .6, .05))
 
 
 # ================================================================ Bristle, stoneback badger
@@ -187,7 +203,7 @@ def _(r, i): return mix(*[(unit(whoosh(r, .17, [(0, 700), (.06, 2500), (.17, 900
 # ---------------------------------------------------------------- hurt, down, up: one set per species, with a neutral fallback
 def yelp(who, r, i):
     if who == 'fen': return unit(throat(r, .26, [(0, 760), (.05, 1280 + 120 * i), (.26, 640)], [(1150, 700, 1), (2400, 900, .5)], 1.2, gate(.26, .08), .012, 40, .12, top=9000))
-    if who == 'onyx': return mix((unit(throat(r, .34, [(0, 300), (.07, 560 + 40 * i), (.34, 230)], [(820, 420, 1), (1700, 600, .6), (2900, 900, .3)], .8, gate(.34, .1), .04, 80, .45, sub=.4, drive=1.4)), 1))
+    if who == 'onyx': return mix((unit(throat(r, .34, [(0, 150), (.07, 275 + 20 * i), (.34, 105)], [(560, 300, 1), (1250, 440, .55), (2200, 700, .18)], .8, gate(.34, .1), .045, 70, .28, sub=.8, drive=1.6, top=5000)), 1))
     if who == 'bristle': return unit(throat(r, .26, [(0, 280), (.06, 470 + 40 * i), (.26, 200)], BADGER, .8, gate(.26, .1), .045, 80, .4, sub=.5, drive=1.4))
     if who == 'rune': return caw(r, .22, 620 + 40 * i, 1, .3)
     return mix((huff(r, .22, 480), 1), (unit(throat(r, .2, [(0, 340), (.05, 460), (.2, 280)], WOLF, 1.4, gate(.2, .1), .02, 40, .3, top=5000)), .35))
@@ -201,7 +217,7 @@ for who in ('', 'fen', 'onyx', 'bristle', 'rune'):
 
 def fall_voice(who, r):
     if who == 'fen': return whine(r, 1.1, [(0, 820), (.2, 880), (1.1, 420)])
-    if who == 'onyx': return unit(throat(r, 1.1, [(0, 210), (.2, 240), (1.1, 95)], CAT, 1.1, gate(1.1, .12), .03, 50, .35, am=(24, .3), sub=.3))
+    if who == 'onyx': return unit(throat(r, 1.1, [(0, 120), (.2, 138), (1.1, 54)], CAT, 1.0, gate(1.1, .12), .035, 45, .26, am=(20, .4), sub=.5, drive=1.3, top=3600))
     if who == 'bristle': return unit(throat(r, .95, [(0, 190), (.15, 210), (.95, 85)], BADGER, 1.0, gate(.95, .1), .035, 50, .35, am=(27, .4), sub=.3))
     if who == 'rune': return mix((caw(r, .4, 400, 1, .7), .8), (gurgle(r, .5, 200), .7, .42))
     return huff(r, .8, 380)
