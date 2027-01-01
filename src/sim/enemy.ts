@@ -58,7 +58,7 @@ export class Enemy extends Foe {
   /** Seconds without a sight of anyone before the hunt is given up. */ protected patience = 7; /** How far from home it will follow. */ protected leash = 26;
   readonly name: string; readonly xp: number; /** Where whoever it hunts was seen last. */ private readonly spoor: Vec3 = { x: 0, y: 0, z: 0 };
   /** How far it has got with noticing somebody, 0..1. */ get wary(): number { return this.state === 'chase' ? 1 : this.state === 'look' ? Math.max(0.5, Math.min(0.95, this.seen)) : Math.min(0.95, this.seen); }
-  /** Called to the side of the Stone Warden: neither gives up nor goes home. */ band: 'watch' | 'swarm' | null = null;
+  /** Called to the side of the Stone Warden, or come with an ambush: neither gives up nor goes home. */ band: 'watch' | 'swarm' | 'wave' | null = null;
   /** Looks on from where it stands, until it has been called or provoked. */ waiting = false; called = false;
   /** Seconds for which it goes round with the others before it strikes at anybody. */ hold = 0;
   /** On its way down into the fight. */ private descent: { from: Vec3; to: Vec3; t: number; dur: number; rise: number } | null = null; private coil = 0;
@@ -78,7 +78,7 @@ export class Enemy extends Foe {
     if (sp.hidden) this.state = 'hidden';
     if (sp.group === 'ambush') { this.state = 'chase'; this.alert = 1; }
     this.nerve = quirk(sp.p, 1); this.wards = (d.defend ?? []).map(() => Math.random() * 0.6);
-    this.extra = { armor: this.armor, eyes: sp.hidden ? 0.15 : 0.5, build: quirk(sp.p, 2), hue: quirk(sp.p, 3), nerve: this.nerve, flip: 0 };
+    this.extra = { armor: this.armor, eyes: sp.hidden ? 0.15 : 0.5, build: quirk(sp.p, 2), hue: quirk(sp.p, 3), nerve: this.nerve, flip: 0, guise: sp.guise ?? Math.floor(quirk(sp.p, 4) * 2.999) };
   }
   get engaged(): boolean { return this.state === 'chase' && this.alive; }
 
@@ -121,13 +121,13 @@ export class Enemy extends Foe {
   descend(to: Vec3, coil: number, dur: number, rise: number): void { this.waiting = this.guarding = false; this.stagger = 0; this.look = null; this.descent = { from: { ...this.p }, to: { ...to }, t: -coil, dur, rise }; this.coil = coil; this.begin('leap', coil + dur); }
   private arrive(sim: Sim, dt: number): void {
     const w = this.descent!, p = this.p, x0 = p.x, y0 = p.y, z0 = p.z, was = w.t; w.t += dt; this.stagger = 0; if (this.action?.name !== 'leap') this.begin('leap', this.coil + w.dur); this.action!.t = Math.min(this.coil + w.t, this.action!.dur * 0.999); this.face(yawTo(w.from, w.to), 6, dt);
-    if (w.t < 0) { this.walkMove(0, 0, 20, dt); return; } if (was < 0) { w.from = { ...p }; sim.sfx(this.kind === 'orc' ? 'orc_leap' : 'skitterer_leap', p, 0.9); }
+    if (w.t < 0) { this.walkMove(0, 0, 20, dt); return; } if (was < 0) { w.from = { ...p }; sim.sfx(this.kind === 'orc' ? 'orc_leap' : this.kind === 'skitterer' ? 'skitterer_leap' : this.kind + '_alert', p, 0.9); }
     const u = Math.min(1, w.t / w.dur), h = Math.max(0, w.from.y - w.to.y), a = 2 * w.rise + 2 * Math.sqrt(w.rise * (w.rise + h)); this.body.setSnap(false); this.body.teleport(w.from.x + (w.to.x - w.from.x) * u, w.from.y + a * u - (a + h) * u * u, w.from.z + (w.to.z - w.from.z) * u);
     this.mode = 'air'; this.body.grounded = false; this.vel.x = (p.x - x0) / dt; this.vel.y = (p.y - y0) / dt; this.vel.z = (p.z - z0) / dt; if (u < 1) return;
     this.descent = null; this.mode = 'ground'; this.body.grounded = true; this.body.setSnap(true); this.vel.x = this.vel.y = this.vel.z = 0; this.airT = 0; copy(this.safe, w.to); this.landed(sim);
   }
   /** Down among them, and it knows what it came for. */
-  protected landed(sim: Sim): void { copy(this.home, this.p); copy(this.safe, this.p); this.led = true; this.pitT = 0; /* no way leads back up to where it came from: it belongs down here now */ this.state = 'chase'; this.target = sim.hero; this.alert = 1; this.seen = 1.2; this.lost = 0; this.begin('land', 0.42); sim.fx('dust', this.p, 0.7); sim.sfx(this.kind === 'orc' ? 'orc_land' : 'skitter_hop', this.p, 0.9); }
+  protected landed(sim: Sim): void { copy(this.home, this.p); copy(this.safe, this.p); this.led = true; this.pitT = 0; /* no way leads back up to where it came from: it belongs down here now */ this.state = 'chase'; this.target = sim.hero; this.alert = 1; this.seen = 1.2; this.lost = 0; this.begin('land', 0.42); sim.fx('dust', this.p, 0.7); sim.sfx(this.kind === 'orc' ? 'orc_land' : this.kind === 'skitterer' ? 'skitter_hop' : 'goblin_tumble', this.p, 0.9); }
   /** Up there it only watches them. */
   protected lookOn(sim: Sim, dt: number): void { this.state = 'idle'; this.alert = 0.15; this.seen = 0; this.look = sim.hero.chest(); this.walkMove(0, 0, this.def.accel, dt); if (this.action && (this.action.t += dt) >= this.action.dur) this.action = null; }
   /** Visibility of an actor, 0..1 per second scale. */
@@ -238,7 +238,7 @@ export class Enemy extends Foe {
     const l = Math.hypot(ax, az) || 1; ax /= l; az /= l;
     const g = sim.phys.ground(this.p.x + ax * ahead, this.p.y, this.p.z + az * ahead, 1.1, DROP); if (!Number.isFinite(g) && this.body.grounded) speed = 0;
     this.walkMove(ax * speed, az * speed, this.def.accel, dt); this.face(face ?? Math.atan2(ax, az), this.def.turn, dt);
-    this.stepD += this.speed * dt; if (this.stepD > (this.kind === 'skitterer' || this.kind === 'goblin' ? 0.7 : this.kind === 'crawler' ? 0.95 : 1.4)) { this.stepD = 0; sim.sfx(this.kind + '_step', this.p, 0.45); }
+    this.stepD += this.speed * dt; if (this.stepD > (this.kind === 'skitterer' || this.kind === 'goblin' || this.kind === 'raider' ? 0.7 : this.kind === 'crawler' ? 0.95 : 1.4)) { this.stepD = 0; sim.sfx(this.kind + '_step', this.p, 0.45); }
   }
   // ---- fighting
   private pickTarget(sim: Sim, visible: Actor | null, dt: number): void {
@@ -350,7 +350,7 @@ export class Enemy extends Foe {
   evades(k: { blast?: number }): boolean { const w = this.action?.ward; if (!w || w.kind !== 'hop' || !this.warding || (!w.speed && k.blast)) return false; this.action!.stopped = true; return true; }
   private dodge(sim: Sim, a: Action, dt: number): void {
     const d = a.ward!, u = a.t / d.time, was = (a.t - dt) / d.time, on = u >= d.from && u < d.to; let v = 0;
-    if (d.speed) { v = on ? d.speed * (1 - 0.35 * ((u - d.from) / (d.to - d.from))) : 0; if (was < d.from && u >= d.from && this.body.grounded) { const lift = this.kind === 'stalker' ? (d.anim === 'special' ? 3.3 : 1.2) : this.kind === 'skitterer' ? 1.9 : 0; if (lift) { this.vel.y = lift; this.body.grounded = false; } } }
+    if (d.speed) { v = on ? d.speed * (1 - 0.35 * ((u - d.from) / (d.to - d.from))) : 0; if (was < d.from && u >= d.from && this.body.grounded) { const lift = this.kind === 'stalker' ? (d.anim === 'special' ? 3.3 : 1.2) : this.kind === 'skitterer' ? 1.9 : d.anim === 'flip' ? 2.6 : 0; if (lift) { this.vel.y = lift; this.body.grounded = false; } } }
     if (d.kind !== 'hop') this.guarding = on; const T = this.target; if (T) this.face(yawTo(this.p, T.p), this.def.turn * (d.kind === 'hop' ? 0.9 : 0.5), dt); this.walkMove(a.dirX * v, a.dirZ * v, 95, dt);
     // a blow knocked aside is answered at once, anything else when it is done
     if (a.t >= a.dur || (d.kind === 'parry' && a.stopped && u > 0.45)) { this.guarding = false; const ok = a.stopped; this.action = null; if (ok) { let r = Math.random() * (0.65 + 0.7 * this.nerve); for (const [n, p] of d.answer ?? []) { r -= p; if (r < 0) { this.follow(sim, n, 0.85); break; } } } }
@@ -363,7 +363,7 @@ export class Enemy extends Foe {
       const active = a.t >= k.windup && a.t < k.windup + k.active, T = this.target;
       if (a.t < k.windup * 0.8 && T) { const y = yawTo(this.p, T.p); this.face(y, this.def.turn * (k.charge ? 1.6 : 0.8), dt); a.dirX = Math.sin(this.yaw); a.dirZ = Math.cos(this.yaw); }
       if (active || (k.lunge && !k.charge && a.t > k.windup * 0.86 && a.t < k.windup)) { wx = a.dirX * (k.lunge ?? 0); wz = a.dirZ * (k.lunge ?? 0); if ((T && !k.charge && distXZ(this.p, T.p) < T.radius + this.radius + 0.25) || this.brink(sim, a.dirX, a.dirZ)) wx = wz = 0; }
-      if (this.strikes(a)) { sim.sfx(k.sfx, this.p, 0.9); if (k.proj) sim.shoot(this, k, a); if (k.blast) sim.blast(this, this.p, k, a); if (this.kind === 'skitterer' && a.name === 'attack2') { this.vel.y = 3; this.body.grounded = false; } }
+      if (this.strikes(a)) { sim.sfx(k.sfx, this.p, 0.9); if (k.proj) sim.shoot(this, k, a); if (k.blast && !k.proj) sim.blast(this, this.p, k, a); if ((this.kind === 'skitterer' && a.name === 'attack2') || (this.kind === 'raider' && a.name === 'attack3')) { this.vel.y = 3; this.body.grounded = false; } }
       if (k.range && active) sim.melee(this, k, a);
       if (this.next && this.phase > 2.3) { const n = this.next; this.next = null; if (this.follow(sim, n, 0.8)) return; }
       const bx = this.p.x, bz = this.p.z;

@@ -1,4 +1,4 @@
-import type { Object3D } from 'three';
+import type { Material, Mesh, Object3D } from 'three';
 import { channels, clamp, Clip, ease, Feet, glow, individual, lerp, Limb, Motion, ownMaterials, qeuler, qmul, qrot, Rig, slope, smooth, Trail, twitch, wobble, type Gait } from './skitterer';
 import type { ActorView, Animator } from './types';
 
@@ -67,6 +67,30 @@ const ST: Record<string, Clip> = {
     [1.0, { y: -.165, nk: 1, ar: 1, dr: .98, shake: 1, eyes: 1.1 }], [1.02, { ar: 0 }], [1.14, { nk: 0, dr: -.10, shake: 0, jaw: 1.1, ear: .2, ...R_(1, -.16, .88, -.02, .6) }], [1.5, { dr: 0 }],
     [2.0, { y: -.10, yaw: -.28, cy: -.32, hy: .5, hr: 0, jaw: .8, ...R_(1, -.30, .92, -.04, .6), ...L(1, .07, .86, .47, AIM - .15, 0, FLAT + .3) }], [2.4, { sp: 0, cp: 0, yaw: -.14, sy: 0, cy: -.14, hy: .25, aim: .3, eyes: 0, ear: 0, jaw: .3, rf: 0, ...R_(1, -.27, .78, .06, .2), ...L(1, .14, .78, .38, -1.2, 0, -.4) }],
     [2.75, { y: -.03, st: 0, aim: 0, live: -.1, ...R_(0), ...L(0, .22, .60, .18, -.5) }], [3, ZERO]]),
+  // something in a clay pot, lit at its belt and lobbed over the shoulder
+  attack6: Clip.of(S, [
+    [0, ZERO], [.30, { y: -.08, sp: .10, cp: .12, cy: .20, hp: .25, hy: -.25, jaw: .2, ear: .6, eyes: .6, live: -.5, ...R_(1, .02, .66, .22, .5), ...L(1, .26, .70, .18, -.4) }], [.55, { y: -.05, z: -.04, yaw: -.20, sp: -.04, cp: -.04, cy: -.34, hp: 0, hy: .45, jaw: .6, st: -.5, ...R_(1, -.34, 1.02, -.02, .9), ...L(1, .26, .86, .30, -.7) }],
+    [1.0, { y: -.07, z: -.09, yaw: -.32, sp: -.10, cp: -.16, cy: -.56, cr: -.06, hp: .1, hy: .70, jaw: 1, ear: 1, eyes: .9, shake: .4, ...R_(1, -.36, 1.20, -.20, 1), ...L(1, .20, .98, .38, -.9) }],
+    [1.25, { y: 0, z: .12, yaw: .12, pitch: .10, sp: .10, cp: .12, cy: .30, cr: .04, hp: -.05, hy: -.2, jaw: 1.3, st: .9, shake: 0, ...R_(1, -.12, 1.26, .38, .6), ...L(1, .36, .72, .0, -.3) }], [1.7, { y: -.08, z: .12, yaw: .24, sp: .16, cy: .46, hy: -.4, ...R_(1, .08, .74, .42, .2), ...L(1, .38, .66, -.04, -.3) }],
+    [2.2, { y: -.10, z: .04, yaw: .05, pitch: 0, sp: .06, cp: .04, cy: .10, cr: 0, hy: -.1, hp: -.2, jaw: 1.1, ear: .9, eyes: .5, ...R_(1, -.20, .72, .26, .3), ...L(1, .26, .72, .18, -.5) }], [2.6, { hp: -.3, jaw: 1.2, y: -.06, ...R_(0), ...L(0, .22, .60, .18, -.5) }], [3, ZERO]]),
+  // up and sideways, and the string goes while it is still in the air
+  attack7: Clip.of(S, [
+    [0, ZERO], [.20, { y: -.06, yaw: -.12, cy: -.12, cr: -.10, hy: .15, ear: .5, st: .55, live: -.4, ...R_(1, -.20, 1.12, -.08, 1.4), ...L(1, .18, .72, .27, -.95, 0, -.3) }], [.28, { ar: 1, ap: 1.75, ay: 0, rf: .6, ...R_(1, -.19, 1.09, -.11, 1.5) }], [.42, { nk: 0, ap: 1.0, ...R_(1, -.21, 1.16, .06, 1.2), ...L(1, .13, .80, .36, -1.35, 0, -.35) }],
+    [.58, { ap: 0, nk: 1, dr: .05, y: -.24, yaw: -.22, sp: .10, cp: .10, cy: -.18, hy: .3, aim: .8, st: .9, jaw: .3, ...R_(1, -.02, .74, .27, .5), ...L(1, .08, .75, .41, AIM, 0, CANT) }], [.76, { y: -.27, dr: .55, ...R_(1, 0, .70, .18, .7), ...L(1, .06, .73, .46, AIM, 0, CANT) }],
+    [.86, { y: .05, dr: .9, yaw: -.34, sp: -.06, cp: -.04, sy: -.10, cy: -.34, hy: .6, hr: .20, eyes: .7, ear: -.6, ...R_(1, .01, 1.00, .09, .9), ...L(1, .055, 1.02, .475, AIM, 0, CANT), ...H(1, .05, .16, .10) }], [1.0, { nk: 1, ar: 1, dr: 1.03, shake: .5, eyes: .9 }], [1.02, { ar: 0 }],
+    [1.14, { nk: 0, dr: -.10, shake: 0, jaw: 1, ear: .8, ...R_(1, -.12, 1.02, -.02, .9) }], [1.6, { dr: 0, ...H(.9, .07, .10, -.04) }], [2.0, { y: -.22, sp: .14, cp: .10, hr: 0, jaw: .6, yaw: -.16, cy: -.18, hy: .3, ...R_(1, -.28, .72, .02, .5), ...L(1, .16, .74, .40, -1.1, 0, -.3), ...H(0) }],
+    [2.5, { y: -.06, sp: .04, cp: .02, sy: 0, yaw: -.05, cy: -.05, hy: .1, aim: .1, eyes: 0, ear: 0, jaw: .2, rf: 0, st: .2, live: -.2, ...R_(0), ...L(0, .22, .60, .18, -.5) }], [3, ZERO]]),
+  // backwards over its own heels, and a grin at the end of it
+  flip: Clip.of(S, [
+    [0, ZERO], [.10, { y: -.20, sp: .12, cp: .10, hp: -.2, ear: -.6, live: -1, pitch: .10, ...L(1, .28, .60, -.06, -.3), ...R_(1, -.28, .60, -.06, .3), ...H(0) }], [.24, { y: .26, sp: -.28, cp: -.28, hp: .35, pitch: -1.2, jaw: .6, ...L(1, .24, 1.14, .10, -1.2), ...R_(1, -.24, 1.14, .10, .9), ...H(1, .02, .16, .10) }],
+    [.42, { y: .34, sp: .30, cp: .30, np: .2, pitch: -3.3, ...L(1, .20, .72, .26, -.6), ...R_(1, -.20, .72, .26, .4), ...H(1, -.01, .28, .18) }], [.60, { y: .14, pitch: -5.3, sp: .14, cp: .12, ...H(1, .03, .14, .08) }],
+    [.72, { y: -.24, pitch: -6.283, sp: .18, cp: .14, np: 0, hp: -.2, jaw: 1, ear: .8, eyes: .6, ...L(1, .32, .56, .14, -.5), ...R_(1, -.30, .56, .14, .3), ...H(0, .05, .02, .02) }], [1, { ...ZERO, pitch: -6.283 }]]),
+  // off a ledge with everything spread, and down on all it has got
+  leap: Clip.of(S, [
+    [0, ZERO], [.16, { y: -.24, sp: .20, cp: .16, hp: -.25, jaw: .5, ear: -.4, live: -1, ...L(1, .30, .56, -.08, -.3), ...R_(1, -.30, .56, -.08, .4), ...H(0) }], [.30, { y: .04, pitch: -.14, sp: -.16, cp: -.16, hp: -.05, jaw: 1.3, ear: 1, eyes: .7, ...L(1, .44, 1.16, .10, -1.3), ...R_(1, -.44, 1.16, .10, .9), ...H(1, .06, .18, .04) }],
+    [.75, { pitch: .10, sp: .06, cp: .04, ...L(1, .46, 1.06, .18, -1.1), ...R_(1, -.46, 1.06, .18, .8), ...H(1, .07, .12, .10) }], [1, { y: -.06, pitch: .06, sp: .12, hp: -.15, ...L(1, .40, .80, .20, -.7), ...R_(1, -.40, .80, .20, .5), ...H(1, .05, .03, .08) }]]),
+  land: Clip.of(S, [
+    [0, { ...ZERO, y: -.20, sp: .26, cp: .20, hp: -.35, ear: -.6, jaw: .6, live: -1, ...L(1, .36, .46, .20, -.4), ...R_(1, -.34, .46, .20, .3) }], [.25, { y: -.29, sp: .32 }], [.65, { y: -.12, sp: .08, cp: .04, hp: -.15, jaw: 1.1, ear: 1, eyes: .6, ...L(0, .30, .62, .16, -.5), ...R_(0, -.28, .64, .18, .3) }], [1, ZERO]]),
   // heels over head, and up again with the bow still in hand
   tumble: Clip.of(S, [
     [0, ZERO], [.10, { y: -.20, sp: .25, cp: .25, np: .25, hp: .3, ear: -.8, live: -1, roll: .25, jaw: .3, ...H(0) }], [.26, { y: -.24, sp: .45, cp: .45, np: .45, hp: .5, roll: 1.75, ear: -1, eyes: -.6, ...H(1, -.02, .22, .16) }],
@@ -127,25 +151,92 @@ const ST: Record<string, Clip> = {
     [.80, { y: -.13, pitch: .08, sp: .10, cp: .10, hp: .02, jaw: .5, ear: .3, eyes: .2, ...L(1, .30, .66, .20, -.6), ...R_(1, -.30, .66, .20), ...H(0, .05, .02, .02) }], [1, ZERO]]),
 };
 
-export function createGoblinAnimator(root: Object3D): Animator {
+/* The raider: the same small body under an iron cap, with a cleaver in its right fist and a round shield on its left arm.
+ * The shield's face is the outside of that hand, so a heading of -90 degrees turns it to the front. The cleaver lies along +Z in rest, edge down:
+ * ap tips its point down, ay turns it to the goblin's left, ag rolls the edge toward its left. */
+const RB = (w: number, x: number, y: number, z: number, e = 0, ap = 0, ay = 0, ag = 0): P => ({ rw: w, rx: x, ry: y, rz: z, re: e, ap, ay, ag });
+const FACE = -1.5;
+const RT: Record<string, Clip> = {
+  // across, from its right to its left
+  attack1: Clip.of(S, [
+    [0, ZERO], [.50, { y: -.05, z: -.05, yaw: -.24, cy: -.46, cr: -.06, hy: .55, jaw: .4, ear: .4, st: -.6, live: -.5, ...RB(1, -.45, 1.00, -.04, .7, -.9, -1.1, .4), ...L(1, .15, .80, .30, 0, FACE) }],
+    [1.0, { y: -.06, z: -.08, yaw: -.34, cy: -.62, hy: .74, jaw: .7, shake: .2, ...RB(1, -.46, 1.05, -.13, .9, -1.0, -1.9, .9), ...L(1, .13, .82, .32, 0, FACE) }],
+    [1.35, { z: .14, y: -.11, yaw: .02, pitch: .08, sp: .06, cp: .08, cy: .12, hy: -.05, jaw: 1.1, st: .9, shake: 0, ...RB(1, -.08, .86, .50, .4, .05, .05, 1.5), ...L(1, .26, .78, .18, 0, -1.1) }],
+    [1.75, { yaw: .28, cy: .55, hy: -.6, ...RB(1, .24, .74, .36, .2, .15, 1.35, 1.55), ...L(1, .38, .76, -.02, .1, -.5) }], [2.2, { z: .10, yaw: .24, cy: .46, hy: -.5, jaw: .5, ...RB(1, .24, .70, .30, .2, .25, 1.5, 1.4) }],
+    [2.65, { y: -.03, z: .02, yaw: .05, pitch: 0, sp: 0, cp: 0, cy: .08, hy: -.1, st: 0, live: -.2, ...RB(0, -.24, .70, .22, .2, -.5, .3, .2), ...L(0, .22, .74, .24, 0, -1) }], [3, ZERO]]),
+  // and back again the same way
+  attack2: Clip.of(S, [
+    [0, ZERO], [.50, { y: -.06, yaw: .18, cy: .38, hy: -.45, jaw: .4, st: .3, live: -.5, ...RB(1, .16, .94, .30, .7, -.35, 1.3, -.8), ...L(1, .34, .66, .04, 0, -.7) }], [1.0, { y: -.07, z: -.04, yaw: .28, cy: .52, hy: -.62, jaw: .7, ...RB(1, .20, 1.00, .22, .9, -.5, 1.9, -1.2) }],
+    [1.35, { z: .14, y: -.10, yaw: -.02, pitch: .06, sp: .05, cy: -.05, hy: 0, jaw: 1.1, st: -.7, ...RB(1, -.10, .88, .50, .5, .0, .1, -1.5), ...L(1, .32, .70, -.04, 0, -.4) }],
+    [1.75, { yaw: -.26, cy: -.50, hy: .55, ...RB(1, -.44, .86, .18, .6, .05, -1.35, -1.55), ...L(1, .22, .78, .18, 0, -1.1) }], [2.2, { z: .10, cy: -.42, jaw: .5, ...RB(1, -.44, .78, .12, .4, .2, -1.4, -1.2) }],
+    [2.65, { y: -.03, z: .02, yaw: -.05, pitch: 0, sp: 0, cy: -.08, hy: .1, st: 0, live: -.2, ...RB(0, -.26, .70, .20, .2, -.5, .1, -.1), ...L(0, .22, .74, .24, 0, -1) }], [3, ZERO]]),
+  // off both feet with the cleaver behind its head, and down on somebody's
+  attack3: Clip.of(S, [
+    [0, ZERO], [.45, { y: -.18, z: -.06, sp: .12, cp: .14, hp: -.25, jaw: .5, ear: -.3, st: .5, live: -.8, ...RB(1, -.34, .96, -.06, .8, -1.2, -.3, 0), ...L(1, .18, .74, .32, 0, FACE) }], [1.0, { y: -.24, z: -.10, sp: .10, cp: .04, hp: -.35, jaw: .9, shake: .6, eyes: .6, ...RB(1, -.22, 1.24, -.16, 1, -2.1, -.1, 0), ...H(0) }],
+    [1.18, { y: .06, z: .06, pitch: -.20, sp: -.14, cp: -.22, hp: -.05, jaw: 1.3, ear: 1, shake: 0, ...RB(1, -.15, 1.34, -.14, 1, -2.5, 0, 0), ...L(1, .34, .96, .22, -.2, -1.0), ...H(1, .03, .16, -.12) }],
+    [1.55, { y: .03, pitch: .10, sp: .08, cp: .10, ...RB(1, -.10, 1.16, .36, .6, -.9, 0, 0), ...H(1, .05, .16, .06) }], [1.85, { y: -.10, z: .12, pitch: .22, sp: .22, cp: .24, hp: -.1, jaw: .8, ...RB(1, -.07, .62, .50, .2, .55, .05, 0), ...L(1, .36, .72, .0, .1, -.6), ...H(.6, .05, .04, .05) }],
+    [2.1, { y: -.28, z: .12, pitch: .16, sp: .24, cp: .22, st: .8, ear: 0, ...RB(1, -.06, .46, .48, .1, .75, .05, 0), ...H(0) }], [2.5, { y: -.14, z: .04, pitch: .04, sp: .08, cp: .06, jaw: .2, eyes: 0, st: .2, live: -.3, ...RB(0, -.24, .64, .24, .2, -.3, .2, 0), ...L(0, .22, .74, .24, 0, -1) }], [3, ZERO]]),
+  // the boss of the shield, with everything it weighs behind it
+  attack4: Clip.of(S, [
+    [0, ZERO], [.50, { y: -.10, z: -.08, yaw: .20, cy: .34, sp: .06, hy: -.4, jaw: .3, ear: -.5, st: -.4, live: -.6, ...L(1, .18, .84, .14, 0, FACE), ...RB(1, -.38, .72, -.06, .3, -.3, -.6, 0) }], [1.0, { y: -.14, z: -.12, yaw: .30, cy: .44, hy: -.55, shake: .3, ...L(1, .20, .84, .06, 0, FACE + .1) }],
+    [1.45, { y: -.04, z: .22, pitch: .14, yaw: -.20, sp: .08, cp: .06, cy: -.36, hy: .42, jaw: 1.2, ear: .6, st: 1.1, shake: 0, ...L(1, .02, .90, .50, -.1, FACE - .15), ...RB(1, -.44, .76, -.14, .4, -.2, -1.2, 0) }], [1.9, { z: .22, ...L(1, .02, .92, .50, -.15, FACE - .15) }],
+    [2.5, { y: -.05, z: .05, pitch: .02, yaw: 0, sp: 0, cp: 0, cy: 0, hy: 0, jaw: .3, st: 0, live: -.2, ...L(0, .18, .78, .30, 0, FACE), ...RB(0, -.26, .68, .14, .2, -.4, 0, 0) }], [3, ZERO]]),
+  // down on its haunches and at the shins
+  attack5: Clip.of(S, [
+    [0, ZERO], [.50, { y: -.22, z: -.04, yaw: -.26, sp: .14, cp: .16, cy: -.42, hy: .55, hp: -.2, jaw: .4, ear: -.4, st: .4, live: -.7, ...RB(1, -.46, .50, .0, .2, .0, -1.4, 1.1), ...L(1, .14, .84, .32, -.2, FACE) }], [1.0, { y: -.29, z: -.05, yaw: -.36, cy: -.58, hy: .75, jaw: .8, ...RB(1, -.46, .44, -.08, .2, .0, -2.0, 1.4) }],
+    [1.4, { y: -.30, z: .10, yaw: .02, sp: .20, cp: .18, cy: .10, hy: 0, jaw: 1.1, ...RB(1, -.10, .32, .50, .1, .05, .0, 1.57), ...L(1, .28, .92, .20, -.3, -1.1) }], [1.8, { y: -.28, z: .10, yaw: .32, cy: .60, hy: -.7, ...RB(1, .28, .34, .34, .1, .0, 1.4, 1.57), ...L(1, .38, .86, .0, 0, -.5) }],
+    [2.25, { y: -.20, cy: .42, hy: -.45, jaw: .4, ...RB(1, .24, .46, .28, .1, .1, 1.3, 1.3) }], [2.65, { y: -.05, z: .01, yaw: .05, sp: .02, cp: .02, cy: .05, hy: 0, hp: 0, st: 0, ear: 0, live: -.2, ...RB(0, -.24, .66, .22, .2, -.5, .3, .1), ...L(0, .22, .74, .24, 0, -1) }], [3, ZERO]]),
+  // straight over the rim of the shield
+  attack6: Clip.of(S, [
+    [0, ZERO], [.55, { y: -.10, z: -.08, yaw: -.20, cy: -.38, hy: .5, sp: .06, jaw: .2, ear: -.6, eyes: .5, st: -.6, live: -.6, ...L(1, .08, .84, .36, 0, FACE), ...RB(1, -.32, .96, -.12, .9, .05, .05, -1.2) }], [1.0, { y: -.12, z: -.12, yaw: -.26, cy: -.46, hy: .6, shake: .4, ...RB(1, -.32, .98, -.20, 1, .05, .08, -1.4) }],
+    [1.4, { y: -.10, z: .20, pitch: .14, yaw: .20, sp: .10, cp: .08, cy: .40, hy: -.5, jaw: 1.1, st: 1.1, shake: 0, ...L(1, .24, .76, .16, 0, -1.1), ...RB(1, -.06, .96, .56, .6, .0, -.05, -1.4) }], [1.8, { z: .20, ...RB(1, -.06, .95, .56, .6, .05, -.05, -1.4) }],
+    [2.5, { y: -.04, z: .04, pitch: 0, yaw: 0, sp: 0, cp: 0, cy: 0, hy: 0, jaw: .3, ear: 0, eyes: 0, st: 0, live: -.2, ...L(0, .18, .78, .28, 0, -1.3), ...RB(0, -.26, .72, .18, .3, -.5, .1, -.3) }], [3, ZERO]]),
+  // flings the blow aside with the whole shield
+  parry: Clip.of(S, [
+    [0, ZERO], [.16, { y: -.09, z: -.03, yaw: -.16, cy: -.30, hy: .35, sp: .06, hp: .1, ear: -.7, live: -.7, ...L(1, -.02, .92, .36, -.1, FACE - .3), ...RB(1, -.38, .74, -.04, .4, -.6, -.5, 0) }], [.40, { cy: -.34, ...L(1, -.03, .94, .36, -.1, FACE - .3) }],
+    [.60, { y: -.05, z: .05, yaw: .18, cy: .42, hy: -.45, jaw: 1, ear: .7, ...L(1, .48, 1.00, .20, -.2, -.35), ...RB(1, -.40, .96, -.08, .8, -1.0, -1.0, .4) }], [.80, { cy: .34, ...L(1, .46, .92, .14, -.1, -.3) }], [1, ZERO]]),
+  // beats the flat of the blade on the rim: come on, then
+  taunt: Clip.of(S, [
+    [0, ZERO], [.14, { y: -.10, sp: .05, cp: .05, cy: .15, hp: -.05, jaw: .4, live: -.6, st: .6, ...L(1, .10, .90, .34, -.1, -1.2), ...RB(1, -.34, 1.02, .22, .8, -1.1, .3, 0) }], [.24, { jaw: 1, ear: .8, ...RB(1, -.06, 1.02, .40, .6, -.5, 1.0, .2), ...L(1, .12, .88, .33, -.1, -1.25) }], [.34, { jaw: .4, ...RB(1, -.34, 1.04, .22, .8, -1.1, .3, 0), ...L(1, .10, .92, .35, -.1, -1.2) }],
+    [.44, { jaw: 1.1, hr: .12, ...RB(1, -.06, 1.02, .40, .6, -.5, 1.0, .2), ...L(1, .12, .88, .33, -.1, -1.25) }], [.54, { jaw: .5, hr: 0, ...RB(1, -.34, 1.04, .22, .8, -1.1, .3, 0), ...L(1, .10, .92, .35, -.1, -1.2) }], [.64, { jaw: 1.1, hr: -.12, ...RB(1, -.06, 1.02, .40, .6, -.5, 1.0, .2), ...L(1, .12, .88, .33, -.1, -1.25) }],
+    [.80, { y: .02, sp: -.12, cp: -.14, hp: -.25, hr: 0, cy: 0, jaw: 1.3, ear: 1, eyes: .8, shake: 1.2, ...RB(1, -.40, 1.26, .06, .9, -1.5, -.3, 0), ...L(1, .42, .90, .14, 0, -.8) }], [1, ZERO]]),
+  // a roll over the shoulder with the shield tucked in
+  tumble: Clip.of(S, [
+    [0, ZERO], [.10, { y: -.20, sp: .25, cp: .25, np: .25, hp: .3, ear: -.8, live: -1, roll: .25, ...L(1, .12, .74, .24, 0, FACE + .2), ...RB(1, -.22, .72, .14, .1, 1.2, .2, 0), ...H(0) }], [.26, { y: -.24, sp: .45, cp: .45, np: .45, hp: .5, roll: 1.75, ear: -1, eyes: -.6, ...H(1, -.02, .22, .16) }],
+    [.46, { y: -.27, sp: .45, cp: .45, np: .45, roll: 4.0, ...H(1, -.02, .24, .18) }], [.64, { y: -.20, sp: .28, cp: .25, np: .2, hp: .1, roll: 5.9, eyes: 0, ...H(1, .03, .08, .06) }],
+    [.78, { y: -.20, sp: .14, cp: .16, np: 0, hp: -.15, roll: 6.283, jaw: .7, ear: .5, eyes: .5, live: -.6, ...L(1, .14, .80, .30, 0, FACE), ...RB(1, -.32, .74, .08, .4, -.4, -.2, 0), ...H(0) }], [1, { ...ZERO, roll: 6.283 }]]),
+};
+
+export const createRaiderAnimator = (root: Object3D): Animator => createGoblinAnimator(root, true);
+export function createGoblinAnimator(root: Object3D, raider = false): Animator {
   const rig = new Rig(root), mats = ownMaterials(root), m = new Motion(S.count), V = new Float32Array(3), W = new Float32Array(3), Q = new Float32Array(4), Q2 = new Float32Array(4), Q3 = new Float32Array(4), SL = new Float32Array(2), i = (n: string): number => rig.i(n);
-  const hips = i('hips'), spine = i('spine'), chest = i('chest'), neck = i('neck'), head = i('head'), jaw = i('jaw'), ears = [i('ear_l'), i('ear_r')], bow = i('bow'), bowU = i('bow_u'), bowD = i('bow_d'), string = i('string'), arrow = i('arrow'), quiver = i('quiver');
+  const hips = i('hips'), spine = i('spine'), chest = i('chest'), neck = i('neck'), head = i('head'), jaw = i('jaw'), ears = [i('ear_l'), i('ear_r')], bow = i('bow'), bowU = i('bow_u'), bowD = i('bow_d'), string = i('string'), arrow = i('arrow'), quiver = i('quiver'), shield = i('shield'), blade = i('blade'), kit = [shield, blade, i('cap'), i('pauld')], E = new Float32Array(S.count), clips = raider ? { ...ST, ...RT } : ST; root.traverse((o) => { if ((o as Mesh).isMesh && /kit/.test(((o as Mesh).material as Material).name)) o.visible = raider; });
+  for (const b of raider ? [bow, quiver] : kit) rig.s[b] = .0001;
   const limb = (a: string, b: string, c: string): Limb => { const h = i(c) * 3; return new Limb(rig, i(a), i(b), rig.rest[h], rig.rest[h + 1], rig.rest[h + 2]); };
   const arms = ['l', 'r'].map((s) => ({ side: s === 'l' ? 1 : -1, clav: i('clav_' + s), hand: i('hand_' + s), fing: i('fing_' + s), limb: limb('uarm_' + s, 'farm_' + s, 'hand_' + s) }));
   const legs = ['l', 'r'].map((s) => ({ side: s === 'l' ? 1 : -1, foot: i('foot_' + s), toe: i('toe_' + s), limb: limb('thigh_' + s, 'shin_' + s, 'foot_' + s) }));
   const tails = [new Trail(rig, i('tail1'), 0, -.025, -.09, 3.0, .38, .01, .6), new Trail(rig, i('tail2'), 0, -.105, -.063, 2.3, .28, .03, 1)];
   const capeB = i('cape_b'), skF = i('skirt_f'), skB = i('skirt_b'), cape = new Trail(rig, capeB, 0, -.20, -.09, 2.4, .36, .02, .8), skirtF = new Trail(rig, skF, 0, -.20, .05, 2.8, .40, .01, .5), skirtB = new Trail(rig, skB, 0, -.20, -.05, 2.6, .38, .01, .7);
   const feet = new Feet(HOME, [0, .5]), gait: Gait = { duty: .62, stride: .7, lift: .07, settle: .22, slack: .09 }, seed = Math.random() * 50;
-  let time = seed, low = 0, lookY = 0, lookP = 0, eyes = 1, lean = 0, lastSpeed = 0, turn = 0, sP = 0, aimP = 0, was = '', wasPh = 0, dir = 1, rock = 0, back = 0, met = false; m.round = [S.pitch, S.roll];
+  let time = seed, low = 0, lookY = 0, lookP = 0, eyes = 1, lean = 0, lastSpeed = 0, turn = 0, sP = 0, aimP = 0, was = '', wasPh = 0, dir = 1, rock = 0, back = 0, met = false, guard = 0, ready = 0, clank = 0; m.round = [S.pitch, S.roll];
+
+  /** Between blows the raider's hands are never empty: shield before it when it means to stand, low at its side when it runs. */
+  const carry = (q: Float32Array, v: ActorView, dt: number, live: number): Float32Array => {
+    E.set(q); const run = smooth(2.4, 4.6, v.speed), b = Math.sin(time * 2.1) * .008 * live; guard += ((v.guard ? 1 : 0) - guard) * ease(dt, .07); ready += ((v.mode === 'dead' ? 0 : .45 + .55 * v.alert) - ready) * ease(dt, .15); clank = Math.max(0, v.extra.clank ?? 0); const g = guard * (1 - run * .6), k = ready;
+    const pose = (o: number, n: number, ...to: number[]): void => { const w = clamp(E[o]); for (let j = 0; j < n; j++) E[o + 1 + j] = lerp(to[j], E[o + 1 + j], w); E[o] = Math.max(w, k); };
+    const lw = clamp(q[S.lw]), rw = clamp(q[S.rw]); pose(S.lw, 8, lerp(lerp(.27, .32, run), .06, g), lerp(lerp(.70, .74, run), .90, g) + b - clank * .05, lerp(lerp(.24, .06, run), .36, g) - clank * .10, lerp(0, -.08, g) + clank * .12, lerp(lerp(-.95, -.35, run), FACE, g), 0, 0, 0);
+    pose(S.rw, 4, lerp(lerp(-.30, -.38, run), -.36, g), lerp(lerp(.66, .78, run), .82, g) - b, lerp(lerp(.20, -.02, run), -.02, g), lerp(.2, .7, g)); const to = [lerp(lerp(-.35, -.9, run), -.75, g), lerp(lerp(.25, -.5, run), .15, g), .1]; for (let j = 0; j < 3; j++) E[S.ap + j] = lerp(to[j], q[S.ap + j], rw);
+    E[S.y] -= .05 * g * (1 - lw); E[S.sp] += .05 * g * (1 - lw); E[S.cy] -= .12 * g * (1 - lw); E[S.st] += .5 * k * (1 - run) * (1 - Math.max(lw, rw)); return E;
+  };
 
   return {
     root,
     update(rawDt: number, v: ActorView): void {
       const dt = clamp(rawDt, 0, .1), k = root.scale.x || 1; time += dt; const dead = v.mode === 'dead', act = dead ? 'death' : v.action, ph = dead && v.action !== 'death' ? 1 : v.phase, T = m.target;
       if (act === 'hit' && (was !== act || ph < wasPh - .5)) dir = Math.random() < .5 ? -1 : 1; was = act; wasPh = ph;
-      m.begin(); ST[act]?.add(T, ph); if (act === 'hit' && dir < 0) for (const c of [S.yaw, S.roll, S.cy, S.cr, S.hy, S.hr]) T[c] *= -1; if (act === 'swat' && v.extra.flail) for (const c of [S.hy, S.hr, S.roll]) T[c] *= -1;
+      m.begin(); clips[act]?.add(T, ph); if (act === 'hit' && dir < 0) for (const c of [S.yaw, S.roll, S.cy, S.cr, S.hy, S.hr]) T[c] *= -1; if (act === 'swat' && v.extra.flail) for (const c of [S.hy, S.hr, S.roll]) T[c] *= -1;
       if (act === 'tumble') { const way = v.extra.way ?? 0; if (way) T[S.roll] *= -way; else { T[S.pitch] -= T[S.roll]; T[S.roll] = 0; } } if (!met) { met = true; individual(mats, 'goblin_body', v); }
-      m.resolve(dt, act, ph, act === 'hit' ? 24 : act === 'tumble' || act === 'duck' ? 26 : act ? 15 : 10, act === 'emerge'); const c = m.v, live = clamp(1 + c[S.live]);
+      m.resolve(dt, act, ph, act === 'hit' ? 24 : act === 'tumble' || act === 'duck' ? 26 : act ? 15 : 10, act === 'emerge'); const live = clamp(1 + m.v[S.live]), c = raider ? carry(m.v, v, dt, live) : m.v;
       const sp = v.speed, run = smooth(2.2, 4.6, sp), walk = smooth(.05, .5, sp) * (1 - run); low += ((v.crouch && !dead ? 1 : 0) * (1 - run * .7) - low) * ease(dt, .16); const pk = clamp(v.extra.peek ?? 0, -1, 1) * live * (1 - run), flat = low * live * (1 - .3 * Math.abs(pk));
       // ---- gait: a rolling shuffle that turns into an all-out scamper
       gait.stride = lerp(clamp(.42 + sp * .24, .4, .95), .75 + sp * .17, run); gait.duty = lerp(.62, .28, run); gait.lift = lerp(.06, .16, run); feet.home[2] = .08 + c[S.st] * .13; feet.home[5] = .08 - c[S.st] * .11; feet.home[0] = .130 + .035 * flat + .02 * Math.abs(c[S.st]); feet.home[3] = -feet.home[0];
@@ -182,7 +273,8 @@ export function createGoblinAnimator(root: Object3D): Animator {
         else { rig.rot(A.fing, 0, 0, clamp(-c[S.rf], 0, 1) * -.7 - .25 * calm * (1 - w)); rig.fk(A.fing); }
       }
       // ---- the arrow in its fingers, then on the string
-      const show = c[S.ar] > .5 && !dead, nk = clamp(c[S.nk]); rig.s[arrow] = show ? 1 : .0001;
+      if (raider) { const h = arms[1].hand; qeuler(Q, 0, c[S.ap], c[S.ay], c[S.ag]); const w = clamp(c[S.rw]); if (w > .01) { rig.setModel(h, Q, 0, .55 * w); rig.fk(h); rig.fk(arms[1].fing); rig.fk(blade); rig.setModel(blade, Q, 0, w); } else rig.fk(blade); }
+      const show = !raider && c[S.ar] > .5 && !dead, nk = clamp(c[S.nk]); rig.s[arrow] = show ? 1 : .0001;
       if (show) {
         rig.point(V, bow, FIST[0] + .017, FIST[1], FIST[2] + .024); const vx = V[0], vy = V[1], vz = V[2]; rig.point(W, string, FIST[0], FIST[1] + BRACE, FIST[2] + .010); const dx = vx - W[0], dy = vy - W[1], dz = vz - W[2];
         const yaw = lerp(c[S.ay], Math.atan2(dx, dz), nk), pit = lerp(c[S.ap], -Math.atan2(dy, Math.hypot(dx, dz)), nk); qeuler(Q, 0, pit, yaw, 0); rig.point(V, arms[1].hand, -FIST[0], FIST[1], FIST[2]); qrot(Q2, 0, Q, 0, 0, 0, -c[S.ag]);

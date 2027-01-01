@@ -1,4 +1,5 @@
-"""Goblin archer: small, long-eared and round-shouldered, in a ragged hood, with a horn-tipped short bow and a quiver of stolen arrows."""
+"""Goblins: small, long-eared and round-shouldered, in a ragged hood. Each of them carries both outfits, and the animator hides one:
+the archer has a horn-tipped short bow and a quiver of stolen arrows, the raider a round shield, a notched cleaver, an iron cap and a shoulder plate."""
 from pipeline import *  # noqa: F401,F403
 from paint import *  # noqa: F401,F403
 
@@ -15,7 +16,8 @@ for s, m in (('l', 1), ('r', -1)):
     for n, p in (('ear', 'head'), ('clav', 'chest'), ('uarm', 'clav_' + s), ('farm', 'uarm_' + s), ('hand', 'farm_' + s), ('fing', 'hand_' + s), ('thigh', 'hips'), ('shin', 'thigh_' + s), ('foot', 'shin_' + s), ('toe', 'foot_' + s)):
         x, y, z = J[n]; bones.append((f'{n}_{s}', p, (x * m, y, z)))
 bones += [('tail1', 'head', (0, 1.175, -.085)), ('tail2', 'tail1', (0, 1.150, -.175)), ('quiver', 'chest', (-.03, .80, -.150)), ('skirt_f', 'hips', (0, .575, .085)), ('skirt_b', 'hips', (0, .575, -.120)), ('cape_b', 'chest', (0, .915, -.110)),
-          ('bow', 'hand_l', tuple(G)), ('bow_u', 'bow', tuple(G + [0, 0, LIMB])), ('bow_d', 'bow', tuple(G - [0, 0, LIMB])), ('string', 'bow', tuple(G + [0, BRACE, 0])), ('arrow', 'root', tuple(AR))]
+          ('bow', 'hand_l', tuple(G)), ('bow_u', 'bow', tuple(G + [0, 0, LIMB])), ('bow_d', 'bow', tuple(G - [0, 0, LIMB])), ('string', 'bow', tuple(G + [0, BRACE, 0])), ('arrow', 'root', tuple(AR)),
+          ('shield', 'hand_l', tuple(G)), ('blade', 'hand_r', (-G[0], G[1], G[2])), ('cap', 'head', (0, 1.15, .02)), ('pauld', 'uarm_r', (-J['uarm'][0], J['uarm'][1], J['uarm'][2]))]
 IX = {b[0]: i for i, b in enumerate(bones)}
 A = {k: np.array(v, float) for k, v in J.items()}
 
@@ -131,7 +133,7 @@ for q in P_ + H:
     for g, ks in dict(trunk=('torso', 'pelvis', 'sash', 'belt', 'neck'), arm=('uarm', 'elbow', 'fore'), hnd=('palm', 'fing', 'nail', 'thumb'), leg=('thigh', 'cuff'), shn=('shin',), ft=('foot', 'heel', 'toe', 'tcl'), skl=('skull', 'face', 'brow', 'cheek', 'muzzle'), jw=('jawbone', 'chin', 'tusk', 'fang')).items():
         if any(n.startswith(k) for k in ks) and not (g == 'shn' and n == 'shinwrap'):
             q.chart = g + (s if g not in ('trunk', 'skl', 'jw') else '')
-body = Body('gob', P_, res=.0050, tris=7600, soft=.03); body.extent = 1.3; body.split = dict(trunk=4, hnd=4, ft=4)
+body = Body('gob', P_, res=.0050, tris=7600, soft=.03); body.extent = 1.3; body.split = dict(trunk=[(0, .2, 1), (0, .2, -1), (1, 0, .2), (-1, 0, .2), (0, 1, 0), (0, -1, 0)], hnd=4, ft=4)
 head = Body('headb', H, res=.0036, tris=3300, soft=.016); head.extent = 1.3; head.density = 1.55; head.split = dict(skl=[(0, .15, 1), (0, .2, -1), (1, 0, 0), (-1, 0, 0)], nose=2)
 eyes = Body('eyes', [Part('eye_' + s, ellipsoid((.040 * m, 1.082, .1335), (.0190, .0165, .0170)), 'head', k=0, mat='eye') for m, s in ((1, 'l'), (-1, 'r'))], res=.0026, tris=260, soft=.01, slot='eye'); eyes.extent = 1.3; eyes.keep = .2
 
@@ -191,6 +193,70 @@ for i, (a, r, e, tilt) in enumerate(((.4, .022, .150, .10), (1.7, .020, .118, .1
 for q in Q_:
     q.chart = 'q' + q.name[:4] if q.name[0] != 's' else q.name
 quiver = Body('quiverb', Q_, res=.0040, tris=1500, soft=.01); quiver.extent = 1.2; quiver.split = dict(qtube=4)
+
+
+# ---------------------------------------------------------------- the raider's outfit
+SC = G + np.array([.052, 0, 0]); SR = .215        # the shield stands off the back of the fist, its face to +X
+
+
+def dish(p):
+    """Height of the shield's face over its rim: it bulges towards whoever hits it."""
+    r2 = ((p[:, 1] - SC[1]) ** 2 + (p[:, 2] - SC[2]) ** 2) / SR ** 2; return .038 * (1 - r2)
+
+
+def board(p):
+    y, z = p[:, 1] - SC[1], p[:, 2] - SC[2]; r = np.hypot(y, z); a = np.arctan2(y, z)
+    d = np.abs(p[:, 0] - SC[0] - dish(p)) - .0075; d = smax(d, r - SR + .004 + .003 * np.sin(a * 9), .004)
+    bite = np.minimum(np.hypot(y - .205, z - .070) - .030, np.hypot(y + .150, z - .165) - .022); return smax(d, -bite, .004)          # somebody's axe was here
+
+
+def planks(p):
+    z = p[:, 2] - SC[2] + .004 * np.sin(p[:, 1] * 21); u = z / .0615 + .5; f = np.abs(u - np.round(u)) * .0615
+    gash = sum(sstep(.0055, .0, np.abs((p[:, 1] - SC[1] - cy) * np.cos(t) - (p[:, 2] - SC[2] - cz) * np.sin(t))) * sstep(L, L * .6, np.abs((p[:, 1] - SC[1] - cy) * np.sin(t) + (p[:, 2] - SC[2] - cz) * np.cos(t))) for cy, cz, t, L in ((.09, -.07, .7, .075), (.06, -.05, .7, .055), (-.08, .03, -.5, .060)))
+    return .0045 * sstep(0, .0045, f) + .0016 * ridge(p, (40, 9, 130), 3, seed=6) - .0042 * gash
+
+
+K_ = [Part('board', Prim(board), 'shield', k=0, mat='plank', relief=planks, soft=.006)]
+K_.append(Part('rim', Prim(lambda p: smax(np.hypot(np.hypot(p[:, 1] - SC[1], p[:, 2] - SC[2]) - SR + .004, (p[:, 0] - SC[0]) * .8) - .0125, -(np.hypot(p[:, 1] - SC[1] - .205, p[:, 2] - SC[2] - .070) - .026), .004)), 'shield', k=.002, mat='iron', relief=lambda p: fbm(p, 55, 3) * .0022, soft=.006))
+K_.append(Part('boss', Prim(lambda p: smin(ellipsoid(SC + [.036, 0, 0], (.034, .056, .056))(p), cyl(SC + [.040, 0, 0], (1, 0, 0), .072, .0055, .002)(p), .006)), 'shield', k=.002, mat='iron', relief=lambda p: fbm(p, 45, 3) * .0026, soft=.006))
+K_.append(Part('spike', cone(SC + [.060, 0, 0], SC + [.118, .004, 0], .0150, .0016), 'shield', k=.006, mat='iron', soft=.006))
+for i in range(8):
+    a = i * .7854 + .2; K_.append(Part(f'stud{i}', sphere(SC + np.array([.014 if i % 2 else .012, np.sin(a) * (SR - .028), np.cos(a) * (SR - .028)]), .0105), 'shield', k=.002, mat='iron', soft=.004))
+K_.append(Part('bar', tube([SC + [.012, 0, -.085], SC + [-.050, 0, -.055], SC + [-.052, 0, .055], SC + [.012, 0, .085]], [.0090, .0095, .0095, .0090], n=9, k=.004), 'shield', k=.003, mat='strap', soft=.008))
+KH = np.array([-G[0], G[1], G[2]])             # the cleaver lies along +Z from the right fist, edge down
+
+
+def cleaver(p):
+    x, y, z = (p - KH.astype(F)).T; back = .024 - .16 * clamp(z - .24, 0, 1) ** 1.5 * 2; u = clamp((z - .075) / .30)
+    low = -.030 - .052 * u ** 1.3 + .020 * sstep(.345, .400, z) * 2.2; d = np.maximum(y - back, low - y); d = smax(d, .070 - z, .006); d = smax(d, (z - .395) * .9 - .35 * (y + .02), .006)
+    for zn, r in ((.165, .0090), (.212, .0065), (.300, .0110)): d = smax(d, -(np.hypot(y - (low + .002), z - zn) - r), .002)          # notches nobody ever ground out
+    d = smax(d, -(np.hypot(y - .002, z - .345) - .0100), .002); edge = clamp((y - low) / .030); return smax(d, np.abs(x) - (.0008 + .0046 * edge), .0015)
+
+
+K_.append(Part('blade', Prim(cleaver), 'blade', k=0, mat='steel', relief=lambda p: fbm(p, 60, 3) * .0012 - .0010 * sstep(.25, .05, worley(p, 75, 4)[0]), soft=.004))
+K_.append(Part('tang', rbox(KH + [0, -.002, .075], (.0095, .030, .0120), .004), 'blade', k=.002, mat='iron', soft=.005))
+K_.append(Part('haft', tube([KH + [0, -.002, -.070], KH, KH + [0, 0, .070]], [.0150, .0135, .0140], n=6, k=.006, squash=((1, 0, 0), .85)), 'blade', k=.003, mat='wrap', relief=wraps(KH + [0, 0, -.07], KH + [0, 0, .07], 9), soft=.006))
+K_.append(Part('pommel', ellipsoid(KH + [0, -.004, -.080], (.0165, .0200, .0140)), 'blade', k=.003, mat='iron', soft=.005))
+capS = ellipsoid((0, 1.118, .000), (.141, .142, .172), euler(6))
+
+
+def cap_fn(p):
+    o = capS(p); d = np.abs(o + .002) - .0055; a = np.arctan2(p[:, 0], p[:, 2] - .02); return smax(d, (1.152 - .030 * np.cos(a) * .6 + .30 * (p[:, 2] - .02) * .25 - p[:, 1]), .004)
+
+
+K_.append(Part('cap', Prim(cap_fn), 'cap', k=0, mat='iron', relief=lambda p: fbm(p, 26, 3) * .0050 + .0020 * sstep(.3, .1, worley(p, 34, 7)[0]), soft=.008))
+K_.append(Part('capband', Prim(lambda p: smax(np.abs(capS(p) - .002) - .0075, np.abs(p[:, 1] - (1.160 - .018 * np.cos(np.arctan2(p[:, 0], p[:, 2] - .02)) + .075 * (p[:, 2] - .02))) - .0120, .004)), 'cap', k=.002, mat='steel', relief=lambda p: fbm(p, 40, 3) * .002, soft=.006))
+K_.append(Part('comb', Prim(lambda p: smax(np.abs(capS(p) - .004) - .0085, np.maximum(np.abs(p[:, 0]) - .0115, 1.16 - p[:, 1]), .003)), 'cap', k=.002, mat='steel', soft=.006))
+K_.append(Part('nasal', tube([(0, 1.158, .170), (0, 1.128, .185), (0, 1.096, .202)], [.0165, .0140, .0100], n=6, k=.004, squash=((0, .35, 1), .42)), 'cap', k=.004, mat='steel', soft=.006))
+K_.append(Part('crest', cone((0, 1.245, .010), (-.012, 1.335, -.030), .0210, .0016), 'cap', k=.008, mat='iron', soft=.006))
+pc = np.array([-.168, .905, -.020]); pS = ellipsoid(pc, (.066, .060, .074), euler(0, 0, -24))
+for i, (dy, g) in enumerate(((.0, .010), (-.030, .004))):
+    K_.append(Part(f'pauld{i}', Prim(lambda p, dy=dy, g=g: smax(np.abs(pS(p - np.array([-dy * .3, dy, 0], F)) - g) - .0052, (pc[1] - .012 + dy - p[:, 1]) * .75 + (p[:, 0] - pc[0] - .020) * .70, .004)), 'pauld', k=.001, mat='iron', relief=lambda p: fbm(p, 38, 3) * .0034, soft=.006))
+K_.append(Part('pspike', cone(pc + [-.020, .066, .0], pc + [-.052, .128, -.006], .0150, .0014), 'pauld', k=.006, mat='iron', soft=.006))
+for q in K_:
+    q.chart = dict(board='brd', rim='rim', boss='bos', spike='bos', bar='bar', blade='bld', tang='bld', haft='hft', pommel='hft', cap='cap', capband='cap', comb='cap', nasal='cap', crest='cre', pauld0='pa0', pauld1='pa1', pspike='pas').get(q.name, q.name)
+kit = Body('kit', K_, res=.0036, tris=5200, soft=.006, slot='kit'); kit.extent = 1.3; kit.keep = .0006
+kit.split = dict(brd=[(1, 0, 0), (-1, 0, 0)], bld=[(1, 0, 0), (-1, 0, 0)], cap=[(0, 1, .6), (0, 1, -.6), (0, -1, 0)], rim=4, pa0=[(0, 1, 0), (0, -1, 0)], pa1=[(0, 1, 0), (0, -1, 0)])
 
 
 # ---------------------------------------------------------------- cloth, feathers, string
@@ -307,6 +373,14 @@ def shade(c):
         base = mix(base, cloth_col(P, one, GRIME, HIDE * 1.3, 11), patch * .9); th = sstep(.0030, .0016, np.abs(np.abs(edge_ - .0285))) * (x > .04) * (np.sin((z + y) * 420) > -.2) + sstep(.0058, .0044, np.abs(x)) * (np.sin((z - y) * 300) > .25) * (y > 1.05)
         base = mix(base, one * LINEN * .9, clamp(th) * .75)
         base, rough = finish(c, base, rough, freq=20, var=.14, edge=.55, cave=.45, ao=.45, edge_col=LINEN * .75); return dict(base=base, rough=rough)
+    if b.name == 'kit':
+        ir, st, pk, wr, sr = M('iron'), M('steel'), M('plank'), M('wrap'), M('strap'); rust = sstep(.02, .34, fbm(P, 24, 4, seed=5)); worn = edges(c, .16, .48) * sstep(-.25, .15, fbm(P, 30, 2, seed=13))
+        iron = mix(one * rgb('#35343a'), one * rgb('#6e3a1e'), rust * .70); iron = mix(iron, one * rgb('#9b9a98'), worn * .65)
+        steel = mix(one * rgb('#6f7275'), one * rgb('#57422f'), rust * .60); ky, kz = y - KH[1], z - KH[2]; keen = st * (P[:, 0] < 0) * (y < .7) * sstep(.030, .012, ky - (-.030 - .052 * clamp((kz - .075) / .30) ** 1.3)); steel = mix(steel, one * rgb('#d6d9da'), keen * .85)
+        sy, sz = y - SC[1], z - SC[2]; r = np.hypot(sy, sz); a = np.arctan2(sy, sz); wood = mix(one * rgb('#6a4a2c'), one * rgb('#2f1f14'), sstep(.50, .85, ridge(P, (40, 7, 130), 2, seed=6))); wood = tone(wood, 1 + .35 * np.sin(np.round((sz + .004 * np.sin(y * 21)) / .0615 + .5) * 4.1))
+        spiral = np.abs(((r / .058 - a / 6.2832) % 1) - .5) * 2; mark = sstep(.48, .62, spiral) * sstep(.196, .186, r) * sstep(.060, .070, r) * (P[:, 0] > SC[0] - .002) * sstep(-.24, .06, fbm(P, 26, 3, seed=8)) * (1 - crevice(c, .03, .2)); wood = mix(wood, one * rgb('#8e2b1a'), mark * .85)          # a red coil, painted by thumb
+        base = iron * ir[:, None] + steel * st[:, None] + wood * pk[:, None] + mix(one * HIDE, one * SOOT, sstep(-.1, .3, fbm(P, 20, 3)) * .5) * (wr + sr)[:, None]
+        base, rough = finish(c, base, ir * (.48 + .25 * rust) + st * (.34 + .3 * rust - .1 * keen) + pk * .74 + (wr + sr) * .7, freq=24, var=.14, edge=.40, cave=.60, ao=.5); return dict(base=base, rough=rough, metal=clamp(ir * (.85 - .55 * rust) + st * (.95 - .4 * rust)))
     wt = {k: M(k) for k in ('leather', 'strap', 'cloth', 'wrap', 'bone', 'claw', 'metal', 'wood', 'flint', 'nose', 'ear')}; sk = clamp(1 - sum(v for k, v in wt.items() if k not in ('nose', 'ear')))
     col = mix(one * MOSS, one * OLIVE, sstep(-.15, .25, blot)); col = mix(col, one * SHADOW, sstep(.05, .40, fbm(P, 6, 3, seed=9)) * .65); col = mix(col, one * SALLOW, sstep(.10, .4, fbm(P, 15, 3, seed=2)) * .45)
     red = clamp(wt['nose'] * .55 + wt['ear'] * (.35 + .5 * sstep(.18, .33, np.abs(x))) + np.exp(-((np.abs(x) - .055) ** 2 + (y - 1.045) ** 2 + (z - .14) ** 2) / .0012) * .30 * (b.name == 'headb')); col = mix(col, one * RAW, red * .62 * sstep(-.35, .15, blot))
@@ -326,8 +400,9 @@ def shade(c):
     return dict(base=base, rough=rough, metal=wt['metal'] * .8)
 
 
-creature = Creature('goblin', bones, [body, head, hood, bow, quiver, arrow, eyes, cape, skirt, feathers(), cord()], shade, ao_dist=.22, slots={
+creature = Creature('goblin', bones, [body, head, hood, bow, quiver, arrow, kit, eyes, cape, skirt, feathers(), cord()], shade, ao_dist=.22, slots={
     'main': dict(size=1024, material='goblin_body'),
+    'kit': dict(size=512, material='goblin_kit'),
     'eye': dict(size=64, material='goblin_eye', emissive=2.6, pad=2),
     'cloth': dict(size=512, material='goblin_cloth', alpha=True, double=True, pad=3)})
 creature.ss = 2

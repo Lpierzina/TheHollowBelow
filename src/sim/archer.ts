@@ -190,7 +190,9 @@ export class Archer extends Enemy {
     // someone is nearly on top of it and the arrow is not away yet: all but the bold ones think again
     if (k?.proj && !a.fired && a.t < k.windup * 0.85 && this.winded <= 0 && !this.brave(a)) { const n = this.nearest(sim); if (n && distXZ(n.p, this.p) < 2.6 + this.nerve * 1.6) { this.action = null; this.run(sim, n); return; } }
     if (!k && this.target && this.stagger <= 0) { const y = yawTo(this.p, this.target.p), u = a.t / a.dur; if (a.name === 'moon') this.face(u > 0.04 && u < 0.72 ? y + Math.PI : y, 11, dt); else if (a.name === 'taunt' || a.name === 'beckon' || a.name === 'whistle') this.face(y, 9, dt); }
+    if (a.name === 'attack7' && !a.fired && this.target) { const y = yawTo(this.p, this.target.p); a.dirX = Math.sin(y); a.dirZ = Math.cos(y); this.face(y, 9, dt); }
     super.act(sim, dt);
+    if (a.name === 'attack7' && k && !a.fired && a.t >= k.windup * 0.8 && a.t - dt < k.windup * 0.8 && this.body.grounded) { const s = this.extra.flip ? 1 : -1; for (const q of [s, -s]) { const x = Math.cos(this.yaw) * q, z = -Math.sin(this.yaw) * q; if (sim.phys.cast(this.p.x, this.p.y + 0.5, this.p.z, x, 0, z, 1.9) >= 0 || !Number.isFinite(sim.phys.ground(this.p.x + x * 1.5, this.p.y, this.p.z + z * 1.5, 0.7, 0.8))) continue; this.push.x += x * 5.5; this.push.z += z * 5.5; break; } this.vel.y = 3.6; this.body.grounded = false; sim.sfx('goblin_tumble', this.p, 0.5); } // up and sideways, and the string goes in the air
     if (a.atk?.proj && a.fired && this.action !== a) this.loosed = true;
   }
   protected override launch(...o: Parameters<Enemy['launch']>): void { super.launch(...o); o[0].gang.struck(o[0]); }

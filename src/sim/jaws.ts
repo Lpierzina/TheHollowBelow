@@ -13,7 +13,7 @@ const BRACED = 0.52;
 /** The arm that carries the weapon, where he hangs on to it: metres to the right of its middle and ahead of it; and which way he pulls from there. */
 export const ARMS: Record<string, { right: number; ahead: number; pull: [number, number] }> = { orc: { right: 0.76, ahead: 0.48, pull: [0.98, 0.18] }, warden: { right: 1.74, ahead: 0.82, pull: [1, 0.05] } };
 /** From the neck he has it by to the middle of its body, and whether it hangs there face down with its head to him, or on its back. */
-const HANG: Record<string, [number, number]> = { goblin: [0.32, 0], stalker: [0.66, Math.PI], skitterer: [0.1, Math.PI] };
+const HANG: Record<string, [number, number]> = { goblin: [0.32, 0], raider: [0.32, 0], stalker: [0.66, Math.PI], skitterer: [0.1, Math.PI] };
 /** Shakes a second, and how far the prey swings behind the head that shakes it. */
 export const SHAKES = 3.1;
 export const swing = (t: number, lag = 0): number => Math.sin(Math.max(0, t) * SHAKES * 6.2832 - lag) * clamp(t / 0.14, 0, 1);

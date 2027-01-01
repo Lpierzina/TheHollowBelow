@@ -340,6 +340,26 @@ const SK: Record<string, Clip> = {
     [.55, { y: -.07, pitch: .04, roll: .06, hy: .35, aby: .45, jaw: .4, fp: -.6, spin: -.38, live: -.8, glow: .7 }], [1.0, { y: -.09, roll: .08, hy: .50, aby: .60, jaw: .6, spin: -.50, glow: 1.0, ...allW(0) }],
     [1.18, { y: .02, roll: -.10, hy: .30, aby: -.35, spin: .7, ...front(1, .04, .05, 0), ...mid(1, .05, .06, 0), ...hind(1, .03, .05, 0) }], [1.95, { y: .03, roll: -.14, hy: .2, aby: -.65, spin: 5.3, ...front(1, .05, .05, 0), ...mid(1, .06, .05, 0), ...hind(1, .04, .04, 0) }],
     [2.22, { y: -.07, roll: .05, hy: 0, aby: .30, jaw: .2, spin: 6.283, glow: .2, ...front(0, 0, 0, 0), ...mid(0, 0, 0, 0), ...hind(0, 0, 0, 0) }], [2.5, { y: -.03, roll: 0, aby: -.08, live: -.3 }], [3, { y: 0, z: 0, pitch: 0, aby: 0, jaw: 0, fp: 0, spin: 6.283, live: 0, glow: 0 }]]),
+  // up on four legs, and down with one spear of a foreleg and then the other
+  attack6: Clip.of(S, [
+    [0, { z: 0, y: 0, pitch: 0, roll: 0, yaw: 0, hp: 0, jaw: 0, fp: 0, ab1: 0, ab2: 0, live: 0, glow: 0, rattle: 0, ...front(0, 0, 0, 0), ...mid(0, 0, 0, 0) }],
+    [.50, { z: -.10, y: .05, pitch: -.58, hp: .24, jaw: .6, fp: -.3, ab1: .36, ab2: .30, live: -.8, glow: .6, rattle: .5, ...front(1, .04, .40, .0), ...mid(0, 0, 0, 0) }],
+    [.92, { z: -.14, y: .09, pitch: -.82, hp: .42, jaw: 1.1, fp: .1, ab1: .52, ab2: .42, glow: 1.2, rattle: 1, ...front(1, .08, .52, -.02) }], [1.0, { z: -.15, pitch: -.84 }],
+    [1.16, { z: .10, y: .05, pitch: -.50, yaw: -.16, roll: -.16, hp: .30, rattle: 0, ab1: .30, w0: 1, x0: -.20, y0: .02, z0: .30, w1: 1, x1: .10, y1: .52, z1: -.02 }],
+    [1.36, { z: .06, pitch: -.62, yaw: .05, roll: .05, x0: -.02, y0: .34, z0: .12, x1: .10, y1: .54, z1: .0 }],
+    [1.60, { z: .18, y: .03, pitch: -.38, yaw: .18, roll: .16, hp: .22, jaw: .9, x0: .05, y0: .26, z0: .06, x1: -.20, y1: .02, z1: .32 }],
+    [1.95, { z: .18, y: -.02, pitch: -.14, yaw: .10, roll: .06, hp: .10, jaw: .2, fp: -.4, ab1: .08, ab2: 0, glow: .2, x0: 0, y0: .06, z0: .08, w1: 1, x1: -.10, y1: .0, z1: .22 }],
+    [2.30, { y: -.08, pitch: .06, yaw: 0, roll: 0, live: -.4, ...front(0, 0, 0, 0) }], [3, { z: 0, y: 0, pitch: 0, hp: 0, jaw: 0, fp: 0, ab1: 0, ab2: 0, live: 0, glow: 0 }]]),
+  // flat and straight ahead with its jaws wide open, and a toss of the head at the end of it
+  attack7: Clip.of(S, [
+    [0, { z: 0, y: 0, pitch: 0, hp: 0, jaw: 0, fp: 0, ab1: 0, ab2: 0, live: 0, glow: 0, rattle: 0 }],
+    [.35, { z: -.10, y: -.09, pitch: .04, hp: .12, jaw: .3, fp: -.9, ab2: .3, live: -.7, glow: .5 }], [.60, { z: -.16, y: -.11, jaw: .9, rattle: .8 }], [.78, { z: -.12, jaw: .5 }], [1.0, { z: -.18, y: -.12, pitch: .07, hp: .14, jaw: 1.2, fp: -1.1, ab1: -.1, ab2: .2, rattle: 1, glow: 1 }],
+    [1.15, { z: .10, y: -.07, pitch: .05, hp: .04, rattle: .3 }], [1.70, { z: .12, y: -.06, pitch: .05, hp: .06, jaw: 1.15 }], [1.90, { z: .20, y: .03, pitch: -.34, hp: -.42, jaw: -.05, fp: -.3, ab2: -.3, ...front(.6, 0, .10, .06) }],
+    [2.20, { z: .10, y: -.09, pitch: .10, hp: .12, jaw: .3, ab1: 0, ab2: 0, rattle: 0, live: -.5, ...front(0, 0, 0, 0) }], [3, { z: 0, y: 0, pitch: 0, hp: 0, jaw: 0, fp: 0, live: 0, glow: 0 }]]),
+  // beats the blow aside with both forelegs
+  parry: Clip.of(S, [
+    [0, { z: 0, y: 0, pitch: 0, yaw: 0, roll: 0, hp: 0, jaw: 0, fp: 0, ab1: 0, ab2: 0, live: 0, glow: 0, ...front(0, 0, 0, 0) }], [.14, { z: -.10, y: .02, pitch: -.42, hp: .34, jaw: .1, fp: -.9, ab1: .22, live: -.8, ...front(1, -.24, .38, .02) }], [.34, { z: -.08, pitch: -.44, glow: .6, ...front(1, -.25, .40, .05) }],
+    [.52, { z: .06, y: .02, pitch: -.36, roll: .16, yaw: -.12, hp: .05, jaw: 1.1, fp: -.2, ...front(1, .24, .34, .16) }], [.72, { z: .05, pitch: -.20, roll: .05, jaw: .7, ...front(1, .20, .18, .10) }], [1, { z: 0, y: 0, pitch: 0, yaw: 0, roll: 0, hp: 0, jaw: 0, fp: 0, ab1: 0, live: 0, glow: 0, ...front(0, 0, 0, 0) }]]),
   // springs aside, all six legs off the floor
   hop: Clip.of(S, [
     [0, { y: 0, pitch: 0, roll: 0, jaw: 0, fp: 0, ab2: 0, live: 0, ...allW(0), ...front(0, 0, 0, 0), ...mid(0, 0, 0, 0), ...hind(0, 0, 0, 0) }], [.08, { y: -.09, live: -1, fp: -.8, ...allW(0) }],
@@ -398,9 +418,11 @@ const SK: Record<string, Clip> = {
     [.84, { z: .04, y: -.07, pitch: .10, hp: .05, jaw: .2, fp: .3, ab1: .1, ab2: .3, glow: .9, ...hind(0, 0, 0, 0) }], [.92, { y: .02, pitch: -.04 }], [1, { z: 0, y: 0, pitch: 0, roll: 0, hp: 0, jaw: 0, fp: 0, ab1: 0, ab2: 0, live: 0, glow: 0 }]]),
 };
 
+const FLIPS = /^(attack[356]|parry)$/;
+
 export function createSkittererAnimator(root: Object3D): Animator {
   const rig = new Rig(root), mats = ownMaterials(root), m = new Motion(S.count), feet = new Feet(HOME, [0, .5, .5, 0, 0, .5]), P = new Float32Array(3), SL = new Float32Array(2);
-  const body = rig.i('body'), ab1 = rig.i('abdomen1'), ab2 = rig.i('abdomen2'), head = rig.i('head'), up = rig.i('jaw_up'), lo = rig.i('jaw_lo');
+  const body = rig.i('body'), ab1 = rig.i('abdomen1'), ab2 = rig.i('abdomen2'), head = rig.i('head'), up = rig.i('jaw_up'), lo = rig.i('jaw_lo'), crest = [rig.i('crest1'), rig.i('crest2'), rig.i('crest3')], growth = rig.i('growth');
   const legs: { hip: number; limb: Limb; side: number; row: number }[] = [];
   for (const k of ['f', 'm', 'h']) for (const s of ['l', 'r']) { const i = legs.length, h = HOME[i]; legs.push({ hip: rig.i(`leg_${k}1_${s}`), limb: new Limb(rig, rig.i(`leg_${k}2_${s}`), rig.i(`leg_${k}3_${s}`), h[0], .004, h[2]), side: s === 'l' ? 1 : -1, row: 'fmh'.indexOf(k) }); }
   const frond = ['l', 'r'].map((s) => { const k = s === 'l' ? 1 : -1; return { side: k, a: rig.i('frond1_' + s), t2: new Trail(rig, rig.i('frond2_' + s), .05 * k, .085, .08, 3.4, .32), t3: new Trail(rig, rig.i('frond3_' + s), .093 * k, -.005, .23, 2.6, .28) }; });
@@ -412,8 +434,8 @@ export function createSkittererAnimator(root: Object3D): Animator {
       const dt = clamp(rawDt, 0, .1), k = root.scale.x || 1; time += dt; const dead = v.mode === 'dead', act = dead ? 'death' : v.action, ph = dead && v.action !== 'death' ? 1 : v.phase, clip = SK[act], T = m.target;
       if (act === 'hit' && (was !== act || ph < wasPh - .5)) dir = Math.random() < .5 ? -1 : 1; was = act; wasPh = ph;
       m.begin(); if (clip) clip.add(T, ph); if (act === 'hit') { T[S.yaw] *= dir; T[S.roll] *= dir; }
-      if (!met) { met = true; individual(mats, 'skitterer_body', v); }
-      if (act === 'hop') { const way = v.extra.way ?? 0; T[S.roll] *= -way; if (!way) T[S.pitch] = T[S.pitch] * 2.6; } else if (v.extra.flip && (act === 'attack3' || act === 'attack5')) for (const i of [S.yaw, S.roll, S.hy, S.aby, S.spin]) T[i] *= -1;
+      if (!met) { met = true; individual(mats, 'skitterer_body', v); } const breed = Math.round(v.extra.guise ?? 0); for (const b of crest) rig.s[b] = breed === 1 ? 1 : .0001; rig.s[growth] = breed === 2 ? 1 : .0001;
+      if (act === 'hop') { const way = v.extra.way ?? 0; T[S.roll] *= -way; if (!way) T[S.pitch] = T[S.pitch] * 2.6; } else if (v.extra.flip && FLIPS.test(act)) { for (const i of [S.yaw, S.roll, S.hy, S.aby, S.spin]) T[i] *= -1; for (const i of [S.w0, S.x0, S.y0, S.z0]) { const t = T[i]; T[i] = T[i + 1]; T[i + 1] = t; } }
       m.resolve(dt, act, ph, act === 'hit' ? 26 : act === 'hop' ? 30 : act ? 17 : 11, act === 'emerge');
       const c = m.v, spin = c[S.spin], jolt = v.extra.jolt ?? 0; v.yaw += spin; root.rotation.y = spin; const live = clamp(1 + c[S.live]), sp = v.speed, run = smooth(.3, 4, sp), calm = live * (1 - run);
       // ---- feet

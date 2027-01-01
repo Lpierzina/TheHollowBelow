@@ -8,7 +8,7 @@ import type { Sim } from './sim.ts';
 import { frail } from './prowl.ts';
 import { Warden } from './warden.ts';
 
-export interface Projectile { id: number; kind: string; p: Vec3; prev: Vec3; v: Vec3; owner: Actor; k: AttackDef; mult: number; life: number; g: number; home: Actor | null; hits: Set<Actor>; dead: number; /** Sent by the player's own aim: where on the body it lands counts. `up` is the height it was meant for. */ aimed?: boolean; up?: number; /** Drawn all the way. */ full?: boolean; /** On its way home to the arm it came from. */ back?: boolean }
+export interface Projectile { id: number; kind: string; p: Vec3; prev: Vec3; v: Vec3; owner: Actor; k: AttackDef; mult: number; life: number; g: number; home: Actor | null; hits: Set<Actor>; dead: number; /** Sent by the player's own aim: where on the body it lands counts. `up` is the height it was meant for. */ aimed?: boolean; up?: number; /** Drawn all the way. */ full?: boolean; /** On its way home to the arm it came from. */ back?: boolean; /** Metres since the floor last stood up. */ gone?: number }
 export interface HitOpts { poise?: number; push?: number; env?: boolean; from?: Vec3; armorBreak?: number; kind?: string; light?: boolean }
 
 /** Hit detection, damage rules and projectiles. */
@@ -19,7 +19,7 @@ export class Combat {
 
   /** Player or partner damage after gear and level bonuses. */
   private scale(src: Actor, k: AttackDef, a: Action | null): number {
-    const s = this.sim; let d = k.dmg * (a?.mult ?? 1); if (src.foe) return src instanceof Enemy && src.band ? d * (src.band === 'watch' ? 0.58 : 0.72) : d; /* those the Warden calls are no guards on a full night's sleep */
+    const s = this.sim; let d = k.dmg * (a?.mult ?? 1); if (src.foe) return src instanceof Enemy && src.band ? d * (src.band === 'watch' ? 0.58 : src.band === 'wave' ? 0.8 : 0.72) : d; /* those who are called in a hurry are no guards on a full night's sleep */
     d *= 1 + (s.level - 1) * 0.05; if (src instanceof Hero) d *= 1 + s.bonus('damage'); else d *= 1 + s.bonus('companion');
     return s.actor === src ? d : d * 0.65;
   }
@@ -87,7 +87,7 @@ export class Combat {
     s.enterCombat();
   }
   blast(src: Actor, at: Vec3, k: AttackDef, a: Action | null): void {
-    const s = this.sim; s.fx(src.foe ? 'slam' : k.anim === 'cast' && !k.proj ? 'quake' : k.sfx === 'barrier_burst' ? 'barrier_burst' : 'slam', at, (k.blast ?? 2) / 2.4); if (k.shake) s.emit({ t: 'shake', amt: k.shake * 0.7, x: at.x, y: at.y, z: at.z });
+    const s = this.sim; s.fx(k.sfx === 'stalker_shriek' ? 'shriek' : src.foe ? 'slam' : k.anim === 'cast' && !k.proj ? 'quake' : k.sfx === 'barrier_burst' ? 'barrier_burst' : 'slam', at, (k.blast ?? 2) / 2.4); if (k.shake) s.emit({ t: 'shake', amt: k.shake * 0.7, x: at.x, y: at.y, z: at.z });
     for (const t of this.targets(src)) { if (!t.alive || a?.hits.has(t)) continue; if (distXZ(t.p, at) - t.radius > k.blast! || Math.abs(t.p.y - at.y) > 2.6) continue; if (!s.phys.sees({ x: at.x, y: at.y + 0.9, z: at.z }, t.chest())) continue; a?.hits.add(t); if (this.missed(t, k)) continue; this.apply(src, t, k, this.scale(src, k, a), a, at); }
   }
   shoot(src: Actor, k: AttackDef, a: Action): void {
@@ -95,7 +95,7 @@ export class Combat {
     const o = { x: src.p.x + a.dirX * 0.55, y: src.p.y + src.height * 0.74, z: src.p.z + a.dirZ * 0.55 };
     // keep the muzzle out of walls
     if (!s.phys.sees(src.chest(), o)) { o.x = src.p.x; o.z = src.p.z; }
-    let yaw = Math.atan2(a.dirX, a.dirZ), pitch = src.foe ? 0 : a.aimY; const sp = (k.speed ?? 20) * (1 + (a.drawn ?? 0) * 0.35), g = k.proj === 'arrow' ? 3 : k.proj === 'knife' ? 4 : k.proj === 'shard' ? 5 : 0;
+    let yaw = Math.atan2(a.dirX, a.dirZ), pitch = src.foe ? 0 : a.aimY; const sp = (k.speed ?? 20) * (1 + (a.drawn ?? 0) * 0.35), g = k.proj === 'arrow' ? 3 : k.proj === 'knife' ? 4 : k.proj === 'shard' ? 5 : k.proj === 'pot' ? 11 : 0; if (k.proj === 'rift') { this.projectiles.push({ id: this.pid++, kind: 'rift', p: { x: src.p.x + a.dirX * 0.9, y: src.p.y, z: src.p.z + a.dirZ * 0.9 }, prev: { ...src.p }, v: { x: a.dirX * k.speed!, y: 0, z: a.dirZ * k.speed! }, owner: src, k, mult: 1, life: 1.05, g: 0, home: null, hits: new Set(), dead: 0, gone: 0 }); return; }
     if (aim) { // to the very spot, allowing for the drop, and for most of the way a creature gets meanwhile
       const t = Math.hypot(aim.x - o.x, aim.y - o.y, aim.z - o.z) / sp, v = aim.foe?.vel, X = aim.x + (v ? v.x * t * 0.8 : 0) - o.x, Z = aim.z + (v ? v.z * t * 0.8 : 0) - o.z, d = Math.hypot(X, Z); if (d > 0.4) { yaw = Math.atan2(X, Z); pitch = Math.atan2(aim.y - o.y + 0.5 * g * t * t, d); }
     } else if (tgt?.alive) { const c = tgt instanceof Warden ? { x: tgt.p.x, y: tgt.p.y + 3, z: tgt.p.z } : tgt.chest(), d = Math.hypot(c.x - o.x, c.z - o.z), t = d / sp, lead = src.foe ? 0.35 : 0.75; const X = c.x + tgt.vel.x * t * lead, Z = c.z + tgt.vel.z * t * lead; if (!src.foe || d < (k.proj === 'arrow' ? 24 : 14)) { if (!src.foe) yaw = Math.atan2(X - o.x, Z - o.z); pitch = Math.atan2(c.y - o.y + 0.5 * g * t * t, Math.max(d, 0.5)); } }
@@ -103,6 +103,13 @@ export class Combat {
       const y = yaw + (n > 1 ? (i - (n - 1) / 2) * (k.spread ?? 0.1) : 0), c = Math.cos(pitch);
       this.projectiles.push({ id: this.pid++, kind: k.proj!, p: { ...o }, prev: { ...o }, v: { x: Math.sin(y) * c * sp, y: Math.sin(pitch) * sp, z: Math.cos(y) * c * sp }, owner: src, k, mult: a.mult ?? 1, life: k.proj === 'shield' ? 0.5 + 0.35 * (a.drawn ?? 0) : 2.4, g, home: k.proj === 'bolt' || k.proj === 'ember' ? tgt ?? null : null, hits: new Set(), dead: 0, full: a.drawn === 1, aimed: !!aim, up: aim?.foe ? aim.y - aim.foe.p.y : undefined });
     }
+  }
+  /** Runs along the floor, up and down with it, and throws it up in spikes. Whoever has both feet off the ground, or is already past, is none the worse for it. */
+  private rift(q: Projectile, dt: number): void {
+    const s = this.sim; copy(q.prev, q.p); if (q.dead > 0) { q.dead += dt; return; } q.life -= dt; const sp = Math.hypot(q.v.x, q.v.z), dx = q.v.x / sp, dz = q.v.z / sp, l = sp * dt, wall = s.phys.cast(q.p.x, q.p.y + 0.45, q.p.z, dx, 0, dz, l + 0.2), x = q.p.x + dx * l, z = q.p.z + dz * l, y = s.phys.ground(x, q.p.y, z, 0.6, 0.9);
+    if (q.life <= 0 || wall >= 0 || !Number.isFinite(y)) { q.dead = 0.01; if (wall >= 0) s.fx('crystal', { x: q.p.x, y: q.p.y + 0.4, z: q.p.z }, 1); return; } q.p.x = x; q.p.y = y; q.p.z = z; q.gone! += l;
+    if (q.gone! > 0.62) { q.gone = 0; const w = (Math.random() - 0.5) * 0.5; s.emit({ t: 'fx', id: 'rift', x: x - dz * w, y, z: z + dx * w, dx, dy: 0, dz, s: 0.75 + Math.random() * 0.45, kind: String(q.owner.extra.guise ?? 0) }); if (Math.random() < 0.5) s.sfx('crystal_crack', q.p, 0.4); }
+    const fake = { mult: q.mult, hits: q.hits } as unknown as Action; for (const t of this.targets(q.owner)) if (t.alive && !q.hits.has(t) && distXZ(t.p, q.p) < t.radius + 0.55 && t.p.y - y < 0.5 && t.p.y - y > -0.8) { q.hits.add(t); this.apply(q.owner, t, q.k, this.scale(q.owner, q.k, fake), fake, { x: q.p.x - dx, y, z: q.p.z - dz }); }
   }
   /** Whether somebody's shield is in the air. */
   away(a: Actor): boolean { return this.projectiles.some((q) => q.kind === 'shield' && q.owner === a); }
@@ -115,7 +122,7 @@ export class Combat {
   update(dt: number): void {
     const s = this.sim;
     for (const q of this.projectiles) {
-      if (q.back) { this.home(q, dt); continue; }
+      if (q.back) { this.home(q, dt); continue; } if (q.kind === 'rift') { this.rift(q, dt); continue; }
       copy(q.prev, q.p); if (q.dead > 0) { q.dead += dt; continue; } q.life -= dt; if (q.life <= 0) { if (q.kind === 'shield') { q.back = true; q.life = 0; } else q.dead = 0.01; continue; }
       if (q.home?.alive) { const c = q.up !== undefined ? { x: q.home.p.x, y: q.home.p.y + q.up, z: q.home.p.z } : q.home instanceof Warden ? { x: q.home.p.x, y: q.home.p.y + 3, z: q.home.p.z } : q.home.chest(), sp = Math.hypot(q.v.x, q.v.y, q.v.z), dx = c.x - q.p.x, dy = c.y - q.p.y, dz = c.z - q.p.z, l = Math.hypot(dx, dy, dz) || 1, r = Math.min(1, dt * 5); q.v.x += ((dx / l) * sp - q.v.x) * r; q.v.y += ((dy / l) * sp - q.v.y) * r; q.v.z += ((dz / l) * sp - q.v.z) * r; }
       q.v.y -= q.g * dt; const sp = Math.hypot(q.v.x, q.v.y, q.v.z), step = sp * dt, dx = q.v.x / sp, dy = q.v.y / sp, dz = q.v.z / sp, wall = s.phys.cast(q.p.x, q.p.y, q.p.z, dx, dy, dz, step + 0.05); const reach = wall >= 0 ? wall : step;

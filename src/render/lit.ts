@@ -51,6 +51,10 @@ export function initVolumes(L: LightVolume): void {
     const s = m.slice(); for (let o = 0; o < m.length; o++) { const p = Math.floor(o / d) % n; m[o] = (s[p > 0 ? o - d : o] + 2 * s[o] + s[p < n - 1 ? o + d : o] + 2) >> 2; }
   }
   U.uMed.value = tex3(m, X, Y, Z); U.uMedMin.value.set(...BOUNDS.min); U.uMedInv.value.set(1 / (X * c), 1 / (Y * c), 1 / (Z * c));
+  initNoise();
+}
+/** The grain that everything worn, dissolving or misty is made with. */
+export function initNoise(): void {
   // tiling value noise, two octaves in rg and a slow one in b
   const N = 32, q = new Uint8Array(N * N * N * 4); let seed = 91; const rnd = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
   const base = (n: number) => { const g = Float32Array.from({ length: n * n * n }, rnd); return (x: number, y: number, z: number) => { const f = n / N, a = x * f, b = y * f, e = z * f, i = Math.floor(a), j = Math.floor(b), k = Math.floor(e), s = (t: number) => t * t * (3 - 2 * t), u = s(a - i), v = s(b - j), w = s(e - k), G = (p: number, r: number, t: number) => g[(p % n) + n * ((r % n) + n * (t % n))]; const L2 = (p: number, r: number, t: number) => p + (r - p) * t; return L2(L2(L2(G(i, j, k), G(i + 1, j, k), u), L2(G(i, j + 1, k), G(i + 1, j + 1, k), u), v), L2(L2(G(i, j, k + 1), G(i + 1, j, k + 1), u), L2(G(i, j + 1, k + 1), G(i + 1, j + 1, k + 1), u), v), w); }; };

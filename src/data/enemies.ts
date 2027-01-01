@@ -49,10 +49,15 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
       { anim: 'attack4', windup: 0.66, active: 0.12, recover: 0.6, dmg: 7, poise: 6, proj: 'spit', speed: 11, push: 1, sfx: 'skitter_spit', min: 3.2, max: 7.5, cd: 6, w: 0.8 },
       // whips round for whoever got behind it
       { anim: 'attack5', windup: 0.44, active: 0.2, recover: 0.55, dmg: 8, poise: 12, range: 1.35, arc: 360, push: 4, sfx: 'skitter_leap', min: 0, max: 1.2, cd: 4.5, w: 0.7, wide: true },
+      // rears up, and both forelegs come down like spikes, one after the other
+      { anim: 'attack6', windup: 0.6, active: 0.46, recover: 0.6, dmg: 8, poise: 11, range: 1.6, arc: 80, lunge: 2.4, push: 1.6, beats: [0.16, 0.6], sfx: 'skitter_bite', min: 0, max: 1.6, cd: 4.5, w: 0.8 },
+      // flat to the floor with its jaws wide open, straight through whoever stands there
+      { anim: 'attack7', windup: 0.58, active: 0.5, recover: 0.7, dmg: 11, poise: 18, range: 1.15, arc: 120, lunge: 7.6, push: 4.5, sfx: 'skitter_leap', min: 2, max: 4.8, cd: 6, w: 0.9 },
     ],
     defend: [
       { anim: 'hop', kind: 'hop', time: 0.42, from: 0.06, to: 0.62, cd: 2.6, p: 0.3, shot: 0.3, speed: 6.4, ways: ['side', 'back'], answer: [['attack1', 0.3], ['attack2', 0.3]], sfx: 'skitter_hop' },
       { anim: 'block', kind: 'block', time: 0.85, from: 0.12, to: 0.9, cd: 4, p: 0.2, through: 0.35, answer: [['attack3', 0.5], ['attack5', 0.3]], sfx: 'skitter_guard' },
+      { anim: 'parry', kind: 'parry', time: 0.6, from: 0.08, to: 0.6, cd: 5, p: 0.12, answer: [['attack6', 0.4], ['attack1', 0.4]], sfx: 'skitter_guard' },
     ],
     xp: 12, drops: [{ item: 'ore', chance: 0.18 }, { item: 'draught', chance: 0.05 }], weak: 'Its glowing abdomen: strike from behind, or while it lies stunned on its back.',
   },
@@ -65,11 +70,17 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
       { anim: 'attack3', windup: 0.62, active: 0.36, recover: 0.75, dmg: 19, poise: 26, range: 1.7, arc: 100, lunge: 10.5, push: 5, sfx: 'stalker_pounce', min: 2.6, max: 5.6, cd: 5.5 },
       // drops low and reaps the legs all the way round
       { anim: 'attack4', windup: 0.56, active: 0.24, recover: 0.65, dmg: 15, poise: 24, range: 2.35, arc: 320, reachY: 1.2, push: 3.5, sfx: 'stalker_swipe', min: 0, max: 2.1, cd: 4.5, w: 0.8, wide: true },
+      // left, right, and both
+      { anim: 'attack5', windup: 0.58, active: 0.84, recover: 0.8, dmg: 9, poise: 12, range: 2.15, arc: 110, lunge: 2.6, push: 2.2, beats: [0.1, 0.42, 0.82], sfx: 'stalker_swipe', min: 0, max: 2.3, cd: 6, w: 0.85 },
+      // throws its mantle open and screams: it hurts little, but it sends people reeling
+      { anim: 'attack6', windup: 0.9, active: 0.3, recover: 0.8, dmg: 5, poise: 32, blast: 3.3, push: 8, sfx: 'stalker_shriek', min: 0, max: 2.9, cd: 11, w: 0.6, wide: true, then: [['attack3', 0.5]] },
     ],
     defend: [
       { anim: 'special', kind: 'hop', time: 0.8, from: 0.2, to: 0.7, cd: 5, p: 0.24, speed: 8.6, ways: ['back'], answer: [['attack3', 0.6]], sfx: 'stalker_leap' },
       { anim: 'slip', kind: 'hop', time: 0.46, from: 0.05, to: 0.6, cd: 3.4, p: 0.24, shot: 0.45, speed: 5.6, ways: ['side'], answer: [['attack1', 0.45], ['attack4', 0.2]], sfx: 'stalker_leap' },
-      { anim: 'parry', kind: 'parry', time: 0.62, from: 0.08, to: 0.75, cd: 4.5, p: 0.26, answer: [['attack1', 0.75]], sfx: 'stalker_parry' },
+      { anim: 'parry', kind: 'parry', time: 0.62, from: 0.08, to: 0.75, cd: 4.5, p: 0.26, answer: [['attack1', 0.45], ['attack5', 0.35]], sfx: 'stalker_parry' },
+      { anim: 'veil', kind: 'block', time: 0.95, from: 0.12, to: 0.85, cd: 6, p: 0.16, shot: 0.16, through: 0.3, answer: [['attack4', 0.5], ['attack6', 0.3]], sfx: 'stalker_parry' },
+      { anim: 'duck', kind: 'hop', time: 0.52, from: 0.1, to: 0.68, cd: 4.5, p: 0.14, shot: 0.2, speed: 0, answer: [['attack4', 0.7]], sfx: 'stalker_leap' },
     ],
     xp: 34, drops: [{ item: 'glowquartz', chance: 0.5 }, { item: 'draught', chance: 0.2 }], weak: 'It bares its pale throat when it rears up. Hit it then.',
   },
@@ -81,9 +92,14 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
       { anim: 'special', windup: 1, active: 0.12, recover: 0.9, dmg: 10, poise: 10, proj: 'shard', count: 7, spread: 0.32, speed: 13, sfx: 'crawler_shards', min: 3.5, max: 10, cd: 9 },
       // swings the whole shell round, for whoever thought its flank was safe
       { anim: 'attack3', windup: 0.78, active: 0.32, recover: 0.85, dmg: 17, poise: 34, range: 1.55, arc: 360, push: 8, sfx: 'crawler_whirl', min: 0, max: 1.5, cd: 5, wide: true },
+      // ploughs its horn through the floor, and the stone in front of it stands up in spikes
+      { anim: 'attack4', windup: 0.95, active: 0.12, recover: 1, dmg: 17, poise: 30, proj: 'rift', speed: 9, push: 4, sfx: 'crawler_shards', min: 2, max: 8, cd: 8, w: 0.9 },
+      // one short hook of the horn
+      { anim: 'attack5', windup: 0.46, active: 0.16, recover: 0.6, dmg: 12, poise: 20, range: 1.5, arc: 80, lunge: 2.4, push: 4.5, sfx: 'crawler_ram', min: 0, max: 1.5, cd: 3.4, w: 0.8, then: [['attack2', 0.25]] },
     ],
     defend: [
       { anim: 'tuck', kind: 'block', time: 1.7, from: 0.12, to: 0.88, cd: 8, p: 0.22, shot: 0.12, through: 0.25, answer: [['special', 0.45], ['attack3', 0.4]], sfx: 'crawler_tuck' },
+      { anim: 'brace', kind: 'parry', time: 0.75, from: 0.1, to: 0.7, cd: 6, p: 0.2, answer: [['attack5', 0.8]], sfx: 'crawler_tuck' },
     ],
     xp: 48, drops: [{ item: 'glowquartz', chance: 1 }, { item: 'ore', chance: 0.6 }], weak: 'Heavy blows crack its crystal shell. Let it charge into stone and it will tip over.',
   },
@@ -99,6 +115,14 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
       { anim: 'attack4', windup: 0.55, active: 0.14, recover: 0.7, dmg: 16, poise: 26, range: 2.35, arc: 44, lunge: 2.4, push: 6, sfx: 'orc_jab', min: 0.4, max: 2.2, cd: 5, w: 0.8, then: [['attack3', 0.3]] },
       // three strides and everything behind the edge
       { anim: 'attack5', windup: 1, active: 0.34, recover: 1.25, dmg: 42, poise: 46, range: 2.1, arc: 110, lunge: 6.4, push: 9, sfx: 'orc_sweep', min: 2.4, max: 4.6, cd: 8, shake: 0.4 },
+      // the sole of its boot, for whoever thought to stand under the haft
+      { anim: 'attack6', windup: 0.5, active: 0.16, recover: 0.65, dmg: 14, poise: 36, range: 1.5, arc: 70, lunge: 1.6, push: 11, sfx: 'orc_shove', min: 0, max: 1.1, cd: 6, w: 0.9, then: [['attack5', 0.45]] },
+      // from behind its heel, up past somebody's chin
+      { anim: 'attack7', windup: 1, active: 0.2, recover: 1, dmg: 33, poise: 48, range: 2.35, arc: 70, lunge: 2.2, push: 9, sfx: 'orc_sweep', min: 0.3, max: 2.3, cd: 5.5, w: 0.8, shake: 0.2, then: [['attack2', 0.3]] },
+    ],
+    defend: [
+      { anim: 'catch', kind: 'parry', time: 0.75, from: 0.06, to: 0.6, cd: 7, p: 0.16, answer: [['attack4', 0.5], ['attack6', 0.4]], sfx: 'orc_block' },
+      { anim: 'sway', kind: 'hop', time: 0.62, from: 0.08, to: 0.62, cd: 5, p: 0.16, shot: 0.12, speed: 3.4, ways: ['back'], answer: [['attack7', 0.5], ['attack5', 0.3]], sfx: 'orc_step' },
     ],
     xp: 90, drops: [{ item: 'draught', chance: 1 }, { item: 'ore', chance: 1 }], weak: 'Slow, and proud of it. The flat of the axe stops whatever comes from in front, so step round behind it, or roll through the great overhead chop: the blade sticks fast in the floor, and then it is yours.',
   },
@@ -113,12 +137,38 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
       { anim: 'attack4', windup: 0.4, active: 0.15, recover: 0.5, dmg: 7, poise: 14, range: 1.65, arc: 190, push: 5.5, sfx: 'goblin_swat', min: 0, max: 1.5, cd: 2.8 },
       // three on the string at once, the bow held flat
       { anim: 'attack5', windup: 1.2, active: 0.12, recover: 0.5, dmg: 7, poise: 8, push: 2, proj: 'arrow', count: 3, spread: 0.17, speed: 19, sfx: 'goblin_shoot', min: 3, max: 11, cd: 4.5, w: 0.6 },
+      // a clay pot with fire in it, lobbed over whatever stands in between
+      { anim: 'attack6', windup: 0.95, active: 0.12, recover: 0.7, dmg: 13, poise: 16, push: 4, proj: 'pot', speed: 10.5, blast: 1.9, sfx: 'goblin_swat', min: 4, max: 11, cd: 9, w: 0.6 },
+      // up and sideways, and looses in the air
+      { anim: 'attack7', windup: 0.9, active: 0.14, recover: 0.5, dmg: 10, poise: 9, push: 2, proj: 'arrow', speed: 21, sfx: 'goblin_shoot', min: 3, max: 12, cd: 4, w: 0.7 },
     ],
     defend: [
       { anim: 'tumble', kind: 'hop', time: 0.55, from: 0.05, to: 0.7, cd: 3, p: 0.32, shot: 0.35, speed: 6, ways: ['side', 'back'], answer: [['attack3', 0.35]], sfx: 'goblin_tumble' },
       { anim: 'duck', kind: 'hop', time: 0.5, from: 0.14, to: 0.72, cd: 3, p: 0.18, shot: 0.15, speed: 0, answer: [['attack1', 0.4], ['attack4', 0.4]], sfx: 'goblin_tumble' },
+      { anim: 'flip', kind: 'hop', time: 0.62, from: 0.08, to: 0.68, cd: 4, p: 0.2, shot: 0.1, speed: 6.6, ways: ['back'], answer: [['attack2', 0.3], ['attack5', 0.25]], sfx: 'goblin_tumble' },
     ],
     xp: 18, drops: [{ item: 'ore', chance: 0.35 }, { item: 'draught', chance: 0.15 }], weak: 'It shoots, then runs for cover. Roll through the arrow or guard against it, then chase it down before it can hide. Any blow spoils its aim.',
+  },
+  raider: {
+    kind: 'raider', name: 'Goblin Raider', hp: 66, poise: 26, staggerTime: 1.6, walk: 1.5, run: 4.9, accel: 28, turn: 7, radius: 0.38, height: 1.25, sight: 12, fov: 160, hearing: 1.1,
+    attacks: [
+      { anim: 'attack1', windup: 0.46, active: 0.16, recover: 0.5, dmg: 10, poise: 10, range: 1.55, arc: 110, lunge: 3.2, push: 2, sfx: 'goblin_stab', min: 0, max: 1.6, cd: 1.8, then: [['attack2', 0.45]] },
+      { anim: 'attack2', windup: 0.5, active: 0.16, recover: 0.55, dmg: 11, poise: 12, range: 1.55, arc: 110, lunge: 3.2, push: 2.5, sfx: 'goblin_stab', min: 0, max: 1.6, cd: 2.4, then: [['attack4', 0.25]] },
+      // off both feet, cleaver first
+      { anim: 'attack3', windup: 0.66, active: 0.34, recover: 0.8, dmg: 17, poise: 24, range: 1.35, arc: 80, lunge: 8.4, push: 4, sfx: 'goblin_swat', min: 2.2, max: 4.6, cd: 5.5 },
+      // the boss of the shield
+      { anim: 'attack4', windup: 0.4, active: 0.16, recover: 0.5, dmg: 6, poise: 26, range: 1.3, arc: 90, lunge: 4, push: 7, sfx: 'block_shield', min: 0, max: 1.3, cd: 4, w: 0.8, then: [['attack1', 0.35]] },
+      // at the shins
+      { anim: 'attack5', windup: 0.48, active: 0.18, recover: 0.6, dmg: 9, poise: 16, range: 1.7, arc: 190, reachY: 0.9, push: 2.5, sfx: 'goblin_swat', min: 0, max: 1.5, cd: 4, w: 0.7 },
+      // over the rim of the shield, straight and far
+      { anim: 'attack6', windup: 0.54, active: 0.14, recover: 0.55, dmg: 12, poise: 11, range: 1.95, arc: 44, lunge: 4.4, push: 2, sfx: 'goblin_stab', min: 0.6, max: 2.3, cd: 3.2, w: 0.9 },
+    ],
+    defend: [
+      { anim: 'parry', kind: 'parry', time: 0.58, from: 0.06, to: 0.66, cd: 5, p: 0.16, answer: [['attack1', 0.45], ['attack4', 0.4]], sfx: 'block_shield' },
+      { anim: 'tumble', kind: 'hop', time: 0.55, from: 0.05, to: 0.7, cd: 3.4, p: 0.2, shot: 0.1, speed: 5.8, ways: ['side', 'back'], answer: [['attack5', 0.4], ['attack6', 0.3]], sfx: 'goblin_tumble' },
+      { anim: 'flip', kind: 'hop', time: 0.62, from: 0.08, to: 0.68, cd: 6, p: 0.1, speed: 6.2, ways: ['back'], answer: [['attack3', 0.6]], sfx: 'goblin_tumble' },
+    ],
+    xp: 24, drops: [{ item: 'ore', chance: 0.4 }, { item: 'draught', chance: 0.15 }], weak: 'What strikes its shield from in front does little. Break the guard with a heavy blow, go round it, or wait: behind its own swing it stands open.',
   },
 };
 /** Ordinary creatures return after resting at a waylight, or this many seconds after the area was last visited. */

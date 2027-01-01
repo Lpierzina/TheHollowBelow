@@ -18,7 +18,7 @@ for n, p in (('spine', 'hips'), ('chest', 'spine'), ('neck', 'chest'), ('head', 
 for s, m in (('l', 1), ('r', -1)):
     for n, p in (('clav', 'chest'), ('uarm', 'clav_' + s), ('farm', 'uarm_' + s), ('hand', 'farm_' + s), ('fing', 'hand_' + s), ('thigh', 'hips'), ('shin', 'thigh_' + s), ('foot', 'shin_' + s), ('toe', 'foot_' + s)):
         x, y, z = J[n]; bones.append((f'{n}_{s}', p, (x * m, y, z)))
-bones += [('axe', 'root', tuple(G)), ('helm', 'head', (0, 1.90, .10)), ('knot1', 'head', (0, 1.985, .035)), ('knot2', 'knot1', (0, 1.965, -.115)), ('keys', 'hips', (-.225, .985, .045)),
+bones += [('axe', 'root', tuple(G)), ('helm', 'head', (0, 1.90, .10)), ('knot1', 'head', (0, 1.985, .035)), ('knot2', 'knot1', (0, 1.965, -.115)), ('keys', 'hips', (-.225, .985, .045)), ('belly', 'spine', (0, 1.16, .10)), ('skulls', 'hips', (.200, .985, .100)),
           ('skirt_f', 'hips', (0, 1.00, .15)), ('skirt_b', 'hips', (0, 1.00, -.20)), ('fur_b', 'chest', (0, 1.62, -.20))]
 IX = {b[0]: i for i, b in enumerate(bones)}
 A = {k: np.array(v, float) for k, v in J.items()}
@@ -267,6 +267,34 @@ knot = Body('knotb', [Part('hair', kn_, [('knot1', .30), ('knot2', .62)], k=.004
                       Part('tie', cyl((0, 1.990, .034), (0, 1, -.25), .048, .020, .008), 'knot1', k=.004, mat='strap', relief=wraps((0, 1.965, .04), (0, 2.01, .03), 3), soft=.012)], res=.0066, tris=460, soft=.02, slot='main'); knot.extent = 2.3; knot.split = dict(hair=2, tie=2)
 
 
+# a plate over the gut, hung from the girth strap, and what is left of three who tried
+Bp = Prim(lambda p: trunk(p) - .0240); bc = np.array([0, 1.145, .17]); E_ = []
+
+
+def gutplate(p):
+    a = np.hypot(p[:, 0] / .185, (p[:, 1] - bc[1]) / (.150 + .020 * sstep(0, .1, np.abs(p[:, 0])))); d = np.abs(Bp(p)) - .0095; d = smax(d, (a - 1) * .15, .006); return smax(d, .06 - p[:, 2], .01)
+
+
+E_.append(Part('gutp', Prim(gutplate), 'belly', k=0, mat='iron', relief=hammered, soft=.02))
+E_.append(Part('gutr', Prim(lambda p: smax(np.hypot(Bp(p) - .004, (np.hypot(p[:, 0] / .185, (p[:, 1] - bc[1]) / (.150 + .020 * sstep(0, .1, np.abs(p[:, 0])))) - .95) * .165) - .0125, .07 - p[:, 2], .01)), 'belly', k=.003, mat='edge', relief=hammered, soft=.012))
+fz = lambda y, x=0.0: next(z for z in np.linspace(.45, .05, 400) if Bp(np.array([[x, y, z]], F))[0] < 0)
+E_.append(Part('gutk', Prim(lambda p: smax(np.abs(Bp(p) - .008) - .0075, np.maximum(np.abs(p[:, 0]) - .014, np.maximum(np.abs(p[:, 1] - bc[1]) - .142, .1 - p[:, 2])), .004)), 'belly', k=.003, mat='edge', relief=hammered, soft=.012))
+for i, (x, y) in enumerate(((.075, 1.215), (-.075, 1.215), (.105, 1.130), (-.105, 1.130), (.070, 1.055), (-.070, 1.055))):
+    E_.append(Part(f'gs{i}', ellipsoid((x, y, fz(y, x) + .008), (.0125, .0125, .0125)), 'belly', k=.003, mat='edge', soft=.01))
+E_.append(Part('boss', cone((0, bc[1], fz(bc[1]) - .004), (0, bc[1] - .004, fz(bc[1]) + .070), .034, .004), 'belly', k=.010, mat='edge', soft=.012))
+for q in E_: q.chart = 'gut'
+belly = Body('bellyb', E_, res=.0066, tris=1250, soft=.02, slot='gear'); belly.extent = 2.2; belly.split = dict(gut=[(0, 0, 1), (0, 0, -1), (1, 0, .2), (-1, 0, .2), (0, 1, 0), (0, -1, 0)])
+Z_ = []
+for i, (c0, r, yaw) in enumerate((((.205, .880, .165), .050, 30), ((.262, .850, .085), .044, 62), ((.150, .836, .215), .038, 12))):
+    R = euler(-8, yaw, 6 * (i - 1)); c0 = np.array(c0); at = lambda v, c0=c0, R=R, r=r: c0 + R.astype(float) @ (np.array(v, float) * r)
+    Z_ += [Part(f'cr{i}', ellipsoid(c0, (r * .86, r * .92, r * 1.06), R), 'skulls', k=.006, mat='bone', soft=.008), Part(f'sn{i}', ellipsoid(at((0, -.62, .66)), (r * .50, r * .52, r * .52), R), 'skulls', k=.012, mat='bone', soft=.008)]
+    for m in (1, -1): Z_.append(Part(f'so{i}{m}', ellipsoid(at((.36 * m, -.10, .98)), (r * .25, r * .22, r * .34), R), k=.004, op='sub'))
+    Z_ += [Part(f'no{i}', ellipsoid(at((0, -.48, 1.18)), (r * .10, r * .17, r * .20), R), k=.003, op='sub')]
+    Z_.append(Part(f'co{i}', tube([at((0, .80, -.1)), at((-.10, 1.5, -.5)), (c0[0] * .97, .985, c0[2] * .96)], [.0078, .0072, .0072], n=6, k=.003), 'skulls', k=.003, mat='strap', soft=.008))
+for q in Z_:
+    if q.op == 'add': q.chart = q.name[:2] + q.name[2] if q.name[:2] == 'co' else 'sk' + q.name[2]
+skulls = Body('skullsb', Z_, res=.0046, tris=1150, soft=.01, slot='gear'); skulls.extent = 1.4; skulls.keep = .01; skulls.split = {f'sk{i}': 2 for i in range(3)}
+
 # ---------------------------------------------------------------- cloth and fur
 def ring_sheet(name, collar, hem, bulge, na, nb, w, tag, fold=.016, gap=0.0, wob=None):
     """A skirt or collar around the body. collar/hem/bulge: (y, rx, rz, dz)."""
@@ -340,7 +368,7 @@ def shade(c):
         ex, ey = np.abs(x) - .0530, y - 1.8410; r = np.hypot(ex, ey) / .0215; col = mix(one * rgb('#f2a11c'), one * rgb('#c2260a'), sstep(.30, 1, r)); pup = sstep(.0068, .0048, np.hypot(ex, ey)); lit = (1 - pup) * sstep(1.2, .75, r)
         return dict(base=col * (.55 * (1 - pup) + .02)[:, None], rough=np.full(n, .18, F), emi=(col * lit[:, None] * .8).astype(F), ao=np.ones(n, F))
     M = c['mat']; blot = fbm(P, 5, 4, seed=4)
-    if b.name in ('axeb', 'pauldron', 'helmb', 'keysb'):
+    if b.name in ('axeb', 'pauldron', 'helmb', 'keysb', 'bellyb', 'skullsb'):
         wear = sstep(.10, .45, c['cav']) * .50; ir, ed = M('iron'), M('edge'); base = iron_col(P, one, wear); metal = clamp(ir + ed) * .92; rough = np.full(n, .50, F) + .22 * sstep(.05, .32, fbm(P, 13, 4, seed=23)) - .16 * wear
         if b.name == 'axeb':
             v_ = -(y - F(G[1])); u_ = z - F(G[2] + HEAD); e = np.where(v_ > 0, .375 - np.hypot(u_, v_ - .045), .265 - np.hypot(u_, -v_ - .035)); keen = ed * sstep(.064, .052, e) * (np.abs(v_) > .06); base = mix(base, mix(one * BRIGHT * .92, one * IRON * 1.3, sstep(.0, .40, fbm(P, (30, 30, 60), 2, seed=6)) * .45), keen * .90); rough = rough - keen * .20
@@ -378,7 +406,7 @@ def shade(c):
     return dict(base=base, rough=rough, metal=wt['iron'] * .9)
 
 
-creature = Creature('orc', bones, [body, head, knot, eyes, axe, plate, helm, keys, fur, fur2, skirt], shade, ao_dist=.32, slots={
+creature = Creature('orc', bones, [body, head, knot, eyes, axe, plate, helm, keys, belly, skulls, fur, fur2, skirt], shade, ao_dist=.32, slots={
     'main': dict(size=1024, material='orc_body', quality=86),
     'gear': dict(size=1024, material='orc_gear', quality=84, half_orm=True, cull=False),
     'eye': dict(size=64, material='orc_eye', emissive=2.8, pad=2),

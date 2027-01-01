@@ -44,7 +44,7 @@ export class Stage {
    * Everything in the world is drawn once, a single triangle of each, so that turning a corner later never stalls on something new.
    */
   async warm(): Promise<void> {
-    if (this.warmed === this.q.name) return; const g = this.gl, s = this.world.scene, undo: (() => void)[] = [], cut = new Set<BufferGeometry>(); this.world.sun.visible = true; this.actors.lineUp(true);
+    if (this.warmed === this.q.name) return; const g = this.gl, s = this.world.scene, undo: (() => void)[] = [], cut = new Set<BufferGeometry>(); this.world.sun.visible = true; this.actors.lineUp(true); this.fx.lineUp(true);
     s.traverse((o) => {
       if ((o as Light).isLight) return; if (!o.visible) { o.visible = true; undo.push(() => { o.visible = false; }); } if (o.frustumCulled) { o.frustumCulled = false; undo.push(() => { o.frustumCulled = true; }); }
       const m = o as InstancedMesh, geo = m.geometry as BufferGeometry | undefined; if (m.isInstancedMesh) { const n = m.count; m.count = Math.min(1, n); undo.push(() => { m.count = n; }); }
@@ -52,7 +52,7 @@ export class Stage {
     });
     const lamps = [this.world.sun, this.lantern].map((l) => l.shadow), auto = lamps.map((l) => l.autoUpdate);
     try { g.setRenderTarget(this.pipe.target); await g.compileAsync(s, this.rig.cam); for (const l of lamps) l.autoUpdate = l.needsUpdate = true; g.setRenderTarget(this.pipe.target); g.render(s, this.rig.cam); this.warmed = this.q.name; } catch { /* prepared on demand instead */ }
-    lamps.forEach((l, i) => { l.autoUpdate = auto[i]; l.needsUpdate = true; }); for (const f of undo) f(); this.actors.lineUp(false); g.setRenderTarget(null);
+    lamps.forEach((l, i) => { l.autoUpdate = auto[i]; l.needsUpdate = true; }); for (const f of undo) f(); this.actors.lineUp(false); this.fx.lineUp(false); g.setRenderTarget(null);
   }
   private warmed = '';
   /** Size of the picture that is actually drawn. */

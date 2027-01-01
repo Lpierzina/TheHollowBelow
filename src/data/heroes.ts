@@ -9,7 +9,7 @@ export interface AttackDef {
   /** Forward drive during the swing (m/s) and hit push. */
   lunge?: number; push?: number;
   stamina?: number; focus?: number;
-  proj?: 'arrow' | 'knife' | 'bolt' | 'ember' | 'shard' | 'spit' | 'shield';
+  proj?: 'arrow' | 'knife' | 'bolt' | 'ember' | 'shard' | 'spit' | 'shield' | 'pot' | 'rift';
   count?: number; spread?: number; speed?: number;
   /** Seconds the attack may be held back for more, and how much more that is (1 = twice as hard). */
   draw?: number; gain?: number;

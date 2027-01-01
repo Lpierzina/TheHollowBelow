@@ -58,6 +58,7 @@ export class AudioEngine {
 
   sfx(id: string, o: SfxOptions = {}): void {
     this.guard(() => {
+      const as = id.startsWith('raider_') ? ['goblin_' + id.slice(7), 0.82] as const : id === 'stalker_shriek' ? ['stalker_alert', 0.74] as const : null; if (as) { id = as[0]; o = { ...o, pitch: (o.pitch ?? 1) * as[1] }; } // the same throat, only bigger, or wide open
       if (id === 'secret' || id === 'level') { this.score.stinger(id); return; } // these two are musical
       const cut = id.indexOf('_'), who = TELLS[id] ?? (cut > 0 ? id.slice(0, cut) : ''); if (this.f.scene === 'play' && SPECIES.includes(who)) this.companion = who;
       const all = this.bank.man?.sfx, key = this.companion && all?.[id + '_' + this.companion] ? id + '_' + this.companion : id, d = all?.[key]; if (!all) return; if (!d) { this.warn('no sound for ' + id); return; }

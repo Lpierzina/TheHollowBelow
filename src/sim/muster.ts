@@ -33,7 +33,7 @@ export class Muster {
     for (const [i, p] of POSTS.entries()) { const g = sim.phys.ground(p[0], p[1], p[2], 0.8, 1.4), o = new Orc({ id: 'watch' + i, kind: 'orc', p: [p[0], Number.isFinite(g) ? g : p[1], p[2]], yaw: -90, group: 'watch', guise: i }, sim.phys); o.band = 'watch'; o.waiting = true; o.hp = o.maxHp = Math.round(o.maxHp * WATCH_HP); this.watch.push(o); sim.foes.push(o); }
   }
   /** All of them, dead ones too. */
-  private band(sim: Sim): Enemy[] { return sim.foes.filter((f): f is Enemy => f instanceof Enemy && !!f.band); }
+  private band(sim: Sim): Enemy[] { return sim.foes.filter((f): f is Enemy => f instanceof Enemy && (f.band === 'watch' || f.band === 'swarm')); }
   /** Still on its feet and in the fight. */
   get swarming(): boolean { return this.left > 0; }
 

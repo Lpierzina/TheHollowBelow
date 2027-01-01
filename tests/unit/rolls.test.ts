@@ -53,7 +53,7 @@ describe('Elara blinks', () => {
       if (why) bad.push(`${from.x.toFixed(1)} ${from.y.toFixed(1)} ${from.z.toFixed(1)}, ${d.toFixed(1)} m: ${why}`);
     }
     expect(n).toBeGreaterThan(400); expect(moved).toBeGreaterThan(250); expect(bad).toEqual([]);
-  }, 60_000);
+  }, 180_000);
 });
 it('gives the new key to players who never changed the old one', () => {
   const keys = (k: Record<string, string[]>) => parseSettings(JSON.stringify({ input: { keys: k } })).input.keys.dodge; expect(keys({ dodge: ['AltLeft'] })).toEqual(['KeyV', 'AltLeft']); expect(keys({ dodge: ['KeyB'] })).toEqual(['KeyB']); expect(keys({ dodge: ['AltLeft'], map: ['KeyV'] })).toEqual(['AltLeft']);

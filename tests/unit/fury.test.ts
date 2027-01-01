@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { Archer } from '../../src/sim/archer.ts';
+import { hatch } from '../../src/sim/ambush.ts';
 import { Enemy, type Foe } from '../../src/sim/enemy.ts';
 import type { SimEvent } from '../../src/sim/events.ts';
 import { emptyInput, type PlayerInput } from '../../src/sim/input.ts';
@@ -23,7 +23,7 @@ const tick = (s: Sim, i: Partial<PlayerInput> = {}): SimEvent[] => { s.cine = nu
 const put = (a: Sim['comp'] | Sim['hero'] | Foe, p: Vec3, yaw = 0): void => { a.body.teleport(p.x, p.y + 0.05, p.z); a.vel.x = a.vel.y = a.vel.z = 0; a.yaw = a.prevYaw = yaw; Object.assign(a.prev, a.p); };
 /** Level ground with room all round: the floor of the Warden's hall. */
 const FIELD: Vec3 = { x: ARENA.c[0], y: ARENA.c[1], z: ARENA.c[2] };
-const make = (s: Sim, kind: string, at = FIELD): Foe => { const q = { ...SPAWNS.find((x) => x.kind === kind && x.group !== 'ambush')!, hidden: false, p: [at.x, at.y, at.z] } as Spawn, e = kind === 'orc' ? new Orc(q, s.phys) : kind === 'goblin' ? new Archer(q, s.phys) : new Enemy(q, s.phys); s.foes.push(e); return e; };
+const make = (s: Sim, kind: string, at = FIELD): Foe => { const q = { ...SPAWNS.find((x) => x.kind === kind && x.group !== 'ambush')!, hidden: false, p: [at.x, at.y, at.z] } as Spawn, e = hatch(q, s.phys); s.foes.push(e); return e; };
 const near = (s: Sim, p: Vec3, a: number, d: number): Vec3 => s.nav.nearest('small', { x: p.x + Math.sin(a) * d, y: p.y, z: p.z + Math.cos(a) * d }, 2) ?? p;
 const warden = (s: Sim): Warden => { const b = new Warden(s.phys); s.foes.push(b); (s as unknown as { warden: Warden }).warden = b; s.temp.add('boss_on'); b.asleep = false; return b; };
 
@@ -44,13 +44,13 @@ const go = (s: Sim, e: Foe, press: Partial<PlayerInput> = { heavy: true }): Run 
 };
 
 describe('whoever is stunned', () => {
-  it.each(['goblin', 'skitterer', 'stalker'])('%s: nine blows from three sides, and he is off again unhurt', (kind) => {
+  it.each(['goblin', 'raider', 'skitterer', 'stalker'])('%s: nine blows from three sides, and he is off again unhurt', (kind) => {
     for (const a of [0, 1.6, 3.1, -1.6]) {
       const s = begin(), e = meet(s, kind, a); e.hp = e.maxHp = 900; const r = go(s, e), at = `${kind} from ${a}`; expect(r.kind, at).toBe('maul'); expect(r.beats, at).toBe(9); expect(r.on / 60, at).toBeGreaterThan(1.5); expect(r.on / 60, at).toBeLessThan(2.1);
       expect(r.lost, at).toBeGreaterThan(60); expect(r.far, at).toBeLessThan(1); expect(r.blows, at).toBe(0); expect(r.hurt, at).toBeLessThanOrEqual(0); expect(r.off, at).toBeGreaterThan(1.5); expect(s.comp.mode).toBe('ground');
     }
   });
-  it('small ones do not live through it', () => { for (const kind of ['goblin', 'skitterer']) { const s = begin(), e = meet(s, kind); go(s, e); expect(e.alive, kind).toBe(false); } });
+  it('small ones do not live through it', () => { for (const kind of ['goblin', 'raider', 'skitterer']) { const s = begin(), e = meet(s, kind); go(s, e); expect(e.alive, kind).toBe(false); } });
   it.each(['orc', 'warden', 'crawler'])('%s: he crawls all over it, and leaps off', (kind) => {
     for (const a of [0, 1.6, 3.1, -1.6]) {
       const s = begin(), e = meet(s, kind, a); if (kind !== 'warden') e.hp = e.maxHp = 2000; const seen: Vec3[] = [], c = s.comp, at = `${kind} from ${a}`; const hp = c.hp, was = e.hp; let on = 0, top = 0, blows = 0, left = -1, air = 0; const act = (): string => (e.action?.atk ? e.action.name : '');
@@ -105,7 +105,7 @@ describe('whoever is stunned', () => {
 });
 
 describe('his growl', () => {
-  it.each(['goblin', 'orc', 'stalker', 'warden'])('%s turns to him, its back to Bram, and strikes at nobody for a while', (kind) => {
+  it.each(['goblin', 'raider', 'orc', 'stalker', 'warden'])('%s turns to him, its back to Bram, and strikes at nobody for a while', (kind) => {
     const s = begin('human'), e = kind === 'warden' ? warden(s) : make(s, kind), o = near(s, FIELD, 0, 0); put(e, o, 0); put(s.hero, near(s, o, 0, 2.6 + e.radius), Math.PI); put(s.comp, near(s, o, Math.PI, 3.4 + e.radius), 0); if (e instanceof Enemy) e.alarm(s, s.hero, false); e.target = s.hero; e.action = null; s.order = 'stay'; s.god = true;
     if (e instanceof Warden) Object.assign(e, { phase_: 1 }); tick(s, { ability: true }); let calm = 0, turned = 0; for (let i = 0; i < 150; i++) { tick(s); if (swings(e)) break; calm++; if (!turned && Math.abs(angDiff(yawTo(e.p, s.comp.p), e.yaw)) < 0.5) turned = i; }
     expect(e.target).toBe(s.comp); expect(calm / 60).toBeGreaterThan(2.3); expect(turned / 60).toBeGreaterThan(0); expect(turned / 60).toBeLessThan(1.7); const k = e.take(s, 20, 0, 0, s.hero, s.hero.p); expect(k.crit).toBe(true); expect(k.dmg).toBeGreaterThan(24);

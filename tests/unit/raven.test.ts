@@ -1,29 +1,28 @@
 /** The raven's own ways: ten small pecks in somebody's face, so that it turns its back on Elara; and everything that goes on in that head while nobody tells her what to do. */
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { Archer } from '../../src/sim/archer.ts';
+import { hatch } from '../../src/sim/ambush.ts';
 import { BOUTS, PECKS } from '../../src/sim/bout.ts';
 import { Enemy, type Foe } from '../../src/sim/enemy.ts';
 import type { SimEvent } from '../../src/sim/events.ts';
 import { emptyInput, type PlayerInput } from '../../src/sim/input.ts';
 import { angDiff, dist, distXZ, yawTo, type Vec3 } from '../../src/sim/math.ts';
-import { Orc } from '../../src/sim/orc.ts';
 import { parseSave } from '../../src/sim/save.ts';
 import { Sim, type SimWorld } from '../../src/sim/sim.ts';
 import { Warden } from '../../src/sim/warden.ts';
 import { SHOULDER, type Wits } from '../../src/sim/wits.ts';
-import { ARENA, LIFT, PICKUPS, SPAWNS, type Spawn } from '../../src/world/entities.ts';
+import { AMBUSHES, ARENA, LIFT, PICKUPS, SPAWNS, type Spawn } from '../../src/world/entities.ts';
 import { rock } from '../../src/world/sdf.ts';
 import { loadWorld } from '../world.ts';
 
 let world: SimWorld, sim: Sim | null = null; beforeAll(async () => { world = await loadWorld(); }); afterEach(() => { sim?.dispose(); sim = null; });
-const FIELD: Vec3 = { x: ARENA.c[0], y: ARENA.c[1], z: ARENA.c[2] }, KINDS = ['goblin', 'skitterer', 'stalker', 'crawler', 'orc', 'warden'];
-const at = (flag: string, on: 'human' | 'companion' = 'human'): Sim => { sim?.dispose(); const s = (sim = new Sim(world, 'elara')); s.load(parseSave(JSON.stringify(JSON.parse(readFileSync(new URL('../fixtures/elara.json', import.meta.url), 'utf8'))[flag]))!); s.order = 'follow'; s.switchTo(on, true); tick(s); for (const f of s.foes) f.dispose(); s.foes.length = 0; return s; };
+const FIELD: Vec3 = { x: ARENA.c[0], y: ARENA.c[1], z: ARENA.c[2] }, KINDS = ['goblin', 'raider', 'skitterer', 'stalker', 'crawler', 'orc', 'warden'];
+const at = (flag: string, on: 'human' | 'companion' = 'human'): Sim => { sim?.dispose(); const s = (sim = new Sim(world, 'elara')); s.load(parseSave(JSON.stringify(JSON.parse(readFileSync(new URL('../fixtures/elara.json', import.meta.url), 'utf8'))[flag]))!); for (const a of AMBUSHES) s.note(a.id); s.order = 'follow'; s.switchTo(on, true); tick(s); for (const f of s.foes) f.dispose(); s.foes.length = 0; return s; };
 const tick = (s: Sim, i: Partial<PlayerInput> = {}): SimEvent[] => { s.cine = null; s.dialogue = null; (s as unknown as { spawnT: number }).spawnT = 1e9; s.tick({ ...emptyInput(), ...i }); return s.drain(); };
 const put = (a: Sim['comp'] | Sim['hero'] | Foe, p: Vec3, yaw = 0): void => { a.body.teleport(p.x, p.y + 0.05, p.z); a.vel.x = a.vel.y = a.vel.z = 0; a.yaw = a.prevYaw = yaw; Object.assign(a.prev, a.p); };
 const make = (s: Sim, kind: string, p = FIELD): Foe => {
   if (kind === 'warden') { const b = new Warden(s.phys); s.foes.push(b); (s as unknown as { warden: Warden }).warden = b; s.temp.add('boss_on'); b.asleep = false; b.phase_ = 1; b.target = s.hero; return b; }
-  const q = { ...SPAWNS.find((x) => x.kind === kind && x.group !== 'ambush')!, hidden: false, p: [p.x, p.y, p.z] } as Spawn, e = kind === 'orc' ? new Orc(q, s.phys) : kind === 'goblin' ? new Archer(q, s.phys) : new Enemy(q, s.phys); s.foes.push(e); return e;
+  const q = { ...SPAWNS.find((x) => x.kind === kind && x.group !== 'ambush')!, hidden: false, p: [p.x, p.y, p.z] } as Spawn, e = hatch(q, s.phys); s.foes.push(e); return e;
 };
 const near = (s: Sim, p: Vec3, a: number, d: number): Vec3 => s.nav.nearest('human', { x: p.x + Math.sin(a) * d, y: p.y, z: p.z + Math.cos(a) * d }, 2) ?? p;
 /** Somebody big enough not to die of it, after Elara, with Rune in the air on one side of it. */

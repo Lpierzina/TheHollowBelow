@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { U } from '../../src/render/lit';
+import { Hide } from '../../src/render/hide';
+import { U, initNoise } from '../../src/render/lit';
 import { restView, type ActorView, type Animator } from '../../src/render/anim/types';
 
 type Seg = { a?: string; from?: number; to?: number; t: number; speed?: number; turn?: number; label?: string; set?: Partial<ActorView>; extra?: Record<string, number>; hop?: number };
@@ -12,6 +13,7 @@ const makers: Record<string, () => Promise<(r: THREE.Object3D) => Animator>> = {
   stalker: async () => (await import('../../src/render/anim/stalker')).createStalkerAnimator,
   crawler: async () => (await import('../../src/render/anim/crawler')).createCrawlerAnimator,
   goblin: async () => (await import('../../src/render/anim/goblin')).createGoblinAnimator,
+  raider: async () => (await import('../../src/render/anim/goblin')).createRaiderAnimator,
   orc: async () => (await import('../../src/render/anim/orc')).createOrcAnimator,
   warden: async () => (await import('../../src/render/anim/warden')).createWardenAnimator,
 };
@@ -22,17 +24,18 @@ scene.add(key, key.target, lamp, new THREE.HemisphereLight(cave ? 0x3f8f98 : 0xc
 const g = document.createElement('canvas'); g.width = g.height = 128; const gx = g.getContext('2d')!; gx.fillStyle = cave ? '#2a3436' : '#6a7077'; gx.fillRect(0, 0, 128, 128); gx.strokeStyle = cave ? '#4d6266' : '#8d949b'; gx.lineWidth = 3; gx.strokeRect(0, 0, 128, 128);
 const grid = new THREE.CanvasTexture(g); grid.wrapS = grid.wrapT = THREE.RepeatWrapping; grid.colorSpace = THREE.SRGBColorSpace; const cell = big ? 1 : .25; grid.repeat.set(80 / cell, 80 / cell); grid.anisotropy = 8;
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ map: grid, roughness: .9 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
-const cam = new THREE.PerspectiveCamera(30, 1, .05, 100), root = (await new GLTFLoader().loadAsync(`/public/assets/chars/${kind}.glb`)).scene;
+const cam = new THREE.PerspectiveCamera(30, 1, .05, 100), root = (await new GLTFLoader().loadAsync(`/public/assets/chars/${kind === 'raider' ? 'goblin' : kind}.glb`)).scene;
 root.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } }); const holder = new THREE.Group(); holder.add(root); scene.add(holder);   // as in the game: the holder is moved, the animator owns what is inside
 U.uDetail.value = await new THREE.TextureLoader().loadAsync('/public/assets/tex/detail_nrm.webp'); U.uDetail.value.wrapS = U.uDetail.value.wrapT = THREE.RepeatWrapping; const make = await makers[kind](), fresh = root.clone; void fresh;
 const anim: Animator = make(root); const v = restView(kind); v.alert = 1; let yawRate = 0;
+initNoise(); const skins = new Set<THREE.Material>(); root.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) for (const x of Array.isArray(m) ? m : [m]) skins.add(x); }); const hide = Hide.of(kind, skins);
 
 function step(dt: number, seg: Seg, k: number): void {
   Object.assign(v, seg.set ?? {}); Object.assign(v.extra, seg.extra ?? {}); v.action = seg.a ?? ''; v.phase = (seg.from ?? 0) + ((seg.to ?? 1) - (seg.from ?? 0)) * k; const sp = seg.speed ?? 0; v.speed += (sp - v.speed) * (1 - Math.exp(-dt / .09)); if (v.speed < .02) v.speed = 0; yawRate += ((seg.turn ?? 0) - yawRate) * (1 - Math.exp(-dt / .08)); v.turnRate = Math.abs(yawRate) < .01 ? 0 : yawRate;
   v.yaw += v.turnRate * dt; v.vx = Math.sin(v.yaw) * v.speed; v.vz = Math.cos(v.yaw) * v.speed; v.x += v.vx * dt; v.z += v.vz * dt; v.y = seg.hop ? seg.hop * 4 * k * (1 - k) : 0; v.localMoveZ = v.speed > .05 ? 1 : 0; v.mode = seg.set?.mode ?? (seg.hop ? 'air' : 'ground');
-  holder.position.set(v.x, v.y, v.z); holder.rotation.y = v.yaw; anim.update(dt, v);
+  holder.position.set(v.x, v.y, v.z); holder.rotation.y = v.yaw; hide?.update(dt, v); anim.update(dt, v);
 }
-const size: Record<string, [number, number]> = { skitterer: [.28, 2.9], stalker: [.8, 6.2], crawler: [.45, 5.0], goblin: [.66, 4.2], orc: [1.1, 6.6], warden: [2.1, 15] };
+const size: Record<string, [number, number]> = { skitterer: [.28, 2.9], stalker: [.8, 6.2], crawler: [.45, 5.0], goblin: [.66, 4.2], raider: [.66, 4.2], orc: [1.1, 6.6], warden: [2.1, 15] };
 function aim(az: number, el: number, dist?: number, ty?: number, fix?: boolean): void {
   const [h, d0] = size[kind], a = (az * Math.PI) / 180 + (fix ? 0 : v.yaw), e = (el * Math.PI) / 180, d = dist ?? d0, c = new THREE.Vector3(v.x, ty ?? h, v.z); cam.position.set(c.x + Math.sin(a) * Math.cos(e) * d, c.y + Math.sin(e) * d, c.z + Math.cos(a) * Math.cos(e) * d); cam.lookAt(c);
   key.target.position.copy(c); key.position.set(c.x + 3 * (1 + big), c.y + 7 * (1 + big), c.z + 4 * (1 + big)); lamp.position.set(c.x + Math.sin(a - .7) * (big ? 5 : 1.7), big ? 2.6 : 1.2, c.z + Math.cos(a - .7) * (big ? 5 : 1.7));

@@ -16,6 +16,8 @@ for k, m in (('c', 1), ('l', 1), ('r', -1)):
     par = 'chest'
     for i, (x, y, z) in enumerate(MANT['c' if k == 'c' else 'l']):
         bones.append((f'mant_{k}{i + 1}', par, (x * m, y, z))); par = f'mant_{k}{i + 1}'
+MANE = (('mane1', 'spine2', (0, 1.24, -.01)), ('mane2', 'chest', (0, 1.31, .14)), ('mane3', 'neck1', (0, 1.265, .30)), ('mane4', 'neck2', (0, 1.295, .43)))          # quills that lie flat until it is roused
+bones += list(MANE)
 A = {k: np.array(v, float) for k, v in J.items()}
 
 
@@ -111,6 +113,13 @@ for i in range(13):
     h = .030 + .030 * np.sin(u * np.pi) + (.008 if i % 3 == 0 else 0); b = ['hips', 'hips', 'spine1', 'spine1', 'spine1', 'spine2', 'spine2', 'spine2', 'chest', 'chest', 'chest', 'chest', 'neck1'][i]
     P_.append(Part(f'vert{i}', tube([c - [0, .025, 0], c + [0, h * .5, -.006], c + [0, h, -.022]], [.017, .012, .0035], n=4, k=.004, squash=((1, 0, 0), .72)), b, k=.014, mat='ridge', relief=hide, soft=.03))
 P_ += both('scap', tube([(.070, 1.285, .02), (.125, 1.290, .10), (.170, 1.215, .185)], [.018, .034, .040], n=6, k=.012, squash=((1, 0, 0), .62)), [('chest', 0), ('clav_l', .55), ('clav_l', 1)], k=.030, relief=sinew, soft=.04)
+# quills, in fans from the shoulders up to the back of the skull
+for bi, (bn, _, (bx, by, bz)) in enumerate(MANE):
+    for j in range(7):
+        a = np.radians((j - 3) * 23 + (bi % 2) * 9); L = (.17, .21, .18, .14)[bi] * (1 - .10 * abs(j - 3)) * (1.12 if j % 2 else .86); r = (.050, .075, .050, .044)[bi]
+        b0 = np.array([np.sin(a) * r, by + (np.cos(a) - 1) * r - .012, bz + .012 * (j % 2)]); d = np.array([np.sin(a) * .62, np.cos(a) * .55 + .10, -1.0]); d /= np.linalg.norm(d)
+        P_.append(Part(f'quill{bi}{j}', tube([b0, b0 + d * L * .5 + [0, .010, 0], b0 + d * L], [.0085, .0068, .0011], n=5, k=.003), bn, k=.006, mat='quill', soft=.008))
+P_ += both('espur', tube([A['farm'] + [.008, .030, -.050], A['farm'] + [.016, .075, -.105], A['farm'] + [.012, .135, -.150]], [.0150, .0105, .0016], n=6, k=.004, squash=((1, 0, 0), .7)), 'farm_l', k=.008, mat='claw', soft=.012)
 # forelimb
 e, w = A['farm'], A['hand']; sh = A['uarm']
 P_ += both('uarm', tube([sh + [-.03, .02, -.005], sh, (sh * .62 + e * .38) + [.012, 0, .012], (sh * .25 + e * .75), e], [.052, .060, .053, .037, .033], n=9, k=.02), [('clav_l', 0), ('uarm_l', .22)], k=.045, relief=sinew, soft=.035)
@@ -146,7 +155,9 @@ for q in P_:
             q.chart = g + (s if g not in ('trunk', 'jawc', 'nek') else '')
     if q.name.startswith('vert'):
         q.chart = 'trunk'
-body = Body('stalk', P_, res=.0062, tris=9900, soft=.035); body.extent = 1.45; body.split = dict(trunk=4, nek=4, hnd=4, toes=4)
+    if q.name.startswith('quill'):
+        q.chart = q.name[:6]
+body = Body('stalk', P_, res=.0062, tris=11600, soft=.035); body.extent = 1.45; body.split = dict(trunk=4, nek=4, hnd=4, toes=4)
 
 # bone face as its own closed shell so the rim stays crisp
 F_ = [Part('mask', mask, 'head', k=0, mat='bone', relief=mask_relief)]
@@ -243,7 +254,7 @@ def shade(c):
         q = local(P, FC, FR); r = np.hypot((np.abs(q[:, 0]) - .052) / .030, (q[:, 1] - .014 - .62 * (np.abs(q[:, 0]) - .052)) / .011)
         g = np.exp(-r ** 2 * .9); col = mix(one * rgb('#6fa50a'), one * rgb('#d8f04a'), g); slit = np.exp(-((np.abs(q[:, 0]) - .050) / .0035) ** 2) * .55
         return dict(base=one * rgb('#20260a'), rough=np.full(n, .25, F), emi=(col * (1 - slit)[:, None] * (.35 + .65 * g)[:, None]).astype(F), ao=np.ones(n, F))
-    bn, cl, mw, tt = c['mat']('bone'), c['mat']('claw'), c['mat']('maw'), c['mat']('throat'); rg = c['mat']('ridge'); sk = clamp(1 - bn - cl - mw - tt)
+    bn, cl, mw, tt = c['mat']('bone'), c['mat']('claw'), c['mat']('maw'), c['mat']('throat'); rg = c['mat']('ridge'); ql = c['mat']('quill'); sk = clamp(1 - bn - cl - mw - tt - ql)
     blot = fbm(P, 7, 4, seed=4); skin = mix(one * CHAR, one * INK, sstep(-.15, .3, blot)); skin = mix(skin, one * BLUE, sstep(.0, .35, fbm(P, 5, 3, seed=9)) * .6)
     skin = mix(skin, one * ASH, clamp(sstep(1.05, 1.32, y) * .35 + rg * .5) * sstep(-.1, .3, fbm(P, 20, 3, seed=2)))
     low = sstep(.45, .05, y); skin = mix(skin, one * INK, low * .7)
@@ -256,10 +267,13 @@ def shade(c):
         bo = mix(bo, one * SOOT, clamp(eng * .75 + soc * .62 + inn * .85 + sstep(-.14, -.24, q[:, 1]) * .45 + sstep(.15, .28, q[:, 1]) * .35))
     bo = mix(bo, one * SOOT * .8, crack * .7)
     maw = mix(one * rgb('#2a1416'), one * rgb('#120a0c'), sstep(-.2, .2, blot))
-    base = skin * sk[:, None] + thr * tt[:, None] + bo * bn[:, None] + claw * cl[:, None] + maw * mw[:, None]
-    rough = sk * .58 + tt * .42 + bn * .55 + cl * .30 + mw * .35
+    base = skin * sk[:, None] + thr * tt[:, None] + bo * bn[:, None] + claw * cl[:, None] + maw * mw[:, None] + mix(one * INK, one * BONE, sstep(-.25, .30, np.sin((z - .55 * y) * 95))) * ql[:, None]          # the quills are ringed, black and bone
+    rough = sk * .58 + tt * .42 + bn * .55 + cl * .30 + mw * .35 + ql * .38
     base, rough = finish(c, base, rough, freq=17, var=.15, edge=.55, cave=.5, ao=.5)
     emi = rgb('#e8a878')[None] * (tt * (1 - vn * .6) * sstep(1.17, 1.09, y) * .5)[:, None]
+    # something smoulders behind its ribs, and shows between them
+    if b.name == 'stalk':
+        ins = np.exp(-(((z - .10) / .17) ** 2 + ((y - 1.06) / .115) ** 2) ** 2) * sstep(.05, .10, np.abs(x)) * sstep(1.20, 1.12, y); gap = crevice(c, .02, .16); emi = emi + rgb('#9ad422')[None] * (ins * gap * sk * (.55 + .45 * sstep(-.2, .2, fbm(P, 22, 2)))[:] * .9)[:, None]
     return dict(base=base, rough=rough, emi=emi.astype(F))
 
 

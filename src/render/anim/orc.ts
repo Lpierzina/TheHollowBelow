@@ -68,6 +68,26 @@ const ST: Record<string, Clip> = {
     [1.22, { x: -.02, z: .10, y: -.12, yaw: .10, sp: .10, cy: .20, hy: -.2, jaw: 1.1, shake: 0, st: .2, ...A(.16, 1.06, .56, .08, .72, -Q90) }], [1.42, { x: -.04, z: .15, y: -.13, yaw: -.16, sp: .12, cy: -.30, cr: -.05, hy: .35, st: -.5, ...A(-.22, 1.04, .60, .06, -.70, -Q90) }],
     [1.74, { z: .13, y: -.12, yaw: -.32, sp: .08, cy: -.62, cr: -.08, hy: .75, jaw: .7, eyes: .2, ...A(-.48, 1.12, .30, -.10, -1.80, -Q90) }], [2.10, { yaw: -.33, cy: -.66, hy: .8, jaw: .4, ...A(-.50, 1.15, .22, -.14, -2.02, -Q90) }],
     [2.52, { x: 0, y: -.07, z: .04, yaw: -.12, cy: -.28, sp: .06, cr: 0, hy: .3, jaw: .3, live: -.3, eyes: 0, st: .1, fix: .6, ...A(-.28, 1.13, .46, -.55, -.95, -.6) }], [3, READY]]),
+  // the sole of its boot, flat against whoever came too near
+  attack6: Clip.of(S, [
+    [0, READY], [.50, { y: -.07, z: -.07, x: .09, pitch: -.08, sp: -.06, cp: -.02, cy: -.16, hp: -.05, jaw: .4, st: .5, live: -.6, fix: .6, ...A(-.26, 1.24, .44, -1.15, -.55, 0, .06, -.34) }],
+    [1.0, { y: -.05, z: -.12, x: .13, pitch: -.20, sp: -.02, cp: .10, hp: .05, jaw: .8, shake: .2, ...A(-.30, 1.27, .40, -1.2, -.6, 0, .06, -.34) }], [1.32, { y: -.07, z: .10, x: .11, yaw: .20, pitch: -.30, sp: .10, cp: .16, cy: -.26, hp: .12, jaw: 1.2, shake: 0, ...A(-.36, 1.28, .34, -1.3, -.8, 0, .06, -.34) }],
+    [1.80, { z: .12, pitch: -.26, jaw: .8 }], [2.35, { y: -.10, z: .14, x: .02, yaw: .04, pitch: .08, sp: .08, cp: .05, cy: -.12, hp: -.05, jaw: .3, st: .2, live: -.3, fix: .3, ...A(-.16, 1.12, .50, -1.0, -.5, 0, .03, -.32) }], [3, READY]]),
+  // low from behind its heel and up past somebody's chin
+  attack7: Clip.of(S, [
+    [0, READY], [.50, { y: -.12, z: -.04, yaw: -.20, sp: .12, cy: -.38, cp: .06, hy: .42, hp: -.1, jaw: .4, st: .3, live: -.6, fix: .8, ...A(-.40, .92, .34, .10, -1.1, 2.4) }],
+    [1.0, { y: -.20, z: -.08, x: -.05, yaw: -.30, sp: .18, cp: .10, cy: -.58, cr: -.10, hy: .68, hp: -.2, jaw: .9, st: .2, live: -.8, shake: .3, fix: 1, eyes: .7, ...A(-.46, .78, .14, .46, -1.9, 2.7) }],
+    [1.24, { y: -.14, z: .08, x: 0, yaw: 0, sp: .12, cp: .04, cy: -.10, cr: 0, hy: .1, hp: 0, jaw: 1.2, shake: 0, st: .7, ...A(-.16, .90, .62, .18, -.35, 2.9) }], [1.42, { y: -.02, z: .14, x: .03, yaw: .18, sp: -.02, cp: -.10, cy: .30, cr: .06, hy: -.25, hp: .12, st: .9, ...A(.10, 1.34, .60, -.75, .30, 2.9) }],
+    [1.72, { y: .02, z: .12, yaw: .26, pitch: -.06, sp: -.10, cp: -.16, cy: .48, hy: -.45, hp: .18, jaw: .8, eyes: .2, ...A(.24, 1.70, .36, -1.55, .60, 2.8) }], [2.05, { cy: .5, ...A(.25, 1.72, .30, -1.72, .62, 2.7) }],
+    [2.55, { x: 0, y: -.06, z: .04, yaw: .06, pitch: 0, sp: .04, cp: 0, cy: .08, cr: 0, hy: -.1, hp: 0, jaw: .2, eyes: 0, st: .4, live: -.3, fix: .5, ...A(-.06, 1.28, .50, -1.2, -.1, 1.0, .01, -.33) }], [3, READY]]),
+  // meets the blow with the haft and heaves it away
+  catch: Clip.of(S, [
+    [0, READY], [.16, { y: -.10, z: -.05, sp: .04, cp: .06, cy: .05, hp: -.08, jaw: .5, st: -.5, live: -.8, fix: .8, ...A(.02, 1.50, .52, -.25, -Q90, 0, .38, -.36) }], [.42, { y: -.12, z: -.08, jaw: .7, shake: .4, fix: 1, ...A(.02, 1.50, .48, -.22, -Q90, 0, .38, -.36) }],
+    [.60, { y: -.06, z: .12, yaw: -.12, sp: .06, cp: .02, cy: -.26, hy: .2, jaw: 1.2, shake: 0, st: .6, ...A(-.16, 1.46, .74, .10, -1.9, 0, .34, -.36) }], [.80, { z: .10, cy: -.28, jaw: .7, ...A(-.18, 1.40, .68, .0, -1.9, 0, .30, -.36) }], [1, READY]]),
+  // leans back out of the way, which nobody expects of anything that wide
+  sway: Clip.of(S, [
+    [0, READY], [.20, { y: -.12, z: -.16, pitch: -.18, sp: -.18, cp: -.20, cr: .10, hp: .30, jaw: .3, st: 1.0, live: -1, fix: .4, ...A(-.28, 1.14, .36, -1.25, -.75, 0, .03, -.32) }], [.55, { y: -.14, z: -.20, pitch: -.24, sp: -.20, cp: -.22, hp: .34, jaw: .5, ...A(-.30, 1.14, .32, -1.3, -.8, 0, .03, -.32) }],
+    [.80, { y: -.10, z: -.05, pitch: 0, sp: .04, cp: .04, cr: 0, hp: 0, jaw: .9, st: .6, eyes: .6, live: -.4 }], [1, READY]]),
   // the butt of the haft, straight in under the ribs
   attack4: Clip.of(S, [
     [0, READY], [.50, { y: -.07, z: -.10, yaw: -.16, cy: -.34, sp: -.02, hy: .42, jaw: .4, st: .7, live: -.6, fix: .8, ...A(-.36, 1.20, .16, -.20, -2.45, 0, .08, -.42) }],
@@ -145,7 +165,7 @@ export function createOrcAnimator(root: Object3D): Animator {
   const knots = [new Trail(rig, knot1, 0, .03, -.17, 2.8, .36, .01, .7), new Trail(rig, knot2, 0, -.20, -.04, 2.2, .30, .02, .9)], ring = new Trail(rig, keys, 0, -.16, .01, 2.4, .16, .02, .8), front = new Trail(rig, skF, 0, -.36, .04, 2.0, .34, .01, .6), rear = new Trail(rig, skB, 0, -.36, -.04, 1.9, .32, .01, .7), pelt = new Trail(rig, fur, 0, -.26, -.10, 2.6, .42, .01, .4);
   const feet = new Feet(HOME, [0, .5]), gait: Gait = { duty: .64, stride: 1.1, lift: .09, settle: .34, slack: .13 }, seed = Math.random() * 50, w = new Float32Array(5);
   const pull = new Float32Array(3);
-  let time = seed, lookY = 0, lookP = 0, eyes = 1, turn = 0, sP = 0, rock = 0, al = 0, gd = 0, cr = 0, was = '', wasPh = 0, dir = 1, guise = -1, thud = 0, gs = 0, met = false;
+  let time = seed, lookY = 0, lookP = 0, eyes = 1, turn = 0, sP = 0, rock = 0, al = 0, gd = 0, cr = 0, was = '', wasPh = 0, dir = 1, guise = -1, thud = 0, gs = 0, met = false, kick = 0;
   /** Turns a fist so that it closes round the haft with the thumb toward the blade, in line with the forearm (x, y, z). */
   const wrap = (x: number, y: number, z: number): void => {
     let k = x * D[0] + y * D[1] + z * D[2]; x -= D[0] * k; y -= D[1] * k; z -= D[2] * k; let l = Math.hypot(x, y, z); if (l < .35) { const e = (.35 - l) * 2, a = -.7, b = .7, n = a * D[1] + b * D[2]; x -= D[0] * n * e; y += (a - D[1] * n) * e; z += (b - D[2] * n) * e; l = Math.hypot(x, y, z); } k = -1 / l; x *= k; y *= k; z *= k;
@@ -166,7 +186,7 @@ export function createOrcAnimator(root: Object3D): Animator {
        const c = m.v, live = clamp(1 + c[S.live]);
       // ---- gait: heavy, wide, shoulders rolling
       gait.stride = lerp(clamp(.55 + sp * .42, .6, 1.2), .95 + sp * .30, run); gait.duty = lerp(.66, .50, run); gait.lift = lerp(.075, .13, run); const st = c[S.st]; feet.home[2] = .04 + st * .19; feet.home[5] = .04 - st * .17; feet.home[0] = .225 + .035 * Math.abs(st); feet.home[3] = -feet.home[0];
-      feet.frame(v, k); feet.update(dt, v, gait, v.mode === 'air'); if (act === 'leap' && v.mode === 'air') { const tuck = smooth(.24, .48, ph) * (1 - smooth(.66, .95, ph)); for (let i = 0; i < 2; i++) { const x = feet.home[i * 3] * (1 + tuck * .25), z = feet.home[i * 3 + 2] - tuck * .10; feet.anchor(i, x, z); feet.pos[i * 3] = x; feet.pos[i * 3 + 2] = z; feet.pos[i * 3 + 1] = tuck * (i ? .30 : .42); } } if (feet.landed >= 0 && sp > .3) thud = 1; thud *= Math.exp(-dt / .11);
+      feet.frame(v, k); feet.update(dt, v, gait, v.mode === 'air'); if (act === 'leap' && v.mode === 'air') { const tuck = smooth(.24, .48, ph) * (1 - smooth(.66, .95, ph)); for (let i = 0; i < 2; i++) { const x = feet.home[i * 3] * (1 + tuck * .25), z = feet.home[i * 3 + 2] - tuck * .10; feet.anchor(i, x, z); feet.pos[i * 3] = x; feet.pos[i * 3 + 2] = z; feet.pos[i * 3 + 1] = tuck * (i ? .30 : .42); } } kick = 0; if (act === 'attack6' && v.mode !== 'air') { const up = smooth(.45, .95, ph) * (1 - smooth(2.0, 2.45, ph)), out = smooth(1.0, 1.28, ph) * (1 - smooth(1.8, 2.3, ph)); if (up > .01) { kick = up; const x = lerp(feet.pos[3], lerp(-.16, -.02, out), up), z = lerp(feet.pos[5], lerp(.10, .86, out), up); feet.anchor(1, x, z); feet.pos[3] = x; feet.pos[5] = z; feet.pos[4] = up * lerp(.48, .74, out); } } if (feet.landed >= 0 && sp > .3) thud = 1; thud *= Math.exp(-dt / .11);
       turn += (clamp(v.turnRate, -3, 3) - turn) * ease(dt, .14); slope(SL, v); sP += (SL[0] * .3 - sP) * ease(dt, .2);
       const cyc = feet.cycle * 6.2832, sw = Math.sin(cyc + 1.1), br = Math.sin(time * (1.15 + .9 * v.alert)), trem = c[S.shake] * Math.sin(time * 31) * .007, calm = live * (1 - walk), clank = clamp(v.extra.clank ?? 0); rock += ((feet.up[0] - feet.up[1]) - rock) * ease(dt, .09);
       const sway = wobble(time * .45, 2) * calm;
@@ -200,7 +220,7 @@ export function createOrcAnimator(root: Object3D): Animator {
       // ---- legs
       const kw = clamp(c[S.kw]), hb = hips * 3; let fwd = 0, aft = 0;
       for (let l = 0; l < 2; l++) {
-        const G = legs[l], f = l * 3, up = feet.up[l], stp = feet.step[l]; let x = feet.pos[f], y = feet.pos[f + 1], z = feet.pos[f + 2], pitch = up * lerp(.55 + .3 * run, -.28, smooth(.25, .85, stp)); const trail = z - rig.mp[hb + 2] - .06; pitch += clamp(-trail - .16, 0, .5) * 1.3;
+        const G = legs[l], f = l * 3, up = feet.up[l], stp = feet.step[l]; let x = feet.pos[f], y = feet.pos[f + 1], z = feet.pos[f + 2], pitch = up * lerp(.55 + .3 * run, -.28, smooth(.25, .85, stp)); const trail = z - rig.mp[hb + 2] - .06; pitch += clamp(-trail - .16, 0, .5) * 1.3; if (l && kick > 0) pitch = lerp(pitch, -.95, kick);
         if (kw > .001) { const flat = smooth(.5, 1.3, c[S.pitch]); x = lerp(x, HOME[l][0] + c[S.kx] * G.side + c[S.x], kw); y = lerp(y, c[S.ky], kw); z = lerp(z, rig.mp[hb + 2] + c[S.kz] - .22 * flat, kw); pitch = lerp(pitch, 1.35, kw); if (kw > .6) feet.anchor(l, x, z); }
         qeuler(Q, 0, pitch, G.side * .16, 0); qrot(V, 0, Q, 0, ANKLE[0] * G.side, ANKLE[1] * (1 - .6 * kw), ANKLE[2] * (1 - kw)); rig.fk(G.limb.a); qrot(W, 0, rig.mq, hips * 4, G.side * .34, .0, 1); G.limb.solve(x + V[0], y + V[1], z + V[2], W[0], W[1] - kw, W[2], 1, 0);
         rig.setModel(G.foot, Q, 0); rig.fk(G.foot); qeuler(Q, 0, up > 0 ? pitch * .35 : Math.min(pitch * .1, .2), G.side * .16, 0); if (kw < .5) rig.setModel(G.toe, Q, 0, .9);

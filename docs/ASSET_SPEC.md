@@ -48,7 +48,7 @@ Fur length 0..1 per vertex in custom attribute `_FUR` (arrives as `_fur` in thre
 | `public/assets/chars/{elder,smith,merchant,miner}.glb` | Townsfolk. `miner` is the injured survivor, also used for quarters crew |
 | `public/assets/chars/gear.glb` | Named nodes, handle/grip at origin along +Y: `kael_sword kael_bow kael_arrow nyra_blade nyra_knife bram_hammer bram_shield elara_staff lantern lantern_compact` plus upgraded `*_t2` weapon variants |
 | `public/assets/chars/{fen,onyx,bristle,rune}.glb` | Companions |
-| `public/assets/chars/{skitterer,stalker,crawler,goblin,orc,warden}.glb` | Enemies. The goblin carries its bow, string, quiver and a nocked arrow as bones, the orc its battle axe |
+| `public/assets/chars/{skitterer,stalker,crawler,goblin,orc,warden}.glb` | Enemies. The goblin carries its bow, string, quiver and a nocked arrow as bones, the orc its battle axe. The same goblin model is the raider: shield, cleaver, cap and shoulder piece are bones too (`shield blade cap pauld`), and the animator hides whichever kit is not worn. Coats, stripes, scars and wounds are painted on at runtime by `src/render/hide.ts`, three coats for each kind (two for the orc) |
 | `public/assets/anim/human.glb` or `.json` | Human clip library |
 | `public/assets/props/*.glb` | Prop kits; every prop is a named top-level node |
 | `public/assets/tex/{name}_{albedo,nrm,orm}.webp` | Tiling material sets |
@@ -92,8 +92,8 @@ Quadruped actions: `bite snap shake seize drag grip` (Fen; the last two run on `
 shakeoff sit rest brace nuzzle climb land`, and `plunge` (Onyx: down from a height, forepaws first).
 Bristle's way over an orc, the crawler and the Warden is a closed loop of spots on their skin in `src/data/crawl.ts`. `tools/check/crawl.ts` measures it on the models; run it again when one of the three changes (a test notices).
 Raven actions: `peck talons dive gust caw grab drop interact hit downed revive preen perch takeoff land swoop flurry bow mimic`. `flurry` runs on `extra.rideT`, and its pecks land at the times in `src/sim/bout.ts`, which simulation and animation share.
-Enemy actions: `attack1`..`attack5` (as many as the kind has) `special taunt hit stagger death emerge`, and its ways out of trouble: `hop block` (skitterer)
-`feint special slip parry` (stalker) `tuck` (crawler) `tumble duck` (goblin). The goblin also has `taunt moon beckon whistle`, and leans past an edge with `extra.peek` (-1 to 1, its left is positive). `swat` is for somebody with a raven in its face, `leap land` for whoever comes down from above. `src/data/enemies.ts` says which is which.
+Enemy actions: `attack1`..`attack7` (as many as the kind has) `special taunt hit stagger death emerge`, and its ways out of trouble: `hop block parry` (skitterer)
+`feint special slip parry veil duck` (stalker) `tuck brace` (crawler) `tumble duck flip` (goblin) `tumble parry flip` (raider) `catch sway` (orc). The goblin also has `taunt moon beckon whistle`, and leans past an edge with `extra.peek` (-1 to 1, its left is positive). `swat` is for somebody with a raven in its face, `leap land` for whoever comes down from above. `src/data/enemies.ts` says which is which.
 `ActorView.extra` carries what a clip cannot know: `flip` mirrors a one-sided move, `way` is the side it goes to, `jolt` the recoil of a stopped blow
 (1 falling to 0), `stance` which of two guards, `nerve build hue` what makes one creature differ from the next. Warden: see `src/render/anim/warden.ts`;
 its model carries every plate that can come off on a bone of its own (`brk_*`), the crystals that grow underneath (`grow1..12`) and three chains (`chain_a1..`), which swing at runtime.

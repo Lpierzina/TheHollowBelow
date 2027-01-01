@@ -1,4 +1,8 @@
-"""Cave Skitterer: eyeless pack hunter with a pale plated back, fern-like feelers and a glowing amber abdomen."""
+"""Cave Skitterer: eyeless pack hunter with a pale plated back, fern-like feelers and a glowing amber abdomen.
+
+Three breeds share the model: two of them have something of their own on the back (a crest of spikes, a growth of fungus), each on a
+bone that the animator shrinks away for the others.
+"""
 from pipeline import *  # noqa: F401,F403
 from paint import *  # noqa: F401,F403
 
@@ -10,7 +14,8 @@ LEGS = {  # hip, knee, foot (left side)
 }
 FROND = [(.030, .345, .235), (.062, .455, .265), (.112, .540, .345), (.165, .570, .455), (.205, .535, .575)]
 bones = [('root', None, (0, 0, 0)), ('body', 'root', (0, .30, .05)), ('abdomen1', 'body', (0, .325, -.09)), ('abdomen2', 'abdomen1', (0, .35, -.23)),
-         ('head', 'body', (0, .305, .17)), ('jaw_up', 'head', (0, .320, .315)), ('jaw_lo', 'head', (0, .268, .305))]
+         ('head', 'body', (0, .305, .17)), ('jaw_up', 'head', (0, .320, .315)), ('jaw_lo', 'head', (0, .268, .305)),
+         ('crest1', 'body', (0, .39, .02)), ('crest2', 'abdomen1', (0, .41, -.13)), ('crest3', 'abdomen2', (0, .44, -.28)), ('growth', 'abdomen2', (0, .44, -.24))]
 for s, m in (('l', 1), ('r', -1)):
     par = 'head'
     for i in range(3):
@@ -86,6 +91,15 @@ for i, (x, y, z, r) in enumerate([(.050, .322, .262, .0085), (.044, .326, .288, 
         parts.append(Part(f'pit{i}', sphere((x * m * 1.04, y, z), r), k=.004, op='sub'))
 for q in both('ju', tube([(.020, .315, .305), (.030, .335, .350), (.026, .318, .405), (.012, .272, .428)], [.0135, .0125, .0085, .0022], n=9, k=.004, squash=((1, 0, 0), .75)), 'jaw_up', k=.006, mat='horn', soft=.008): parts.append(q)
 for q in both('jl', tube([(.022, .268, .290), (.034, .240, .335), (.032, .240, .385), (.020, .272, .412)], [.0130, .0115, .0080, .0020], n=9, k=.004, squash=((1, 0, 0), .75)), 'jaw_lo', k=.006, mat='horn', soft=.008): parts.append(q)
+# a saw edge along the inside of the hooks, and a pair of palps working between them
+for i, (t, L) in enumerate(((.38, .0115), (.56, .0105), (.72, .0085))):
+    for tag, pts, bone, sg in (('ut', [(.020, .315, .305), (.030, .335, .350), (.026, .318, .405), (.012, .272, .428)], 'jaw_up', -1), ('lt', [(.022, .268, .290), (.034, .240, .335), (.032, .240, .385), (.020, .272, .412)], 'jaw_lo', 1)):
+        q0 = bez(np.array(pts), 40)[int(t * 39)]; parts += both(f'{tag}{i}', cone(q0, q0 + np.array([-.004, sg * L, -.003]), .0058, .0008), bone, k=.003, mat='horn', soft=.004)
+parts += both('palp', tube([(.014, .282, .318), (.024, .262, .350), (.014, .248, .376)], [.0075, .0062, .0030], n=7, k=.003), 'jaw_lo', k=.006, mat='limb', soft=.008)
+# ribs of the belly, and a barbed tip
+for i, z in enumerate((.135, .085, .035, -.015, -.065)):
+    parts.append(Part(f'rib{i}', tube([(-.060, .262, z), (-.030, .226 + .002 * i, z + .006), (0, .220 + .002 * i, z + .008), (.030, .226 + .002 * i, z + .006), (.060, .262, z)], [.0050, .0078, .0085, .0078, .0050], n=9, k=.004), 'body' if i < 3 else 'abdomen1', k=.010, mat='skin', relief=leathery, soft=.010))
+parts += both('barb', cone((.012, .396, -.440), (.040, .418, -.470), .0072, .0010), 'abdomen2', k=.005, mat='chitin', soft=.006)
 # feeler stalks
 for q in both('stalk', tube(FROND, [.0135, .0085, .0060, .0045, .0022], n=14, k=.004), [('frond1_l', 0.02), ('frond1_l', .12), ('frond2_l', .42), ('frond3_l', .75)], k=.014, mat='limb'): parts.append(q)
 
@@ -103,7 +117,7 @@ def legparts(k):
     pts = [kn, kn + d * .22 + o * .020, kn + d * .60 + o * .018, ft + [0, .004, 0]]
     out += both(f'{k}tib', tube(pts, [.0125, .0130, .0085, .0032], n=9, k=.004, squash=(ax, .8)), f'leg_{k}3_l', k=.005, mat='limb', relief=shin, soft=.010)
     # thorns along the shin and one at the knee
-    for t, L in ((.0, .040), (.30, .030), (.46, .024), (.62, .018)):
+    for t, L in ((.0, .046), (.18, .020), (.30, .034), (.38, .016), (.46, .026), (.54, .014), (.62, .019), (.72, .011)):
         b = kn + d * t + o * (.018 if t else 0); n = o * .75 + up * (.75 if t == 0 else .35); n /= np.linalg.norm(n)
         out += both(f'{k}th{t}', cone(b, b + n * L, .0070 * (1 - t * .4), .0016), f'leg_{k}3_l', k=.006, mat='limb', soft=.010)
     for q in out:
@@ -116,6 +130,22 @@ for k in LEGS:
 
 body = Body('skit', parts, res=.0034, tris=8600, soft=.022)
 body.extent = .72
+# ---------------------------------------------------------------- what only some of them have
+C_ = []
+for i, (z, h, b) in enumerate(((.115, .050, 'crest1'), (.060, .074, 'crest1'), (.000, .086, 'crest1'), (-.085, .080, 'crest2'), (-.150, .092, 'crest2'), (-.215, .098, 'crest3'), (-.285, .088, 'crest3'), (-.345, .066, 'crest3'))):
+    y0 = .400 + .055 * sstep(-.02, -.25, np.array([z], F))[0] - .05 * sstep(.05, .15, np.array([z], F))[0] - .03 * sstep(-.28, -.38, np.array([z], F))[0]
+    y0 += .012; h *= 1.45
+    C_.append(Part(f'sp{i}', tube([(0, y0 - .020, z + .004), (0, y0 + h * .45, z - .006), (0, y0 + h, z - .034)], [.0165, .0105, .0012], n=6, k=.004, squash=((1, 0, 0), .62)), b, k=.003, mat='chitin', relief=chitin, soft=.006))
+    C_ += both(f'ss{i}', tube([(.040, y0 - .034, z), (.056, y0 - .008 + h * .18, z - .010), (.072, y0 + h * .34, z - .030)], [.0115, .0078, .0010], n=6, k=.003), b, k=.003, mat='chitin', relief=chitin, soft=.006)
+crest = Body('crest', C_, res=.0034, tris=1300, soft=.008); crest.extent = .72; crest.keep = .002
+for q in C_: q.chart = q.name[:3] + q.name[-2:]
+F_ = []
+for i, (x, z, h, r) in enumerate(((.010, -.255, .088, .040), (.062, -.205, .056, .027), (-.056, -.232, .066, .031), (.050, -.300, .046, .024), (-.040, -.305, .050, .022), (-.020, -.165, .048, .025), (.030, -.150, .034, .018))):
+    y0 = .456 - 1.9 * x * x - 1.6 * (z + .235) ** 2; tip = np.array([x * 1.35, y0 + h, z - .010])
+    F_.append(Part(f'stem{i}', tube([(x, y0 - .020, z), (x * 1.1, y0 + h * .5, z + .004), tip], [.0088, .0062, .0054], n=5, k=.003), 'growth', k=.004, mat='stem', soft=.006))
+    F_.append(Part(f'hat{i}', Prim(lambda p, tip=tip.astype(F), r=r: smax(ellipsoid(tip, (r, r * .66, r), euler(0, 0, -float(tip[0]) * 260))(p), -(ellipsoid(tip - np.array([0, r * .42, 0], F), (r * .96, r * .62, r * .96), euler(0, 0, -float(tip[0]) * 260))(p)), .003)), 'growth', k=.002, mat='hat', relief=lambda p: .0012 * fbm(p, 60, 2), soft=.005))
+growth = Body('growth', F_, res=.0034, tris=1700, soft=.007); growth.extent = .72; growth.keep = .002
+for q in F_: q.chart = q.name
 
 
 # ---------------------------------------------------------------- feeler blades (alpha-cut fern)
@@ -158,6 +188,10 @@ def shade(c):
         base = tone(base, .92 + .12 * barb + fbm(P, 60, 2) * .3)
         glow = AMBER[None] * (sstep(.55, 1, u) * sstep(.9, .2, v) * .10)[:, None]
         return dict(base=clamp(base), rough=np.full(n, .6, F), alpha=a.astype(F), emi=glow.astype(F), ao=np.ones(n, F))
+    if b.name == 'growth':
+        ht, st = c['mat']('hat'), c['mat']('stem'); sp = sstep(.30, .12, worley(P, 55, 6)[0]); col = mix(np.tile(rgb('#2f7f78'), (n, 1)), np.tile(rgb('#8fe8d0'), (n, 1)), clamp(sp * .8 + .2 * fbm(P, 30, 2)))
+        base = col * ht[:, None] + np.tile(rgb('#b9c7ae'), (n, 1)) * st[:, None]; base, rough = finish(c, base, ht * .45 + st * .6, freq=26, var=.10, edge=.3, cave=.4)
+        return dict(base=base, rough=rough, emi=(rgb('#35d8b8')[None] * (ht * (.20 + .80 * sp) * .7 + st * .12)[:, None]).astype(F))
     ch, sk, hn, lb, sa = c['mat']('chitin'), c['mat']('skin'), c['mat']('horn'), c['mat']('limb'), c['mat']('sack')
     y, z = P[:, 1], P[:, 2]
     # plates: ivory crown bleeding to umber at rims, faint banding like growth rings
@@ -181,11 +215,15 @@ def shade(c):
     base = mix(base, np.tile(UMBER * .7, (n, 1)), ch * crevice(c, .05, .3) * .5)
     g = sa * (.10 + .90 * pool) * (.16 + .84 * web) * (.35 + .65 * seg)
     leak = sk * sstep(.02, -.16, z) * .22 * c['ao']           # light bleeding forward under the plates
+    pits = np.zeros(n, F)          # a spark at the bottom of each of the pits it has for eyes
+    for px, py, pz, pr in ((.050, .322, .262, .0085), (.044, .326, .288, .0065), (.036, .325, .309, .005), (.057, .316, .236, .006)):
+        pits = np.maximum(pits, np.exp(-((np.abs(P[:, 0]) - px * 1.00) ** 2 + (y - py) ** 2 + (z - pz) ** 2) / (pr * .95) ** 2))
+    pits = pits * (1 - hn); base = mix(base, np.tile(HONEY, (n, 1)), pits * .7); g = np.maximum(g, pits * 1.5)
     emi = rgb('#ff7a14')[None] * (g * .85 + leak)[:, None] + rgb('#ffc860')[None] * (g ** 3 * .5)[:, None]
     return dict(base=base, rough=rough, emi=emi.astype(F))
 
 
-creature = Creature('skitterer', bones, [body, frond('l'), frond('r')], shade, ao_dist=.16, slots={
+creature = Creature('skitterer', bones, [body, crest, growth, frond('l'), frond('r')], shade, ao_dist=.16, slots={
     'main': dict(size=1024, material='skitterer_body', emissive=1.9),
     'frond': dict(size=256, material='skitterer_frond', alpha=True, double=True, pad=3)})
 creature.ss = 2

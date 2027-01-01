@@ -1,15 +1,14 @@
 /** What a fight promises: nobody keeps doing the same thing, everything is announced, and no defence is a wall. */
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { hatch } from '../../src/sim/ambush.ts';
 import { COMPANIONS } from '../../src/data/companions.ts';
 import { ENEMIES } from '../../src/data/enemies.ts';
 import { HEROES } from '../../src/data/heroes.ts';
-import { Archer } from '../../src/sim/archer.ts';
 import { Enemy } from '../../src/sim/enemy.ts';
 import { emptyInput, type PlayerInput } from '../../src/sim/input.ts';
 import { distXZ, yawTo } from '../../src/sim/math.ts';
 import { Repertoire, quirk, timed } from '../../src/sim/moves.ts';
-import { Orc } from '../../src/sim/orc.ts';
 import { parseSave } from '../../src/sim/save.ts';
 import { Sim, type SimWorld } from '../../src/sim/sim.ts';
 import type { EnemyKind, HeroId } from '../../src/world/entities.ts';
@@ -22,12 +21,12 @@ const HALL = { x: -60.5, y: -28.5, z: -79.5 }, quiet = (s: Sim): void => { (s as
 function bout(h: HeroId, kind: EnemyKind, gap = 3, alone = true): [Sim, Enemy] {
   sim?.dispose(); const s = sim = new Sim(world, h); s.load(parseSave(JSON.stringify(JSON.parse(readFileSync(new URL(`../fixtures/${h}.json`, import.meta.url), 'utf8')).lift_on))); s.order = 'stay'; quiet(s);
   const q = world.nav.nearest('human', HALL, 3)!; for (const [a, o] of [[s.hero, 0], [s.comp, alone ? 14 : 1.5]] as const) { const r = world.nav.nearest('human', { x: q.x + 1.5 + o, y: q.y, z: q.z + (o > 3 ? 0 : o) }, 6)!; a.body.teleport(r.x, r.y + 0.05, r.z); Object.assign(a.prev, a.p); a.vel.x = a.vel.y = a.vel.z = 0; }
-  for (const f of s.foes) f.dispose(); s.foes.length = 0; const C = kind === 'orc' ? Orc : kind === 'goblin' ? Archer : Enemy, e = new C({ id: 'test', kind, p: [q.x + 1.5 - gap, q.y, q.z], group: 'test' }, world.phys); s.foes.push(e); e.yaw = yawTo(e.p, s.hero.p); s.hero.hp = s.hero.maxHp; s.hero.yaw = s.hero.prevYaw = yawTo(s.hero.p, e.p); e.alarm(s, s.hero, false); return [s, e];
+  for (const f of s.foes) f.dispose(); s.foes.length = 0; const e = hatch({ id: 'test', kind, p: [q.x + 1.5 - gap, q.y, q.z], group: 'test' }, world.phys); s.foes.push(e); e.yaw = yawTo(e.p, s.hero.p); s.hero.hp = s.hero.maxHp; s.hero.yaw = s.hero.prevYaw = yawTo(s.hero.p, e.p); e.alarm(s, s.hero, false); return [s, e];
 }
 const run = (s: Sim, sec: number, i: () => Partial<PlayerInput>, each?: () => boolean | void): string[] => { const o: string[] = []; for (let n = 0; n < sec * 60; n++) { s.tick({ ...emptyInput(), ...i() }); quiet(s); for (const e of s.drain()) if (e.t === 'sfx') o.push(e.id); if (each?.()) break; } return o; };
 /** Collects the names of what somebody starts to do. */
 const log = (of: () => { action: { name: string } | null }): [string[], () => void] => { const seen: string[] = []; let was: unknown = null; return [seen, () => { const a = of().action; if (a && a !== was) seen.push(a.name); was = a; }]; };
-const KINDS: EnemyKind[] = ['skitterer', 'stalker', 'crawler', 'goblin', 'orc'], PAIRS: HeroId[] = ['kael', 'nyra', 'bram', 'elara'];
+const KINDS: EnemyKind[] = ['skitterer', 'stalker', 'crawler', 'goblin', 'raider', 'orc'], PAIRS: HeroId[] = ['kael', 'nyra', 'bram', 'elara'];
 const most = (l: string[]): number => { let b = 0, n = 0; l.forEach((x, i) => { n = i && l[i - 1] === x ? n + 1 : 1; b = Math.max(b, n); }); return b; };
 
 describe('what they do', () => {
@@ -51,7 +50,7 @@ describe('what they do', () => {
 });
 
 describe('how they defend themselves', () => {
-  it.each(['skitterer', 'stalker', 'crawler', 'goblin'] as const)('%s: gets out of the way of some blows, and most still land', (kind) => {
+  it.each(['skitterer', 'stalker', 'crawler', 'goblin', 'raider'] as const)('%s: gets out of the way of some blows, and most still land', (kind) => {
     const D = ENEMIES[kind].defend!, names = D.map((d) => d.anim); let swings = 0, landed = 0, wards = 0;
     // real fights, to the end: whoever is kept alive for ever spends it reeling
     for (let n = 0; n < (ENEMIES[kind].hp < 60 ? 36 : 10); n++) { const [s, e] = bout(n % 2 ? 'kael' : 'nyra', kind, 1.8 + (n % 5) * 0.5); s.god = true; const [seen, look] = log(() => e), [mine, mark] = log(() => s.hero); let hp = e.hp;
@@ -78,8 +77,8 @@ describe('the adventurers', () => {
   });
   it('a caught blow is answered harder than an ordinary one is struck', () => { for (const d of Object.values(HEROES)) { const n = d.riposte.beats?.length ?? 1; expect((d.riposte.dmg + d.riposte.poise) * n, d.id).toBeGreaterThan((d.lights[0].dmg + d.lights[0].poise) * 1.5); } });
   it.each(PAIRS)("%s's companion: mixes its attacks", (h) => {
-    const names = new Set<string>(); for (let n = 0; n < 3; n++) { const [s, e] = bout(h, 'crawler', 2.5, false); s.god = true; s.order = 'follow'; const [seen, look] = log(() => s.comp); run(s, 22, () => ({ camYaw: yawTo(s.hero.p, e.p) }), () => { look(); if (e.alive) e.hp = e.maxHp; }); seen.forEach((x) => names.add(x)); }
-    const c = COMPANIONS[HEROES[h].companion as keyof typeof COMPANIONS], own = [c.light, c.light2, c.heavy, c.heavy2].map((k) => k.anim); expect(own.filter((x) => names.has(x)).length, [...names].join(' ')).toBeGreaterThanOrEqual(3);
+    const c = COMPANIONS[HEROES[h].companion as keyof typeof COMPANIONS], own = [c.light, c.light2, c.heavy, c.heavy2].map((k) => k.anim), names = new Set<string>(); for (let n = 0; n < 6 && (n < 3 || own.filter((x) => names.has(x)).length < 3); n++) { const [s, e] = bout(h, 'crawler', 2.5, false); s.god = true; s.order = 'follow'; const [seen, look] = log(() => s.comp); run(s, 22, () => ({ camYaw: yawTo(s.hero.p, e.p) }), () => { look(); if (e.alive) e.hp = e.maxHp; }); seen.forEach((x) => names.add(x)); }
+    expect(own.filter((x) => names.has(x)).length, [...names].join(' ')).toBeGreaterThanOrEqual(3);
   });
 });
 

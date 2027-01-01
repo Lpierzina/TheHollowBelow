@@ -13,6 +13,7 @@ import { idle, type Action, type Actor, type Intent } from './actor.ts';
 import { PartnerAI } from './ai.ts';
 import { Combat, type HitOpts } from './combat.ts';
 import { Companion } from './companion.ts';
+import { Ambush, hatch } from './ambush.ts';
 import { Archer } from './archer.ts';
 import { Enemy, Foe } from './enemy.ts';
 import type { SimEvent } from './events.ts';
@@ -28,7 +29,6 @@ import { Gang } from './gang.ts';
 import { Muster } from './muster.ts';
 import type { Echo } from './echo.ts';
 import { Training } from './training.ts';
-import { Orc } from './orc.ts';
 import { big } from './prowl.ts';
 import type { Mech } from './work.ts';
 
@@ -58,7 +58,7 @@ export class Sim {
   readonly doorT = new Map<string, number>(); readonly mech = new Map<string, Mech>();
   liftY: number = LIFT.bottom; private liftGoal: number = LIFT.bottom; private liftHold = 0; private liftWait = 0; private slain = new Map<string, number>();
   readonly timers: { t: number; f: () => void }[] = []; after(t: number, f: () => void): void { this.timers.push({ t, f }); } private events: SimEvent[] = [];
-  waylight = 'wl_village'; region: Region = REGIONS[0]; wind = false; private windT = 0; private heroDownT = 0; private fadeT = 0; private defeatT = 0;
+  waylight = 'wl_village'; region: Region = REGIONS[0]; wind = false; private windT = 0; private heroDownT = 0; private fadeT = 0; /** Running while a defeat is shown. */ defeatT = 0;
   private safePos: { h: Vec3; c: Vec3 } = { h: fromA(SPAWN_POINT), c: fromA(SPAWN_POINT) }; private safeT = 0; private spawnT = 0; private mapT = 0; private lightT = 0; private healT = 0; camYaw = Math.PI;
   trail: Vec3[] = []; private trailT = 0; wantSave: { auto: boolean } | null = null; private saveCd = 0; playSeconds = 0;
 
@@ -136,8 +136,12 @@ export class Sim {
   liftAt(w: 'top' | 'bottom'): boolean { return Math.abs(this.liftY - LIFT[w]) < 0.02; }
   get liftMoving(): boolean { return this.liftY !== this.liftGoal || this.liftHold > 0; }
   /** Few enough others are striking at the same target. Archers take turns among themselves. */
-  /** What the goblins are up to together. */ readonly gang = new Gang();
-  mayAttack(f: Foe): boolean { if (f instanceof Enemy && f.band && this.muster) return this.muster.may(this, f); if (this.gang.phase === 'spring' && f instanceof Archer && this.gang.of(f)) return this.gang.may(this, f); const t = f.target; let n = 0; for (const o of this.foes) if (o !== f && o.alive && o.target === t && o instanceof Archer === f instanceof Archer && o.action?.atk && o.action.t < o.action.atk.windup + o.action.atk.active) n++; return n < (t === this.actor ? 1 : 2); }
+  /** What the goblins are up to together. */ readonly gang = new Gang(); /** Who is waiting for the first ones to fall. */ readonly ambush = new Ambush();
+  /** When somebody was beaten, or an ambush sprung, if it was. */
+  fallen(id: string): number | undefined { return this.slain.get(id); }
+  note(id: string): void { this.slain.set(id, this.time); }
+  forget(id: string): void { this.slain.delete(id); }
+  mayAttack(f: Foe): boolean { if (f instanceof Enemy && f.hold > 0) return false; if (f instanceof Enemy && f.band && f.band !== 'wave' && this.muster) return this.muster.may(this, f); if (this.gang.phase === 'spring' && f instanceof Archer && this.gang.of(f)) return this.gang.may(this, f); const t = f.target; let n = 0, all = 0, last = 9; for (const o of this.foes) if (o !== f && o.alive && o.target === t && o instanceof Archer === f instanceof Archer) { if (o.engaged) all++; const k = o.action; if (k?.atk && k.t < k.atk.windup + k.atk.active) { n++; last = Math.min(last, k.t); } } /* when there are many of them two may come at once, but never in the same breath */ return n < (t === this.actor ? 1 : 2) || (n === 1 && all >= 3 && last > 0.5 && f instanceof Archer === false); }
   ambushCleared(): boolean { return SPAWNS.filter((s) => s.group === 'ambush').every((s) => this.slain.has(s.id)); }
   visible(f: Foe): boolean { return f.alive && !(f instanceof Enemy && f.state === 'hidden' && f.revealed <= 0) && !(f instanceof Warden && f.asleep); }
   pickTarget(a: Actor, aimYaw: number, mx: number, mz: number, range: number, look = false): Foe | null {
@@ -203,7 +207,7 @@ export class Sim {
   slay(f: Foe): void {
     if (f.echo) { (f as Echo).crumble(this); return; }
     f.die(this); this.stats.kills++; if (f.uid === this.lockId) { this.lockId = 0; const n = this.foes.find((o) => o.alive && o.engaged && dist(o.p, this.actor.p) < 11); if (n) this.lockId = n.uid; }
-    if (f instanceof Enemy) { if (!f.band) this.slain.set(f.spawn.id, this.time); this.addXp(f.band === 'swarm' ? 4 : f.band ? 45 : f.xp); for (const d of f.def.drops) if (Math.random() < d.chance) this.give(d.item, 1); if (f.spawn.group === 'vault' && !this.has('vault_key') && SPAWNS.every((s) => s.group !== 'vault' || this.slain.has(s.id))) this.story.run('vault_key'); } else this.wardenSlain();
+    if (f instanceof Enemy) { if (!f.band) this.slain.set(f.spawn.id, this.time); this.addXp(f.band === 'swarm' ? 4 : f.band === 'wave' ? Math.round(f.xp * 0.6) : f.band ? 45 : f.xp); for (const d of f.def.drops) if (Math.random() < d.chance) this.give(d.item, 1); if (f.spawn.group === 'vault' && !this.has('vault_key') && SPAWNS.every((s) => s.group !== 'vault' || this.slain.has(s.id))) this.story.run('vault_key'); } else this.wardenSlain();
   }
 
   // ---- downed, defeat, checkpoints ---------------------------------------------------------------------------
@@ -328,7 +332,7 @@ export class Sim {
     this.apart(); for (const a of this.party) a.yawRate = angDiff(a.yaw, a.prevYaw) / dt;
     if (mate.alive && this.combatT <= 0 && mate.hp < mate.maxHp) mate.hp = Math.min(mate.maxHp, mate.hp + dt * 2.5);
     // ---- the world
-    this.lift(dt); this.doors(dt); if (!hold) { for (const f of [...this.foes]) { f.update(this, dt); f.yawRate = angDiff(f.yaw, f.prevYaw) / dt; } this.muster?.update(this, dt); this.gang.update(this, dt); this.combat.update(dt); } else for (const f of this.foes) if (!f.alive) f.update(this, dt); /* whoever falls goes on falling while the scene looks on */
+    this.lift(dt); this.doors(dt); if (!hold) { for (const f of [...this.foes]) { f.update(this, dt); f.yawRate = angDiff(f.yaw, f.prevYaw) / dt; } this.muster?.update(this, dt); this.gang.update(this, dt); this.ambush.update(this, dt); this.combat.update(dt); } else for (const f of this.foes) if (!f.alive) f.update(this, dt); /* whoever falls goes on falling while the scene looks on */
     if (this.digging) { this.digging.t += dt; if (c.action === null || c.mode === 'downed') this.digging = null; else if (c.def.id === 'bristle' && c.action.name === 'dig' && this.digging.t % SPADE.cycle > SPADE.kick + 0.04) { if (Math.random() < 0.55) { const s = Math.sin(c.yaw), k = Math.cos(c.yaw); this.emit({ t: 'fx', id: 'dig', x: c.p.x - s * 0.3, y: c.p.y + 0.14, z: c.p.z - k * 0.3, dx: -s, dy: 0.55, dz: -k, s: 1 }); } } else if (Math.random() < 0.2) { const g = DIGS.find((x) => x.id === this.digging!.id)!; this.fx(g.prop === 'mineral_wall' ? 'crystal' : 'dig', { x: g.p[0], y: g.p[1] + 0.3, z: g.p[2] }, 0.4); } }
     if (this.beamFx && (this.beamFx.t -= dt) <= 0) this.beamFx = null; this.gear(dt);
     this.story.update(dt); this.training.update(dt); this.falls(dt); this.spawner(dt); this.survey(dt); this.phys.step();
@@ -380,7 +384,7 @@ export class Sim {
   private spawner(dt: number): void {
     this.spawnT -= dt; for (let i = this.foes.length - 1; i >= 0; i--) { const f = this.foes[i]; if (f instanceof Enemy && f.state === 'dead' && f.deadT > 6) { f.dispose(); this.foes.splice(i, 1); } } if (this.spawnT > 0) return; this.spawnT = 0.5; const near = (p: Vec3) => Math.min(dist(p, this.hero.p), dist(p, this.comp.p));
     for (const [id, t] of this.slain) { const s = SPAWNS.find((x) => x.id === id); if (s && !s.once && this.time - t > RESPAWN_SECONDS && near(fromA(s.p)) > 60) this.slain.delete(id); }
-    for (const s of SPAWNS) { if (this.slain.has(s.id) || this.foes.some((f) => f instanceof Enemy && f.spawn.id === s.id)) continue; if (!(s.need ?? []).every((f) => this.has(f)) || (s.not ?? []).some((f) => this.has(f))) continue; const d = near(fromA(s.p)); if (d > 44 || (d < 7 && s.group !== 'ambush' && this.time > 2)) continue; this.foes.push(s.kind === 'goblin' ? new Archer(s, this.phys) : s.kind === 'orc' ? new Orc(s, this.phys) : new Enemy(s, this.phys)); }
+    for (const s of SPAWNS) { if (this.slain.has(s.id) || this.foes.some((f) => f instanceof Enemy && f.spawn.id === s.id)) continue; if (!(s.need ?? []).every((f) => this.has(f)) || (s.not ?? []).some((f) => this.has(f))) continue; const d = near(fromA(s.p)); if (d > 44 || (d < 7 && s.group !== 'ambush' && this.time > 2)) continue; this.foes.push(hatch(s, this.phys)); }
     for (let i = this.foes.length - 1; i >= 0; i--) { const f = this.foes[i]; if (f instanceof Enemy && f.alive && !f.band && near(f.p) > 58 && !f.engaged) { f.dispose(); this.foes.splice(i, 1); } }
     if (this.has('warden_gate') && !this.has('warden_dead') && near({ x: -52, y: -32, z: -206 }) < 60) this.ensureWarden(); else if (this.warden && !this.temp.has('boss_on') && near(this.warden.p) > 70) { this.foes.splice(this.foes.indexOf(this.warden), 1); this.warden.dispose(); this.warden = null; for (const f of this.foes) if (f instanceof Enemy && f.band) f.dispose(); this.foes = this.foes.filter((f) => !(f instanceof Enemy && f.band)); this.muster = null; }
   }

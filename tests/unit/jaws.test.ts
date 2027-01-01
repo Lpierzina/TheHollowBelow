@@ -1,7 +1,7 @@
 /** The wolf's own ways: whatever is small is hauled off by the neck, whatever is big is held by the arm while his partner strikes. */
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { Archer } from '../../src/sim/archer.ts';
+import { hatch } from '../../src/sim/ambush.ts';
 import { Enemy, type Foe } from '../../src/sim/enemy.ts';
 import type { SimEvent } from '../../src/sim/events.ts';
 import { emptyInput, type PlayerInput } from '../../src/sim/input.ts';
@@ -21,14 +21,14 @@ const tick = (s: Sim, i: Partial<PlayerInput> = {}): SimEvent[] => { s.cine = nu
 const put = (a: Sim['comp'] | Sim['hero'] | Foe, p: Vec3, yaw = 0): void => { a.body.teleport(p.x, p.y + 0.05, p.z); a.vel.x = a.vel.y = a.vel.z = 0; a.yaw = a.prevYaw = yaw; Object.assign(a.prev, a.p); };
 /** Level ground with room all round: the floor of the Warden's hall. */
 const FIELD: Vec3 = { x: ARENA.c[0], y: ARENA.c[1], z: ARENA.c[2] };
-const make = (s: Sim, kind: string, at = FIELD): Foe => { const q = { ...SPAWNS.find((x) => x.kind === kind && x.group !== 'ambush')!, hidden: false, p: [at.x, at.y, at.z] } as Spawn, e = kind === 'orc' ? new Orc(q, s.phys) : kind === 'goblin' ? new Archer(q, s.phys) : new Enemy(q, s.phys); s.foes.push(e); return e; };
+const make = (s: Sim, kind: string, at = FIELD): Foe => { const q = { ...SPAWNS.find((x) => x.kind === kind && x.group !== 'ambush')!, hidden: false, p: [at.x, at.y, at.z] } as Spawn, e = hatch(q, s.phys); s.foes.push(e); return e; };
 const near = (s: Sim, p: Vec3, a: number, d: number): Vec3 => s.nav.nearest('small', { x: p.x + Math.sin(a) * d, y: p.y, z: p.z + Math.cos(a) * d }, 2) ?? p;
 /** Somebody small between him and his partner, wide awake. */
 const meet = (s: Sim, kind: string, at = FIELD, a = 0, d = 2.6): Foe => { const e = make(s, kind, at), o = near(s, at, 0, 0); put(e, o, a); put(s.comp, near(s, o, a, d), a + Math.PI); put(s.hero, near(s, o, a, d + 1.2), a + Math.PI); (e as Enemy).alarm(s, s.hero, false); return e; };
 const warden = (s: Sim): Warden => { const b = new Warden(s.phys); s.foes.push(b); (s as unknown as { warden: Warden }).warden = b; s.temp.add('boss_on'); b.asleep = false; return b; };
 
 describe('small ones', () => {
-  it.each(['skitterer', 'goblin', 'stalker'])('hauls a %s away from Kael, shakes it, and springs back unharmed', (kind) => {
+  it.each(['skitterer', 'goblin', 'raider', 'stalker'])('hauls a %s away from Kael, shakes it, and springs back unharmed', (kind) => {
     for (const a of [0, 1.57, 3.14, 4.71]) {
       const s = begin(), e = meet(s, kind, FIELD, a), c = s.comp, hp = c.hp, e0 = e.hp, k0 = { ...s.hero.p }, d0 = distXZ(e.p, k0); let on = 0, blows = 0, bites = 0, last = e.hp, far = 0;
       for (let i = 0; i < 300; i++) { put(s.hero, k0, a + Math.PI); const o = c.prowl!.opening; tick(s, { camYaw: yawTo(c.p, e.p), heavy: !on && !!o && i % 2 === 0 }); if (c.prowl!.ride?.on) { on++; far = distXZ(e.p, k0); if (e.action?.atk) blows++; if (e.hp < last) bites++; } last = e.hp; if (on && !c.prowl!.ride && !c.busy) break; }

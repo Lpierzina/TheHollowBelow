@@ -57,6 +57,30 @@ const ST: Record<string, Clip> = {
     [1.0, { y: -.42, z: -.06, pitch: .08, cy: -.62, cr: .14, jaw: .5, live: -.9, eyes: 1, spin: -.80, ...R_(1, -.76, .52, -.16, -.4, -.8), ...L(1, .32, .175, .34), ...H(0) }],
     [1.12, { y: -.40, cy: -.35, jaw: .9, flare: .8, spin: .1, ...R_(1, -.84, .36, .18, -.1, -.2), ...H(1, .05, .02, 0) }], [1.96, { y: -.38, cy: .10, cr: -.06, flare: 1.5, spin: 5.0, ...R_(1, -.80, .30, .40, .1, .3), ...L(1, .26, .22, .30), ...H(1, .07, .02, 0) }],
     [2.24, { y: -.38, z: 0, cy: .38, cr: -.10, jaw: .4, flare: .3, eyes: .2, spin: 6.283, ...R_(1, -.05, .26, .76, .3, .5), ...L(1, .32, .175, .42), ...H(0) }], [2.6, { y: -.18, cy: .08, cr: 0, live: -.3, spin: 6.283, ...R_(0, -.28, .175, .52), ...L(0) }], [3, { ...ZERO, spin: 6.283 }]]),
+  // three times over, one hand after the other and then both, coming on all the while
+  attack5: Clip.of(S, [
+    [0, ZERO], [.40, { y: -.06, z: -.10, pitch: -.20, s1: -.14, s2: -.14, cp: -.10, cy: -.28, np: -.05, jaw: .5, live: -.7, flare: .5, eyes: .6, shake: .3, ...R_(1, -.62, 1.15, .05, -.9, -.7), ...L(1, .56, .92, .30, -.7, -.6) }],
+    [1.0, { y: -.04, z: -.20, pitch: -.28, yaw: -.14, s1: -.20, s2: -.20, cp: -.18, cy: -.55, cr: .14, jaw: .9, flare: .9, throat: .3, eyes: 1, shake: .8, live: -.9, ...R_(1, -.72, 1.44, -.10, -1.3, -.8), ...L(1, .60, 1.05, .22, -.9, -.8) }],
+    [1.12, { z: .10, yaw: .10, pitch: -.14, cy: .34, cr: -.12, shake: 0, jaw: 1.1, ...R_(1, .02, .92, 1.08, .2, .6), ...L(1, .72, 1.38, .0, -1.2, -.8) }], [1.24, { z: .12, cy: .50, ...R_(1, .34, .58, .72, .6, .6), ...L(1, .74, 1.46, -.10, -1.3, -.8) }],
+    [1.42, { z: .22, yaw: -.10, cy: -.34, cr: .12, ...R_(1, -.50, .95, .42, -.5, -.3), ...L(1, -.02, .92, 1.10, .2, .6) }], [1.54, { z: .24, cy: -.46, ...R_(1, -.62, 1.44, .18, -1.2, -.8), ...L(1, -.20, .70, .84, .5, .6) }],
+    [1.66, { z: .22, y: .04, pitch: -.34, yaw: 0, s1: -.20, s2: -.18, cy: 0, cr: 0, cp: -.20, jaw: 1.2, throat: .8, flare: 1.2, ...R_(1, -.46, 1.78, .20, -1.7, -.9), ...L(1, .46, 1.72, .24, -1.6, -.9) }],
+    [1.82, { z: .36, y: -.18, pitch: .04, s1: .08, s2: .12, cp: .16, throat: .2, flare: .3, ...R_(1, -.24, .48, 1.08, .3, .6), ...L(1, .24, .48, 1.08, .3, .6) }], [2.10, { z: .30, y: -.28, pitch: .06, cp: .18, jaw: .3, ...R_(1, -.27, .19, .80, .1, .4), ...L(1, .27, .19, .80, .1, .4) }],
+    [2.60, { z: .08, y: -.12, live: -.3, throat: 0, eyes: 0, ...R_(0, -.30, .175, .48), ...L(0, .30, .175, .48) }], [3, ZERO]]),
+  // spreads everything it has and screams
+  attack6: Clip.of(S, [
+    [0, ZERO], [.45, { y: -.26, z: -.08, pitch: .06, s1: .12, s2: .14, cp: .12, np: .18, hp: .22, live: -.8, flare: -.3, eyes: -.5, ...L(1, .24, .30, .52, .2, .5), ...R_(1, -.24, .30, .52, .2, .5) }], [.90, { y: -.30, z: -.12, np: .22, hp: .26, throat: .6, shake: .5, eyes: -.2 }], [1.0, { y: -.29, throat: .9, shake: .8 }],
+    [1.18, { y: .10, z: .06, pitch: -.42, s1: -.30, s2: -.28, cp: -.26, np: -.18, hp: -.06, jaw: 1.5, flare: 1.7, throat: 2.0, eyes: 1.6, shake: 1, ...L(1, .92, 1.22, .22, -.9, -1), ...R_(1, -.92, 1.22, .22, -.9, -1) }],
+    [1.55, { hr: .10, jaw: 1.35, shake: 1.2 }], [1.95, { y: .08, z: .08, pitch: -.40, s1: -.28, s2: -.28, cp: -.24, np: -.20, hr: -.08, jaw: 1.5, flare: 1.6, throat: 1.9, eyes: 1.5, shake: 1, ...L(1, .94, 1.28, .18, -1, -1), ...R_(1, -.94, 1.28, .18, -1, -1) }],
+    [2.25, { y: -.14, pitch: -.10, hr: 0, jaw: .4, flare: .5, throat: .5, eyes: .2, shake: .2, ...L(1, .50, .50, .46, -.3, -.3), ...R_(1, -.50, .50, .46, -.3, -.3) }], [2.6, { y: -.10, live: -.3, ...L(0, .32, .175, .44), ...R_(0, -.32, .175, .44) }], [3, ZERO]]),
+  // wraps the mantle about itself and lets them beat on that
+  veil: Clip.of(S, [
+    [0, ZERO], [.13, { y: -.16, z: -.10, pitch: -.20, s1: .10, s2: .16, cp: .20, np: .10, hp: .46, live: -.9, flare: -.6, eyes: -.5, ...L(1, -.10, 1.00, .66, -1.6, .6), ...R_(1, .10, .88, .72, -1.6, .6) }],
+    [.84, { y: -.18, z: -.10, pitch: -.20, s1: .10, s2: .16, cp: .22, np: .10, hp: .48, live: -.85, flare: -.6, eyes: -.5, ...L(1, -.10, .98, .66, -1.6, .6), ...R_(1, .10, .86, .72, -1.6, .6) }],
+    [.93, { y: -.06, z: .04, pitch: -.18, cp: -.06, hp: 0, jaw: .8, flare: 1.5, eyes: .6, ...L(1, .72, .98, .40, -.6, -.7), ...R_(1, -.72, .98, .40, -.6, -.7) }], [1, ZERO]]),
+  // flat on the floor before it arrives, and looking up
+  duck: Clip.of(S, [
+    [0, ZERO], [.16, { y: -.50, z: -.06, pitch: .06, s1: .10, s2: .10, cp: .10, np: -.20, hp: -.24, live: -.9, flare: .4, eyes: .5, ...L(1, .56, .175, .58, 0, .1), ...R_(1, -.56, .175, .58, 0, .1) }],
+    [.62, { y: -.52, z: -.08, pitch: .05, np: -.26, hp: -.26, jaw: .5, flare: .1, eyes: 1, ...L(1, .58, .175, .56, 0, .2), ...R_(1, -.58, .175, .56, 0, .2) }], [.80, { y: -.24, z: .04, jaw: .2, ...L(0, .34, .175, .46), ...R_(0, -.34, .175, .46) }], [1, ZERO]]),
   // up on its hind legs, throat glowing, as for the great rake, and then something else entirely
   feint: Clip.of(S, [
     [0, ZERO], [.30, { y: -.04, z: -.02, pitch: -.26, s1: -.18, s2: -.18, cp: -.10, np: -.10, jaw: .4, live: -.7, flare: .5, throat: .5, ...L(1, .56, 1.05, .40, -.8, -.4), ...R_(1, -.56, 1.05, .40, -.8, -.4) }],
@@ -120,13 +144,13 @@ const ST: Record<string, Clip> = {
 
 export function createStalkerAnimator(root: Object3D): Animator {
   const rig = new Rig(root), mats = ownMaterials(root), m = new Motion(S.count), V = new Float32Array(3), Q = new Float32Array(4), SL = new Float32Array(2), i = (n: string): number => rig.i(n);
-  const hips = i('hips'), s1 = i('spine1'), s2 = i('spine2'), chest = i('chest'), n1 = i('neck1'), n2 = i('neck2'), head = i('head'), jaw = i('jaw');
+  const hips = i('hips'), quills = [1, 2, 3, 4].map((n) => i(`mane${n}`)), s1 = i('spine1'), s2 = i('spine2'), chest = i('chest'), n1 = i('neck1'), n2 = i('neck2'), head = i('head'), jaw = i('jaw');
   const arms = ['l', 'r'].map((s) => { const h = i('hand_' + s) * 3; return { side: s === 'l' ? 1 : -1, clav: i('clav_' + s), hand: i('hand_' + s), f1: i('fing1_' + s), f2: i('fing2_' + s), limb: new Limb(rig, i('uarm_' + s), i('farm_' + s), rig.rest[h], rig.rest[h + 1], rig.rest[h + 2]) }; });
   const legs = ['l', 'r'].map((s) => { const h = i('foot_' + s) * 3; return { side: s === 'l' ? 1 : -1, foot: i('foot_' + s), toe: i('toe_' + s), limb: new Limb(rig, i('thigh_' + s), i('shin_' + s), rig.rest[h], rig.rest[h + 1], rig.rest[h + 2]) }; });
   const strip = (k: string, a: number[], b: number[], c: number[], f: number): { b1: number; t: Trail[] } => ({ b1: i(`mant_${k}1`), t: [new Trail(rig, i(`mant_${k}1`), a[0], a[1], a[2], f * 1.25, .42, .015, .7), new Trail(rig, i(`mant_${k}2`), b[0], b[1], b[2], f, .34, .05, .8), new Trail(rig, i(`mant_${k}3`), c[0], c[1], c[2], f * .85, .28, .09, 1)] });
   const mantle = [strip('c', [0, -.04, -.26], [0, -.11, -.26], [0, -.22, -.36], 2.4), strip('l', [.13, -.15, -.08], [.08, -.22, -.08], [.06, -.24, -.06], 2.2), strip('r', [-.13, -.15, -.08], [-.08, -.22, -.08], [-.06, -.24, -.06], 2.2)];
   const feet = new Feet(HOME, [.25, .75, 0, .5]), gait: Gait = { duty: .68, stride: .8, lift: .1, settle: .32, slack: .16 }, seed = Math.random() * 50, side = { dir: 1 };
-  let time = seed, low = 0, lookY = 0, lookP = 0, eyes = 1, lean = 0, lastSpeed = 0, turn = 0, sP = 0, sR = 0, was = '', wasPh = 0, rock = 0, met = false; m.round = [S.spin];
+  let time = seed, low = 0, lookY = 0, lookP = 0, eyes = 1, lean = 0, lastSpeed = 0, turn = 0, sP = 0, sR = 0, was = '', wasPh = 0, rock = 0, met = false, raised = 0; m.round = [S.spin];
   /** The same thing from the other side. */
   const mirror = (T: Float32Array): void => { for (const c of [S.x, S.yaw, S.roll, S.cy, S.cr, S.ny, S.hy, S.hr, S.spin]) T[c] *= -1; const a = S.lw, b = S.rw; for (let j = 0; j < 6; j++) { const t = T[a + j]; T[a + j] = T[b + j]; T[b + j] = t; } T[S.lx] *= -1; T[S.rx] *= -1; };
 
@@ -137,7 +161,7 @@ export function createStalkerAnimator(root: Object3D): Animator {
       const ph = act !== 'special' ? raw : raw < .2 ? raw * 5 : raw < .7 ? 1 + (raw - .2) * 2 : 2 + (raw - .7) / .3; if (!met) { met = true; individual(mats, 'stalker_body', v); }   // the leap is timed as a dodge: gather, fly, land
       if (act === 'hit' && (was !== act || ph < wasPh - .5)) side.dir = Math.random() < .5 ? -1 : 1; was = act; wasPh = ph;
       m.begin(); ST[act]?.add(T, ph);
-      if (act === 'hit' ? side.dir < 0 : act === 'slip' ? (v.extra.way ?? 1) > 0 : v.extra.flip && /^(attack1|attack4|parry|feint)$/.test(act)) mirror(T);
+      if (act === 'hit' ? side.dir < 0 : act === 'slip' ? (v.extra.way ?? 1) > 0 : v.extra.flip && /^(attack1|attack4|attack5|parry|feint)$/.test(act)) mirror(T);
       m.resolve(dt, act, ph, act === 'hit' ? 22 : act === 'slip' ? 26 : act === 'parry' ? 19 : act ? 13 : 9, act === 'emerge'); const c = m.v, spin = c[S.spin], jolt = v.extra.jolt ?? 0; v.yaw += spin; root.rotation.y = spin; const live = clamp(1 + c[S.live]);
       const sp = v.speed, run = smooth(2.0, 5.2, sp), walk = smooth(.05, .5, sp) * (1 - run); low += ((v.crouch && !dead ? 1 : 0) * (1 - run * .7) - low) * ease(dt, .28); const flat = low * clamp(1 - Math.abs(c[S.flare]) * .8);
       // ---- gait: lateral stalk blending into a bounding gallop
@@ -155,6 +179,7 @@ export function createStalkerAnimator(root: Object3D): Animator {
       let ly = 0, lp = 0; if (v.look) { const dx = v.look.x - v.x, dz = v.look.z - v.z, cy = Math.cos(v.yaw), sy = Math.sin(v.yaw), lx = dx * cy - dz * sy, lz = dx * sy + dz * cy; ly = clamp(Math.atan2(lx, Math.max(lz, .1)), -.9, .9); lp = clamp(-Math.atan2(v.look.y - v.y - lerp(1.1, .65, flat), Math.hypot(lx, lz) + .4), -.5, .6); }
       else { ly = twitch(time * .5, 3) * .45 * (1 - v.alert * .7) * calm; } lookY += (ly * live - lookY) * ease(dt, .10); lookP += (lp * live - lookP) * ease(dt, .14);
       const tilt = twitch(time * .45, 6) * .22 * calm * (.4 + .6 * v.alert); rig.rot(n1, c[S.np] * .6 + (.10 * walk - .10 * flat - .16 * run - .06) * live, c[S.ny] * .5 + lookY * .3, 0); rig.rot(n2, c[S.np] * .4 + (-.10 * flat - .10 * run) * live, c[S.ny] * .5 + lookY * .25, 0); rig.rot(head, c[S.hp], 0, 0);
+      raised += (clamp((v.alert > .8 ? .35 : .05) + c[S.flare] * .55 + Math.max(0, .5 - v.hurt) + c[S.shake] * .3, 0, 1.25) - raised) * ease(dt, .09); for (let q = 0; q < 4; q++) rig.rot(quills[q], .12 - raised * (.62 + .10 * q) + Math.sin(time * 31 + q * 2) * .05 * c[S.shake], 0, 0);   // the quills stand up when it is angry
       rig.fkAll();
       const free = clamp(c[S.hang]); qeuler(Q, 0, c[S.hp] + lookP + .12 * run * live + (.10 + .02 * br) * live + tremble * 3, lookY + c[S.hy] + c[S.ny] * .5 + c[S.yaw] + c[S.cy] * .35, c[S.hr] + tilt + tremble * 4); rig.setModel(head, Q, 0, (1 - free) * .92 * (1 - .55 * clamp(-c[S.np] * 1.6))); if (free > .01) { rig.add(head, 0, 0, c[S.hr] * free); rig.fk(head); }
       rig.rot(jaw, Math.max(0, c[S.jaw]) * .52 + Math.max(0, twitch(time * 2.2, 9)) * .07 * live + c[S.shake] * Math.abs(Math.sin(time * 33)) * .10, 0, 0);

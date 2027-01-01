@@ -139,6 +139,15 @@ string goes: roll, raise a guard or step behind something. Any hit spoils their 
 There are fifteen of them, most of them in twos and threes, and together they are clever. They squat behind things and put one eye past the edge. One comes out into the open, waves, sings, or turns its back and slaps it, and runs as soon as anybody comes, round the corner to where the others wait. Then there is a whistle,
 they are everywhere at once for four seconds, and gone again. Do not run after the one that laughs: go round, or pick off whoever peeks. When one of them falls in the middle of it, the rest run.
 
+**Goblin raiders** are the ones who come up close: round shield, cleaver, iron cap. What strikes the shield rings and does next to nothing, and whoever goes on hammering on it gets it in the face. Break it with a heavy blow, and they stand there dazed;
+or wait until they strike themselves, or let your partner go round behind them.
+
+**Ambushes.** The first ones in a big room are not all there are. When most of them are down, something scratches in the roof or a whistle goes, and a second wave drops from above or comes out of the dark: two seconds to turn round. In the chasm a third follows it,
+and the workshop has one more in store when the old machine runs again, with an orc. Whoever beats an ambush finds a healing draught. It comes only once, and it gives somebody who is badly hurt a few seconds to drink something first.
+
+**Nobody fights the same way twice.** Every creature has six to eight attacks and two to five ways of getting out of trouble. Skitterers rear up and box blows aside. Stalkers shriek, duck under a swing and vanish behind their wings. The crawler drives a row of crystal spikes through the floor: step aside or jump.
+Orcs kick, and catch a blade on the axe. Archers throw fire pots and shoot while they leap.
+
 **Two orc guards** with battle axes hold a locked vault off the lift hall, past the red banner. They are slow and hit terribly hard, but every heavy
 blow is raised for a full second first. Blows from the front glance off the axe: strike from behind, while they let it sink for a breath, or while the blade is stuck in the floor. Hammering on it brings the butt of the haft. They stay
 by their gate and leave travellers on the road alone. The key falls once both are down. The chest holds the Belt of the Deep Kings (more health, heavier

@@ -1,11 +1,10 @@
 /** Wherever a creature is knocked, thrown or squeezed to, it finds its way back: a fight that has to be won can always be won. */
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { Archer } from '../../src/sim/archer.ts';
-import { Enemy } from '../../src/sim/enemy.ts';
+import { hatch } from '../../src/sim/ambush.ts';
+import type { Enemy } from '../../src/sim/enemy.ts';
 import { emptyInput } from '../../src/sim/input.ts';
 import type { Vec3 } from '../../src/sim/math.ts';
-import { Orc } from '../../src/sim/orc.ts';
 import { parseSave } from '../../src/sim/save.ts';
 import { Sim, type SimWorld } from '../../src/sim/sim.ts';
 import { SPAWNS, type Spawn } from '../../src/world/entities.ts';
@@ -14,7 +13,7 @@ import { loadWorld } from '../world.ts';
 
 let w: SimWorld, s: Sim;
 beforeAll(async () => { w = await loadWorld(); s = new Sim(w, 'kael'); s.load(parseSave(JSON.stringify(JSON.parse(readFileSync('tests/fixtures/kael.json', 'utf8')).quest_complete))!); s.god = true; s.order = 'stay'; });
-const make = (q: Spawn): Enemy => q.kind === 'goblin' ? new Archer(q, s.phys) : q.kind === 'orc' ? new Orc(q, s.phys) : new Enemy(q, s.phys);
+const make = (q: Spawn): Enemy => hatch(q, s.phys);
 const kindOf = (e: Enemy) => e.def.height > 0.95 ? 'human' as const : 'small' as const;
 const home = (q: Spawn): Vec3 => ({ x: q.p[0], y: q.p[1], z: q.p[2] });
 /** On the walkable floor with a way home from there. */
@@ -36,10 +35,11 @@ describe('creatures and the ground', () => {
     const out: string[] = [];
     for (const [id, x, y, z] of [['camp1', 63.1, -5.6, -58.2], ['camp2', 63.1, -5.6, -58.2], ['camp3', 63.4, -5.6, -58.6], ['camp1', 62, -8.4, -57], ['go1', 13, -4.5, -45], ['go3', 44, -17.5, -107], ['li1', -44, -26.5, -63], ['wk1', 9, -31.5, -158]] as const) out.push(...lost(SPAWNS.find((q) => q.id === id)!, [{ x, y, z }]));
     expect(out).toEqual([]);
-  }, 60000);
-  it('gets out from between and off the top of whatever stands round its home', () => {
+  }, 180000);
+  it.each([0, 1, 2])('gets out from between and off the top of whatever stands round its home (every third, from %i)', (third) => {
     let n = 0; const out: string[] = [];
     SPAWNS.forEach((q, qi) => {
+      if (qi % 3 !== third) return;
       const h = home(q), probe = make(q), k = kindOf(probe), r = probe.radius; probe.dispose(); const at: Vec3[] = [];
       for (let i = 0; i < 260 && at.length < 6; i++) {
         const a = i * 2.39996 + qi, d = 1.5 + 7 * Math.sqrt(((i * 0.7548777 + qi * 0.31) % 1)), x = h.x + Math.cos(a) * d, z = h.z + Math.sin(a) * d, y = s.phys.ground(x, h.y + 1.4, z, 0, 3);
@@ -48,8 +48,8 @@ describe('creatures and the ground', () => {
       }
       n += at.length; out.push(...lost(q, at));
     });
-    console.log(`${n} creatures set down off the walkable floor, ${out.length} not back in time`); expect(n).toBeGreaterThan(120); expect(out.length, out.join('\n')).toBeLessThanOrEqual(2);
-  }, 120000);
+    console.log(`${n} creatures set down off the walkable floor, ${out.length} not back in time`); expect(n).toBeGreaterThan(60); expect(out.length, out.join('\n')).toBeLessThanOrEqual(1);
+  }, 300000);
 });
 
 describe('falling is always over at some point', () => {

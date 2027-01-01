@@ -83,7 +83,7 @@ export class Orc extends Enemy {
   }
   /** The shove for whoever crowds it, the chop only for whoever stands straight in front, and otherwise whatever it has not just done. */
   private choose(gap: number, off: number): Move | null {
-    const A = this.def.attacks, wide: Record<string, number> = { attack1: 0.9, attack2: 0.3, special: 0.7, attack3: 0.9, attack4: 0.35, attack5: 0.4 }, can = A.filter((k, i) => this.cds[i] <= 0 && gap >= k.min && gap <= k.max && off < wide[k.anim]);
+    const A = this.def.attacks, wide: Record<string, number> = { attack1: 0.9, attack2: 0.3, special: 0.7, attack3: 0.9, attack4: 0.35, attack5: 0.4, attack6: 0.6, attack7: 0.5 }, can = A.filter((k, i) => this.cds[i] <= 0 && gap >= k.min && gap <= k.max && off < wide[k.anim]);
     const id = this.did.pick(can.map((k) => ({ id: k.anim, w: (k.w ?? 1) * (k.anim === 'special' ? 2.5 : k.anim === 'attack2' ? 1.5 : 1) }))); return can.find((k) => k.anim === id) ?? null;
   }
   private strike(sim: Sim, k: Move, yaw: number, quick = 1): void {
@@ -91,9 +91,14 @@ export class Orc extends Enemy {
     this.did.note(k.anim); this.guarding = false; this.wrench = 0; const q = timed(k, quick); this.rest = q.windup + k.active + k.recover + (0.55 + Math.random() * 0.6) * (this.fury ? 0.4 : 1) * (this.band ? 2.6 : 1); this.attack(q, { dirX: Math.sin(yaw), dirZ: Math.cos(yaw) }); sim.sfx('orc_windup', this.p, 1);
     this.on = null; let r = Math.random() / (this.fury ? 1.8 : 1); for (const [n, p] of k.then ?? []) { r -= p; if (r < 0) { this.on = n; break; } }
   }
+  /** Stood aside, or caught the blow: the answer is on its way already. */
+  protected override follow(sim: Sim, name: string, quick: number): boolean {
+    const T = this.target, k = this.def.attacks.find((m) => m.anim === name); if (!T?.alive || !k || !this.reachable(T) || (this.band && !sim.mayAttack(this))) return false; const g = distXZ(this.p, T.p) - T.radius - this.radius * 0.6, y = yawTo(this.p, T.p); if (g < k.min - 0.6 || g > k.max + 0.6 || Math.abs(angDiff(y, this.yaw)) > 1) return false;
+    this.action = null; this.strike(sim, k, y, Math.max(0.9, quick)); return true;
+  }
   /** What the swing it is in goes straight on to. */ private on: string | null = null;
   protected override act(sim: Sim, dt: number): void {
-    const a = this.action!, k = a.atk as Move | undefined, T = this.target; a.t += dt;
+    if (this.action!.ward) { super.act(sim, dt); return; } const a = this.action!, k = a.atk as Move | undefined, T = this.target; a.t += dt;
     if (!k) { if (a.name === 'buck') this.yaw += Math.sin(a.t * 7.5) * 3.2 * dt; if (a.name === 'taunt' && T) this.face(yawTo(this.p, T.p), this.def.turn * 0.6, dt); this.walkMove(0, 0, 12, dt); if (a.t >= a.dur && this.action === a) this.action = null; return; }
     // it follows its mark while the axe goes up, then commits; a step aside in the last moment is enough
     const sure = k.anim === 'attack2' ? 0.66 : 0.72; if (a.t < k.windup * sure && T) { this.face(yawTo(this.p, T.p), this.def.turn * 0.75, dt); a.dirX = Math.sin(this.yaw); a.dirZ = Math.cos(this.yaw); }
@@ -109,6 +114,7 @@ export class Orc extends Enemy {
   }
   override take(...o: Parameters<Enemy['take']>): ReturnType<Enemy['take']> {
     const [sim, dmg, poise, brk, src, from] = o, off = Math.abs(angDiff(yawTo(this.p, from), this.yaw)); let d = dmg, p = poise, crit = false;
+    const caught = this.action?.ward && this.guarding && off < 1.05 && brk < 0.25; if (caught) { this.extra.clank = 1; this.struck = true; const r = super.take(sim, dmg, poise, brk, src, from); this.struck = false; return r; }
     const up = this.guarding && this.stagger <= 0 && off < 1.05;
     if (up) { const heavy = clamp(brk / 0.3, 0, 1); d *= 0.22 + heavy * 0.3; p *= 0.4 + heavy * 0.4; this.extra.clank = 1; sim.sfx('orc_block', this.p, 0.9); sim.guarded(this); this.rung += src === sim.actor ? 1 : 0.5; if (this.rung >= 2.4 - this.nerve * 0.6 && this.cds[4] <= 1.5) this.riled = true; }
     else if (this.pinned) { d *= 1.5; p *= 1.3; crit = true; } else if (off > 2) { d *= 1.35; crit = true; }

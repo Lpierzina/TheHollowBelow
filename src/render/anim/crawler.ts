@@ -40,6 +40,18 @@ const CR: Record<string, Clip> = {
     [0, Z], [.45, { y: -.09, cy: .22, hy: .25, np: .06, roll: .04, tp: -.2, spin: -.26, live: -.7, cry: .6, shake: .2 }], [1.0, { y: -.13, cy: .30, hy: .34, roll: .08, tp: -.35, spin: -.42, live: -.9, cry: 1.2, shake: .7, ...F(0), ...B(0) }],
     [1.20, { y: .02, cy: .05, hy: .15, np: -.08, hp: -.1, jaw: .6, roll: -.10, tp: .4, spin: .55, shake: .2, flare: .3, ...F(1, .06, .05, .0), ...B(1, .06, .05, .0) }], [2.0, { y: .03, cy: -.18, hy: -.20, roll: -.16, spin: 4.6, flare: .45, cry: 1.6, ...F(1, .08, .04, .0), ...B(1, .08, .04, .0) }],
     [2.42, { y: -.15, cy: -.10, hy: 0, np: .08, hp: .06, jaw: .2, roll: .10, tp: -.1, spin: 6.283, flare: .1, cry: .2, shake: .4, ...F(0), ...B(0) }], [2.62, { y: -.07, roll: -.04, cy: 0, shake: 0, live: -.4 }], [3, { ...Z, spin: 6.283 }]]),
+  // ploughs its horn into the floor and tears it open in front of it
+  attack4: Clip.of(S, [
+    [0, Z], [.30, { y: -.07, z: -.08, np: .10, hp: .10, live: -.7, cry: .5 }], [.75, { y: .07, z: -.20, pitch: -.26, cp: -.14, np: -.24, hp: -.14, jaw: .6, tp: .3, cry: 1.6, glow: .6, shake: .4, live: -.9, ...F(1, .03, .10, .0) }], [1.0, { y: .09, z: -.23, pitch: -.30, np: -.28, cry: 2.4, shake: .9, ...F(1, .04, .13, .0) }],
+    [1.16, { y: -.20, z: .20, pitch: .20, cp: .10, np: .22, hp: .34, jaw: .1, tp: -.4, cry: 3.4, flare: .8, shake: .3, ...F(0) }], [1.45, { y: -.18, z: .26, pitch: .17, np: .20, hp: .30, flare: .4, cry: 2, shake: .8 }], [1.90, { y: -.16, z: .24, pitch: .15, np: .18, hp: .28, flare: .2, cry: 1, shake: .4 }],
+    [2.25, { y: -.02, z: .10, pitch: -.08, cp: -.06, np: -.16, hp: -.16, hr: .18, jaw: .4, flare: 0, cry: .2, shake: 0 }], [2.45, { hr: -.16 }], [2.62, { hr: 0, live: -.4 }], [3, Z]]),
+  // no run-up at all: the horn goes under them and up
+  attack5: Clip.of(S, [
+    [0, Z], [.55, { y: -.09, z: -.10, pitch: .07, cp: .05, np: .14, hp: .26, jaw: 0, tp: -.2, live: -.8, cry: .5 }], [1.0, { y: -.11, z: -.14, pitch: .09, np: .16, hp: .30, cry: .9, shake: .3 }],
+    [1.35, { y: .0, z: .18, pitch: -.02, cp: -.04, np: .0, hp: .05, shake: 0 }], [1.75, { y: .08, z: .20, pitch: -.24, cp: -.12, np: -.34, hp: -.40, hr: .14, jaw: .7, tp: .4, cry: 1.5, flare: .3, ...F(.5, 0, .06, .04) }], [2.15, { y: -.04, z: .10, pitch: -.04, np: -.06, hp: -.05, hr: 0, jaw: .2, flare: 0, cry: .3, ...F(0) }], [2.5, { y: -.05, pitch: .03, live: -.3 }], [3, Z]]),
+  // meets it with the horn
+  brace: Clip.of(S, [
+    [0, Z], [.12, { y: -.10, z: -.06, pitch: .05, np: .10, hp: .20, live: -.9, cry: 1, shake: .2 }], [.45, { y: -.10, z: -.05, np: .10, hp: .20, cry: 1.6 }], [.62, { y: .02, z: .12, pitch: -.10, cp: -.06, np: -.16, hp: -.18, hr: .16, jaw: .5, cry: 2.6, flare: .35, shake: 0 }], [.80, { y: -.03, z: .04, hr: 0, cry: .5, flare: 0 }], [1, Z]]),
   // everything soft goes in under the shell
   tuck: Clip.of(S, [
     [0, Z], [.05, { y: .03 }], [.12, { y: -.27, z: -.03, pitch: .02, cp: .02, np: .06, hp: .16, jaw: 0, tp: -1.1, live: -1, cry: .7, shake: .3, shy: 1, ...F(1, .04, .0, -.24), ...B(1, .03, .0, .24) }], [.20, { y: -.255, shake: 0, cry: .3 }],
@@ -108,7 +120,7 @@ export function createCrawlerAnimator(root: Object3D): Animator {
       m.begin(); CR[act]?.add(T, ph);
       if (act === 'hit') { const s = lerp(1, .28, armor); for (let a = 0; a <= S.tp; a++) T[a] *= s; T[S.flare] *= armor; }
       if ((act === 'hit' || act === 'stagger') && dir < 0) { for (const c of MIRROR) T[c] *= -1; for (let a = S.w0; a < S.z3; a += 2) { const t = T[a]; T[a] = T[a + 1]; T[a + 1] = t; } }
-      if (act === 'attack3' && v.extra.flip) for (const c of MIRROR) T[c] *= -1; if (!met) { met = true; individual(mats, 'crawler_body', v, .8); }
+      if (act === 'attack3' && v.extra.flip) for (const c of MIRROR) T[c] *= -1; if (/^(attack[45]|brace)$/.test(act) && v.extra.flip) T[S.hr] *= -1; if (!met) { met = true; individual(mats, 'crawler_body', v, .8); }
       m.resolve(dt, act, ph, act === 'hit' ? 20 : act ? 12 : 8, act === 'emerge'); const c = m.v, spin = c[S.spin], jolt = v.extra.jolt ?? 0; v.yaw += spin; root.rotation.y = spin; const live = clamp(1 + c[S.live]), sp = v.speed, walk = smooth(.05, .4, sp), run = smooth(1.8, 4, sp), limp = clamp(c[S.limp]);
       gait.stride = lerp(clamp(.40 + sp * .14, .42, .60), .92 + sp * .06, run); gait.duty = lerp(.72, .36, run); gait.lift = lerp(.095, .13, run); const pp = feet.phase as number[]; pp[2] = lerp(.75, .55, run); pp[3] = lerp(.25, .05, run); feet.frame(v, k); feet.update(dt, v, gait, v.mode === 'air');
       if (feet.landed >= 0 && sp > .1) thudV -= .22 + .2 * run; { const w = 24, e = Math.exp(-w * .45 * dt), x = thud, u = thudV; thud = e * (x + (u + w * .45 * x) * dt); thudV = e * (u - (w * w * x + w * .45 * u) * dt); }
