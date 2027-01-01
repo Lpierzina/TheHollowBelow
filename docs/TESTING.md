@@ -15,7 +15,7 @@ Machine: a 4-core Linux container **without a graphics card**. Chromium drew eve
 | ... `menus` | Mouse capture refused by the browser, settings, credits, map and marks, journal, inventory, world paused behind menus, rebinding, settings kept across a reload, four window sizes, lost focus, F3 opening and closing the performance display | passed |
 | ... `ready` | The first look at ten regions after loading: at most 2 shaders, 12 models and 12 textures may still have to be prepared in one frame | passed; the version before fails it |
 | ... `hosting` | A stand-in for Shadw.cloud's limits (100 requests in 10 seconds, its file types, headers and caching): a first visit, five quick reloads, and a host that refuses or cuts off every asset download once | passed: 26 requests for a visit, 21 for five quick reloads, none refused |
-| `npm run test:chapter` | The whole chapter in the page of the production build, once per pair, with save, leave, Continue at every stage and the secrets | 4 of 4 pairs passed, 0 defeats, 8.4 to 9.9 minutes of play |
+| `npm run test:chapter` | The whole chapter in the page of the production build, once per pair, with save, leave, Continue at every stage and the secrets | 4 of 4 pairs passed, 0 defeats, 8.1 to 9.0 minutes of play |
 
 The raw picture was searched for broken pixels (negative, infinite or absurdly bright), which bloom turns into a coloured burst, in 42 views
 of the title and all regions at the high preset: none found. Before the fix of 27 December, 40 of the 42 had some.
@@ -25,6 +25,9 @@ to another site. They serve the build from `/games/hollow below/v1/` to prove th
 
 In `test:chapter` a script inside the page plays by sending the game its player input directly. Real key and mouse events are covered
 by `pairs` and `menus`, and controller events by `gamepad`, over shorter stretches.
+
+The browser suites measure walking on the game's own clock. On this machine a suite that loads next door can hold up the pictures, and the game with them, for seconds; twice
+in the runs for 0.13 that made the controller suite fail at a companion who "did not move". Since the change it passed four times out of four next to a loading suite.
 
 The roll checks cover distance, direction, breath and safety from blows for all four, Bram's ram throwing a creature out of his path once, and
 Elara's blink from several hundred places all over the mountain: she never ends up anywhere she could not have walked to, and never falls.
