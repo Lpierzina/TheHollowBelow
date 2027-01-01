@@ -33,7 +33,7 @@ describe('goblins', () => {
   it('there are half as many again as there were, and hardly one of them is alone', () => { const all = SPAWNS.filter((s) => s.kind === 'goblin'); expect(all).toHaveLength(15); const mates = all.filter((g) => all.some((o) => o !== g && o.group === g.group)); expect(mates.length).toBeGreaterThanOrEqual(12); for (const g of mates) expect(Math.min(...all.filter((o) => o !== g && o.group === g.group).map((o) => Math.hypot(o.p[0] - g.p[0], o.p[2] - g.p[2])))).toBeLessThan(13); });
 
   it.each(PLACES)('%s: whoever runs after the one that laughs at them runs into the others', (_n, ids, at) => {
-    let traps = 0, close = 0, together = 0, gone = 0, scatters = 0; for (let k = 0; k < 3; k++) {
+    let traps = 0, close = 0, together = 0, gone = 0, scatters = 0; for (let k = 0; k < 5; k++) {
       const { s, g } = meet(ids, at); let sprung = 0, out = new Set<Archer>(), hid = 0, was = ''; const o = run(s, 32, () => {
         const ph = s.gang.phase; if (ph !== was) { if (ph === 'spring') { traps++; out = new Set(); if (g.filter((f) => distXZ(f.p, s.hero.p) < 11).length === g.length) close++; } if (ph === 'scatter') { scatters++; if (out.size > 1) together++; hid = 0; } if (was === 'scatter' && hid) gone++; was = ph; }
         if (ph === 'spring') for (const f of g) if (shooting(f)) out.add(f); if (ph === 'scatter' && g.filter((f) => !f.exposed(s, s.hero, f.p)).length >= Math.ceil(g.length / 2)) hid = 1; if (s.gang.sprung > sprung) sprung = s.gang.sprung;

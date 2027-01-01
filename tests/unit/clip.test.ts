@@ -34,7 +34,7 @@ test('scenery is solid where it looks solid', async () => {
 }, 60_000);
 
 test('the camera does not cut the scenery open', async () => {
-  const r = await lens(6000), cut = r.cut.filter((c) => !DOOR.has(c.prop)); expect(r.looks).toBeGreaterThan(30_000);
+  const r = await lens(7000), cut = r.cut.filter((c) => !DOOR.has(c.prop)); expect(r.looks).toBeGreaterThan(30_000);
   expect(cut.filter((c) => c.n > 12).map((c) => `${c.prop} at ${c.p.map((v) => v.toFixed(1)).join(' ')}: ${c.n} times, ${c.part.join(' ')}`)).toEqual([]); expect(cut.reduce((t, c) => t + c.n, 0) / r.looks).toBeLessThan(0.004);
 }, 60_000);
 

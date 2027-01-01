@@ -1,3 +1,4 @@
+import { SEAMS } from './seams.ts';
 import { LEDGES } from './ledges.ts';
 import { DRESSING } from './dressing.ts';
 import type { RegionId, V3 } from './layout.ts';
@@ -68,6 +69,13 @@ export const LOOSE_LIGHTS: { p: V3; c: V3; i: number; r: number }[] = [
   { p: [-4, -24, -158], c: [0.2, 0.72, 0.66], i: 26, r: 18 },
   { p: [-75.0, -26.5, -79.5], c: [1, 0.62, 0.26], i: 17, r: 7 },
   { p: [-38, -20, -67], c: [0.4, 0.62, 0.72], i: 16, r: 15 },
+  // fire bowls and hanging lamps of the Waterworks throw their warm light up the walls, and a cold light stands behind the arches of the far side
+  { p: [5, -20.8, -100.2], c: [1, 0.62, 0.30], i: 30, r: 13 }, { p: [-15.6, -23.6, -103.4], c: [1, 0.62, 0.30], i: 26, r: 12 }, { p: [-4.4, -19.2, -95.4], c: [1, 0.66, 0.36], i: 26, r: 13 }, { p: [7.6, -18.8, -113.6], c: [1, 0.66, 0.36], i: 24, r: 12 }, { p: [-15.4, -18.6, -95], c: [1, 0.66, 0.36], i: 22, r: 12 },
+  { p: [-4, -17.6, -113.4], c: [0.34, 0.74, 1], i: 26, r: 13 }, { p: [-4, -14.4, -104], c: [0.40, 0.66, 0.90], i: 30, r: 16 },
+  // the passage from there to the old lift
+  { p: [-22.6, -24.4, -90.4], c: [1, 0.64, 0.32], i: 7, r: 8 }, { p: [-28.4, -25.2, -82.4], c: [1, 0.64, 0.32], i: 7, r: 8 }, { p: [-30.2, -25.8, -74.8], c: [1, 0.64, 0.32], i: 6, r: 8 },
+  // crystal in the rock of the second level
+  ...SEAMS.map((s) => ({ p: s.from, c: s.c, i: s.i, r: s.r * 2.6 })),
 ];
 
 export const PLACEMENTS: Placement[] = [];
@@ -253,7 +261,7 @@ region = 'grotto';
   for (const [x, y, z] of [[43.2, -13.4, -63], [43, -16.4, -72], [44.4, -18.4, -80], [21, -20.4, -102], [13, -22, -103.4]]) { put('shroom_b', x + 1.5, y, z, r() * 360, { solid: false }); put('crystal_small_a', x - 1.5, y, z, r() * 360, { solid: false }); }
 }
 region = 'den';
-put('shroom_c', 24.6, -17, -76.6, 0, { solid: false }); put('shroom_a', 31.4, -17, -76.4, 0, { solid: false }); put('tulip_glow', 25, -17, -72.6, 60, { solid: false }); put('crystal_small_b', 32, -17, -73.6, 0, { solid: false }); put('bones_small', 28.4, -17, -72, 30, { solid: false }); put('glow_moss', 27, -17, -76, 0, { solid: false }); put('root_b', 29, -17, -72, 80); put('hay_pile', 26.4, -17, -71.5, 0, { s: 0.7 }); put('climb_timbers', 29.8, -17, -79.8, 0, { sv: [0.9, 0.985, 1] });
+put('shroom_c', 24.6, -17, -76.6, 0, { solid: false }); put('shroom_a', 31.4, -17, -76.4, 0, { solid: false }); put('tulip_glow', 25, -17, -72.6, 60, { solid: false }); put('crystal_small_b', 32, -17, -73.6, 0, { solid: false }); put('bones_small', 28.4, -17, -72, 30, { solid: false }); put('glow_moss', 27, -17, -76, 0, { solid: false }); put('root_b', 29.3, -17, -70.9, 80); put('hay_pile', 26.4, -17, -71.5, 0, { s: 0.7 }); put('climb_timbers', 29.8, -17, -79.8, 0, { sv: [0.9, 0.985, 1] });
 
 put('nest', 28.4, -17, -75.2, 0); wall('vein_crystal', 24, -15, -74, W, { s: 1.3 }); wall('vein_crystal', 29.6, -14.8, -73, S, { s: 1.2 }); wall('wall_growth', 31.4, -15, -75.4, E, { s: 1.3 }); wall('wall_growth', 26.6, -14.8, -77.6, N, { s: 1.3 }); roof('glow_strings', 27.4, -16, -73.6); roof('glow_strings', 30.8, -16, -76.8, 60); roof('glow_strings', 25.4, -16, -77.2, 120, { s: 0.8 });
 region = 'grotto';
@@ -279,8 +287,10 @@ put('arch', -18.6, -26, -94, 74, { s: 0.72 });
 
 // the engineers' hall: half pillars, dials, animals over the doors, jars nobody came back for
 by('pilaster', 3.6, -26, -115.6, N, { s: 1.5 }); by('pilaster', 7.2, -26, -115.6, N, { s: 1.5 }); wall('frieze', 5.4, -22, -115.6, N, { s: 0.68 }); by('pilaster', -4.4, -26, -92.6, S, { s: 1.5 }); by('pilaster', 5, -26, -92.6, S, { s: 1.5 }); wall('frieze', -1.7, -21.6, -92.6, S); by('bench_stone', -2, -26, -92.6, S);
-wall('gauge_board', -5.7, -24.1, -115.6, N); wall('gauge_board', -16.6, -24.1, -108, W, { s: 0.95 }); by('tablet_shelf', 9.6, -26, -113.2, E); by('urn_group', 7, -26, -92.6, S); by('urn_group', 5.6, -26, -115.4, N); wall('wall_chains', -17, -22.6, -102.4, W, { s: 1.2 }); by('fallen_bricks', 9.6, -26, -110.6, E); wall('wall_growth', 9.6, -23.2, -92.6, E, { s: 1.6 }); wall('wall_growth', -16.6, -22.6, -111.6, W, { s: 1.6 });
+wall('gauge_board', -5.2, -24.1, -115.6, N); wall('gauge_board', -16.6, -24.1, -108, W, { s: 0.95 }); by('tablet_shelf', 9.6, -26, -113.2, E); by('urn_group', 7, -26, -92.6, S); by('urn_group', 5.6, -26, -115.4, N); wall('wall_chains', -17, -22.6, -102.4, W, { s: 1.2 }); by('fallen_bricks', 9.6, -26, -110.6, E); wall('wall_growth', 9.6, -23.2, -92.6, E, { s: 1.6 }); wall('wall_growth', -16.6, -22.6, -111.6, W, { s: 1.6 });
 wall('banner_ancient', 9.6, -17.6, -107.7, E, { s: 1.2 }); wall('banner_ancient', 9.6, -17.6, -99.9, E, { s: 1.2 }); by('urn_tall', 9.6, -23, -107.4, E); by('urn_squat', 9.6, -23, -99.6, E); put('offerings', 8.4, -23, -106.9, 90);
+// what came down where the mountain looks in
+put('rubble_small', 10, -26, -92.5, 30, { s: 0.55 }); put('block_c', 5.4, -26, -94, 65, { s: 0.8 }); by('fallen_bricks', -16.6, -26, -110.9, W); put('block_b', 2.3, -26, -115.3, 40, { s: 0.8 });
 hang('lantern_ancient', -4.4, -19.4, -98.4, 0, { s: 1.2 }); hang('lantern_ancient', -14.4, -19.8, -104, 0, { s: 1.2 }); hang('lantern_ancient', 6.4, -19.4, -112.4, 0, { s: 1.2 }); put('urn_shards', 6.8, -26, -100.4, 0); put('candles', 7.6, -26, -95.6, 0);
 // the pin room, the brake room
 for (const x of [-6.9, -1.1]) { by('pilaster', x, -20, -125.4, N); by('pilaster', x, -20, -122.4, S); }

@@ -113,6 +113,11 @@ describe('edges and channels', () => {
     run(s, 14, () => ({ camYaw: yawTo(s.hero.p, e.p) }), () => { if (!over && e.p.z < -102) low = Math.min(low, e.p.y); over ||= e.p.x < -10.9 && e.p.y > -26.6; return over; });
     expect(low).toBeGreaterThan(-26.9); if (kind !== 'goblin') expect(over).toBe(true);
   });
+  it('whoever comes to stand with the middle just over the rim steps back onto firm ground and is not thrown in', () => {
+    const [s, e] = bout('bram', 'skitterer'), fell: string[] = []; s.god = true; put(s.hero, -13.4, -26, -106); put(s.comp, 4, -23, -101);
+    for (const z of [-109.76, -109.3, -108.6]) for (let k = 0; k <= 16; k++) { const x = -10.84 + k * 0.02; put(e, x, -25.95, z); e.vel.x = e.vel.y = e.vel.z = 0; e.action = null; Object.assign(e.home, { x: -12.4, y: -26, z }); e.alarm(s, s.hero, false); let low = 0; run(s, 0.7, () => ({}), () => { low = Math.min(low, e.p.y); }); if (low < -26.6) fell.push(`${x.toFixed(2)} ${z}`); }
+    expect(fell).toEqual([]);
+  });
   it.each(KINDS)('%s: climbs out again when it is knocked in', (kind) => {
     const [s, e] = bout('bram', kind); s.god = true; put(s.hero, -12.6, -26, -106); put(s.comp, 4, -23, -101); put(e, -12, -26, -108.5); Object.assign(e.home, { x: -12, y: -26, z: -108.5 }); run(s, 0.6, () => ({})); put(e, -9.6, -28.2, -108.3); let out = 99, n = 0;
     run(s, 8, () => ({}), () => { n++; if (e.body.grounded && e.p.y > -26.6) { out = Math.min(out, n / 60); } }); expect(out).toBeLessThan(kind === 'goblin' ? 7 : 5) /* one archer in twenty first keeps its head down for about five seconds */; expect(e.p.y).toBeGreaterThan(-26.6);

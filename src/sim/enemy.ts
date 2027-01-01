@@ -53,7 +53,7 @@ const THROUGH = 0.25;
 const DROP = 1.1;
 
 export class Enemy extends Foe {
-  readonly def: EnemyDef; readonly spawn: Spawn; readonly home: Vec3;
+  readonly def: EnemyDef; readonly spawn: Spawn; readonly home: Vec3; protected override readonly shy = true;
   state: FoeState = 'idle'; protected seen = 0; protected lost = 0; protected lookT = 0; private wanderT = 1; protected goal: Vec3 | null = null;
   /** Seconds without a sight of anyone before the hunt is given up. */ protected patience = 7; /** How far from home it will follow. */ protected leash = 26;
   readonly name: string; readonly xp: number; /** Where whoever it hunts was seen last. */ private readonly spoor: Vec3 = { x: 0, y: 0, z: 0 };

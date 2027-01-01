@@ -71,6 +71,13 @@ export abstract class Actor {
   constructor(kind: string, phys: Physics, r: number, h: number, step: number) { this.kind = kind; this.phys = phys; this.body = phys.body(r, h, step); }
   get p(): Vec3 { return this.body.p; }
   get radius(): number { return this.body.r; }
+  /** Whether whoever stands over a steep face with its top at `y` has level ground right behind them. Creatures take a step back onto it. */
+  private rim(y: number): boolean {
+    const n = this.groundN, l = Math.hypot(n.x, n.z); if (l < 0.3) return false; const x = -n.x / l, z = -n.z / l, r = this.body.r * 0.8, g = this.phys.ground(this.p.x + x * r, this.p.y, this.p.z + z * r, 0.25, 0.35, 7);
+    if (!Number.isFinite(g) || g < y - 0.05 || this.phys.normal.y < 0.85) return false; if (this.shy) { this.vel.x = x * 1.8; this.vel.z = z * 1.8; this.body.move(x * 0.03, -0.01, z * 0.03); } return true;
+  }
+  /** Steps back from a rim of its own accord. */
+  protected readonly shy: boolean = false;
   get height(): number { return this.body.h; }
   get speed(): number { return Math.hypot(this.vel.x, this.vel.z); }
   get alive(): boolean { return this.hp > 0 && this.mode !== 'dead' && this.mode !== 'downed'; }
@@ -134,7 +141,9 @@ export abstract class Actor {
       if (Number.isFinite(y)) copy(this.groundN, n); else { this.groundN.x = this.groundN.z = 0; this.groundN.y = 1; }
       // too steep to stand on: slide off instead of clinging to the face
       this.slideT = Number.isFinite(y) && n.y < 0.66 ? this.slideT + dt : 0;
-      if (this.slideT > 0.12) { const l = Math.hypot(n.x, n.z) || 1, k = 5.5; v.x = (n.x / l) * k; v.z = (n.z / l) * k; this.body.setSnap(false); this.body.move(v.x * dt, -k * dt, v.z * dt);
+      // (on a rim the middle is already over the drop while the feet still have level ground behind them: that is standing, not sliding)
+      if (this.slideT > 0.05 && this.rim(y)) this.slideT = 0;
+      if (this.slideT > 0.12) { const n = this.groundN, l = Math.hypot(n.x, n.z) || 1, k = 5.5; v.x = (n.x / l) * k; v.z = (n.z / l) * k; this.body.setSnap(false); this.body.move(v.x * dt, -k * dt, v.z * dt);
         // wedged between the face and something behind: whoever is thrown back again and again there never gets out, so they may walk for a moment
         this.wedged = ((this.p.x - bx) * n.x + (this.p.z - bz) * n.z) / l < k * dt * 0.5 ? this.wedged + dt : 0; if (this.wedged > 0.06) { this.wedged = 0; this.slideT = -0.4; }
       } else if (this.slideT === 0) this.wedged = 0;

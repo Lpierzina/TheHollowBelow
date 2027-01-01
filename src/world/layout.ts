@@ -7,6 +7,8 @@
  */
 export type V3 = readonly [number, number, number];
 export type Style = 'cave' | 'mine' | 'masonry' | 'crawl' | 'terrain';
+/** The shape the rock of a place has: broken beds, hand-cut galleries, water-worn limestone, or masonry between ribs. */
+export type Face = 'cave' | 'mine' | 'karst' | 'ribs';
 
 export type RegionId =
   | 'stonehaven' | 'entrance' | 'upper_works' | 'collapsed' | 'camp' | 'grotto' | 'waterworks' | 'lift'
@@ -33,8 +35,8 @@ export const REGIONS: Region[] = [
   { id: 'collapsed', name: 'Collapsed Tunnel', level: 1, box: [23, -12, -57, 51, 4, -31], ambient: [0.048, 0.046, 0.048], fog: { density: 0.020, color: [0.36, 0.34, 0.33] }, label: [36, -7, -44] },
   { id: 'camp', name: 'Lost Mining Camp', level: 1, box: [49, -13, -69, 78, 0, -37], ambient: [0.050, 0.052, 0.058], fog: { density: 0.018, color: [0.32, 0.36, 0.38] }, label: [62, -10, -48] },
   { id: 'den', name: 'Hidden Den', level: 2, box: [20, -20, -81, 36, -8, -69], ambient: [0.050, 0.070, 0.062], fog: { density: 0.018, color: [0.24, 0.46, 0.36] }, label: [28, -17, -75] },
-  { id: 'grotto', name: 'Crystal Grotto', level: 2, box: [12, -24, -114, 70, 0, -79], ambient: [0.040, 0.082, 0.090], fog: { density: 0.017, color: [0.16, 0.62, 0.64] }, label: [46, -19, -96] },
-  { id: 'waterworks', name: 'Ancient Waterworks', level: 2, box: [-30, -30, -130, 12, -8, -89], ambient: [0.044, 0.068, 0.078], fog: { density: 0.016, color: [0.24, 0.48, 0.52] }, label: [-4, -26, -104] },
+  { id: 'grotto', name: 'Crystal Grotto', level: 2, box: [12, -24, -114, 70, 0, -79], ambient: [0.046, 0.078, 0.090], fog: { density: 0.0105, color: [0.17, 0.50, 0.60] }, label: [46, -19, -96] },
+  { id: 'waterworks', name: 'Ancient Waterworks', level: 2, box: [-30, -30, -130, 12, -8, -89], ambient: [0.050, 0.066, 0.076], fog: { density: 0.0105, color: [0.26, 0.45, 0.50] }, label: [-4, -26, -104] },
   { id: 'lift', name: 'Old Lift Station', level: 2, box: [-80, -32, -88, -24, 8, -48], ambient: [0.050, 0.058, 0.066], fog: { density: 0.014, color: [0.30, 0.42, 0.46] }, label: [-38, -28, -66] },
   { id: 'chasm', name: 'Deep Chasm', level: 3, box: [-160, -80, -161, -26, 14, -88], ambient: [0.036, 0.074, 0.092], fog: { density: 0.0105, color: [0.16, 0.50, 0.58] }, label: [-52, -29, -128] },
   { id: 'workshop', name: 'Ancient Workshop', level: 3, box: [-26, -36, -178, 12, -16, -140], ambient: [0.044, 0.066, 0.070], fog: { density: 0.017, color: [0.26, 0.48, 0.46] }, label: [-4, -33, -158] },
@@ -45,9 +47,9 @@ export const REGIONS: Region[] = [
 export type Op =
   | { k: 'terrain' }
   /** Room with a flat floor. hx/hz half extents, r corner radius, rot yaw in degrees. */
-  | { k: 'room'; c: V3; hx: number; hz: number; h: number; r: number; style: Style; rot?: number; dome?: number; /** Cut to measure: none of the unevenness of a wall. */ even?: boolean }
+  | { k: 'room'; c: V3; hx: number; hz: number; h: number; r: number; style: Style; rot?: number; dome?: number; /** Cut to measure: none of the unevenness of a wall. */ even?: boolean; face?: Face }
   /** Passage along a polyline of floor points. */
-  | { k: 'tunnel'; p: V3[]; w: number; h: number; style: Style }
+  | { k: 'tunnel'; p: V3[]; w: number; h: number; style: Style; face?: Face }
   /** Plain vertical void (shafts, pits): box footprint from y0 to y1. */
   | { k: 'void'; c: V3; hx: number; hz: number; y0: number; y1: number; r: number; style: Style; crag?: number }
   /** Solid platform with a flat top. taper widens (+) or narrows (-) toward the bottom. */
@@ -59,6 +61,7 @@ export type Op =
 
 const room = (c: V3, hx: number, hz: number, h: number, r: number, style: Style, dome = 0, rot = 0): Op => ({ k: 'room', c, hx, hz, h, r, style, dome, rot });
 const tunnel = (style: Style, w: number, h: number, ...p: V3[]): Op => ({ k: 'tunnel', p, w, h, style });
+const faced = (face: Face, o: Op): Op => ({ ...o, face }) as Op;
 const crawl = (...p: V3[]): Op => ({ k: 'tunnel', p, w: 1.3, h: 1.2, style: 'crawl' });
 /** Room to turn where a crawl bends, laid over it. */
 const bend = (...p: V3[]): Op => ({ k: 'tunnel', p, w: 1.9, h: 1.45, style: 'crawl' });
@@ -121,10 +124,10 @@ export const OPS: Op[] = [
   tunnel('mine', 3.4, 3.2, [60, -10, -41], [57.5, -9.4, -31], [45, -8.2, -22.5], [28, -7, -19], [14.5, -6, -22.5], [13, -6, -29]),
 
   // ---- F. Crystal Grotto ------------------------------------------------------------------------------------
-  tunnel('cave', 4.2, 3.9, [51.5, -10, -51.5], [44.5, -12, -58.5], [42, -15, -68], [44, -18, -78], [45.2, -19, -82.4], [46, -19, -86]),
-  room([46, -19, -96], 20, 14.5, 14, 9, 'cave', 4),
-  room([60, -19, -103], 8, 7.5, 9, 5, 'cave', 2),
-  ledge([60.5, 0, -88.8], 6.8, 5.2, -14.6, -24, 'cave', 2.2, 0.3),
+  faced('karst', tunnel('cave', 4.2, 3.9, [51.5, -10, -51.5], [44.5, -12, -58.5], [42, -15, -68], [44, -18, -78], [45.2, -19, -82.4], [46, -19, -86])),
+  faced('karst', room([46, -19, -96], 20, 14.5, 14, 9, 'cave', 4)),
+  faced('karst', room([60, -19, -103], 8, 7.5, 9, 5, 'cave', 2)),
+  ledge([61.1, 0, -87.3], 7.4, 6.7, -14.6, -24, 'cave', 2.2, 0.3), // it runs on into the wall behind, so that no gap opens between the two
   { k: 'ramp', a: [57, -19, -102.8], b: [60, -14.6, -94.6], w: 3.2, bottom: -24, style: 'cave' },
   // stream bed
   tunnel('cave', 3.4, 4, [57.5, -19.55, -108], [50, -19.7, -103.5], [42, -19.75, -100.5], [35, -19.8, -104], [30, -19.9, -109.5]),
@@ -133,12 +136,12 @@ export const OPS: Op[] = [
   ledge([58.5, 0, -110.9], 1.9, 1.35, -14.9, -20, 'cave', 0.5, 0.06),
   // alcove behind the root curtain
   tunnel('cave', 2.6, 3, [33, -19, -90], [27.5, -19, -87.5]),
-  room([25.2, -19, -87], 2.8, 2.6, 4, 1.4, 'cave', 0.8),
-  room([27.7, -19, -86.5], 2.5, 2.3, 5, 1.5, 'cave', 0.6), // its mouth is as high as it is wide: no nose of rock left hanging beside it
-  tunnel('cave', 4, 3.9, [28, -19, -101], [19, -20.6, -103], [11.7, -23, -104], [9, -23, -104]),
+  faced('karst', room([25.2, -19, -87], 2.8, 2.6, 4, 1.4, 'cave', 0.8)),
+  faced('karst', room([27.7, -19, -86.5], 2.5, 2.3, 5, 1.5, 'cave', 0.6)), // its mouth is as high as it is wide: no nose of rock left hanging beside it
+  faced('karst', tunnel('cave', 4, 3.9, [28, -19, -101], [19, -20.6, -103], [11.7, -23, -104], [9, -23, -104])),
 
   // ---- J. Hidden Den ----------------------------------------------------------------------------------------
-  room([28, -17, -75], 5.6, 4.6, 6, 2.6, 'cave', 1.4),
+  faced('karst', room([28, -17, -75], 5.6, 4.6, 6, 2.6, 'cave', 1.4)),
   crawl([37, -19, -82.5], [34.5, -18.6, -80], [32, -17.2, -77.5]),
   crawl([18.6, -20.5, -101], [16.5, -20, -94], [18.5, -18.6, -84], [23, -17.1, -77.5]),
   crawl([30.6, -11.4, -83.6], [30, -11.9, -80], [29.4, -12.8, -77.5]),
@@ -172,14 +175,14 @@ export const OPS: Op[] = [
   bend([-22.5, -25, -97], [-25.1, -23.5, -98.6], [-25.9, -22.4, -100.6], [-25.3, -21.55, -103]),
   crawl([-18.4, -26, -113], [-22.5, -24.9, -114.4], [-26.6, -22.6, -111.6], [-25, -21.4, -107.4]),
   bend([-22.5, -24.9, -114.4], [-25.1, -23.45, -112.9], [-25.9, -22.45, -111], [-25.3, -21.55, -109]),
-  tunnel('masonry', 3.8, 3.6, [-17, -26, -94], [-25, -26.6, -89.5], [-29.5, -27.6, -80], [-31, -28, -71]),
+  faced('ribs', tunnel('masonry', 3.8, 3.6, [-17, -26, -94], [-25, -26.6, -89.5], [-29.5, -27.6, -80], [-31, -28, -71])),
 
   // ---- H. Old Lift Station ----------------------------------------------------------------------------------
-  room([-38, -28, -66.5], 9.4, 8.2, 8, 1.4, 'mine', 1),
+  faced('mine', room([-38, -28, -66.5], 9.4, 8.2, 8, 1.4, 'mine', 1)),
   room([-38, -6, -54.4], 6.8, 4.4, 6.5, 1.2, 'mine', 0.8),
   { k: 'void', c: [-38, 0, -62], hx: 2.75, hz: 2.75, y0: -28.6, y1: 3.2, r: 0.3, style: 'mine' },
-  tunnel('mine', 4, 3.4, [-38, -6, -57], [-38, -6, -60]),
-  tunnel('mine', 4.4, 3.9, [-38, -28, -73], [-44, -28.4, -84], [-50, -29, -94], [-52, -29, -104]),
+  faced('mine', tunnel('mine', 4, 3.4, [-38, -6, -57], [-38, -6, -60])),
+  faced('mine', tunnel('mine', 4.4, 3.9, [-38, -28, -73], [-44, -28.4, -84], [-50, -29, -94], [-52, -29, -104])),
   // the guarded vault: a hall off the way to the chasm, a gate in its far wall and a small treasury behind that
   tunnel('masonry', 4, 3.7, [-44.5, -28.45, -84.85], [-48.9, -28.45, -82.3], [-55, -28.5, -79.5]),
   room([-60.8, -28.5, -79.5], 7.2, 6.4, 6.4, 1.1, 'masonry', 0.6),

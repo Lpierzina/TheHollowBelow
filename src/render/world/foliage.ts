@@ -65,6 +65,14 @@ function shrub(seed: number): PropPart[] {
 function frond(seed: number, n: number, len: number): PropPart[] {
   const r = rng(seed), c = new Cards(); for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832 + (r() - 0.5) * 0.5, up = i % 3 ? 1.1 + r() * 0.5 : 2.2 + r(), d = V(Math.cos(a), up, Math.sin(a)).normalize(), l = len * (0.8 + r() * 0.4), sh = 0.8 + r() * 0.35; c.strip(V(d.x * 0.04, 0, d.z * 0.04), d, l, l * 0.46, 0.5, (r() - 0.5) * 0.4, 4, CELL.fern, V(d.x * 0.5, 0.8, d.z * 0.5), [0.3 * sh, 0.34 * sh, 0.24 * sh], [0.9 * sh, sh, 0.8 * sh]); } return [part('foliage', c.build())];
 }
+/** What hangs on damp walls: leafy runners one over another and a few fronds arching out. The wall is the plane z = 0, out is +z; 1.7 m wide. */
+function creeper(seed: number): PropPart[] {
+  const r = rng(seed), c = new Cards(), out = V(0, 0.15, 1); for (let i = 0; i < 46; i++) { const u = (i + r()) / 46, x = -0.82 + 1.64 * ((i * 0.618) % 1), y = 0.46 - 0.62 * u - 0.18 * Math.abs(x), d = V((r() - 0.5) * 0.9, -1, 0.12 + r() * 0.34).normalize(), len = (0.26 + r() * 0.3) * (1 - 0.35 * Math.abs(x)), sh = 0.55 + 0.5 * r(); c.strip(V(x, y, 0.015 + 0.05 * (1 - u)), d, len, len * 0.74, 0.02, (r() - 0.5) * 0.9, 2, CELL.twig, out, [0.20 * sh, 0.27 * sh, 0.21 * sh], [0.62 * sh, 0.86 * sh, 0.60 * sh]); }
+  for (let i = 0; i < 9; i++) { const d = V((r() - 0.5) * 1.5, 0.35 + r() * 0.5, 0.75 + r() * 0.4).normalize(), len = 0.34 + r() * 0.26, sh = 0.7 + 0.4 * r(); c.strip(V(-0.7 + 1.4 * r(), 0.34 - 0.5 * r(), 0.02), d, len, len * 0.5, 0.75, (r() - 0.5) * 0.4, 4, CELL.fern, V(d.x * 0.4, 0.7, 0.7), [0.28 * sh, 0.34 * sh, 0.25 * sh], [0.66 * sh, 0.86 * sh, 0.64 * sh]); }
+  return [part('foliage', c.build())];
+}
+/** The old pieces with bare roots keep their moss and mushrooms; the leaves come from here. */
+export const CREEPERS: Record<string, PropPart[]> = { wall_growth: creeper(83), wall_growth_b: creeper(97) };
 /** Three crossed cards of meadow grass, for instancing. */
 export function tuft(n = 3): BufferGeometry { const c = new Cards(); for (let j = 0; j < n; j++) c.strip(V(0, -0.02, 0), V(0, 1, 0), 0.46, 0.7, 0, (j * Math.PI) / n + 0.2, 1, CELL.grass, V(0, 1.4, 0), [0.42, 0.42, 0.42], [1, 1, 1]); return c.build(); }
 

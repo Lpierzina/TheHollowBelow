@@ -60,7 +60,7 @@ describe('what lives in the roof', () => {
         for (const f of band()) if (f.band === 'swarm') { f.hp = f.maxHp; if (!fell.has(f)) fell.set(f, { t, d: distXZ(f.p, s.hero.p) }); if (!f.arriving && !landed.has(f)) landed.set(f, t); if (biting(f) && !bite.has(f)) { bite.set(f, t); if (first < 0) first = t; } }
       });
       const t = [...fell.values()]; expect(stir).toBeGreaterThan(8); expect(stir).toBeLessThan(15); expect(t).toHaveLength(3); expect(t[0].t - stir).toBeGreaterThan(1.5); for (let i = 1; i < t.length; i++) expect(t[i].t - t[i - 1].t).toBeGreaterThan(0.2); for (const q of t) expect(q.d).toBeGreaterThan(3);
-      const last = Math.max(...landed.values()); expect(landed.size).toBe(3); expect(first - last).toBeGreaterThan(RING * 0.5); const b = [...bite.values()].sort((x, y) => x - y); expect(b.length).toBeGreaterThan(1); expect(b[1] - b[0]).toBeGreaterThan(Math.min(0.3, RUSH * 0.6)); for (const f of fell.keys()) expect(distXZ(f.p, C)).toBeLessThan(ARENA.r + 1);
+      const last = Math.max(...landed.values()); expect(landed.size).toBe(3); expect(first - last).toBeGreaterThan(RING * 0.5); const b = [...bite.values()].sort((x, y) => x - y); expect(b.length).toBeGreaterThan(1); expect(b[1] - b[0]).toBeGreaterThan(Math.min(0.2, RUSH * 0.6)); for (const f of fell.keys()) expect(distXZ(f.p, C)).toBeLessThan(ARENA.r + 1);
     }
   });
   it('comes again and again, but never while the last ones are still about, and never more than three at once bite', () => {

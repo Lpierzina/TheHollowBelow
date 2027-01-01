@@ -12,7 +12,7 @@ import type { Quality } from '../quality.ts';
 import { TextureBank } from '../textures.ts';
 import { buildProps, matrixOf, PropKit } from './props.ts';
 import { makeCity, makeGrass, makeMountains, makeSky } from './sky.ts';
-import { greenery } from './foliage.ts';
+import { CREEPERS, greenery } from './foliage.ts';
 import { buildScree } from './scree.ts';
 import { buildTerrain, terrainMaterial, TERRAIN_SETS, type RegionSet } from './terrain.ts';
 import { WaterWorld } from './water.ts';
@@ -40,7 +40,7 @@ export class WorldView {
     const q = this.q, s = this.scene; this.chunks = chunks; this.bank = new TextureBank(q.texSize, q.aniso); this.lib = new MaterialLibrary(this.bank);
     step('Lighting the lamps', 0.1); this.light = decodeLight(await hbz('world/light.hbz')); initVolumes(this.light);
     step('Carving the stone', 0.25); const [arr, ...kits] = await Promise.all([this.bank.array(TERRAIN_SETS, q.groundSize), ...KITS.map((k) => glb(`props/${k}.glb`))]);
-    this.kit = new PropKit(kits.map((k) => k.scene), this.lib); for (const [n, l] of Object.entries(greenery())) if (this.kit.has(n)) this.kit.replace(n, l); U.uDetail.value = this.bank.get('detail_nrm', false); s.add(buildTerrain(chunks, terrainMaterial(arr, false, q.richTerrain), terrainMaterial(arr, true, q.richTerrain), this.sets));
+    this.kit = new PropKit(kits.map((k) => k.scene), this.lib); for (const [n, l] of Object.entries(greenery())) if (this.kit.has(n)) this.kit.replace(n, l); for (const [n, l] of Object.entries(CREEPERS)) if (this.kit.has(n)) this.kit.replace(n, [...this.kit.list(n).filter((p) => p.mat !== 'bark'), ...l]); U.uDetail.value = this.bank.get('detail_nrm', false); s.add(buildTerrain(chunks, terrainMaterial(arr, false, q.richTerrain), terrainMaterial(arr, true, q.richTerrain), this.sets));
     step('Shoring the tunnels', 0.55); await tick(); const p = buildProps(placed, this.kit, this.lib, this.sets); s.add(p.group, buildScree(chunks, this.lib, this.sets, q.scree)); this.special = p.special;
     step('Filling the channels', 0.75); const falls = decodeFalls(await hbz('world/falls.hbz')); this.water = new WaterWorld(this.sets, falls, this.bank.get('waterfall', false), q.falls); s.add(this.water.group);
     this.outdoors.add(makeSky(), makeMountains()); s.add(this.outdoors); this.city.add(makeCity(this.lib)); s.add(this.city); this.setGrass(q.grass);

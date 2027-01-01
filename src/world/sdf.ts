@@ -1,7 +1,8 @@
+import { BUILT } from './built.ts';
 import { HITCHES } from './calm.ts';
 import { mountain } from './cliff.ts';
-import { hewn } from './hewn.ts';
-import { OPS, type Op, type Style } from './layout.ts';
+import { hewn, ribs } from './hewn.ts';
+import { OPS, type Face, type Op, type Style } from './layout.ts';
 import { fbm3, hash3, noise3 } from './noise.ts';
 
 /**
@@ -9,7 +10,7 @@ import { fbm3, hash3, noise3 } from './noise.ts';
  * The bake tool meshes the zero level set, so visible rock and collision are the same surface.
  */
 export interface Prim {
-  op: Op;
+  op: Op | { k: 'built'; box: [number, number, number, number, number, number] };
   carve: boolean;
   style: Style;
   box: [number, number, number, number, number, number];
@@ -29,7 +30,7 @@ const WALL: Record<Style, { amp: number; f: number; amp2: number; round: number;
 };
 
 /** Positive pushes the wall outward (more open), scaled per style. Carves only ever grow near walls by a bounded amount. */
-function wallNoise(st: Style, x: number, y: number, z: number): number {
+export function wallNoise(st: Style, x: number, y: number, z: number): number {
   const w = WALL[st];
   let n = 0;
   if (w.amp) {
@@ -76,12 +77,12 @@ function build(op: Op): Prim {
         d: (x, y, z) => (mountain(x, y, z) + 0.35 * fbm3(x * 0.35, y * 0.3, z * 0.35, 2) * clamp((26 - z) / 6 + Math.max(0, (Math.abs(x) - 34) / 8), 0, 2)) * 0.55,
       };
     case 'room': {
-      const { c, hx, hz, h, r, style } = op, w = WALL[style], rot = ((op.rot ?? 0) * Math.PI) / 180, cs = Math.cos(rot), sn = Math.sin(rot), dome = op.dome ?? 0, first = c[1] > -12;
+      const { c, hx, hz, h, r, style } = op, w = WALL[style], rot = ((op.rot ?? 0) * Math.PI) / 180, cs = Math.cos(rot), sn = Math.sin(rot), dome = op.dome ?? 0, face: Face | null = op.face ?? (c[1] > -12 && (style === 'cave' || style === 'mine') ? style : null);
       return {
         op, carve: true, style, box: [c[0] - hx - 2.5, c[1] - 1, c[2] - hz - 2.5, c[0] + hx + 2.5, c[1] + h + dome + 2.5, c[2] + hz + 2.5],
         d: (x, y, z) => {
           const lx = (x - c[0]) * cs - (z - c[2]) * sn, lz = (x - c[0]) * sn + (z - c[2]) * cs;
-          const soft = wallNoise(style, x, y, z), n = op.even ? soft * 0.15 : first && (style === 'cave' || style === 'mine') ? hewn(style === 'cave', x, y, z, y - c[1], soft) : soft;
+          const soft = wallNoise(style, x, y, z), n = op.even ? soft * 0.15 : face ? hewn(face, x, y, z, y - c[1], soft) : soft;
           const side = boxDist(lx, lz, hx, hz, r) - n * (style === 'cave' ? 1 : 0.8);
           const e = clamp(1 - (lx * lx) / (hx * hx) * 0.8 - (lz * lz) / (hz * hz) * 0.8, 0, 1);
           const top = y - (c[1] + h + dome * e + n * 1.1);
@@ -104,19 +105,19 @@ function build(op: Op): Prim {
     case 'tunnel': {
       const { p, w, h, style } = op, W = WALL[style], hw = w / 2;
       let a = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
-      for (const q of p) for (let i = 0; i < 3; i++) { a[i] = Math.min(a[i], q[i]); a[i + 3] = Math.max(a[i + 3], q[i]); } const first = a[4] > -12 && a[0] > -34;
+      for (const q of p) for (let i = 0; i < 3; i++) { a[i] = Math.min(a[i], q[i]); a[i + 3] = Math.max(a[i + 3], q[i]); } const face: Face | null = op.face ?? (style === 'mine' && a[4] > -12 && a[0] > -34 ? style : null), way = p.map(() => 0); for (let i = 1; i < p.length; i++) way[i] = way[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][2] - p[i - 1][2]);
       return {
         op, carve: true, style, box: [a[0] - hw - 1.5, a[1] - 1, a[2] - hw - 1.5, a[3] + hw + 1.5, a[4] + h + 1.5, a[5] + hw + 1.5],
         d: (x, y, z) => {
           // nearest segment wins, so floors stay continuous through bends and changes of slope
-          let lat = 1e9, fy = 0;
+          let lat = 1e9, fy = 0, s = 0;
           for (let i = 0; i + 1 < p.length; i++) {
             const A = p[i], B = p[i + 1], bx = B[0] - A[0], bz = B[2] - A[2];
             const t = clamp(((x - A[0]) * bx + (z - A[2]) * bz) / (bx * bx + bz * bz), 0, 1);
             const l = Math.hypot(x - A[0] - bx * t, z - A[2] - bz * t);
-            if (l < lat) { lat = l; fy = A[1] + (B[1] - A[1]) * t; }
+            if (l < lat) { lat = l; fy = A[1] + (B[1] - A[1]) * t; s = way[i] + (way[i + 1] - way[i]) * t; }
           }
-          const soft = wallNoise(style, x, y, z) * (style === 'cave' ? 0.6 : 1), n = style === 'mine' && first ? hewn(false, x, y, z, y - fy, soft) : soft;
+          const soft = wallNoise(style, x, y, z) * (style === 'cave' ? 0.6 : 1), n = face === 'ribs' ? soft + ribs(x, y, z, y - fy, s) : face === 'karst' ? soft + (hewn(face, x, y, z, y - fy, soft) - soft) * 0.6 : face ? hewn(face, x, y, z, y - fy, soft) : soft;
           const u = Math.min(lat / hw, 1), arch = style === 'masonry' ? 0 : h * (style === 'crawl' ? 0.16 : 0.2) * u * u;
           const side = lat - hw - n, top = y - (fy + h - arch + n * 0.8), floor = fy + floorNoise(style, x, z) - y;
           return Math.max(smax(side, top, W.round), floor > -1 && side > -1 ? smax(side, floor, W.round * 0.5) : floor);
@@ -165,9 +166,9 @@ function build(op: Op): Prim {
   }
 }
 
-/** The notches cut into the walls for the timber frames of the first level, so that the posts stand before the rock and not in it. */
+/** The notches cut into the walls for the timber frames in the galleries, so that the posts stand before the rock and not in it. */
 const CUT: Op[] = HITCHES.map(([x, y, z, rot]) => ({ k: 'room', c: [x, y + 0.08, z], hx: 2.44, hz: 0.5, h: 4.08, r: 0.2, style: 'mine', rot, even: true }));
-export const PRIMS: Prim[] = [...OPS, ...CUT].map(build);
+export const PRIMS: Prim[] = [...[...OPS, ...CUT].map(build), ...BUILT.map((b): Prim => ({ op: { k: 'built', box: b.box }, ...b }))];
 
 export function primsIn(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): Prim[] {
   return PRIMS.filter((p) => p.box[0] <= x1 && p.box[3] >= x0 && p.box[1] <= y1 && p.box[4] >= y0 && p.box[2] <= z1 && p.box[5] >= z0);
