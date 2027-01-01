@@ -21,7 +21,8 @@ export abstract class Foe extends Actor {
   /** Adjusts incoming damage for armour and weak points. */
   abstract take(sim: Sim, dmg: number, poise: number, armorBreak: number, src: Actor | null, from: Vec3): { dmg: number; crit: boolean; blocked: boolean };
   abstract hear(sim: Sim, at: Vec3, loud: number, who: Actor): void;
-  abstract distractBy(sim: Sim, who: Actor, stun: number): void;
+  /** Somebody calls: it turns to him. `rapt`: and forgets everybody else, so that whatever hits it then shakes it twice as badly. */
+  abstract distractBy(sim: Sim, who: Actor, stun: number, rapt?: boolean): void;
   abstract get engaged(): boolean;
   abstract die(sim: Sim): void;
   /** Something is on its back: it tries to throw it off, unless it is in the middle of a blow. */
@@ -31,6 +32,11 @@ export abstract class Foe extends Actor {
   seize(sim: Sim, by: Actor, how: 'drag' | 'arm', time: number): void { this.caught = { by, how }; this.guarding = this.crouch = false; this.stagger = 0; this.begin(how === 'drag' ? 'dragged' : 'gripped', time); sim.sfx(this.kind === 'warden' ? 'warden_groan' : this.kind + '_alert', this.p, 0.9); }
   /** Let go of again, and perhaps in no state to do anything for some seconds. */
   freed(_sim: Sim, _daze: number): void { this.caught = null; if (this.alive) this.action = null; }
+  /** Turned to whoever growled at it, and minding nothing else. */ get lured(): boolean { return this.stagger > 0 && this.action?.name === 'taunt'; }
+  /** Knocked silly: it cannot do anything, and knows it. */ get dazed(): boolean { return this.stagger > 0 && !this.lured; }
+  /** It stays in the state it is in for at least that much longer. */
+  pin(time: number): void { if (this.stagger <= 0 || this.stagger >= time) return; const a = this.action; if (a) { const u = Math.min(0.72, a.t / a.dur); // it lies where it is, and has not begun to get up
+    a.dur = time / (1 - u); a.t = u * a.dur; } this.stagger = time; }
   /** Cannot be hurt just now. */ get deaf(): boolean { return false; }
 }
 
@@ -68,8 +74,8 @@ export class Enemy extends Foe {
     for (let i = 0; i < this.cds.length; i++) this.cds[i] -= dt; for (let i = 0; i < this.wards.length; i++) this.wards[i] -= dt; this.wardT -= dt; this.easeT -= dt; this.extra.jolt = Math.max(0, (this.extra.jolt ?? 0) - dt / 0.22); this.battered = Math.max(0, this.battered - dt * 0.55);
     this.extra.armor = this.armor; this.extra.eyes = clamp((this.extra.eyes ?? 0) + (this.state === 'hidden' ? -dt : dt) * 1.5, this.state === 'hidden' ? 0.12 : 0, 0.5 + this.alert * 0.5);
     if (this.caught) { this.seen = 1.2; this.alert = 1; if (this.action) this.action.t += dt; if (this.caught.how === 'arm') this.walkMove(0, 0, 18, dt); return; }
-    if (this.stagger > 0) { this.stagger -= dt; if (this.stagger <= 0) { this.poise = 0; this.action = null; } else if (this.action) this.action.t += dt; this.walkMove(0, 0, 18, dt); return; }
-    this.poise = Math.max(0, this.poise - dt * d.poise * 0.12);
+    if (this.stagger > 0) { const l = this.lured; this.stagger -= dt; if (this.stagger <= 0) { if (!l) this.poise = 0; this.action = null; } else if (this.action) this.action.t += dt; this.walkMove(0, 0, 18, dt); if (l && this.target) { this.look = this.target.chest(); this.face(yawTo(this.p, this.target.p), 5, dt); } return; }
+    this.poise = Math.max(0, this.poise - dt * d.poise * (this.hurt < 1.3 ? 0.06 : 0.12)); // no time to find its feet between two blows
     // ---- senses
     let best: Actor | null = null, bs = 0;
     for (const a of sim.party) { const s = this.see(sim, a); if (s > bs) { bs = s; best = a; } }
@@ -120,9 +126,10 @@ export class Enemy extends Foe {
     }
     if (spread) for (const f of sim.foes) if (f !== this && f instanceof Enemy && f.alive && f.state !== 'chase' && dist(f.p, this.p) < (f.spawn.group === this.spawn.group ? 16 : 7)) f.alarm(sim, who, false);
   }
-  distractBy(sim: Sim, who: Actor, stun: number): void {
-    if (this.state === 'hidden') { this.alarm(sim, who, false); return; }
-    this.state = 'chase'; this.target = who; this.lockT = 5; this.alert = 1; this.lost = 0;
+  private rapt = false;
+  distractBy(sim: Sim, who: Actor, stun: number, rapt = false): void {
+    this.rapt = rapt; if (this.state === 'hidden') { this.alarm(sim, who, false); return; }
+    this.state = 'chase'; this.target = who; this.lockT = 3.5 + stun; this.alert = 1; this.lost = 0; this.guarding = false;
     if (!this.action || this.action.t < (this.action.atk?.windup ?? 0)) { this.stagger = stun; this.begin('taunt', stun + 0.05); }
   }
   // ---- calm behaviour
@@ -341,15 +348,15 @@ export class Enemy extends Foe {
     }
     if (this.armor > 0) {
       this.armor = Math.max(0, this.armor - armorBreak - (this.stagger > 0 ? 0.12 : 0.02));
-      if (this.armor <= 0) { sim.sfx('crystal_break', this.p, 1); sim.fx('crystal', this.chest(), 2); this.reel(this.def.staggerTime); } else { sim.fx('crystal', this.chest(), 0.4); blocked = true; dmg *= 0.3; poise *= 0.35; }
+      if (this.armor <= 0) { sim.sfx('crystal_break', this.p, 1); sim.fx('crystal', this.chest(), 2); if (this.dazed) this.pin(this.def.staggerTime); else this.reel(this.def.staggerTime); } else { sim.fx('crystal', this.chest(), 0.4); blocked = true; dmg *= 0.3; poise *= 0.35; }
     } else if (this.def.armor) dmg *= 1.25;
     if (this.stagger > 0 || (this.caught && src !== this.caught.by)) { dmg *= 1.5; crit = true; }
     else if (this.kind === 'skitterer' && Math.abs(angDiff(yawTo(this.p, from), this.yaw)) > 2) { dmg *= 1.6; crit = true; }
     else if (this.kind === 'stalker' && ((k && a!.name === 'attack2' && a!.t < k.windup) || a?.name === 'feint')) { dmg *= 1.6; poise *= 3; crit = true; }
     if (this.state === 'hidden' || this.state === 'idle') { dmg *= 1.25; }
-    this.poise += poise;
+    if (!this.dazed) this.poise += poise * (this.rapt && this.lured && src !== this.target ? 1.7 : 1);
     if (this.caught) { if (src && this.state !== 'chase') this.alarm(sim, src, true); return { dmg, crit, blocked }; }
-    if (this.stagger <= 0 && this.poise >= this.def.poise) this.reel(this.def.staggerTime);
+    if (!this.dazed && this.poise >= this.def.poise) this.reel(this.def.staggerTime);
     else if (this.stagger <= 0 && poise > this.def.poise * 0.35 && (!k || a!.t < k.windup * 0.6) && this.kind !== 'crawler' && this.kind !== 'orc' && !(w && this.warding)) { this.next = null; this.begin('hit', 0.26 + Math.random() * 0.14); }
     if (src) { if (this.state !== 'chase') this.alarm(sim, src, true); if (this.lockT < 1 && Math.random() < 0.6) { this.target = src; this.lockT = 2.5; } }
     return { dmg, crit, blocked };

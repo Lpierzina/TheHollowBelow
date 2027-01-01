@@ -58,13 +58,14 @@ export class Combat {
   }
   /** Claws in somebody's back. */
   rend(src: Actor, t: Foe, k: AttackDef, a: Action): void { const y = t.yaw + Math.PI; this.apply(src, t, k, this.scale(src, k, a), a, { x: t.p.x + Math.sin(y) * 2, y: t.p.y, z: t.p.z + Math.cos(y) * 2 }); }
-  private contact(src: Actor, t: Actor, k: AttackDef): Vec3 { const y = yawTo(t.p, src.p), r = t.radius * 0.8; return { x: t.p.x + Math.sin(y) * r, y: k.anim === 'maul' ? src.p.y + 1.1 : t instanceof Warden ? (k.proj ? t.p.y + 2.6 : src.p.y + 1.2) : t.p.y + t.height * 0.6, z: t.p.z + Math.cos(y) * r }; }
+  private contact(src: Actor, t: Actor, k: AttackDef): Vec3 { const y = yawTo(t.p, src.p), r = t.radius * 0.8; return { x: t.p.x + Math.sin(y) * r, y: k.anim === 'rage' ? src.p.y + 0.35 : k.anim === 'maul' ? src.p.y + 1.1 : t instanceof Warden ? (k.proj ? t.p.y + 2.6 : src.p.y + 1.2) : t.p.y + t.height * 0.6, z: t.p.z + Math.cos(y) * r }; }
 
   /** Damage to the player's party, with guards, dodges and downed states. */
   hurt(t: Actor, dmg: number, src: Actor | null, o: HitOpts = {}): void {
     const s = this.sim; if (!t.alive || s.cine || s.god) return;
     if (t.iframes > 0 && !o.env) { if (t === s.actor) s.fx('dodge', t.chest(), 0.6); return; }
     const from = o.from ?? src?.p ?? t.p, yaw = yawTo(t.p, from); let poise = o.poise ?? 10;
+    if (t instanceof Companion && !o.env && t.slips(s, from)) { s.fx('dodge', t.chest(), 0.7); s.sfx('foe_miss', t.p, 0.5); return; }
     dmg *= s.difficulty; if (t !== s.actor && !o.env) dmg *= 0.42;
     if (t instanceof Hero) {
       const g = t.def.guard;
@@ -75,13 +76,13 @@ export class Combat {
         if (t.exhausted) { t.stagger = 0.9; t.guarding = false; t.begin('stagger', 0.9); s.sfx('guard_break', t.p, 1); } dmg *= 1 - g.block; poise = 0; if (!t.exhausted && t === s.actor) s.hint('counter'); if (!t.exhausted) t.held(clamp(Math.sin(angDiff(yaw, t.yaw)) * 1.6, -1, 1), false);
       }
       dmg *= 1 - t.def.armor - s.bonus('armor');
-    } else if (t instanceof Companion && t.action?.name === 'brace') { dmg *= 0.25; poise = 0; }
+    } else if (t instanceof Companion) { if (!o.env) dmg *= 1 - (t.def.hardy?.hide ?? 0); if (t.action?.name === 'brace') { dmg *= 0.25; poise = 0; } }
     if (dmg < 0.5) return;
     t.hp -= dmg; t.hurt = 0; s.fx('hurt', { x: t.p.x, y: t.p.y + t.height * 0.6, z: t.p.z }, 1); s.sfx(t instanceof Hero ? 'hero_hurt' : 'companion_hurt', t.p, 0.8);
     if (t === s.actor) { s.emit({ t: 'rumble', strong: 0.6, weak: 0.5, time: 0.2 }); s.emit({ t: 'shake', amt: clamp(dmg / 45, 0.15, 0.6) }); s.stats.hurt += dmg; }
     if (!o.env) { t.push.x -= Math.sin(yaw) * (o.push ?? 2); t.push.z -= Math.cos(yaw) * (o.push ?? 2); }
     if (t.hp <= 0) { t.hp = 0; s.downed(t); return; }
-    const aid = t.action?.name === 'kneel_aid' || t.action?.name === 'nuzzle', lim = (t instanceof Hero ? t.def.poise : 14) * (aid ? 2 : 1); /* whoever is helping the other up grits their teeth: an arrow does not stop them */ if (poise > lim && !(t.action?.atk && t.phase >= 1 && t.phase < 2)) { const big = poise > lim * 1.8; t.stagger = big ? 0.75 : 0.34; t.begin(big ? (t instanceof Hero && Math.random() < 0.5 ? 'stagger2' : 'stagger') : 'hit', t.stagger); }
+    const aid = t.action?.name === 'kneel_aid' || t.action?.name === 'nuzzle', lim = (t instanceof Hero ? t.def.poise : (t as Companion).def.hardy?.poise ?? 14) * (aid ? 2 : 1); /* whoever is helping the other up grits their teeth: an arrow does not stop them */ if (poise > lim && !(t.action?.atk && t.phase >= 1 && t.phase < 2)) { const big = poise > lim * 1.8; t.stagger = big ? 0.75 : 0.34; t.begin(big ? (t instanceof Hero && Math.random() < 0.5 ? 'stagger2' : 'stagger') : 'hit', t.stagger); }
     s.enterCombat();
   }
   blast(src: Actor, at: Vec3, k: AttackDef, a: Action | null): void {

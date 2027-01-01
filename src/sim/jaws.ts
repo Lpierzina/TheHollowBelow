@@ -118,7 +118,7 @@ export class Jaws extends Prowl {
   /** Opens his jaws and is out of reach with one spring backwards. */
   override leave(sim: Sim, _it: Intent | null): void {
     const me = this.me, r = this.ride; if (!r) return; const f = r.foe; this.ride = null; me.action = null; me.mode = 'ground'; me.body.setSnap(true);
-    if (r.on) { if (f.alive && !f.deaf && f.caught?.by === me) { const s = me.yaw + (swing(r.t, 0.2) > 0 ? 1.1 : -1.1); this.tear(sim, f, this.of(r.kind).part, 1); if (r.kind === 'drag' && f.alive) { f.push.x += Math.sin(s) * 5; f.push.z += Math.cos(s) * 5; } } f.freed(sim, r.kind === 'drag' ? 1.5 : 0); }
+    if (r.on) { if (f.alive && !f.deaf && f.caught?.by === me) { const way = swing(r.t, 0.2) > 0 ? 1.1 : -1.1, floor = (a: number, far: number): boolean => { for (let d = 0.4; d <= far; d += 0.4) if (!Number.isFinite(sim.phys.ground(f.p.x + Math.sin(a) * d, f.p.y, f.p.z + Math.cos(a) * d, 0.5, 0.7))) return false; return true; }, s = [way, -way, 0].map((a) => me.yaw + a).find((a) => floor(a, 2.4)); if (!floor(Math.atan2(f.vel.x, f.vel.z), 3.2)) f.vel.x = f.vel.z = f.push.x = f.push.z = 0; this.tear(sim, f, this.of(r.kind).part, 1); if (r.kind === 'drag' && f.alive && s !== undefined) { /* never over an edge */ f.push.x += Math.sin(s) * 5; f.push.z += Math.cos(s) * 5; } } f.freed(sim, r.kind === 'drag' ? 1.5 : 0); }
     if (!me.alive) return; const [yaw, room] = this.best(sim, me.p, me.yaw + Math.PI, 3, [0, 0.35, -0.35, 0.7, -0.7]); me.iframes = 0.65; if (room > 1.2) { me.begin('hop', 0.42, { dirX: Math.sin(yaw), dirZ: Math.cos(yaw) }); sim.sfx('dodge', me.p, 0.6); }
   }
 }

@@ -14,8 +14,8 @@ export const SEATS: Record<string, Record<string, { h: number; back: number }>> 
   nyra: { warden: { h: 1.7, back: 1.2 }, orc: { h: 0.5, back: 0.64 } },
 };
 export const big = (kind: string): boolean => kind in SEATS.onyx;
-/** What it may do to whom at this moment: bring down somebody who does not know, get onto a broad back, drag off somebody small, or hang on to an arm. */
-export type Hold = 'back' | 'drag' | 'arm';
+/** What it may do to whom at this moment: bring down somebody who does not know, get onto a broad back, drag off somebody small, hang on to an arm, or tear into somebody stunned: round it, or all over it. */
+export type Hold = 'back' | 'drag' | 'arm' | 'maul' | 'crawl';
 export interface Opening { kind: 'takedown' | Hold; foe: Foe }
 /** Somebody who has been leapt at: on the way there, and then held on to. */
 export interface Ride { foe: Foe; kind: Hold; t: number; on: boolean; from: Vec3; time: number; beat: number; first: number }
@@ -38,7 +38,7 @@ export const frail = (f: Enemy): boolean => f.radius < 0.6 && !f.def.armor;
  * be caught. Her partner has learned the second part of it from her, and does it while she holds their eye.
  */
 export class Prowl {
-  /** Whether it goes up onto their backs. */ readonly sits: boolean = true;
+  /** Whether it goes up onto their backs. */ readonly sits: boolean = true; /** Whether it takes those who have not seen it. */ protected readonly hunts: boolean = true;
   opening: Opening | null = null; private lookT = 0; private growlT = 1.2; private growls = 0; cd = 0; protected readonly me: Companion | Hero; protected readonly way: Way; private readonly reach: number;
   /** Only the big ones, and only those that mind the partner. */ private readonly duo: boolean;
   /** On somebody's back, or on the way there. */
@@ -55,7 +55,7 @@ export class Prowl {
   private threaten(sim: Sim, dt: number): void {
     const me = this.me, e = me.extra; this.growlT -= dt; const at = me.alive && !me.busy && !this.ride && !me.sneak ? sim.foes.find((f) => f.alive && f.engaged && distXZ(f.p, me.p) - f.radius < 9 && Math.abs(f.p.y - me.p.y) < 4 && Math.abs(angDiff(yawTo(me.p, f.p), me.yaw)) < 1.5) : undefined;
     e.snarl = damp(e.snarl ?? 0, at ? 1 : 0, at ? 7 : 2.5, dt); if (!at) { this.growlT = Math.max(this.growlT, 0.35); return; }
-    if (this.growlT > 0) return; this.growlT = 5.2 + 1.3 * (this.growls++ % 3); sim.sfx(this.sits ? 'onyx_growl' : 'fen_growl', me.p, sim.actor === me ? 1 : 0.75);
+    if (this.growlT > 0) return; this.growlT = 5.2 + 1.3 * (this.growls++ % 3); sim.sfx(this.sits ? 'onyx_growl' : this.hunts ? 'fen_growl' : 'bristle_growl', me.p, sim.actor === me ? 1 : 0.75);
   }
   /** Whether it can take hold of somebody from here, and how. */
   protected hands(sim: Sim, f: Foe, gap: number, dy: number, unaware: boolean): Hold | null {
@@ -67,7 +67,7 @@ export class Prowl {
       if (!sim.visible(f) || !f.alive || (this.duo && !this.busyWith(sim, f)) || this.taken(sim, f)) continue; const flat = distXZ(f.p, me.p), gap = flat - f.radius - me.radius, dy = f.p.y - me.p.y; if (gap > this.reach || dy > 1.6 || dy < -5.5) continue;
       const to = yawTo(me.p, f.p), off = Math.min(Math.abs(angDiff(to, yaw)), wish > 0.2 ? Math.abs(angDiff(to, Math.atan2(it.mx, it.mz))) : 9, Math.abs(angDiff(to, me.yaw))); if (off > 1) continue;
       const unaware = f instanceof Enemy && !f.engaged, hold = this.hands(sim, f, gap, dy, unaware);
-      if (!hold && (this.duo || !(unaware && gap > -0.1))) continue; const c = gap + off * 3 + (f.uid === sim.lockId ? -6 : 0); if (c >= bs) continue;
+      if (!hold && (this.duo || !this.hunts || !(unaware && gap > -0.1))) continue; const c = gap + off * 3 + (f.uid === sim.lockId ? -6 : 0); if (c >= bs) continue;
       if (!sim.phys.sees(me.chest(), f instanceof Warden ? { x: f.p.x, y: f.p.y + 2.6, z: f.p.z } : f.chest())) continue; if (!hold && !this.onto(sim, f)) continue; bs = c; best = { kind: hold ?? 'takedown', foe: f };
     }
     return best;
@@ -117,11 +117,13 @@ export class Prowl {
     const me = this.me; if (!f.alive) return; const a = { name: 'maul', t: 0, dur: 1, hits: new Set<never>(), fired: true, dirX: Math.sin(me.yaw), dirZ: Math.cos(me.yaw), aimY: f.uid, beat: 0, mult };
     sim.sfx(k.sfx, me.p, 0.9); sim.rend(me, f, k, a);
   }
+  /** Which way it springs off when nobody says: behind whoever it was on. */
+  protected off(f: Foe): number { return f.yaw + Math.PI; }
   /** Off again with a kick, as far away as one bound carries it. */
   leave(sim: Sim, it: Intent | null): void {
     const me = this.me, r = this.ride; if (!r) return; const f = r.foe, was = r.on && r.t > 0.2; this.ride = null; me.extra.ride = 0; me.extra.rideT = 0; me.mode = 'air'; me.airT = 0.1; me.body.setSnap(false);
     if (was && f.alive && !f.deaf) this.tear(sim, f, this.way.part, 1); f.dismounted();
-    const wish = it ? Math.hypot(it.mx, it.mz) : 0, away = wish > 0.4 ? Math.atan2(it!.mx, it!.mz) : f.yaw + Math.PI, off = angDiff(away, f.yaw + Math.PI), yaw = f.yaw + Math.PI + clamp(off, -1.7, 1.7), p = me.p; me.iframes = 0.65;
+    const wish = it ? Math.hypot(it.mx, it.mz) : 0, back = this.off(f), away = wish > 0.4 ? Math.atan2(it!.mx, it!.mz) : back, yaw = back + clamp(angDiff(away, back), -1.7, 1.7), p = me.p; me.iframes = 0.65;
     const l = leapDown(sim.phys, sim.nav, p, Math.sin(yaw), Math.cos(yaw), me.radius, me.height, 6, -0.6, [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3], this.duo ? 0.8 : 0.55, 0, 4.2, this.duo ? 'human' : 'small');
     if (this.duo) me.action = null; if (l) { me.vel.x = l.vx; me.vel.y = l.vy; me.vel.z = l.vz; me.aloft(l); } else { me.vel.x = Math.sin(yaw) * 3; me.vel.z = Math.cos(yaw) * 3; me.vel.y = 2.4; }
     if (this.duo) { sim.sfx('jump', p, 0.8); return; }

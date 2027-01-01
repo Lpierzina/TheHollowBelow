@@ -91,6 +91,8 @@ export interface LitOpts {
   dissolve?: { value: number };
   /** Hit flash 0..1. */
   flash?: { value: number };
+  /** A pale light round the edges 0..1, for somebody small who would be lost against what he is on. */
+  lift?: { value: number };
 }
 
 /** Even grain between 0 and 1 over the screen, for thinning things out without blending. */
@@ -98,10 +100,10 @@ const GRAIN = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.
 
 /** Adds baked volumetric light, reflections of it, and the usual character extras to any built-in lit material. */
 export function lit<T extends Material>(mat: T, o: LitOpts = {}): T {
-  const key = `lit:${o.rim ?? 0}:${o.emissiveByColor ? 1 : 0}:${o.wind ?? 0}:${o.weather ?? 0}:${typeof o.nearFade === 'object' ? 'u' : (o.nearFade ?? 0)}${o.solid ? 's' : ''}:${o.glow ? 1 : 0}:${o.dissolve ? 1 : 0}:${o.flash ? 1 : 0}:${o.detail ?? ''}`;
+  const key = `lit:${o.rim ?? 0}:${o.emissiveByColor ? 1 : 0}:${o.wind ?? 0}:${o.weather ?? 0}:${typeof o.nearFade === 'object' ? 'u' : (o.nearFade ?? 0)}${o.solid ? 's' : ''}:${o.glow ? 1 : 0}:${o.dissolve ? 1 : 0}:${o.flash ? 1 : 0}${o.lift ? 'l' : ''}:${o.detail ?? ''}`;
   addPatch(mat, key, (s) => {
     Object.assign(s.uniforms, { uVol: U.uVol, uVolMin: U.uVolMin, uVolInv: U.uVolInv, uTime: U.uTime, uBake: U.uBake, uGloss: U.uGloss, uNoise: U.uNoise });
-    if (typeof o.nearFade === 'object') s.uniforms.uNear = o.nearFade; if (o.solid) s.uniforms.uSolid = o.solid; if (o.glow) s.uniforms.uGlow = o.glow; if (o.dissolve) s.uniforms.uDissolve = o.dissolve; if (o.flash) s.uniforms.uFlash = o.flash;
+    if (typeof o.nearFade === 'object') s.uniforms.uNear = o.nearFade; if (o.solid) s.uniforms.uSolid = o.solid; if (o.glow) s.uniforms.uGlow = o.glow; if (o.dissolve) s.uniforms.uDissolve = o.dissolve; if (o.flash) s.uniforms.uFlash = o.flash; if (o.lift) s.uniforms.uLift = o.lift;
     let v = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vLitW;\n${o.wind ? 'uniform float uTime;' : ''}`);
     if (o.wind) v = v.replace('#include <begin_vertex>', `#include <begin_vertex>
       { vec3 wp = transformed;
@@ -123,7 +125,7 @@ export function lit<T extends Material>(mat: T, o: LitOpts = {}): T {
         vLitW = (modelMatrix * lw).xyz; }`);
     s.vertexShader = v;
     let f = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLitW;\nuniform highp sampler3D uNoise;\n${VOL_GLSL}
-      ${o.glow ? 'uniform float uGlow;' : ''} ${o.dissolve ? 'uniform float uDissolve;' : ''} ${o.flash ? 'uniform float uFlash;' : ''} ${typeof o.nearFade === 'object' ? 'uniform float uNear;' : o.nearFade ? `const float uNear = ${o.nearFade.toFixed(2)};` : ''} ${o.solid ? 'uniform float uSolid;' : ''}\nfloat litSun = 1.0;`);
+      ${o.glow ? 'uniform float uGlow;' : ''} ${o.dissolve ? 'uniform float uDissolve;' : ''} ${o.flash ? 'uniform float uFlash;' : ''} ${o.lift ? 'uniform float uLift;' : ''} ${typeof o.nearFade === 'object' ? 'uniform float uNear;' : o.nearFade ? `const float uNear = ${o.nearFade.toFixed(2)};` : ''} ${o.solid ? 'uniform float uSolid;' : ''}\nfloat litSun = 1.0;`);
     if (o.dissolve) f = f.replace('#include <map_fragment>', `#include <map_fragment>
       float dn = texture(uNoise, vLitW * 0.35).r * 0.7 + texture(uNoise, vLitW * 1.3).g * 0.3; if (uDissolve > 0.0 && dn < uDissolve * 1.15 - 0.08) discard;`);
     if (o.nearFade) f = f.replace('#include <map_fragment>', `#include <map_fragment>
@@ -155,6 +157,7 @@ export function lit<T extends Material>(mat: T, o: LitOpts = {}): T {
         vec3 e = volAt(vLitW + litG * 0.4 + R * mix(0.8, 1.8, gl)).rgb, e2 = volAt(vLitW + litG * 0.3 + R * mix(1.6, 5.0, gl)).rgb; radiance += (e * 0.12 + e2 * e2 * 0.10) * uGloss * (0.35 + gl); }
       #endif
       ${o.rim ? `{ float fr = pow(1.0 - saturate(dot(normal, geometryViewDir)), 3.2); vec3 e = volAt(vLitW + litN * 2.2 - inverseTransformDirection(geometryViewDir, viewMatrix) * 1.2).rgb; reflectedLight.indirectSpecular += e * fr * ${o.rim.toFixed(2)} * (0.35 + 0.65 * diffuseColor.rgb); }` : ''}`);
+    if (o.lift) f = f.replace('#include <opaque_fragment>', '{ float e = 1.0 - saturate(dot(normal, normalize(vViewPosition))); outgoingLight += vec3(0.66, 0.94, 1.0) * (uLift * (0.10 + 0.90 * e * e)); }\n#include <opaque_fragment>');
     if (o.flash) f = f.replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, vec3(1.0, 0.32, 0.2) * 1.4, uFlash * 0.55);\n#include <opaque_fragment>');
     s.fragmentShader = f;
   });

@@ -101,6 +101,8 @@ export interface Gait {
   flick?: number;
   /** How far the paws are set towards the line under the body: 0 as wide as it stands, 1 all on one line. */
   track?: number;
+  /** The back held arched (radians) and the rump carried higher than the shoulders while in this gait. */
+  arch?: number; rump?: number;
   /** Posture offsets while in this gait. */
   neck: number; head: number; body: number; tail: number;
 }
@@ -140,6 +142,8 @@ export interface QuadSpec {
   special?: (q: Quadruped, action: string, v: ActorView) => boolean;
   air?: (q: Quadruped, v: ActorView) => void;
   idle?: (q: Quadruped, v: ActorView, w: number) => void;
+  /** On somebody's body, for whoever does not simply hang on to its back. */
+  ride?: (q: Quadruped, v: ActorView) => void;
 }
 
 interface Leg {
@@ -352,7 +356,7 @@ export class Quadruped implements Animator {
     this.floor = !air && !climb;
     this.again = v.action !== '' && v.action === this.kAction && v.phase < this.kPhase - 0.25; this.kPhase = v.phase; // the same move straight after itself is a new move
     if (this.floor && (v.action !== this.kAction || this.again || v.mode !== this.kMode)) this.replant(v);
-    if (climb && v.extra.ride) this.onBack(v);
+    if (climb && v.extra.ride) { if (S.ride) S.ride(this, v); else this.onBack(v); }
     else if (climb) this.climb(dt, v);
     else if (air) this.airborne(v);
     else this.locomotion(dt, v, down);
@@ -547,7 +551,7 @@ export class Quadruped implements Animator {
       C[Ch.ROLL] += a * q.roll * Math.cos(TAU * (ph - q.rollp));
       C[Ch.BX] += a * q.sway * Math.cos(TAU * (ph - q.rollp));
       C[Ch.BEND] += a * q.bend * Math.cos(TAU * (ph - q.bendp));
-      C[Ch.NECKP] += a * q.neck; C[Ch.HEADP] += a * q.head; C[Ch.TAILP] += a * q.tail; C[Ch.TAILC] += a * (q.tailc ?? 0);
+      C[Ch.FLEX] += a * (q.arch ?? 0); C[Ch.PITCH] -= a * (q.rump ?? 0); C[Ch.NECKP] += a * q.neck; C[Ch.HEADP] += a * q.head; C[Ch.TAILP] += a * q.tail; C[Ch.TAILC] += a * (q.tailc ?? 0);
       C[Ch.HEADP] -= b * 0.35 * q.pitch1 * Math.cos(TAU * (ph - q.pitch1p - 0.06));
       // the head nods with the shoulders, and swings back against the curve of the spine so the eyes stay on the way ahead
       const nod = a * ((q.nod1 ?? 0) * Math.cos(TAU * (ph - (q.nod1p ?? 0))) + (q.nod2 ?? 0) * Math.cos(2 * TAU * (ph - (q.nod2p ?? 0))));
@@ -1152,9 +1156,9 @@ export function commonSpecial(q: Quadruped, a: string, v: ActorView): boolean {
       return true;
     }
     case 'scrabble': { // looping seconds: up on the hind legs, forepaws hauling at something in front in turns
-      const r = 1.5, on = smooth(0, 0.3, t), s = Math.sin(t * TAU * r);
-      q.add(Ch.PITCH, (0.66 + 0.03 * s) * on); q.add(Ch.BY, 0.16 * H * on); q.add(Ch.BZ, 0.10 * H * on); q.add(Ch.FLEX, -0.12 * on); q.add(Ch.ROLL, 0.05 * s * on); q.add(Ch.YAW, 0.05 * s * on);
-      q.add(Ch.NECKP, -0.30 * on + 0.04 * Math.sin(t * TAU * r * 2)); q.add(Ch.HEADP, -0.16 * on); q.add(Ch.HEADR, 0.08 * s * on); q.add(Ch.EARP, 0.3 * on); q.add(Ch.JAW, 0.12 * on); q.add(Ch.TAILP, 0.15 * on);
+      const r = 2.2, on = smooth(0, 0.3, t), s = Math.sin(t * TAU * r);
+      q.add(Ch.PITCH, (0.66 + 0.03 * s) * on); q.add(Ch.BY, 0.16 * H * on); q.add(Ch.BZ, 0.10 * H * on); q.add(Ch.FLEX, -0.12 * on); q.add(Ch.ROLL, 0.09 * s * on); q.add(Ch.YAW, 0.07 * s * on); q.add(Ch.TWIST, 0.10 * s * on);
+      q.add(Ch.NECKP, -0.30 * on + 0.07 * Math.sin(t * TAU * r * 2)); q.add(Ch.HEADP, -0.16 * on); q.add(Ch.HEADR, 0.08 * s * on); q.add(Ch.EARP, 0.3 * on); q.add(Ch.JAW, 0.12 * on); q.add(Ch.TAILP, 0.15 * on);
       for (let i = 0; i < 2; i++) {
         const u = fract(t * r + (i ? 0.5 : 0)), pull = smooth(0.40, 0.95, u), back = 1 - smooth(0, 0.40, u), y = u < 0.40 ? mix(1.45, 0.78, back) : mix(1.45, 0.78, pull), z = u < 0.40 ? mix(0.62, 0.42, back) + -0.16 * Math.sin((u / 0.40) * Math.PI) : mix(0.62, 0.42, pull);
         q.setFoot(i, on, 0, y * H, z * H, 0.9 - 0.5 * pull, 0.7 + 0.5 * pull);

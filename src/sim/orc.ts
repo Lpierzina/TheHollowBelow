@@ -103,7 +103,7 @@ export class Orc extends Enemy {
     if (up) { const heavy = clamp(brk / 0.3, 0, 1); d *= 0.22 + heavy * 0.3; p *= 0.4 + heavy * 0.4; this.extra.clank = 1; sim.sfx('orc_block', this.p, 0.9); sim.guarded(this); this.rung += src === sim.actor ? 1 : 0.5; if (this.rung >= 2.4 - this.nerve * 0.6 && this.cds[4] <= 1.5) this.riled = true; }
     else if (this.pinned) { d *= 1.5; p *= 1.3; crit = true; } else if (off > 2) { d *= 1.35; crit = true; }
     // it cannot be battered out of a swing, nor knocked silly twice running
-    p = Math.min(p, 32); if (!up && this.heaving) { d *= 0.8; p *= 0.3; } if (this.steady > 0) p *= 0.35;
+    p = Math.min(p, poise >= 80 ? 64 : poise >= 60 ? 50 : 32); /* a hammer swung with both arms goes further with it than a blade */ if (!up && this.heaving) { d *= 0.8; p *= 0.3; } if (this.steady > 0) p *= 0.35;
     this.struck = true; const r = super.take(sim, d, p, brk, src, from); this.struck = false;
     if (!up && !this.action && this.stagger <= 0 && poise > this.def.poise * 0.35) this.begin('hit', 0.45);
     return { dmg: r.dmg, crit: r.crit || crit, blocked: r.blocked || up };

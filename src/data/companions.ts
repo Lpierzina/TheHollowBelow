@@ -1,6 +1,8 @@
 import type { CompanionId, HeroId } from '../world/entities.ts';
 import type { AttackDef } from './heroes.ts';
 
+/** The badger digs in bouts, seconds: with the forepaws first, and from `kick` on he throws the spoil out behind him with the hind ones. */
+export const SPADE = { cycle: 1.25, kick: 0.8 };
 export interface CompanionDef {
   id: CompanionId; name: string; species: string; hero: HeroId;
   hp: number; walk: number; run: number; sprint: number; accel: number; jump: number; leapSpeed: number;
@@ -16,10 +18,14 @@ export interface CompanionDef {
   /** What takes turns with them. */
   light2: AttackDef; heavy2: AttackDef;
   /** Taunt or stun used on command or with the ability button. */
-  distract: { anim: string; /** Seconds until the voice breaks out and the call takes effect. */ delay?: number; time: number; radius: number; stun: number; cooldown: number; name: string; sfx: string };
+  distract: { anim: string; /** Seconds until the voice breaks out and the call takes effect. */ delay?: number; /** Whoever hears it turns round to it, even the largest. */ rivets?: boolean; time: number; radius: number; stun: number; cooldown: number; name: string; sfx: string };
   sense: { name: string; text: string };
   /** Hunting unseen: pace while keeping low, how much of it is noticed then, how far it leaps at somebody unaware, and what a blow is worth to somebody who minds another. */
   stalk?: { pace: number; seen: number; reach: number; flank: number };
+  /** Flies at whoever has been stunned, from so far off. */
+  fury?: { reach: number };
+  /** Harder to hurt than it looks: the share of a blow its hide takes, what it takes to knock it off its feet, how often a blow finds nothing, seconds on the ground when beaten, health on getting up (0..1), and health a second once nobody has touched it for a while. */
+  hardy?: { hide: number; poise: number; slip: number; down: number; up: number; mend: number };
   abilities: { name: string; text: string }[];
   blurb: string;
   cam: { dist: number; height: number; fov: number };
@@ -55,9 +61,10 @@ export const COMPANIONS: Record<CompanionId, CompanionDef> = {
     heavy: { anim: 'slam', windup: 0.38, active: 0.16, recover: 0.46, dmg: 24, poise: 46, range: 1.9, arc: 160, lunge: 6, push: 5, stamina: 24, armorBreak: 0.45, blast: 1.8, sfx: 'slam_small' },
     light2: { anim: 'toss', windup: 0.24, active: 0.14, recover: 0.3, dmg: 14, poise: 20, range: 1.5, arc: 90, lunge: 4, push: 3.4, armorBreak: 0.2, sfx: 'claw' },
     heavy2: { anim: 'barrel', windup: 0.36, active: 0.5, recover: 0.4, dmg: 21, poise: 44, range: 1.35, arc: 200, lunge: 8.5, push: 6, stamina: 26, armorBreak: 0.35, sfx: 'barrel' },
-    distract: { anim: 'brace', time: 1.4, radius: 8, stun: 1.4, cooldown: 9, name: 'Stoneback stand', sfx: 'growl' },
+    distract: { anim: 'brace', rivets: true, time: 1.5, radius: 9, stun: 2.8, cooldown: 8, name: 'Stoneback growl', sfx: 'growl' },
+    fury: { reach: 4.6 }, hardy: { hide: 0.15, poise: 24, slip: 0.28, down: 8, up: 0.65, mend: 2 },
     sense: { name: 'Tremor sense', text: 'Listen through the ground. Hollow spaces and buried things ring like bells.' },
-    abilities: [{ name: 'Excavation', text: 'Tunnel through soft earth and break mineral crusts.' }, { name: 'Burrow paths', text: 'Squeeze through the narrowest passages.' }, { name: 'Stoneback stand', text: 'Brace, draw attention, shrug off blows.' }],
+    abilities: [{ name: 'Excavation', text: 'Tunnel through soft earth and break mineral crusts.' }, { name: 'Burrow paths', text: 'Squeeze through the narrowest passages.' }, { name: 'Fury', text: 'Whoever has been stunned gets all his claws and teeth at once. The big ones he crawls all over.' }, { name: 'Stoneback growl', text: 'Every enemy near turns round to him, and its back to Bram. Blows glance off him meanwhile.' }, { name: 'Thick hide', text: 'Hard to hit, hard to hurt, and soon on his feet again. Wounds close by themselves.' }],
     blurb: 'Stubborn as bedrock, and about as easy to move.', cam: { dist: 1.95, height: 0.66, fov: 64 },
   },
   rune: {

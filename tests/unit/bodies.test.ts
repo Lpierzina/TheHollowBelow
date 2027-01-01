@@ -27,6 +27,9 @@ describe('companions', () => {
   for (const [who, [knee, jump]] of Object.entries(LIMITS) as [Beast, [number, number]][]) it(`${who} walks and trots without high knees, sliding paws or hitches`, async () => {
     for (const what of ['walk', 'trot']) { const r = await gaitReport(who, what); expect(r.knee, `${what}: knee`).toBeLessThan(knee); expect(r.jump, `${what}: ${r.joint}`).toBeLessThan(jump); expect(r.slip, `${what}: slip`).toBeLessThan(0.25); }
   }, 60_000);
+  it('bristle runs on paws that grip, and rolls along without hitches', async () => {
+    for (const [what, slip, jump] of [['lope', 0.1, 95], ['gallop', 0.3, 175]] as const) { const r = await gaitReport('bristle', what); expect(r.slip, `${what}: slip`).toBeLessThan(slip); expect(r.jump, `${what}: ${r.joint}`).toBeLessThan(jump); }
+  }, 60_000);
 });
 
 describe('in the world', () => {

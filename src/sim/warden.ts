@@ -38,7 +38,7 @@ export class Warden extends Foe {
   readonly name = 'The Stone Warden'; readonly xp = 180;
   phase_ = 0; exposed = 0; asleep = true; private cd = 1.6; private next = 0; private pace = 0; beamYaw = 0; private beamHit = 0; private invuln = 0; private stepD = 0; private foot = 1; private wakeT = 0; private pending = 0; private lastHint = 0; ringR = -1; private ringHits = new Set<Actor>();
   /** Seconds until each conduit can fire again. */
-  conduitCd = 0; stones: FallingStone[] = []; private stoneCd = 9; private readonly did = new Repertoire(); private on: Name | null = null; private beaten = 0; private guardCd = 6; /** Seconds left behind the slab, and how often that has been struck. */ private shield = 0; private rung = 0; /** Seconds until loosened armour falls. */ private loose = 0;
+  conduitCd = 0; stones: FallingStone[] = []; private stoneCd = 9; private readonly did = new Repertoire(); private on: Name | null = null; private beaten = 0; private guardCd = 6; /** Seconds left behind the slab, and how often that has been struck. */ private shield = 0; private rung = 0; /** Seconds until loosened armour falls. */ private loose = 0; /** Seconds for which it minds nobody but whoever growled at it. */ heed = 0;
   constructor(phys: Physics) {
     super('warden', phys, 1.5, 5.2, 0.5); this.hp = this.maxHp = WARDEN_HP; this.body.teleport(WARDEN_HOME.x, WARDEN_HOME.y + 0.05, WARDEN_HOME.z); copy(this.prev, this.p); this.begin('sleep', 1e9, { loop: true });
     this.extra = { core: 0, rage: 0, wake: 0, beam: 0, beamYaw: 0, beamPitch: 0, wound: 0, broken: 0 };
@@ -46,7 +46,10 @@ export class Warden extends Foe {
   get engaged(): boolean { return !this.asleep && this.alive; }
   override get deaf(): boolean { return this.asleep || this.invuln > 0; }
   hear(): void { /* The Warden hears everything already. */ }
-  distractBy(sim: Sim, who: Actor): void { if (this.engaged) { this.target = who; this.pending = 4; sim.sfx('warden_groan', this.p, 0.7); } }
+  distractBy(sim: Sim, who: Actor, stun: number, rapt = false): void {
+    if (!this.engaged) return; this.target = who; this.pending = 4; sim.sfx('warden_groan', this.p, 0.7); if (!rapt || this.deaf) return;
+    const a = this.action; if (a?.atk && a.t < a.atk.windup * 0.5) this.action = null; this.heed = stun; this.shield = 0; this.guarding = false; this.on = null; // turns its back on everybody else
+  }
   wake(sim: Sim): void { this.asleep = false; this.begin('rise', 3.6); this.invuln = 3.6; this.wakeT = 0; this.phase_ = 1; this.target = sim.hero; sim.sfx('warden_wake', this.p, 1); }
   get sealed(): boolean { return this.phase_ >= 2 && this.exposed <= 0; }
 
@@ -69,8 +72,9 @@ export class Warden extends Foe {
     if (this.caught) { if (this.action) this.action.t += dt; this.walkMove(0, 0, 14, dt); return; }
     if (this.stagger > 0) { this.stagger -= dt; if (this.action) this.action.t += dt; this.walkMove(0, 0, 10, dt); if (this.stagger <= 0) this.action = null; return; }
     if (this.action) { this.act(sim, dt); return; }
-    // ---- choose
     this.pending -= dt; this.cd -= dt;
+    if (this.heed > 0) { this.heed -= dt; const T = this.target; if (T?.alive) { this.cd = Math.max(this.cd, 0.35); this.look = T.chest(); this.walkMove(0, 0, 8, dt); this.face(yawTo(this.p, T.p), 2.1, dt); if (this.heed <= 0) this.pending = 0; return; } this.heed = this.pending = 0; } // then it remembers who has been hammering on it
+    // ---- choose
     if (!this.target?.alive || this.pending <= 0) { this.pending = 3.2; this.target = this.choose(sim); }
     const T = this.target ?? sim.hero, flat = distXZ(this.p, T.p), yaw = yawTo(this.p, T.p), gap = flat - 1.5, off = Math.abs(angDiff(yaw, this.yaw));
     this.look = T.chest();
@@ -105,7 +109,7 @@ export class Warden extends Foe {
     return Math.random() < (sim.control === 'companion' ? 0.72 : 0.7) ? h : c;
   }
   private shift(sim: Sim, n: number): void {
-    this.phase_ = n; this.caught = null; this.exposed = 0; this.shield = 0; this.guarding = false; this.on = null; this.stagger = 0; this.conduitCd = Math.min(this.conduitCd, 2); this.begin('roar', 2.6); this.invuln = 2.6; this.cd = 1.2; this.loose = 0.62;
+    this.phase_ = n; this.caught = null; this.exposed = 0; this.shield = 0; this.guarding = false; this.on = null; this.stagger = this.heed = 0; this.conduitCd = Math.min(this.conduitCd, 2); this.begin('roar', 2.6); this.invuln = 2.6; this.cd = 1.2; this.loose = 0.62;
     sim.wardenPhase(n); sim.sfx('warden_roar', this.p, 1); sim.emit({ t: 'shake', amt: 1, x: this.p.x, y: this.p.y, z: this.p.z }); sim.fx('core_burst', { x: this.p.x, y: this.p.y + 3.4, z: this.p.z }, 1);
   }
   /** The roar shakes off what the blows have loosened. */
@@ -181,7 +185,7 @@ export class Warden extends Foe {
       this.rung += src === sim.actor ? 1 : 0.4; sim.sfx('orc_block', this.p, 0.7); this.extra.jolt = 1; sim.guarded(this); return { dmg: dmg * 0.18, crit: false, blocked: true };
     }
     if (this.phase_ === 1 && this.guardCd <= 0 && this.beaten > 62 && !this.action && this.stagger <= 0) { this.beaten = 0; this.guardCd = 13 + Math.random() * 6; this.shield = 1.5 + Math.random() * 0.8; this.rung = 0; sim.sfx('warden_groan', this.p, 0.6); }
-    if (this.phase_ === 1) { this.poise += poise; if (this.poise > 260) { this.poise = 0; this.stagger = 2.2; this.begin('stagger', 2.2); } return { dmg: dmg * (this.stagger > 0 ? 1.5 : 1), crit: this.stagger > 0, blocked: false }; }
+    if (this.phase_ === 1) { const back = this.heed > 0 && src !== this.target; this.poise += poise * (back ? 1.7 : 1); if (this.poise > 260) { this.poise = 0; this.stagger = 2.2; this.begin('stagger', 2.2); } return { dmg: dmg * (this.stagger > 0 ? 1.5 : back ? 1.3 : 1), crit: this.stagger > 0 || back, blocked: false }; }
     if (sim.time - this.lastHint > 9 && !comp) { this.lastHint = sim.time; sim.wardenSealedHint(); }
     return { dmg: dmg * (this.phase_ === 3 ? 0.22 : 0.12), crit: false, blocked: true };
   }

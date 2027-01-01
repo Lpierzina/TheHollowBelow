@@ -50,7 +50,7 @@ It needs WebGL 2 and a real graphics card. Chrome, Edge and Firefox on a desktop
 | --- | --- | --- | --- |
 | Kael Thornwood, ranger | Sword and bow | Fen, gray wolf | Follow scents, dig through rubble, slip through low passages, drag off small enemies, hold big ones |
 | Nyra Voss, shadowblade | Twin blades, and from the backs of giants | Onyx, black panther | See in the dark, climb, leap across chasms, stalk |
-| Bram Stoneheart, guardian | Warhammer and shield | Bristle, stoneback badger | Tunnel through soft earth, break mineral crust, feel tremors |
+| Bram Stoneheart, guardian | Warhammer and shield | Bristle, stoneback badger | Tunnel through soft earth, break mineral crust, feel tremors, tear into whoever is stunned, turn every enemy's back to Bram |
 | Elara Moonveil, arcanist | Elemental magic | Rune, raven | Fly over any gap, carry small things, work delicate switches |
 
 Each pair gets through the mine by its own routes and opens the Warden's core in its own way.
@@ -83,6 +83,11 @@ through walls or over an edge.
 **Fen and Kael together.** A heavy attack close to a goblin, a skitterer or a stalker, and Fen has it by the neck: he hauls it backwards, away from Kael, shakes it from side to side, lets it fall dazed and hops back unharmed. Steer him with
 the stick while he drags. Close to an orc or the Warden the same attack closes his jaws on its weapon arm: for 2.7 seconds it can neither strike nor guard, and Kael's blows count half as much again (the Warden's sealed stone lets a little under half of
 them through). Jump lets go sooner. Crouched he is hard to see and hear, and whoever small has not noticed him goes down in one pounce. Play Kael, and Fen does all this by himself.
+
+**Bristle and Bram together.** Bram's heavy blows stun. Whoever reels from one belongs to Bristle: a heavy attack close by, and he goes round a goblin, a skitterer or a stalker in a storm of claws and teeth, nine blows in under two seconds.
+An orc, the crystal crawler or the Warden he crawls all over, scratching and biting eleven times on the way, and leaps off with a kick. None of them gets a blow in while he is at it; jump lets go sooner. His growl turns every enemy near round to him,
+and its back to Bram, whose blows then hurt more and stun sooner. Bristle slips out from under some blows, feels the light ones hardly at all, is back on his feet eight seconds after going down, and his wounds close by themselves when he is left alone.
+Play Bram, and Bristle growls when they crowd him and falls on whoever he stuns without being asked.
 
 **Onyx hunts.** Crouch and come from behind: a heavy attack on somebody who has not noticed her is one leap, and the end of it; the large crystal crawler takes more than one. She growls at whatever has seen her, never at prey. On an orc or the Warden, a heavy attack from the side or from behind takes her onto its back,
 where she tears at it and springs away. Run at a drop and she leaps down, forepaws first, and runs on.

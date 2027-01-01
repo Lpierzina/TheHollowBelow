@@ -5,6 +5,7 @@ import { Enemy, type Foe } from './enemy.ts';
 import { Hero } from './hero.ts';
 import { angDiff, clamp, dist, distXZ, yawTo, type Vec3 } from './math.ts';
 import { PathFollower } from './nav.ts';
+import { Fury } from './fury.ts';
 import { Jaws } from './jaws.ts';
 import { big } from './prowl.ts';
 import type { Sim } from './sim.ts';
@@ -15,7 +16,7 @@ export class PartnerAI {
   readonly path = new PathFollower();
   /** Why the partner is standing still, shown on the HUD. */
   status: 'follow' | 'wait' | 'stay' | 'fight' | 'help' = 'follow';
-  private stuck = 0; private last: Vec3 = { x: 0, y: 0, z: 0 }; private atkCd = 1; private strafe = 1; private strafeT = 0; private dodgeCd = 0; private react = 0; private reacted: object | null = null; /** How it means to answer: get clear, take it on the guard, step out of reach, or raise the guard at the last moment. */ private how: 'dodge' | 'guard' | 'step' | 'late' = 'dodge'; private holdT = 0; private voice = 6; private far = 0; private side = 1; private perchT = 0; private settled = false; private pace = 0; private head: number | null = null;
+  private stuck = 0; private last: Vec3 = { x: 0, y: 0, z: 0 }; private atkCd = 1; private strafe = 1; private strafeT = 0; private dodgeCd = 0; private react = 0; private reacted: object | null = null; /** Seconds until he growls of his own accord again, and until he has taken in that somebody is stunned. */ private growlCd = 0.8; private wits = 0.2; /** How it means to answer: get clear, take it on the guard, step out of reach, or raise the guard at the last moment. */ private how: 'dodge' | 'guard' | 'step' | 'late' = 'dodge'; private holdT = 0; private voice = 6; private far = 0; private side = 1; private perchT = 0; private settled = false; private pace = 0; private head: number | null = null;
   /** Leading the player to a place (scent trail, recall). */
   goal: Vec3 | null = null;
 
@@ -101,8 +102,8 @@ export class PartnerAI {
     return null;
   }
   private pickFoe(sim: Sim, me: Actor, lead: Actor): Foe | null {
-    let best: Foe | null = null, bs = 1e9; const leash = sim.order === 'stay' ? 6 : 13;
-    for (const f of sim.foes) { if (!f.alive || !f.engaged) continue; const d = dist(f.p, me.p), dl = dist(f.p, lead.p); if (d > leash && !(f instanceof Warden)) continue; if (dl > 20 && d > 6) continue; const s = d + (f.target === lead ? -2 : 0) + (f.uid === sim.lockId ? -4 : 0) + (f.caught ? (f.caught.how === 'arm' ? -8 : 6) : 0); // whoever is held fast is there for the taking; whoever is being dragged off is somebody else's affair
+    let best: Foe | null = null, bs = 1e9; const leash = sim.order === 'stay' ? 6 : 13, rage = me instanceof Companion && me.prowl instanceof Fury ? me.prowl : null;
+    for (const f of sim.foes) { if (!f.alive || !f.engaged) continue; const d = dist(f.p, me.p), dl = dist(f.p, lead.p); if (d > leash && !(f instanceof Warden)) continue; if (dl > 20 && d > 6) continue; const s = d + (f.target === lead ? -2 : 0) + (rage?.ready(f) ? -7 : 0) + (f.uid === sim.lockId ? -4 : 0) + (f.caught ? (f.caught.how === 'arm' ? -8 : 6) : 0); // whoever is held fast is there for the taking; whoever is being dragged off is somebody else's affair
       if (s < bs) { bs = s; best = f; } }
     return best;
   }
@@ -111,7 +112,7 @@ export class PartnerAI {
     it.face = yaw; it.aimYaw = yaw; me.look = f.chest();
     // ---- answer telegraphs: read the swing once, decide once
     const a = f.action;
-    if (a?.atk && a !== this.reacted && a.t > a.atk.windup * 0.45 && (f.target === me || boss)) { this.reacted = a; this.react = Math.random() < (boss ? 0.86 : 0.7) ? Math.max(0.05, a.atk.windup - a.t - 0.12) : -1; this.how = this.answer(me, boss, gap); if (this.how === 'late' && this.react > 0) this.react = Math.max(0.05, a.atk.windup - a.t - 0.06); }
+    if (a?.atk && a !== this.reacted && a.t > a.atk.windup * 0.45 && (f.target === me || boss)) { this.reacted = a; this.react = Math.random() < (boss ? 0.86 : 0.7) + (!hero && me.def.hardy ? 0.12 : 0) ? Math.max(0.05, a.atk.windup - a.t - 0.12) : -1; this.how = this.answer(me, boss, gap); if (this.how === 'late' && this.react > 0) this.react = Math.max(0.05, a.atk.windup - a.t - 0.06); }
     this.holdT -= dt; if (hero && this.holdT > 0) { it.guard = true; if (this.holdT < 0.15 && (me as Hero).counterT > 0) { it.guard = false; it.light = true; this.holdT = 0; } return; }
     if (this.react > 0 && this.reacted === a) {
       this.react -= dt; const reach = boss ? (a!.name === 'charge' ? 14 : a!.name === 'beam' ? 18 : 6.2) : ((a!.atk as { max?: number }).max ?? 3) + 0.8;
@@ -128,8 +129,14 @@ export class PartnerAI {
     let want = ranged ? 7 : boss ? (opening ? 0.4 : alone ? 9 : 5.5) : this.atkCd > 0.5 ? 2.4 : 0.5;
     if (me.hp < me.maxHp * 0.3) want = Math.max(want, boss ? 10 : 6);
     if (bird) { const up = this.atkCd > 0.3 ? 2.6 : 0.7, r = this.atkCd > 0.3 ? 3.6 : 0.4, ang = sim.time * 0.9 + 1.2; this.flyTo(me as Companion, { x: f.p.x + Math.cos(ang) * r, y: f.p.y + (boss ? 4 : up), z: f.p.z + Math.sin(ang) * r }, it, true); if (this.atkCd <= 0 && gap < 2.6) { if (Math.random() < 0.35) it.heavy = true; else it.light = true; this.atkCd = boss && !opening ? 3.4 : 1.7; } return; }
-    const pr = me.prowl, busy = !!pr && pr.cd <= 0 && big(f.kind) && !f.deaf && (pr instanceof Jaws ? lead.alive && distXZ(lead.p, f.p) < 9 : f.target !== me); if (busy && !ranged && me.hp > me.maxHp * 0.3) want = Math.min(want, hero ? 1.8 : 2.6); // close enough to get up on its back while it minds the other one
-    const o = pr?.opening; if (o && o.kind !== 'takedown' && this.atkCd < 0.6 && (o.kind !== 'arm' || (lead.alive && distXZ(lead.p, o.foe.p) < 9)) && (!alone || opening || Math.random() < 0.02)) { it.heavy = true; this.atkCd = 2.6; return; }
+    const pr = me.prowl, busy = !!pr && !(pr instanceof Fury) && pr.cd <= 0 && big(f.kind) && !f.deaf && (pr instanceof Jaws ? lead.alive && distXZ(lead.p, f.p) < 9 : f.target !== me); if (busy && !ranged && me.hp > me.maxHp * 0.3) want = Math.min(want, hero ? 1.8 : 2.6); // close enough to get up on its back while it minds the other one
+    if (pr instanceof Fury) { // the moment the other one has knocked somebody silly he is on it; and when they crowd the other one, he makes them look round
+      this.growlCd -= dt; if (pr.opening) { this.wits -= dt; if (this.wits <= 0) it.heavy = true; if (it.heavy || this.wits > 0) { this.atkCd = Math.max(this.atkCd, 0.5); if (it.heavy) return; } } else this.wits = 0.1 + Math.random() * 0.2; if (pr.ready(f)) { want = 0.4; this.atkCd = Math.max(this.atkCd, 0.4); }
+      const c = me as Companion, k = c.def.distract; if (this.growlCd <= 0 && c.distractCd <= 0 && !c.busy && lead.alive && lead === sim.hero) {
+        const on = sim.foes.filter((g) => g.alive && g.engaged && g.target === lead && !g.dazed && !g.lured && !g.deaf && distXZ(g.p, lead.p) - g.radius < 4.5 && dist(g.p, c.p) < k.radius * 0.85); if (on.length > 1 || (on.length && (lead.hp < lead.maxHp * 0.5 || on.some((g) => big(g.kind))))) { c.distract(sim); c.distractCd = 3; this.growlCd = (on.some((g) => g.kind === 'warden') ? 22 : 13) + Math.random() * 5; return; } // the other one can still ask for it soon
+      }
+    }
+    const o = pr?.opening; if (!(pr instanceof Fury) && o && o.kind !== 'takedown' && this.atkCd < 0.6 && (o.kind !== 'arm' || (lead.alive && distXZ(lead.p, o.foe.p) < 9)) && (!alone || opening || Math.random() < 0.02)) { it.heavy = true; this.atkCd = 2.6; return; }
     const err = gap - want, los = d < 11 && Math.abs(f.p.y - me.p.y) < 1.2 && (d < 2.5 || boss || sim.phys.sees(me.chest(), f.chest()));
     if (Math.abs(err) > 0.35) {
       if (err > 0 && !los) { this.goTo(sim, me, f.p, it, 0.5, err > 5, dt); it.face = null; }
@@ -137,7 +144,7 @@ export class PartnerAI {
     } else { const y = yaw + (this.strafe * Math.PI) / 2; it.mx = Math.sin(y) * 0.55; it.mz = Math.cos(y) * 0.55; }
     if (boss) { const nx = me.p.x + it.mx * 1.6, nz = me.p.z + it.mz * 1.6; if (Math.hypot(nx - ARENA.c[0], nz - ARENA.c[2]) > ARENA.r - 1.5) { const y = yawTo(me.p, { x: ARENA.c[0], y: 0, z: ARENA.c[2] }) + this.strafe * 0.9; it.mx = Math.sin(y); it.mz = Math.cos(y); } }
     if (this.atkCd <= 0 && sim.order !== 'stay' || (this.atkCd <= 0 && gap < 2)) {
-      if (ranged ? d < 15 && sim.phys.sees(me.chest(), f.chest()) : gap < (hero ? 1.5 : 1.2)) { if (Math.random() < (opening ? 0.4 : 0.14)) it.heavy = true; else it.light = true; this.atkCd = (hero ? 0.62 : 0.9) + Math.random() * (opening ? 0.2 : 1.1) + (ranged ? 0.5 : 0); }
+      if (ranged ? d < 15 && sim.phys.sees(me.chest(), f.chest()) : gap < (hero ? 1.5 : 1.2)) { const loose = hero && sim.comp.prowl instanceof Fury && sim.comp.prowl.cd <= 0; /* one good blow, and the badger has something to do */ if (Math.random() < (opening ? (loose && f.lured ? 0.75 : 0.4) : loose ? 0.32 : 0.14)) it.heavy = true; else it.light = true; this.atkCd = (hero ? 0.62 : 0.9) + Math.random() * (opening ? 0.2 : 1.1) + (ranged ? 0.5 : 0); }
       else if (!hero && !boss && gap > 2 && gap < 4.4) { it.heavy = true; this.atkCd = 2.4; }
     }
     if (hero && me.hp < me.maxHp * 0.28 && !boss && Math.random() < 0.004) sim.partnerHeal();

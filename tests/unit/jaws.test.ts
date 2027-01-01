@@ -47,7 +47,7 @@ describe('small ones', () => {
       if (!on) continue; n++; expect(fall, `${at.x} ${k}`).toBeLessThan(12); expect(apart, `${at.x} ${k}`).toBeLessThan(2.2);
     } expect(n).toBeGreaterThan(10);
   });
-  it('the others have no such jaws', () => { const s = begin('companion', 'bram'); meet(s, 'goblin'); for (let i = 0; i < 20; i++) tick(s); expect(s.comp.prowl).toBeNull(); });
+  it('the others have no such jaws', () => { const s = begin('companion', 'bram'); meet(s, 'goblin'); for (let i = 0; i < 20; i++) tick(s); expect(s.comp.prowl!.opening).toBeNull(); tick(s, { heavy: true }); expect(s.comp.prowl!.ride).toBeNull(); });
 });
 
 describe('big ones', () => {

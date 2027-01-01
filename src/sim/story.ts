@@ -104,7 +104,7 @@ export class Story {
     if (q.kind === 'revive') { a.begin(human ? 'kneel_aid' : 'nuzzle', 1.6, { loop: human, done: () => s.revive(a === s.hero ? s.comp : s.hero, 0.5) }); return; }
     if (q.kind === 'rest') { s.rest(q.id); return; }
     if (q.kind === 'dig') { this.atPlug(a, DIGS.find((d) => d.id === q.id)!, () => {
-      const g = DIGS.find((d) => d.id === q.id)!, time = g.prop === 'mineral_wall' ? 2 : 2.4; s.sfx('dig', a.p, 0.9); s.digging = { id: g.id, t: 0, dur: time };
+      const g = DIGS.find((d) => d.id === q.id)!, time = g.prop === 'mineral_wall' ? 2 : 2.4; s.sfx('dig', a.p, 0.45); s.digging = { id: g.id, t: 0, dur: time };
       a.begin(g.prop === 'mineral_wall' ? 'scrabble' : 'dig', time, { loop: true, done: () => { s.digging = null; this.set(g.id); s.sfx(g.prop === 'mineral_wall' ? 'crystal_break' : 'dig_done', q.p, 1); s.fx(g.prop === 'mineral_wall' ? 'crystal' : 'dig_burst', q.p, 1.6); s.hintDone('dig'); s.addXp(4); if (g.id === 'dug_arena_b') s.sfx('conduit_hum', q.p, 0.8); } });
     }); return; }
     if (q.id === 'lift_down') { s.rideLift('bottom'); return; }

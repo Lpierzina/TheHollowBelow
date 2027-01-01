@@ -7,6 +7,7 @@ import { leapDown, plank, rim, type Leap, arc } from './leap.ts';
 import { angDiff, clamp, damp, distXZ, lerp, yawTo } from './math.ts';
 import type { Vec3 } from './math.ts';
 import { Repertoire } from './moves.ts';
+import { Fury } from './fury.ts';
 import { Jaws } from './jaws.ts';
 import { Prowl } from './prowl.ts';
 import type { Physics } from './physics.ts';
@@ -22,10 +23,10 @@ export class Companion extends Actor {
   climb: ClimbDef | null = null; private climbCd = 0;
   private jumpBuf = 0; private stepD = 0; private coyote = 0; private landT = 0; private flapT = 0;
   idleT = 0; private readonly did = new Repertoire();
-  /** Only hunters stalk. */ readonly prowl: Prowl | null;
+  /** What it can do besides biting and scratching: the way it takes hold of somebody. */ readonly prowl: Prowl | null; /** Seconds until it can slip out from under a blow again. */ private slipCd = 0;
   /** Rate of the turn it is in, rad/s: it builds up and dies away. */ private turnV = 0; /** Seconds for which it goes where it is pointed, wall or no wall. */ private bold = 0;
   /** On its way down from an edge: first it gathers itself (`coil` seconds), then it flies. */ private drop: { l: Leap; coil: number; full: number; t: number } | null = null; private dropCd = 0; private perchCd = 0; private aside = 0; private asideT = 0;
-  constructor(def: CompanionDef, phys: Physics) { super(def.id, phys, def.radius, def.height, 0.4); this.def = def; this.hp = this.maxHp = def.hp; this.lip = 0.95; this.prowl = !def.stalk ? null : def.climbs ? new Prowl(this, def.stalk.reach) : new Jaws(this); }
+  constructor(def: CompanionDef, phys: Physics) { super(def.id, phys, def.radius, def.height, 0.4); this.def = def; this.hp = this.maxHp = def.hp; this.lip = 0.95; this.prowl = def.fury ? new Fury(this) : !def.stalk ? null : def.climbs ? new Prowl(this, def.stalk.reach) : new Jaws(this); }
   get busy(): boolean { return (!!this.action && !this.action.soft) || !!this.errand || !!this.prowl?.ride; }
   get flying(): boolean { return this.mode === 'fly'; }
 
@@ -34,16 +35,17 @@ export class Companion extends Actor {
     this.iframes = Math.max(0, this.iframes - dt); this.distractCd -= dt; this.jumpBuf -= dt; this.wait -= dt; this.climbCd -= dt; this.landT -= dt; this.dropCd -= dt; this.perchCd -= dt; this.bold -= dt; this.extra.coil = damp(this.extra.coil ?? 0, 0, 16, dt);
     this.coyote = this.body.grounded && this.slideT === 0 ? 0.12 : this.coyote - dt;
     if (this.wait <= 0) this.stamina = Math.min(this.maxStamina, this.stamina + 24 * dt);
+    const h = d.hardy; this.slipCd -= dt; if (h && this.alive && this.hurt > 4 && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + h.mend * dt); // licks his wounds as he goes
     this.sensing = it.guard && this.alive; this.senseAmt = damp(this.senseAmt, this.sensing ? 1 : 0, 7, dt);
     this.sneak = it.crouch; this.stalking = false; this.extra.stalk = damp(this.extra.stalk ?? 0, 0, 5, dt);
     if (this.mode === 'downed') {
       this.errand = null;
       this.downT -= dt * (sim.has('den_token') ? 2 : 1); this.walkMove(0, 0, 30, dt); this.mode = 'downed';
-      if (this.downT <= 0) this.rise(sim, 0.5);
+      if (this.downT <= 0) this.rise(sim, h?.up ?? 0.5);
       return;
     }
     if (this.prowl) { this.prowl.watch(sim, it, dt); if (this.prowl.ride) { this.stagger = 0; this.errand = null; this.prowl.hold(sim, it, dt); return; } }
-    if (this.stagger > 0) { this.stagger -= dt; this.errand = null; if (this.mode === 'fly') this.fly(sim, it, dt, true); else this.walkMove(0, 0, 24, dt); return; }
+    if (this.stagger > 0) { this.stagger -= dt * (h ? 1.6 : 1); this.errand = null; if (this.mode === 'fly') this.fly(sim, it, dt, true); else this.walkMove(0, 0, 24, dt); return; }
     if (this.errand || this.action?.job) { this.toil(sim, dt); return; }
     if (it.jump) this.jumpBuf = 0.15;
     const wish = Math.hypot(it.mx, it.mz), a = this.action;
@@ -270,7 +272,7 @@ export class Companion extends Actor {
   private dodge(sim: Sim, it: Intent, wish: number): void {
     // away from what it is looking at it springs backwards without turning its back on it; any other way it throws itself round
     const yaw = wish > 0.1 ? Math.atan2(it.mx, it.mz) : this.yaw + Math.PI, back = Math.abs(angDiff(yaw, this.yaw)) > 2.4; if (back) wish = 0;
-    this.stamina -= 16; this.wait = 0.6; this.iframes = 0.34; this.begin(back ? 'hop' : 'dodge', 0.42, { dirX: Math.sin(yaw), dirZ: Math.cos(yaw) }); sim.sfx('dodge', this.p, 0.5);
+    this.stamina -= this.def.hardy ? 12 : 16; this.wait = 0.6; this.iframes = this.def.hardy ? 0.42 : 0.34; this.begin(back ? 'hop' : 'dodge', 0.42, { dirX: Math.sin(yaw), dirZ: Math.cos(yaw) }); sim.sfx('dodge', this.p, 0.5);
   }
   strike(sim: Sim, it: Intent, heavy: boolean): void {
     const o = this.prowl?.opening; if (o && (heavy || (o.kind === 'takedown' && this.stalking)) && this.prowl!.spring(sim, it)) return;
@@ -289,6 +291,11 @@ export class Companion extends Actor {
     const w = b.anim === 'whirl' ? (n > 1 ? 2.5 : 0.7) : b.anim === 'gust' ? (n > 1 ? 2 : 0.8) : b.anim === 'shake' ? (t && t.radius < 0.45 ? 1.8 : 0.4) : b.anim === 'barrel' ? (gap > 1.2 ? 1.6 : 0.9) : 0.9;
     return this.did.pick([{ id: a.anim, w: 1 }, { id: b.anim, w }]) === b.anim ? (this.did.note(b.anim), b) : (this.did.note(a.anim), a);
   }
+  /** A blow is on its way to him: now and then it finds nothing but the place where he was. */
+  slips(sim: Sim, from: Vec3): boolean {
+    const h = this.def.hardy; if (!h || this.slipCd > 0 || this.stagger > 0 || !this.body.grounded || this.errand || this.action?.job || this.action?.name === 'brace' || Math.random() > h.slip) return false; this.slipCd = 1; this.iframes = 0.3;
+    if (this.action?.atk) return true; const a = yawTo(from, this.p), s = Math.random() < 0.5 ? 1 : -1, way = [a + s * 1.1, a - s * 1.1, a].find((y) => Number.isFinite(sim.phys.ground(this.p.x + Math.sin(y) * 1.6, this.p.y, this.p.z + Math.cos(y) * 1.6, 0.5, 0.7))); if (way !== undefined) { this.begin('dodge', 0.36, { dirX: Math.sin(way), dirZ: Math.cos(way) }); sim.sfx('dodge', this.p, 0.5); } return true;
+  }
   distract(sim: Sim): void {
     const k = this.def.distract; this.distractCd = k.cooldown;
     const a = this.begin(k.anim, k.time); sim.sfx(k.sfx, this.p, 1); if (!k.delay) { a.fired = true; sim.distract(this, k.radius, k.stun); }
@@ -306,6 +313,6 @@ export class Companion extends Actor {
     }
     if (a.t >= a.dur) { if (this.action === a) this.action = null; a.done?.(); }
   }
-  down(sim: Sim): void { this.prowl?.leave(sim, null); this.drop = null; this.mode = 'downed'; this.hp = 0; this.downT = 14; this.action = null; this.climb = null; this.carrying = this.carrying; sim.sfx('companion_down', this.p); }
+  down(sim: Sim): void { this.prowl?.leave(sim, null); this.drop = null; this.mode = 'downed'; this.hp = 0; this.downT = this.def.hardy?.down ?? 14; this.action = null; this.climb = null; this.carrying = this.carrying; sim.sfx('companion_down', this.p); }
   rise(sim: Sim, frac: number): void { this.hp = Math.round(this.maxHp * frac); this.mode = 'ground'; this.iframes = 1.5; this.begin('revive', 0.9); sim.sfx('companion_up', this.p); }
 }

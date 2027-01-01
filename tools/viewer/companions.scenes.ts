@@ -56,8 +56,8 @@ export const SCENES: Record<string, Scene> = {
   lope: run(5.1), bite: attack('bite'), claw: attack('claw'), clawg: attack('claw', 0.16, 0.12, 0.24), biteg: attack('bite', 0.18, 0.12, 0.26), pounce: attack('pounce', 0.45, 0.4, 0.5), slam: attack('slam', 0.5, 0.25, 0.6), bite_run: attack('bite', 0.35, 0.22, 0.45, 4),
   howl: timed('howl', 2.3), roar: timed('howl', 1.7), shakeoff: timed('shakeoff', 1.3), interact: timed('interact', 0.9), nuzzle: timed('nuzzle', 1.6), dodge: timed('dodge', 0.45), hit: timed('hit', 0.4), revive: (t, v) => {
     go(v, 0); if (t < 1.2) { v.mode = 'downed'; v.action = 'downed'; v.phase = Math.min(1, t); } else if (t < 3) { v.mode = 'ground'; v.action = 'revive'; v.phase = (t - 1.2) / 1.8; } else { v.action = ''; v.phase = 0; } },
-  mantle: timed('climb', 0.8), brace: timed('brace', 0.8), land: timed('land', 0.35),
-  dig: loop('dig'), sniff: loop('sniff'), sit: loop('sit'), rest: loop('rest'),
+  mantle: timed('climb', 0.8), brace: timed('brace', 0.8), growl: timed('brace', 1.5), land: timed('land', 0.35),
+  dig: loop('dig'), scrabble: loop('scrabble'), rage: (t, v) => { go(v, 0); const k = t % 2.3; v.action = k < 1.78 ? 'rage' : ''; v.phase = k / 1.78; v.extra.rideT = k; }, rush: (t, v) => { go(v, 0); v.mode = 'air'; v.action = 'rush'; v.phase = (t / 0.4) % 1; v.vy = 0; }, sniff: loop('sniff'), sit: loop('sit'), rest: loop('rest'),
   guard: (t, v) => { go(v, 0); v.guard = t > 0.5; },
   downed: (t, v) => { go(v, 0); if (t > 0.5) { v.mode = 'downed'; v.action = 'downed'; v.phase = t - 0.5; } },
   climbrun: (t, v) => { v.mode = 'climb'; v.vx = v.vz = 0; v.vy = t < 0.5 ? 0 : 3.2; },

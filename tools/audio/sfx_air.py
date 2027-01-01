@@ -146,6 +146,15 @@ def _(r, n):
     return norm(ringin(it, n))
 
 
+@loop('digging_badger', 2.5, -10, 4, 30)
+def _(r, n):   # in bouts, as he works: four quick strokes with the forepaws, then both hind ones throw it out behind him
+    it = []
+    for b in (0, 1.25):
+        for k in range(4): t = b + .04 + k * .2; it += [(t, grit(r, .2, int(r.integers(26, 44)), .6), r.uniform(.75, 1)), (t, scuff(r, .16, 320, 1900), r.uniform(.5, .8)), (t + .01, thump(120, 66, .09), .45)]
+        for k in range(2): t = b + .88 + k * .17; it += [(t, scuff(r, .2, 260, 1500), .8), (t + .05, grit(r, .34, 46, .7), .7), (t, thump(100, 58, .1), .4)]
+    return norm(ringin(it, n))
+
+
 @loop('wind_chasm', 13, -15, 10, 90)
 def _(r, n): return norm(wind(r, n, [(0, 150), (.2, 260), (.42, 180), (.66, 330), (.84, 210), (1, 150)], .42, 2.0) * sway(r, n, .35, .35)) + norm(colored(r, n, -7, 35, 500)) * .8 + norm(wind(r, n, [(0, 520), (.35, 760), (.7, 560), (1, 520)], .14, 2.0) * sway(r, n, .3, 0) ** 2) * .22
 

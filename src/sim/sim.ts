@@ -1,4 +1,4 @@
-import { COMPANIONS } from '../data/companions.ts';
+import { COMPANIONS, SPADE } from '../data/companions.ts';
 import { RESPAWN_SECONDS } from '../data/enemies.ts';
 import { HEROES } from '../data/heroes.ts';
 import { ITEMS, LEVELS, RECIPES } from '../data/items.ts';
@@ -53,7 +53,7 @@ export class Sim {
   liftY: number = LIFT.bottom; private liftGoal: number = LIFT.bottom; private liftHold = 0; private liftWait = 0; private slain = new Map<string, number>();
   readonly timers: { t: number; f: () => void }[] = []; private events: SimEvent[] = [];
   waylight = 'wl_village'; region: Region = REGIONS[0]; wind = false; private windT = 0; private heroDownT = 0; private fadeT = 0; private defeatT = 0;
-  private safePos: { h: Vec3; c: Vec3 } = { h: fromA(SPAWN_POINT), c: fromA(SPAWN_POINT) }; private safeT = 0; private spawnT = 0; private mapT = 0; private lightT = 0; private healT = 0; private camYaw = Math.PI;
+  private safePos: { h: Vec3; c: Vec3 } = { h: fromA(SPAWN_POINT), c: fromA(SPAWN_POINT) }; private safeT = 0; private spawnT = 0; private mapT = 0; private lightT = 0; private healT = 0; camYaw = Math.PI;
   trail: Vec3[] = []; private trailT = 0; wantSave: { auto: boolean } | null = null; private saveCd = 0; playSeconds = 0;
 
   constructor(world: SimWorld, hero: HeroId) {
@@ -173,7 +173,7 @@ export class Sim {
   shoot(a: Actor, k: Parameters<Combat['shoot']>[1], act: Parameters<Combat['shoot']>[2]): void { this.combat.shoot(a, k, act); }
   hurtActor(t: Actor, n: number, src: Actor | null, o: HitOpts = {}): void { this.combat.hurt(t, n, src, o); }
   enterCombat(): void { this.combatT = 6; }
-  distract(who: Actor, r: number, stun: number): void { for (const f of this.foes) if (f.alive && dist(f.p, who.p) < r && this.phys.sees(who.chest(), f.chest())) f.distractBy(this, who, stun); this.hintDone('distract'); this.fx('call_ring', who.p, r / 8, this.comp.def.id); }
+  distract(who: Actor, r: number, stun: number): void { for (const f of this.foes) if (f.alive && dist(f.p, who.p) < r && this.phys.sees(who.chest(), f.chest())) f.distractBy(this, who, stun, who instanceof Companion && !!who.def.distract.rivets); this.hintDone('distract'); this.fx('call_ring', who.p, r / 8, this.comp.def.id); }
   give(id: string, n: number): void {
     const d = ITEMS[id]; if (!d) return; this.items[id] = Math.min(this.room(id), (this.items[id] ?? 0) + n); this.emit({ t: 'toast', text: n > 1 ? `${d.name} ×${n}` : d.name, icon: d.icon, sub: d.kind === 'material' ? undefined : d.text }); this.sfx(d.kind === 'material' || d.kind === 'consumable' ? 'pickup' : 'pickup_rare', this.actor.p, 0.8);
     if (d.kind === 'charm' && this.charms.length < 2 && !this.charms.includes(id)) { this.charms.push(id); } this.recalc();
@@ -317,7 +317,7 @@ export class Sim {
     if (mate.alive && this.combatT <= 0 && mate.hp < mate.maxHp) mate.hp = Math.min(mate.maxHp, mate.hp + dt * 2.5);
     // ---- the world
     this.lift(dt); this.doors(dt); if (!hold) { for (const f of this.foes) { f.update(this, dt); f.yawRate = angDiff(f.yaw, f.prevYaw) / dt; } this.combat.update(dt); }
-    if (this.digging) { this.digging.t += dt; if (c.action === null || c.mode === 'downed') this.digging = null; else if (Math.random() < 0.2) { const g = DIGS.find((x) => x.id === this.digging!.id)!; this.fx(g.prop === 'mineral_wall' ? 'crystal' : 'dig', { x: g.p[0], y: g.p[1] + 0.3, z: g.p[2] }, 0.4); } }
+    if (this.digging) { this.digging.t += dt; if (c.action === null || c.mode === 'downed') this.digging = null; else if (c.def.id === 'bristle' && c.action.name === 'dig' && this.digging.t % SPADE.cycle > SPADE.kick + 0.04) { if (Math.random() < 0.55) { const s = Math.sin(c.yaw), k = Math.cos(c.yaw); this.emit({ t: 'fx', id: 'dig', x: c.p.x - s * 0.3, y: c.p.y + 0.14, z: c.p.z - k * 0.3, dx: -s, dy: 0.55, dz: -k, s: 1 }); } } else if (Math.random() < 0.2) { const g = DIGS.find((x) => x.id === this.digging!.id)!; this.fx(g.prop === 'mineral_wall' ? 'crystal' : 'dig', { x: g.p[0], y: g.p[1] + 0.3, z: g.p[2] }, 0.4); } }
     if (this.beamFx && (this.beamFx.t -= dt) <= 0) this.beamFx = null; this.gear(dt);
     this.story.update(dt); this.falls(dt); this.spawner(dt); this.survey(dt); this.phys.step();
   }
@@ -342,7 +342,7 @@ export class Sim {
   }
   /** Partners and foes nudge rather than block each other. */
   private apart(): void {
-    const all: Actor[] = [...this.party, ...this.foes]; for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const a = all[i], b = all[j]; if (!a.alive || !b.alive || (a instanceof Companion && a.flying) || (b instanceof Companion && b.flying)) continue; const dx = b.p.x - a.p.x, dz = b.p.z - a.p.z, m = a.radius + b.radius, l = Math.hypot(dx, dz); if (l >= m || l < 1e-4 || Math.abs(a.p.y - b.p.y) > 1.2) continue; const k = (m - l) * 0.5, pair = i === 0 && j === 1, wa = pair ? (a === this.actor ? 0.05 : 0.9) : b instanceof Warden ? 1.8 : 0.8, wb = pair ? (b === this.actor ? 0.05 : 0.9) : b instanceof Warden ? 0 : 0.8; if (a.mode !== 'climb') a.body.move((-dx / l) * k * wa, 0, (-dz / l) * k * wa); if (b.mode !== 'climb') b.body.move((dx / l) * k * wb, 0, (dz / l) * k * wb); }
+    const all: Actor[] = [...this.party, ...this.foes]; for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const a = all[i], b = all[j]; if (!a.alive || !b.alive || (a instanceof Companion && a.flying) || (b instanceof Companion && b.flying)) continue; const dx = b.p.x - a.p.x, dz = b.p.z - a.p.z, m = a.radius + b.radius, l = Math.hypot(dx, dz); if (l >= m || l < 1e-4 || Math.abs(a.p.y - b.p.y) > 1.2 || (a.mode === 'climb' && a.extra.ride && (a as Hero | Companion).prowl?.ride?.foe === b)) continue; /* nobody shoves what he is sitting on */ const k = (m - l) * 0.5, pair = i === 0 && j === 1, wa = pair ? (a === this.actor ? 0.05 : 0.9) : b instanceof Warden ? 1.8 : 0.8, wb = pair ? (b === this.actor ? 0.05 : 0.9) : b instanceof Warden ? 0 : 0.8; if (a.mode !== 'climb') a.body.move((-dx / l) * k * wa, 0, (-dz / l) * k * wa); if (b.mode !== 'climb') b.body.move((dx / l) * k * wb, 0, (dz / l) * k * wb); }
   }
   private doors(dt: number): void { for (const d of DOORS) { const open = this.doorOpen(d.id), t = this.doorT.get(d.id) ?? 0, g = open ? 1 : 0; if (t === g) continue; const n = clamp(t + Math.sign(g - t) * dt / d.time, 0, 1); this.doorT.set(d.id, n); if (d.bridge) this.phys.setBlocked(d.id, n > 0.98); else this.phys.setBlocked(d.id, n < 0.62); } }
   private strand = new Map<Actor, number>();
@@ -378,7 +378,8 @@ export class Sim {
     if (this.mapT <= 0) { this.mapT = 0.25; for (const q of this.party) { const r = q === a ? this.region : regionAt(q.p.x, q.p.y + 0.5, q.p.z); this.disc.mark(r.level, q.p.x, q.p.z, q.p.y, r.level === 0 ? 14 : r.id === 'chasm' || r.id === 'warden' ? 12 : 9); }
       const r = regionAt(a.p.x, a.p.y + 0.5, a.p.z); if (r !== this.region) { this.region = r; const first = !this.flags.has('visited_' + r.id); this.flags.add('visited_' + r.id); if (first || this.time - (this.lastRegion.get(r.id) ?? -1e9) > 240) this.emit({ t: 'region', id: r.id, name: r.name }); if (first) { this.addXp(8); if (r.id !== 'chasm' && r.id !== 'warden') this.requestSave(true); if (r.id === 'den') this.emit({ t: 'achievement', id: 'ACH_HIDDEN_DEN' }); } this.lastRegion.set(r.id, this.time); } }
     if (this.lightT <= 0) { this.lightT = 0.3; if (!this.temp.has('boss_on')) for (const w of WAYLIGHTS) { if (w.need && !this.has(w.need)) continue; if (dist(a.p, fromA(w.p)) < 2.9 && this.waylight !== w.id && a === this.hero) this.kindle(w.id); }
-      if (a === this.comp && this.comp.prowl) { const o = this.comp.prowl.opening; if (o?.kind === 'takedown' || o?.kind === 'drag') this.hint(o.kind); if (this.foes.some((f) => big(f.kind) && f.alive && dist(f.p, a.p) < 14 && !f.deaf)) this.hint(this.comp.def.climbs ? 'spring' : 'arm'); }
+      if (a === this.comp && this.comp.prowl) { const o = this.comp.prowl.opening; if (o?.kind === 'takedown' || o?.kind === 'drag') this.hint(o.kind); if (this.foes.some((f) => big(f.kind) && f.alive && dist(f.p, a.p) < 14 && !f.deaf)) this.hint(this.comp.def.climbs ? 'spring' : this.comp.def.fury ? 'rage' : 'arm'); if (o?.kind === 'maul' || o?.kind === 'crawl') this.hint('rage'); }
+      if (a === this.hero && this.comp.def.fury) { const r = this.comp.prowl?.ride; if (r?.on) this.hint('raging'); if (this.comp.alive && this.comp.distractCd <= 0 && this.foes.filter((f) => f.alive && f.engaged && f.target === a && dist(f.p, a.p) < 7).length > 1) this.hint('growl'); }
       if (a === this.hero && this.foes.some((f) => f.caught?.how === 'arm')) this.hint('pinned');
       if (a === this.hero && this.hero.prowl && this.comp.alive && this.foes.some((f) => big(f.kind) && f.alive && f.engaged && dist(f.p, a.p) < 14 && !f.deaf)) this.hint('duo');
       if (this.combatT > 0) { this.hint('combat'); if (a.hp < a.maxHp * 0.55) this.hint('heal'); if (this.stats.kills > 0) this.hint('lock'); if (this.stats.kills > 0 && a === this.hero && this.foes.some((f) => f.alive && f.engaged && dist(f.p, a.p) > 6)) this.hint('aim'); if (this.stats.kills > 2) this.hint('signature'); if (this.stats.kills > 3 && this.control === 'human') this.hint('chain'); if (this.stats.kills > 4) this.hint('distract'); }

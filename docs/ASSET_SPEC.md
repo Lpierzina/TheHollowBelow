@@ -87,8 +87,9 @@ drink command jump land mantle talk cheer sit work`. Hold states: `guard`, `aim`
 `mantle` is blended from three clips for each adventurer (`kael_haul0`..`2` and so on, for ledges of rising height), and `climb` is one pair of rungs on a ladder. Hands and feet are put on the real edge and the
 real rungs while the game runs; `tools/assets/anim/moves_climb.py` and `src/sim/haul.ts` hold the same curves for the way of the body and have to be changed together.
 `leap_on stab_on vault_off` (Nyra only) take her onto somebody's back, keep her there and bring her off it. The seat follows the chest of whoever carries her (`SEATS` in `src/sim/prowl.ts`), and the stabs land at the times in `WAYS` there.
-Quadruped actions: `bite snap shake seize drag grip` (Fen; the last two run on `extra.rideT`, seconds since his teeth met) `claw rake whirl` (Onyx) `toss barrel` (Bristle) `pounce slam howl dig sniff interact dodge hop hit downed revive
+Quadruped actions: `bite snap shake seize drag grip` (Fen; the last two run on `extra.rideT`, seconds since his teeth met) `claw rake whirl` (Onyx) `toss barrel rush rage` (Bristle; `rage` is his fury, and with `extra.crawl` the same on somebody's back, legs driven by the way he has gone in `extra.crawlN` and `extra.crawlD`) `pounce slam howl dig sniff interact dodge hop hit downed revive
 shakeoff sit rest brace nuzzle climb land`, and `plunge` (Onyx: down from a height, forepaws first).
+Bristle's way over an orc, the crawler and the Warden is a closed loop of spots on their skin in `src/data/crawl.ts`. `tools/check/crawl.ts` measures it on the models; run it again when one of the three changes (a test notices).
 Raven actions: `peck talons dive gust caw grab drop interact hit downed revive preen perch takeoff land`.
 Enemy actions: `attack1`..`attack5` (as many as the kind has) `special taunt hit stagger death emerge`, and its ways out of trouble: `hop block` (skitterer)
 `feint special slip parry` (stalker) `tuck` (crawler) `tumble duck` (goblin). `src/data/enemies.ts` says which is which.

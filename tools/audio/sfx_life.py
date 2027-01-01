@@ -165,6 +165,32 @@ def _(r, i):   # torn out of the chest with the blow: claws through the air, the
 def churr(r, d, f=112, p=1.0): return unit(throat(r, d, [(0, f * .9 * p), (d * .35, f * 1.2 * p), (d, f * .85 * p)], BADGER, 1.0, gate(d, .15), .035, 60, .28, am=(31, .6), sub=.3, top=5000))
 
 
+def gravel(r, d, rate=36, env=None, size=1.0, rough=.34, grit_=.35, top=2400, wide=1.0):
+    """
+    A voice with no note left in it: single, uneven knocks of the vocal cords, some of them double, some missing, each one ringing out in a short thick
+    neck before the next one comes; between them the small stuff rattles along, like stones in a barrel. Low all through: what would hiss is cut away.
+    """
+    n = ns(d); f = curve(rate, n) if isinstance(rate, list) else np.full(n, float(rate)); x = np.zeros(n + 400); z = np.zeros(n + 400); t = r.uniform(0, .01); k = 0
+    knock = np.exp(-np.arange(200) / SR / .0011) * np.hanning(400)[200:] ; knock[:6] *= np.linspace(0, 1, 6)
+    while t < d:
+        i = int(t * SR); per = 1 / f[min(i, n - 1)]; a = r.uniform(.45, 1.0) * (1.25 if k % 2 == 0 else .8)
+        if r.random() > .07:
+            x[i:i + 200] += a * knock
+            if r.random() < .38: j = i + int(per * r.uniform(.28, .5) * SR); x[j:j + 200] += (a * r.uniform(.35, .7) * knock)[:max(0, len(x) - j)] if j + 200 <= len(x) else 0
+        for _ in range(int(r.poisson(2.4))): j = i + int(r.uniform(0, per) * SR); w = int(r.integers(40, 130)); z[j:j + w] += (r.normal(size=w) * np.hanning(w) * r.gamma(1.2, .35))[:max(0, len(z) - j)] if j + w <= len(z) else 0
+        t += per * (1 + rough * np.clip(r.normal(), -1.3, 1.6)); k += 1
+    x = x[:n]; z = z[:n]; ring = lambda y, F: sum(g * unit(bp(y, h * size * (1 - b), h * size * (1 + b), 1)) for h, b, g in F)
+    neck = ring(x, [(78, .35, .38), (165, .22, .62), (330, .18, 1), (610, .16, 1.25 * wide), (1080, .15, 1.0 * wide), (1700, .14, .45 * wide)]); bits = ring(z, [(420, .5, .8), (900, .4, .9), (1500, .3, .5)])
+    y = np.tanh(unit(neck) * 2.6) * .75 + unit(bits) * grit_ * .55
+    bed = throat(r, d, [(0, 58 * size), (d * .5, 74 * size), (d, 50 * size)], [(200 * size, 130, 1), (430 * size, 200, .8), (860 * size, 300, .35)], .6, [(0, 1), (d, 1)], .10, 40, .45, sub=1.1, drive=1.6, top=1900)[:n]; y = y + unit(bed) * .30 * (.65 + .35 * np.clip(wander(r, n, 14), -1, 1)) # the breath that carries the stones
+    return unit(lp(lp(hp(y, 42), top), top * 1.25) * curve(env or gate(d, .12, .75), n))
+
+
+def spite(r, d, f, env, g=.9):
+    """The lips come up: the same throat thrown open and pressed, a torn bark's worth of it."""
+    n = ns(d); y = unit(throat(r, d, f, [([(0, 320), (d * .3, 620), (d, 340)], 240, 1), ([(0, 900), (d * .3, 1260), (d, 880)], 360, .55), (1900, 480, .14)], .75, env, .09, 46, .22, sub=1.2, drive=2.0, top=3600)); return unit(lp(y * pulse(r, n, [(0, 46), (d, 30)], .6), 3200)) * g
+
+
 @sfx('bristle_soft', 3, -14, **C)
 def _(r, i):
     s = [(sniff(r, r.uniform(.05, .08), 1, r.uniform(.9, 1.2)), r.uniform(.35, .6), .1 * j) for j in range(5)]
@@ -180,12 +206,28 @@ def _(r, i): return mix(*[(sniff(r, .06, 1, r.uniform(.85, 1.2)), r.uniform(.4, 
 
 
 @sfx('bristle_warn', 2, -9, **C)
-def _(r, i): return mix((unit(throat(r, 1.1, [(0, 84), (.3, 112), (1.1, 80)], BADGER, .75, gate(1.1, .12, .75), .07, 70, .5, am=(33, .5), sub=.6, drive=1.5)), 1), (huff(r, .2, 340), .4))
+def _(r, i):   # short and from the bottom of him, and it ends with the jaws shutting
+    d = 1.15; return mix((gravel(r, d, [(0, 26), (.35, 41 + 3 * i), (d, 29)], [(0, 0), (.06, .7), (.55, 1), (d, 0)], 1.04), 1), (rumble(r, d, 46, gate(d, .15, .7), 31, .5), .45), (spite(r, .22, [(0, 84), (.05, 128), (.22, 78)], [(0, 0), (.02, 1), (.12, .7), (.22, 0)]), .34, .62))
 
 
-@sfx('growl', 2, -6, **{**C, 'far': 60, 'ref': 6, 'prio': 3, 'poly': 1})
+@sfx('growl', 3, -5, **{**C, 'far': 60, 'ref': 6, 'prio': 3, 'poly': 1})
 def _(r, i):
-    d = 1.5; return mix((unit(throat(r, d, [(0, 72), (.35, 118 + 8 * i), (.9, 96), (d, 66)], [([(0, 340), (.4, 520), (d, 330)], 260, 1), (1000, 400, .6), (2200, 700, .3)], .65, gate(d, .14, .7), .07, 75, .5, am=(34, .45), sub=.8, drive=1.8)), 1), (thump(95, 55, .18), .6, .02), (thump(95, 55, .18), .5, .22), (grit(r, .5, 18), .14, .05))
+    # he plants himself and lets them have it: a knock of the claws, gravel that swells and climbs until the lips come up, a torn bark in the face, and the last of it grinding away between his teeth
+    a = 1.15 + .12 * i; f = [1.0, .93, 1.07][i]; n2 = .95
+    return mix((thump(90, 46, .22), .7), (thump(84, 44, .2), .5, .13), (gravel(r, a, [(0, 23), (.45, 33 * f), (a, 52 * f)], [(0, 0), (.07, .6), (.5, .75), (a * .88, 1), (a, .7)], f, .30, .45, 2500), 1, .02), (rumble(r, a, [(0, 38), (a, 50)][1][1] * .9 * f, [(0, 0), (.1, .7), (a, 1)], [(0, 21), (a, 37)], .6), .40, .02),
+               (spite(r, .40, [(0, 92 * f), (.07, 150 * f), (.40, 80 * f)], [(0, 0), (.02, 1), (.2, .85), (.40, 0)], 1), .82, a - .05), (boom(r, 52, .5), .22, a - .04), (gravel(r, n2, [(0, 46 * f), (.3, 34), (n2, 19)], [(0, 0), (.05, 1), (.4, .65), (n2, 0)], f * .94, .38, .5, 2200), .85, a + .24))
+
+
+@sfx('bristle_growl', 3, -10, **{**C, 'far': 42, 'ref': 4.5, 'send': 1.1, 'poly': 1, 'cd': 2})
+def _(r, i):   # facing somebody: stones turned over at the bottom of a well, out and in
+    a, b = [(1.3, .7), (1.6, .6), (1.05, .9)][i]; f = [1, .93, 1.06][i]
+    return mix((gravel(r, a, [(0, 22), (a * .5, 33 * f), (a, 24)], [(0, 0), (.2, .7), (a * .6, 1), (a, 0)], f, .36, .45, 2200), 1), (rumble(r, a, 42 * f, [(0, 0), (.25, .7), (a * .6, 1), (a, 0)], [(0, 20), (a, 27)], .6), .4), (gravel(r, b, [(0, 38), (b, 30)], [(0, 0), (.1, .7), (b * .6, .8), (b, 0)], f * 1.12, .28, .35, 2300), .55, a - .1))
+
+
+@sfx('bristle_fury', 4, -8, **{**C, 'far': 48, 'send': 1.1, 'poly': 2, 'cd': .2})
+def _(r, i):   # in the middle of it: breath after breath of the same grinding rage, broken off by every bite
+    d = [.62, .5, .7, .56][i]; f = [1, 1.1, .94, 1.04][i]
+    return mix((gravel(r, d, [(0, 44 * f), (.12, 60 * f), (d, 36)], [(0, 0), (.03, 1), (d * .7, .85), (d, 0)], 1.05 * f, .26, .45, 2700, 1.15), 1), (spite(r, .2, [(0, 110 * f), (.05, 168 * f), (.2, 96 * f)], [(0, 0), (.015, 1), (.1, .75), (.2, 0)]), .6, .03 + .1 * (i & 1)), (spite(r, .16, [(0, 120 * f), (.04, 150 * f), (.16, 88 * f)], [(0, 0), (.015, 1), (.08, .7), (.16, 0)]), .42, d * .58))
 
 
 # ================================================================ Rune, raven

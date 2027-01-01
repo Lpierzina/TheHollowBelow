@@ -7,7 +7,7 @@ Machine: a 4-core Linux container **without a graphics card**. Chromium drew eve
 
 | Suite | What it covers | Result |
 | --- | --- | --- |
-| `npm test` | 410 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, the desktop shell, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, every lever and lock worked from several sides, aiming for all four, walking round the furniture, nothing to walk into or look through, plugs that fill their passages, animals climbing in front of the timbers and over the edge, nobody on two legs hopping up a wall, the three ladders up and down, the objective never falling back behind somebody who took another way, creatures finding their way back from ledges and off the top of things, the four rolls, the goblin archers, the orc guards and their vault, how varied and how fair the fighting is, that no closed door can be walked round, waiting beside the lift, capes and coats against the body, clothing layers in the right order, how the animals walk and trot, how steadily they follow, villagers standing on the ground, the smith hitting her anvil, the F3 display and its graphics card readings, the way to the conduit in the Warden fight, running water, drips, wading and their sounds, the panther's leaps, hunting and riding, Nyra's part in it, the mark on every mechanism behind a passage | 410 passed |
+| `npm test` | 437 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, the desktop shell, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, every lever and lock worked from several sides, aiming for all four, walking round the furniture, nothing to walk into or look through, plugs that fill their passages, animals climbing in front of the timbers and over the edge, nobody on two legs hopping up a wall, the three ladders up and down, the objective never falling back behind somebody who took another way, creatures finding their way back from ledges and off the top of things, the four rolls, the goblin archers, the orc guards and their vault, how varied and how fair the fighting is, that no closed door can be walked round, waiting beside the lift, capes and coats against the body, clothing layers in the right order, how the animals walk and trot, how steadily they follow, villagers standing on the ground, the smith hitting her anvil, the F3 display and its graphics card readings, the way to the conduit in the Warden fight, running water, drips, wading and their sounds, the panther's leaps, hunting and riding, Nyra's part in it, the mark on every mechanism behind a passage | 437 passed |
 | `npm run test:play` | A scripted player finishes the chapter without a browser. It saves and reloads at 17 points and finds the secrets | 4 of 4 pairs, 6.5 to 10.0 minutes of direct play. In 20 runs one defeat, and one run in which the scripted player pushed Fen against a plinth instead of walking round it; a person would not, and now it does not either. It does not visit the orc vault |
 | `npm run test:browser`, `pairs` | Every pair from title to play in the production build with real key and mouse events: previews, opening scene, walk, sprint, jump, roll, lantern, switch, companion movement, Rune's flight, pause, leave | passed |
 | ... `gamepad` | A simulated Xbox controller: menus, both sticks, dead zone, jump, roll, switch, button symbols, map, pause, unplugging and reconnecting | passed |
@@ -181,6 +181,19 @@ before, and the game drops a roll asked for more than 0.2 s before landing. The 
   stream's bank an animal could be thrown back again and again (about 1 walk in 100, in earlier versions as well); 924 walks across it now pass.
 - Whoever walked close past the ladder in the grotto took hold of it (19 of 150 walks). Now it has to be walked at (0 of 60).
 
+### Bristle's fury, his growl and his gaits (0.9)
+
+- `tests/unit/fury.test.ts` lets him loose on a stunned goblin, skitterer and stalker, and on an orc, the crawler and the Warden, from four sides each: nine or eleven blows land, nobody strikes back meanwhile, he comes away unhurt and on his feet.
+  He does not take anybody who has not been stunned, lets go when told to, and stays on the floor and out of the walls beside eight walls. Whoever he is on stays where it is.
+- The growl turns a goblin, an orc, a stalker and the Warden to him, their backs to Bram, for more than two seconds. Somebody held like that can still be stunned.
+- Damage a second in fights of 60 seconds, 0.8 and now, three or more fights each, with a simple stand-in for a player who cannot die. Bram played: two goblins 71 and 94, the crawler 109 and 117, the Warden 78 and 84, two orcs 32 and 93.
+  Bristle played: 58 and 68, 86 and 109, 29 and 36, 47 and 71. The orcs have lost most.
+- The Warden gets fewer blows in against this pair: 6 a minute instead of 11 while Bram hammers at it without a pause, 27 in 100 seconds instead of 30 while he only keeps close. That is why Bristle waits 12 seconds between two crawls on it, twice as long as on others.
+- His gaits were rebuilt: head low, back arched, a rolling walk, a bounding run. In a full gallop his paws used to slide at 1.3 metres a second; now it is 0.16. A test keeps it there.
+- On the Warden he used to be out of sight for two of his two and a half seconds, and was stone grey on stone. Now he keeps to the side from which he is watched, with a pale light round his edges, and leaps off towards the player. A test follows him from both sides.
+- Faults that turned up on the way, all gone: the crawler shot round the hall with him on its belly, pushed by his own body. A flash meant for single blows turned whoever he was on pink for two seconds. His growl came so often that the Warden fought with
+  fewer kinds of attack (4 to 7 in 100 seconds instead of 6 or 7; now 6 or 7 again). And, since 0.8, whoever Fen let go of beside a ledge could slide over it (9 of 120 drags; now none).
+
 ### The way to the conduit
 
 A recording of the Warden fight (31 December, version 0.4.0) showed the core sealed for 100 seconds, with Bristle sent back and forth and the conduit never found. Three things kept it hidden, for all four
@@ -240,7 +253,9 @@ instead of 30 in that fight.
   instruments and the files were made again, and the errors in the high range are now 5 to 16 dB lower than before. Whether it sounds clean
   is for ears to say. The same goes for Onyx's growl, which 0.7 makes deeper: the middle of its energy went from 438 to 267 Hz, that of her roar
   from 616 to 331 Hz. Fen's three new growls (0.8) have the middle of their energy between 320 and 470 Hz and about 1 percent or less of it above 3 kHz, where hiss begins.
+  Bristle's growl (0.9) is made of single uneven knocks of the throat instead of a note: its middle went from about 660 to 340 Hz, what lies above 3 kHz from 1.8 to 0.1 percent. Whether it sounds as mean as it should is for ears to say.
 - **Fen's new holds and gaits in motion (0.8).** Judged from film strips of single frames and from measurements (his teeth and the arm they hold stay within centimetres of each other). How they look and feel at full speed is for a person to say.
+- **Bristle's fury, crawl and gaits in motion (0.9).** Judged from film strips of single frames and from measurements as well.
 - **Real controllers.** The automated tests use a simulated standard gamepad. The recording above was played on a real one, walking and
   looking only. Vibration and PlayStation controllers were never felt or seen on a device.
 - **Firefox and Safari.** Only Chromium was available.
@@ -254,7 +269,8 @@ instead of 30 in that fight.
 
 - A cape or coat still touches the body for moments in fast moves: on average 0 to 2.5 percent of the covered points, by the check in
   `tools/check/cloth.ts`.
-- Bristle's paws slide a little in a full gallop, and he curls up and uncurls very quickly.
+- Bristle curls up and uncurls very quickly.
+- On the Warden Bristle is small, and now and then one of its arms passes in front of him.
 - In the follow-through of Nyra's answering blow the blade grazes her chest, and in two of Elara's new blows the staff grazes her hip.
 - A creature knocked over an edge waits for about a second before it climbs back out.
 - In the narrowest tunnels the camera leaves the shoulder and sits close behind the character. It fades the character rather than passing through rock.

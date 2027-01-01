@@ -19,7 +19,7 @@ function range(hero: HeroId, gap = 7, kind: 'goblin' | 'stalker' = 'goblin'): Ra
   const def = { id: 'range', kind, p: [AT[0] + gap, AT[1], AT[2]] as [number, number, number], group: 'range' }, foe = kind === 'goblin' ? new Archer(def as never, s.phys) : new Enemy(def as never, s.phys); s.foes.push(foe); (foe as unknown as { evades: () => boolean }).evades = () => false; // stands still for it
   const eye = (): Vec3 => ({ x: s.hero.p.x - 1.9, y: s.hero.p.y + 1.75, z: s.hero.p.z + 0.62 });
   const at = (frac: number): Partial<PlayerInput> => { const e = eye(), dx = foe.p.x - e.x, dy = foe.p.y + foe.height * frac - e.y, dz = foe.p.z - e.z; return { eye: e, camYaw: Math.atan2(dx, dz), camPitch: Math.atan2(dy, Math.hypot(dx, dz)) }; };
-  const tick = (i: Partial<PlayerInput> = {}, n = 1): void => { for (let k = 0; k < n; k++) { quiet.spawnT = 1e9; foe.stagger = 0; Object.assign(foe, { rest: 9, state: 'chase', target: s.hero }); put(foe, AT[0] + gap, AT[2]); s.tick({ ...emptyInput(), eye: eye(), camYaw: Math.PI / 2, ...i }); } };
+  const tick = (i: Partial<PlayerInput> = {}, n = 1): void => { for (let k = 0; k < n; k++) { quiet.spawnT = 1e9; foe.stagger = 0; /* nor does it lean out of the way in the middle of a blow of its own */ foe.action = null; Object.assign(foe, { rest: 9, state: 'chase', target: s.hero }); put(foe, AT[0] + gap, AT[2]); s.tick({ ...emptyInput(), eye: eye(), camYaw: Math.PI / 2, ...i }); } };
   tick({}, 20); return { s, foe, eye, tick, at };
 }
 describe('taking aim', () => {
