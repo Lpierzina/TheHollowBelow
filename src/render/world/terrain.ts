@@ -19,6 +19,11 @@ void tap(inout vec3 alb, inout float rough, inout vec3 nn, inout float ao, inout
   vec2 t = n.xy * 2.0 - 1.0;
   alb += c.rgb * c.rgb * k; rough += c.a * k; ao += n.z * k; metal += n.w * k; nn += (axU * t.x + axV * t.y) * k; sum += k;
 }
+// the same, but every stretch of wall takes its own piece of the texture, half of them mirrored: no two look alike and nothing lines up
+void tapv(inout vec3 alb, inout float rough, inout vec3 nn, inout float ao, inout float metal, inout float sum, vec2 uv, vec2 dx, vec2 dy, float layer, float w, vec3 axU, vec3 axV, float pick) {
+  float i = floor(pick), m = smoothstep(0.36, 0.64, pick - i);
+  for (int q = 0; q < 2; q++) { float j = i + float(q), v = w * (q == 0 ? 1.0 - m : m); if (v < 0.03) continue; vec3 h = fract(sin(vec3(j * 12.9898, j * 78.233, j * 37.719)) * 43758.5453); vec2 s = vec2(h.z > 0.5 ? 1.0 : -1.0, 1.0); tap(alb, rough, nn, ao, metal, sum, uv * s + h.xy, dx * s, dy * s, layer, v, axU * s.x, axV); }
+}
 `;
 export function terrainMaterial(arr: { col: DataArrayTexture; nrm: DataArrayTexture }, surface: boolean, rich: boolean): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ roughness: 1, metalness: 0 }); m.name = surface ? 'terrain_surface' : 'terrain_cave';
@@ -48,6 +53,13 @@ export function terrainMaterial(arr: { col: DataArrayTexture; nrm: DataArrayText
         }
         else {
           vec2 wr = i == 0 ? warp * 0.7 : vec2(0.0);
+          if (i == 0 && uGrass > 0.5) { // the mountain
+            float pick = texture(uNoise, P * 0.031 + 0.17).b * 9.0 + mac.g * 3.0;
+            if (bw.x > 0.12) { float sg = N0.x > 0.0 ? -1.0 : 1.0; vec2 k = vec2(sg, -1.0) * T; tapv(alb, ro, nn, ao, me, sum, P.zy * k + wr, dPx.zy * k, dPy.zy * k, L, wi * bw.x, vec3(0, 0, sg), vec3(0, 1, 0), pick); }
+            if (bw.z > 0.12) { float sg = N0.z > 0.0 ? 1.0 : -1.0; vec2 k = vec2(sg, -1.0) * T; tapv(alb, ro, nn, ao, me, sum, P.xy * k + wr, dPx.xy * k, dPy.xy * k, L, wi * bw.z, vec3(sg, 0, 0), vec3(0, 1, 0), pick + 3.0); }
+            if (bw.y > 0.12) { vec2 u = P.xz * T + wr; tapv(alb, ro, nn, ao, me, sum, u, dPx.xz * T, dPy.xz * T, L, wi * bw.y, vec3(1, 0, 0), vec3(0, 0, -1), pick + 6.0); }
+            continue;
+          }
           if (bw.x > 0.12) { float sg = N0.x > 0.0 ? -1.0 : 1.0; vec2 k = vec2(sg, -1.0) * T; tap(alb, ro, nn, ao, me, sum, P.zy * k + wr, dPx.zy * k, dPy.zy * k, L, wi * bw.x, vec3(0, 0, sg), vec3(0, 1, 0)); }
           if (bw.z > 0.12) { float sg = N0.z > 0.0 ? 1.0 : -1.0; vec2 k = vec2(sg, -1.0) * T; tap(alb, ro, nn, ao, me, sum, P.xy * k + wr, dPx.xy * k, dPy.xy * k, L, wi * bw.z, vec3(sg, 0, 0), vec3(0, 1, 0)); }
           if (bw.y > 0.12) { vec2 u = P.xz * T + wr; tap(alb, ro, nn, ao, me, sum, u, dPx.xz * T, dPy.xz * T, L, wi * bw.y, vec3(1, 0, 0), vec3(0, 0, -1)); }
@@ -80,6 +92,11 @@ export function terrainMaterial(arr: { col: DataArrayTexture; nrm: DataArrayText
         alb = mix(alb, vec3(0.22, 0.235, 0.215) * (0.7 + 0.6 * a.g), lime * 0.6); ro = mix(ro, 0.62, lime);
         // whatever looks up has caught dust and grit
         float dust = smoothstep(0.22, 0.62, N0.y + nn.y * 0.22 + (mid - 0.5) * 0.25) * cl * w.x; alb = mix(alb, vec3(0.150, 0.146, 0.132) * (0.65 + 0.7 * mid), dust * 0.6); ro = mix(ro, 0.95, dust * 0.7); } }
+      // not one stone: cool grey limestone beside warm, pale scars where pieces have come away, and dark runs where the rain comes down
+      if (uGrass > 0.5 && w.x > 0.05) { float side = 1.0 - smoothstep(0.35, 0.75, N0.y), kind = texture(uNoise, P * vec3(0.013, 0.019, 0.013) + 0.41).r + (mid - 0.5) * 0.18, grey = dot(alb, vec3(0.3, 0.55, 0.15));
+        alb = mix(alb, mix(vec3(grey) * vec3(0.90, 0.97, 1.06), alb * vec3(1.10, 0.99, 0.84), smoothstep(0.40, 0.60, kind)), w.x * 0.8);
+        float scar = smoothstep(0.60, 0.70, texture(uNoise, P * vec3(0.045, 0.06, 0.045) + 0.73).g + (mid - 0.5) * 0.12); alb = mix(alb, alb * 1.30 + 0.018, scar * side * w.x * 0.8);
+        float run = texture(uNoise, vec3((P.x + P.z * 0.8) * 0.16 + (mac.r - 0.5) * 0.5, P.y * 0.014 + 0.3, 0.37)).g, fine = texture(uNoise, vec3((P.x + P.z * 0.8) * 0.62, P.y * 0.02, 0.9)).r, wetrun = smoothstep(0.55, 0.72, run * 0.72 + fine * 0.3) * side * w.x; alb *= 1.0 - 0.62 * wetrun; ro = mix(ro, 0.55, wetrun * 0.7); }
       // grass and scrub hold on wherever the cliff gives them a ledge
       if (uGrass > 0.5 && w.x > 0.05) { float hold = smoothstep(0.30, 0.62, N0.y + nn.y * 0.30 + (mid - 0.5) * 0.7 + (mac.g - 0.5) * 0.5) * w.x; vec3 gr = textureGrad(tCol, vec3(P.xz * 0.5, 6.0), dPx.xz * 0.5, dPy.xz * 0.5).rgb; alb = mix(alb, gr * gr * mix(vec3(0.62, 0.60, 0.42), vec3(0.95, 0.95, 0.6), mac.r), hold * 0.9); ro = mix(ro, 0.95, hold); }
       // broad colour variation keeps tiling out of sight

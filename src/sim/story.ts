@@ -1,13 +1,14 @@
 import { cineTime } from '../data/cinematics.ts';
 import { BARKS, DIALOGUE, DOCS, DUG, GOALS, HINTS, QUEST, STUCK, WATER_STAGES, type Line, type QuestStep } from '../data/quest.ts';
 import { RECIPES, VAULT } from '../data/items.ts';
+import { STONES } from '../data/lessons.ts';
 import { ARENA, DIGS, INTERACTS, LIFT, PICKUPS, ROUTES, TRIGGERS, WAYLIGHTS, type DigDef, type InteractDef, type Pickup, type RouteId } from '../world/entities.ts';
 import type { Actor } from './actor.ts';
 import { dist, distXZ, fromA, inBox, type Vec3 } from './math.ts';
 import type { Sim } from './sim.ts';
 import { jobAt, type Errand, type Place } from './work.ts';
 
-export interface Prompt { id: string; kind: 'interact' | 'dig' | 'rest' | 'revive' | 'info'; label: string; p: Vec3; def?: InteractDef }
+export interface Prompt { id: string; kind: 'interact' | 'dig' | 'rest' | 'revive' | 'info' | 'stone'; label: string; p: Vec3; def?: InteractDef }
 export interface Objective { id: string; title: string; text: string; hint: string; at: Vec3; who: 'human' | 'companion' | 'any' }
 export interface NpcView { id: string; kind: string; p: Vec3; yaw: number; anim: 'idle' | 'talk' | 'sit' | 'hurt' | 'work'; speaks?: boolean }
 /** Behind the anvil, with the hearth at her back; and against the rock where the injured miner is found. */
@@ -96,6 +97,7 @@ export class Story {
     if (!human) for (const g of DIGS) { if (g.who !== s.comp.def.id || s.has(g.id) || Math.abs(g.p[1] - a.p.y) > 1.6) continue; const d = Math.hypot(g.p[0] - a.p.x, g.p[2] - a.p.z); if (d < 1.9) put({ id: g.id, kind: 'dig', label: g.label, p: { x: g.p[0], y: g.p[1] + 0.7, z: g.p[2] } }, d); }
     if (human) for (const g of DIGS) { if (g.who !== s.comp.def.id || s.has(g.id)) continue; const d = Math.hypot(g.p[0] - a.p.x, g.p[2] - a.p.z); if (d < 3.4 && Math.abs(g.p[1] - a.p.y) < 1.6) put({ id: g.id, kind: 'info', label: `${s.comp.def.name} could get through here`, p: { x: g.p[0], y: g.p[1] + 0.9, z: g.p[2] } }, d + 3); }
     for (const w of WAYLIGHTS) { if (w.need && !s.has(w.need)) continue; const d = Math.hypot(w.p[0] - a.p.x, w.p[2] - a.p.z); if (d < 2 && Math.abs(w.p[1] - a.p.y) < 1.6) put({ id: w.id, kind: 'rest', label: 'Rest at the waylight', p: { x: w.p[0], y: w.p[1] + 1.4, z: w.p[2] } }, d + 0.4); }
+    const st = s.training.within(a); if (st) { const q = st.stone.p; put({ id: st.stone.id, kind: 'stone', label: s.training.lesson?.stone === st.stone ? 'Let the echo go' : s.training.stoneDone(st.stone.id) ? 'Practise once more at the pilgrim stone' : 'Touch the pilgrim stone', p: { x: q[0], y: q[1] + 1.5, z: q[2] } }, st.d + 0.2); }
     return best;
   }
   use(a: Actor, q: Prompt): void {
@@ -103,9 +105,10 @@ export class Story {
     const turn = (): void => { a.yaw = Math.atan2(q.p.x - a.p.x, q.p.z - a.p.z); a.vel.x = a.vel.z = 0; }; if (q.kind !== 'dig' && !q.def?.time) turn();
     if (q.kind === 'revive') { a.begin(human ? 'kneel_aid' : 'nuzzle', 1.6, { loop: human, done: () => s.revive(a === s.hero ? s.comp : s.hero, 0.5) }); return; }
     if (q.kind === 'rest') { s.rest(q.id); return; }
+    if (q.kind === 'stone') { const stone = STONES.find((x) => x.id === q.id)!; a.begin('interact', 0.7, { done: () => { const first = !s.hints.has('stone_touched'); s.training.use(stone); if (first) { s.hints.add('stone_touched'); this.bark('stone'); } } }); return; }
     if (q.kind === 'dig') { this.atPlug(a, DIGS.find((d) => d.id === q.id)!, () => {
       const g = DIGS.find((d) => d.id === q.id)!, time = g.prop === 'mineral_wall' ? 2 : 2.4; s.sfx('dig', a.p, 0.45); s.digging = { id: g.id, t: 0, dur: time };
-      a.begin(g.prop === 'mineral_wall' ? 'scrabble' : 'dig', time, { loop: true, done: () => { s.digging = null; this.set(g.id); s.sfx(g.prop === 'mineral_wall' ? 'crystal_break' : 'dig_done', q.p, 1); s.fx(g.prop === 'mineral_wall' ? 'crystal' : 'dig_burst', q.p, 1.6); s.hintDone('dig'); s.addXp(4); if (g.id === 'dug_arena_b') s.sfx('conduit_hum', q.p, 0.8); } });
+      a.begin(g.prop === 'mineral_wall' ? 'scrabble' : 'dig', time, { loop: true, done: () => { s.digging = null; this.set(g.id); s.sfx(g.prop === 'mineral_wall' ? 'crystal_break' : 'dig_done', q.p, 1); s.fx(g.prop === 'mineral_wall' ? 'crystal' : 'dig_burst', q.p, 1.6); s.hintDone('dig'); s.training.deed('dig'); s.addXp(4); if (g.id === 'dug_arena_b') s.sfx('conduit_hum', q.p, 0.8); } });
     }); return; }
     if (q.id === 'lift_down') { s.rideLift('bottom'); return; }
     const i = q.def!; const go = () => { for (const f of i.set ?? []) this.set(f); if (i.script) this.run(i.script, i); };

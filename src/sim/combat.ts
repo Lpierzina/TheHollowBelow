@@ -8,7 +8,7 @@ import type { Sim } from './sim.ts';
 import { frail } from './prowl.ts';
 import { Warden } from './warden.ts';
 
-export interface Projectile { id: number; kind: string; p: Vec3; prev: Vec3; v: Vec3; owner: Actor; k: AttackDef; mult: number; life: number; g: number; home: Actor | null; hits: Set<Actor>; dead: number; /** Sent by the player's own aim: where on the body it lands counts. `up` is the height it was meant for. */ aimed?: boolean; up?: number; /** On its way home to the arm it came from. */ back?: boolean }
+export interface Projectile { id: number; kind: string; p: Vec3; prev: Vec3; v: Vec3; owner: Actor; k: AttackDef; mult: number; life: number; g: number; home: Actor | null; hits: Set<Actor>; dead: number; /** Sent by the player's own aim: where on the body it lands counts. `up` is the height it was meant for. */ aimed?: boolean; up?: number; /** Drawn all the way. */ full?: boolean; /** On its way home to the arm it came from. */ back?: boolean }
 export interface HitOpts { poise?: number; push?: number; env?: boolean; from?: Vec3; armorBreak?: number; kind?: string; light?: boolean }
 
 /** Hit detection, damage rules and projectiles. */
@@ -46,13 +46,13 @@ export class Combat {
     if (t instanceof Foe) {
       const cat = src instanceof Companion ? src.def.stalk : undefined, blind = !!a?.takedown && t instanceof Enemy && (!t.engaged || t.uid === a.aimY), small = blind && frail(t as Enemy); // never knew what hit it: looking up while the cat is in the air already is too late
       if (blind && !small) dmg *= 3; else if (cat && t.engaged && t.target !== src && !(t instanceof Warden)) dmg *= cat.flank; // while it minds somebody else
-      const r = small ? { dmg: t.hp + dmg * 0.5, crit: true, blocked: false } : t.take(s, dmg, (k.poise ?? 8) * (a?.mult && a.mult > 1.5 ? 2 : 1), k.armorBreak ?? 0, src, from); if (a?.head && !r.blocked) r.crit = true; const at = this.contact(src, t, k);
+      const was = t.dazed, minds = t.target === s.comp, shut = t.guarding; const r = small ? { dmg: t.hp + dmg * 0.5, crit: true, blocked: false } : t.take(s, dmg, (k.poise ?? 8) * (a?.mult && a.mult > 1.5 ? 2 : 1), k.armorBreak ?? 0, src, from); if (a?.head && !r.blocked) r.crit = true; const at = this.contact(src, t, k);
       if (k.anim === 'worry' && src instanceof Companion && src.prowl?.ride?.kind === 'drag') r.dmg = Math.min(r.dmg, Math.max(0, t.hp - 1)); // not dead before he has done with it
-      t.hp -= r.dmg; if (!(r.blocked && t.guarding)) { t.sting = Math.max(t.hurt < 0.12 ? t.sting : 0, t instanceof Foe ? clamp(r.dmg / 11, 0.18, 1) : 1); t.hurt = 0; } if (r.dmg > 0.5) s.stats.damage += r.dmg;
+      t.hp -= r.dmg; if (!(r.blocked && t.guarding)) { t.sting = Math.max(t.hurt < 0.12 ? t.sting : 0, t instanceof Foe ? clamp(r.dmg / 11, 0.18, 1) : 1); t.hurt = 0; } if (r.dmg > 0.5 && !t.echo) s.stats.damage += r.dmg;
       const yaw = yawTo(from, t.p), P = (k.push ?? 2) * (t instanceof Warden ? 0 : t.radius > 0.6 ? 0.35 : 1); t.push.x += Math.sin(yaw) * P; t.push.z += Math.cos(yaw) * P;
-      s.fx(r.blocked ? 'spark' : r.crit ? 'hit_crit' : 'hit', at, k.anim === 'peck' && dmg < 5 ? 0.15 : clamp(dmg / 22, 0.5, 1.8), t.kind); s.sfx(r.blocked ? 'hit_stone' : r.crit ? 'hit_crit' : 'hit_flesh', at, 0.9); s.damageText(at, r.dmg, r.crit, r.blocked);
+      s.fx(r.blocked ? 'spark' : r.crit ? 'hit_crit' : 'hit', at, k.anim === 'peck' && dmg < 5 ? 0.15 : clamp(dmg / 22, 0.5, 1.8), (t as Enemy).echo ? 'echo' : t.kind); s.sfx(r.blocked ? 'hit_stone' : (t as Enemy).echo ? 'echo_hit' : r.crit ? 'hit_crit' : 'hit_flesh', at, 0.9); s.damageText(at, r.dmg, r.crit, r.blocked);
       if (src === s.actor) { s.emit({ t: 'hitstop', time: clamp(dmg / 700, 0.025, 0.085) }); s.emit({ t: 'rumble', strong: clamp(dmg / 60, 0.1, 0.7), weak: 0.3, time: 0.12 }); if (k.shake) s.emit({ t: 'shake', amt: k.shake }); }
-      if (src instanceof Hero) src.onHit(s);
+      if (src instanceof Hero) src.onHit(s); s.training.struck(src, t, k, a, was, blind, minds, shut && !r.blocked);
       if (t.hp <= 0 && t.mode !== 'dead') { t.hp = 0; s.slay(t); }
     } else this.hurt(t, dmg, src, { poise: k.poise, push: k.push, from });
   }
@@ -63,13 +63,13 @@ export class Combat {
   /** Damage to the player's party, with guards, dodges and downed states. */
   hurt(t: Actor, dmg: number, src: Actor | null, o: HitOpts = {}): void {
     const s = this.sim; if (!t.alive || s.cine || s.god) return;
-    if (t.iframes > 0 && !o.env) { if (t === s.actor) s.fx('dodge', t.chest(), 0.6); return; }
+    if (t.iframes > 0 && !o.env) { if (t === s.actor) s.fx('dodge', t.chest(), 0.6); s.training.dodged(t, src); return; }
     const from = o.from ?? src?.p ?? t.p, yaw = yawTo(t.p, from); let poise = o.poise ?? 10;
     if (t instanceof Companion && !o.env && t.slips(s, from)) { s.fx('dodge', t.chest(), 0.7); s.sfx('foe_miss', t.p, 0.5); return; }
     dmg *= s.difficulty; if (t !== s.actor && !o.env) dmg *= 0.42;
     if (t instanceof Hero) {
       const g = t.def.guard;
-      if (t.guarding && g.kind !== 'veil' && !o.env && Math.abs(angDiff(yaw, t.yaw)) * 57.3 < g.arc / 2) {
+      if (t.guarding && g.kind !== 'veil' && !o.env && Math.abs(angDiff(yaw, t.yaw)) * 57.3 < g.arc / 2) { s.training.stopped(t, src);
         if (g.kind === 'parry' && t.guardT < 0.22 && src && !(src instanceof Warden)) { s.sfx('parry', t.p, 1); s.fx('parry', { x: t.p.x + Math.sin(yaw) * 0.6, y: t.p.y + 1.3, z: t.p.z + Math.cos(yaw) * 0.6 }, 1.2); s.emit({ t: 'hitstop', time: 0.09 }); if (src instanceof Foe && dist(src.p, t.p) < 4) (src as Foe & { reel?: (n: number) => void }).reel?.(1.9); t.focusMeter += 2; t.held(clamp(Math.sin(angDiff(yaw, t.yaw)) * 1.6, -1, 1), true); return; }
         t.spend(dmg * (g.kind === 'shield' ? 0.45 : 0.75), 0.6); s.sfx('block_' + g.kind, t.p, 0.9); s.fx('block', { x: t.p.x + Math.sin(yaw) * 0.6, y: t.p.y + 1.2, z: t.p.z + Math.cos(yaw) * 0.6 }, 1, g.kind);
         t.push.x -= Math.sin(yaw) * (o.push ?? 2) * 0.4; t.push.z -= Math.cos(yaw) * (o.push ?? 2) * 0.4;
@@ -77,6 +77,7 @@ export class Combat {
       }
       dmg *= 1 - t.def.armor - s.bonus('armor');
     } else if (t instanceof Companion) { if (!o.env) dmg *= 1 - (t.def.hardy?.hide ?? 0); if (t.action?.name === 'brace') { dmg *= 0.25; poise = 0; } }
+    if (src instanceof Foe && src.echo) { if (poise > 0) { t.push.x -= Math.sin(yaw) * 1.6; t.push.z -= Math.cos(yaw) * 1.6; s.training.touched(t); } return; }
     if (dmg < 0.5) return;
     t.hp -= dmg; t.hurt = 0; t.sting = 1; s.fx('hurt', { x: t.p.x, y: t.p.y + t.height * 0.6, z: t.p.z }, 1); s.sfx(t instanceof Hero ? 'hero_hurt' : 'companion_hurt', t.p, 0.8);
     if (t === s.actor) { s.emit({ t: 'rumble', strong: 0.6, weak: 0.5, time: 0.2 }); s.emit({ t: 'shake', amt: clamp(dmg / 45, 0.15, 0.6) }); s.stats.hurt += dmg; }
@@ -100,7 +101,7 @@ export class Combat {
     } else if (tgt?.alive) { const c = tgt instanceof Warden ? { x: tgt.p.x, y: tgt.p.y + 3, z: tgt.p.z } : tgt.chest(), d = Math.hypot(c.x - o.x, c.z - o.z), t = d / sp, lead = src.foe ? 0.35 : 0.75; const X = c.x + tgt.vel.x * t * lead, Z = c.z + tgt.vel.z * t * lead; if (!src.foe || d < (k.proj === 'arrow' ? 24 : 14)) { if (!src.foe) yaw = Math.atan2(X - o.x, Z - o.z); pitch = Math.atan2(c.y - o.y + 0.5 * g * t * t, Math.max(d, 0.5)); } }
     for (let i = 0; i < n; i++) {
       const y = yaw + (n > 1 ? (i - (n - 1) / 2) * (k.spread ?? 0.1) : 0), c = Math.cos(pitch);
-      this.projectiles.push({ id: this.pid++, kind: k.proj!, p: { ...o }, prev: { ...o }, v: { x: Math.sin(y) * c * sp, y: Math.sin(pitch) * sp, z: Math.cos(y) * c * sp }, owner: src, k, mult: a.mult ?? 1, life: k.proj === 'shield' ? 0.5 + 0.35 * (a.drawn ?? 0) : 2.4, g, home: k.proj === 'bolt' || k.proj === 'ember' ? tgt ?? null : null, hits: new Set(), dead: 0, aimed: !!aim, up: aim?.foe ? aim.y - aim.foe.p.y : undefined });
+      this.projectiles.push({ id: this.pid++, kind: k.proj!, p: { ...o }, prev: { ...o }, v: { x: Math.sin(y) * c * sp, y: Math.sin(pitch) * sp, z: Math.cos(y) * c * sp }, owner: src, k, mult: a.mult ?? 1, life: k.proj === 'shield' ? 0.5 + 0.35 * (a.drawn ?? 0) : 2.4, g, home: k.proj === 'bolt' || k.proj === 'ember' ? tgt ?? null : null, hits: new Set(), dead: 0, full: a.drawn === 1, aimed: !!aim, up: aim?.foe ? aim.y - aim.foe.p.y : undefined });
     }
   }
   /** Whether somebody's shield is in the air. */
@@ -122,7 +123,7 @@ export class Combat {
       for (const t of this.targets(q.owner)) { if (!t.alive || q.hits.has(t)) continue; const R = t.radius + (q.kind === 'ember' ? 0.3 : 0.16), cx = t.p.x - q.p.x, cz = t.p.z - q.p.z, along = clamp(cx * dx + cz * dz, 0, reach); const ex = q.p.x + dx * along - t.p.x, ez = q.p.z + dz * along - t.p.z, ey = q.p.y + dy * along; if (ex * ex + ez * ez < R * R && ey > t.p.y - 0.1 && ey < t.p.y + t.height + 0.15 && along <= hd) { hit = t; hd = along; } }
       q.p.x += dx * (hit ? hd : reach); q.p.y += dy * (hit ? hd : reach); q.p.z += dz * (hit ? hd : reach);
       if (hit || wall >= 0) {
-        const src = q.owner, fake = { mult: q.mult, hits: q.hits } as unknown as Action;
+        const src = q.owner, fake = { mult: q.mult, hits: q.hits, drawn: q.full ? 1 : 0 } as unknown as Action;
         if (q.k.blast) { s.sfx('ember_burst', q.p, 1); s.fx('ember_burst', q.p, 1.4); this.blast(src, { x: q.p.x, y: q.p.y - 0.8, z: q.p.z }, q.k, fake); q.dead = 0.01; }
         else if (hit && this.missed(hit, q.k)) { q.hits.add(hit); }
         else if (hit) { q.hits.add(hit); fake.head = !!q.aimed && hit instanceof Enemy && q.p.y > hit.p.y + hit.height * 0.76; if (fake.head) fake.mult = q.mult * 1.5; if (src === s.actor && hit instanceof Foe) { s.mark.t = 0.28; s.mark.crit = fake.head; } this.apply(src, hit, q.k, this.scale(src, q.k, fake), fake, src.p); q.dead = 0.01; if (q.kind === 'bolt') s.fx('bolt_hit', q.p, 0.7); else if (q.kind === 'spit') s.fx('spit_hit', q.p, 0.9); }

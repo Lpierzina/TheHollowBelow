@@ -5,6 +5,7 @@ import { big, SEATS } from '../sim/prowl.ts';
 import { crawls } from '../sim/crawl.ts';
 import { Skin } from './crawl.ts';
 import { Companion } from '../sim/companion.ts';
+import { Echo } from '../sim/echo.ts';
 import { Enemy } from '../sim/enemy.ts';
 import { Hero } from '../sim/hero.ts';
 import { angDiff } from '../sim/math.ts';
@@ -73,7 +74,7 @@ function oneSkeleton(body: Object3D): void {
 }
 /** One animated character in the scene. */
 export class Model {
-  readonly root: Object3D; readonly anim: Animator; readonly human: HumanAnimator | null = null; readonly fur: Fur[] = []; readonly flash = { value: 0 }; /** A pale light round the badger's edges while he is on somebody made of stone, as he is himself. */ readonly lift = { value: 0 }; readonly dissolve = { value: 0 }; readonly glow = { value: 1 }; /** Distance at which single parts give way to the lens. */ readonly near = { value: 0.42 }; /** How much of the figure is drawn at all: it comes and goes as a whole, never piece by piece. */ readonly solid = { value: 1 }; readonly view: ActorView; readonly kind: string; lantern: Object3D | null = null; /** Hammer and tongs of a smith. */ tools: [Object3D, Object3D] | null = null; /** Where `solid` is heading while somebody steps out of the view. */ wish = 1;
+  readonly root: Object3D; readonly anim: Animator; readonly human: HumanAnimator | null = null; readonly fur: Fur[] = []; readonly flash = { value: 0 }; /** A pale light round the badger's edges while he is on somebody made of stone, as he is himself. */ readonly lift = { value: 0 }; readonly dissolve = { value: 0 }; /** Light without a body. */ readonly ghost = { value: 0 }; readonly glow = { value: 1 }; /** Distance at which single parts give way to the lens. */ readonly near = { value: 0.42 }; /** How much of the figure is drawn at all: it comes and goes as a whole, never piece by piece. */ readonly solid = { value: 1 }; readonly view: ActorView; readonly kind: string; lantern: Object3D | null = null; /** Hammer and tongs of a smith. */ tools: [Object3D, Object3D] | null = null; /** Where `solid` is heading while somebody steps out of the view. */ wish = 1;
   constructor(kind: string, src: Object3D, lib: CharacterLibrary, q: Quality, tier: number, hero: boolean) {
     this.kind = kind; this.view = restView(kind); this.root = new Group(); const body = cloneSkinned(src); oneSkeleton(body); body.name = kind; this.root.name = `actor:${kind}`; const style = HUMANS[kind], gear = new Set<Object3D>();
     // instances glow, flash and dissolve on their own, so each owns its materials
@@ -83,9 +84,9 @@ export class Model {
     if (style) {
       const a = createHumanAnimator(body, style, lib.clips!); this.human = a; this.anim = a; if (lib.gear && style !== 'npc') { const g = lib.gear.clone(true); g.traverse((n) => gear.add(n)); own(g); a.equip(g, tier); }
     } else this.anim = BEASTS[kind](body);
-    const seen = new Set<Material>(); const patch = (o: Object3D): void => o.traverse((n) => { const m = n as Mesh; if (!m.isMesh) return; for (const x of Array.isArray(m.material) ? m.material : [m.material]) { if (seen.has(x) || !(x as MeshStandardMaterial).isMeshStandardMaterial) continue; seen.add(x); layered(x, m.geometry); lit(x, { rim: hero ? 0.55 : 0.4, flash: this.flash, lift: kind === 'bristle' ? this.lift : undefined, dissolve: this.dissolve, nearFade: this.near, solid: this.solid }); } });
+    const seen = new Set<Material>(); const patch = (o: Object3D): void => o.traverse((n) => { const m = n as Mesh; if (!m.isMesh) return; for (const x of Array.isArray(m.material) ? m.material : [m.material]) { if (seen.has(x) || !(x as MeshStandardMaterial).isMeshStandardMaterial) continue; seen.add(x); layered(x, m.geometry); lit(x, { rim: hero ? 0.55 : 0.4, flash: this.flash, lift: kind === 'bristle' ? this.lift : undefined, ghost: hero ? undefined : this.ghost, dissolve: this.dissolve, nearFade: this.near, solid: this.solid }); } });
     const preset = FUR_PRESETS[kind as keyof typeof FUR_PRESETS]; if (preset) { const ms: SkinnedMesh[] = []; body.traverse((n) => { const s = n as SkinnedMesh; if (s.isSkinnedMesh && s.geometry.getAttribute('_fur')) ms.push(s); }); for (const s of ms) this.fur.push(createFur(s, { ...preset, shells: q.fur })); }
-    patch(body); for (const m of mats.values()) if (!seen.has(m) && (m as MeshStandardMaterial).isMeshStandardMaterial) lit(m, { rim: 0.35, flash: this.flash, dissolve: this.dissolve, nearFade: this.near, solid: this.solid });
+    patch(body); for (const m of mats.values()) if (!seen.has(m) && (m as MeshStandardMaterial).isMeshStandardMaterial) lit(m, { rim: 0.35, flash: this.flash, ghost: hero ? undefined : this.ghost, dissolve: this.dissolve, nearFade: this.near, solid: this.solid });
   }
   /** How strongly it lights up when it is hit: a hail of small blows must not turn it into a lamp. */ soft = 1;
   update(dt: number): void { const v = this.view; this.root.position.set(v.x, v.y, v.z); this.root.rotation.set(0, v.yaw, 0); if (this.kind === 'rune') { /* the raven animator owns pitch and roll */ } this.flash.value = Math.max(0, 1 - v.hurt / 0.16) * (this.kind === 'warden' ? 0.22 : v.action === 'dragged' ? 0.2 : v.action === 'gripped' ? 0.4 : 0.58) * this.soft; this.anim.update(dt, v); }
@@ -148,7 +149,7 @@ export class ActorsView {
       if (a instanceof Hero) m.shadows(sim.region.level === 0); if (a instanceof Hero) { v.extra.lantern = sim.lantern ? 1 : 0; const m_ = a === sim.actor ? sim.aim : null; v.extra.aimPitch = m_ && m_.far > 1.2 ? Math.atan2(m_.y - a.p.y - a.height * 0.8, Math.hypot(m_.x - a.p.x, m_.z - a.p.z)) : sim.control === 'human' ? input.camPitch : 0; v.extra.ready = a.ready ? 1 : 0; m.dissolve.value = Math.max(a === sim.actor ? 0 : a.veil * 0.62, 1 - a.solid); this.converse(v, a, sim, dt); }
       if (a instanceof Companion) { v.extra.carry = a.carrying ? 1 : 0; if (a.def.stalk) m.dark(a.extra.stalk ?? 0); }
       if (a instanceof Enemy && a.kind !== 'warden') m.root.children[0].scale.setScalar(0.93 + 0.14 * (a.extra.build ?? 0.5));   // no two the same size
-      if (a instanceof Enemy) m.dissolve.value = a.state === 'dead' ? Math.max(0, (a.deadT - 3.2) / 2.6) : 0;
+      if (a instanceof Enemy) m.dissolve.value = a.state === 'dead' ? Math.max(0, (a.deadT - 3.2) / 2.6) : 0; if (a instanceof Echo) { m.ghost.value = 1; m.dissolve.value = 1 - a.form; }
       if (prey && a === prey && T.arm) { // what is in his teeth, as its own body sees it
         const k = 1 / (m.root.children[0].scale.x * m.root.scale.x || 1), x = T.at.x - v.x, z = T.at.z - v.z, c = Math.cos(v.yaw), s = Math.sin(v.yaw); v.extra.gw = T.hold * T.hold * (3 - 2 * T.hold); v.extra.gx = (x * c - z * s) * k; v.extra.gy = (T.at.y - v.y) * k; v.extra.gz = (x * s + z * c) * k;
       }

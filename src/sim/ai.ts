@@ -116,7 +116,7 @@ export class PartnerAI {
   }
   private pickFoe(sim: Sim, me: Actor, lead: Actor): Foe | null {
     let best: Foe | null = null, bs = 1e9; const leash = sim.order === 'stay' ? 6 : 13, rage = me instanceof Companion && me.prowl instanceof Fury ? me.prowl : null;
-    for (const f of sim.foes) { if (!f.alive || !f.engaged) continue; const d = dist(f.p, me.p), dl = dist(f.p, lead.p); if (d > leash && !(f instanceof Warden)) continue; if (dl > 20 && d > 6) continue; const s = d + (f.target === lead ? -2 : 0) + (rage?.ready(f) ? -7 : 0) + (f.uid === sim.lockId ? -4 : 0) + (f.harried ? -6 : 0) + (f.caught ? (f.caught.how === 'arm' ? -8 : 6) : 0); // whoever is held fast is there for the taking; whoever is being dragged off is somebody else's affair
+    for (const f of sim.foes) { if (!f.alive || !f.engaged || sim.training.off(f)) continue; const d = dist(f.p, me.p), dl = dist(f.p, lead.p); if (d > leash && !(f instanceof Warden)) continue; if (dl > 20 && d > 6) continue; const s = d + (f.target === lead ? -2 : 0) + (rage?.ready(f) ? -7 : 0) + (f.uid === sim.lockId ? -4 : 0) + (f.harried ? -6 : 0) + (f.caught ? (f.caught.how === 'arm' ? -8 : 6) : 0); // whoever is held fast is there for the taking; whoever is being dragged off is somebody else's affair
       if (s < bs) { bs = s; best = f; } }
     return best;
   }

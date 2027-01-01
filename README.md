@@ -80,6 +80,10 @@ Everyone rolls in their own way. Kael tumbles low and is up again at once. Nyra 
 shield shoulder, which hurts and staggers whoever is in the way, and rolls on. Elara blinks a few strides ahead, through creatures but never
 through walls or over an edge.
 
+**Learning the moves.** Seven pilgrim stones stand on the way down. Touch one and it calls up an echo: an enemy made of light, which fights slowly, hurts nobody and comes back as often as it is struck down. A card shows what the stone wants to see from your own pair, with the buttons
+for it, and who of the two should do it. The stones begin with a strike, a heavy blow and a roll, and end with fighting as two. Each remembers how far you got, heals both of you when it is done, and can be used again. The notes at the foot of the screen come back at the right moment, a few times at
+most, until you have done what they speak of. **Journal › Moves** lists everything your pair can do, what you have done already, and which stone teaches the rest.
+
 **Fen and Kael together.** A heavy attack close to a goblin, a skitterer or a stalker, and Fen has it by the neck: he hauls it backwards, away from Kael, shakes it from side to side, lets it fall dazed and hops back unharmed. Steer him with
 the stick while he drags. Close to an orc or the Warden the same attack closes his jaws on its weapon arm: for 2.7 seconds it can neither strike nor guard, and Kael's blows count half as much again (the Warden's sealed stone lets a little under half of
 them through). Jump lets go sooner. Crouched he is hard to see and hear, and whoever small has not noticed him goes down in one pounce. Play Kael, and Fen does all this by himself.

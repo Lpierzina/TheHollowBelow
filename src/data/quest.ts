@@ -132,6 +132,8 @@ export const BARKS: Record<string, { who: string; text: string }> = {
   vault_chest: { who: '{h}', text: 'Kings wore this. It still fits like it was made for work.' },
   chasm_crossed: { who: '{h}', text: 'Pilgrims walked here once. In pairs, by the look of the steps.' },
   seen_workshop: { who: '{h}', text: 'This is older than the mountain\'s name.' },
+  stone: { who: '{h}', text: 'Light, and nothing in it. So this is how the pilgrims learned, {c}. Our turn.' },
+  stones_all: { who: '{h}', text: 'That was the last of the stones. Whoever set them walked in twos as well.' },
 };
 /** Contextual teaching, shown once as a small prompt. {action} tokens become device glyphs. */
 export const HINTS: Record<string, string> = {
@@ -145,4 +147,7 @@ export const HINTS: Record<string, string> = {
   harry: '{heavy} near an enemy: {c} flies in its face, pecks at its eyes from three sides and is gone before it can hit her. {jump} breaks off sooner', harried: 'It has eyes for nobody but {c}: strike as often as you like. Every blow counts for more',
   takedown: '{heavy} while it has not noticed {c}: one pounce brings it down. Crystal takes more than one', spring: 'Get behind it, then {heavy}: {c} leaps onto its back, tears at it and springs away. {jump} lets go sooner', duo: 'While it is after {c}, {heavy} from the side or behind: {h} leaps onto its back, stabs and flips away. {ability} has {c} draw its eye', drag: '{heavy} close to a small enemy: {c} takes it by the neck, hauls it away from {h} and shakes it. {jump} lets go sooner', arm: '{heavy} close to one of the big ones: {c} hangs on to its weapon arm while {h} strikes. {jump} lets go sooner', rage: 'Stunned enemies are {c}\'s: {heavy}, and he flies at them tooth and claw. The big ones he crawls all over. {jump} lets go sooner', raging: 'Stun an enemy and {c} is all over it. Strike on while it cannot strike back', growl: '{ability}: {c} growls, and every enemy near turns round to him. Strike them from behind', pinned: '{c} has it by the arm. Strike while it is held fast', brink: 'Run at the edge, or {jump}, to leap down',
   guarded: 'It guards itself. A heavy strike with {heavy} breaks through', counter: 'Stop a blow on your guard, then {light} at once to strike back', chain: '{light} out of a sprint or a roll strikes on the run. {heavy} right after a quick strike sweeps wide',
+  stone: 'A pilgrim stone. {interact} calls up an echo of an enemy to practise on. Nothing it does can hurt you',
+  n_string: 'Three in a row, {light} {light} {light}: the third strike is the strongest', n_evade: '{dodge} as the blow falls, and it does you no harm', n_guard: 'Hold {guard} facing a blow to stop it', n_veil: 'Hold {guard} to fade from sight, then {light} out of the shadows: one deadly cut',
+  n_swing: 'More than one of them: {light}, then {heavy} sweeps wide and takes them all', n_dash: '{light} out of a sprint or a roll, and the run goes into the blow', n_draw: 'Keep {light} held while you take aim: at full draw it hits far harder', n_head: 'Put the crosshair on its head: that does half as much again', n_turned: 'It is after {c} and has its back to you. Strike from behind',
 };

@@ -1,3 +1,4 @@
+import { LEDGES } from './ledges.ts';
 import type { RegionId, V3 } from './layout.ts';
 import { CLIMBS, LADDER, LADDERS } from './entities.ts';
 import { rng } from './noise.ts';
@@ -135,6 +136,7 @@ along([[34.6, 0, 33], [35.4, 0, 48], [35.8, 0, 64], [35, 0, 80], [31, 0, 92], [2
     put(['pine_a', 'pine_b', 'pine_small'][i % 3], x, 0, z, yaw, { s, sink: 0.25 });
   }
   for (const [x, z] of [[-12, 34], [12, 33], [-20, 31], [22, 34], [-32, 47], [31, 41], [-33, 74], [14, 97], [-18, 97]]) put(r() > 0.5 ? 'pine_a' : 'pine_b', x, 0, z, r() * 360, { s: 0.75 + r() * 0.3, sink: 0.2 });
+  for (const [x, y, z, s, k] of LEDGES) put(['pine_a', 'pine_b', 'pine_small', 'bush', 'fern'][k], x, y, z, (x * 137 + z * 61) % 360, { s, sink: k < 3 ? 0.18 : 0.06, solid: false });
   for (let i = 0; i < 30; i++) { const x = -34 + r() * 68, z = 30 + r() * 68; if (Math.abs(x) < 4 || Math.hypot(x, z - 58) < 9) continue; put(r() > 0.4 ? 'bush' : 'fern', x, 0, z, r() * 360, { s: 0.7 + r() * 0.7, solid: false }); }
   for (const [x, z, s] of [[-9, 26.4, 1.5], [9.6, 26, 1.7], [-14, 28.4, 1.1], [16, 28.6, 1.3], [-26, 30, 1.6], [28, 30.6, 1.5], [33, 50, 1.1]]) put(['boulder_a', 'boulder_b', 'boulder_c', 'boulder_d'][Math.floor(r() * 4)], x, 0, z, r() * 360, { s, sink: 0.3 });
 }
@@ -265,7 +267,7 @@ timbers(-14.2, -26.01, -117.05, 0, 1, 0.85); put('climb_timbers', -19.05, -26, -
 hang('vent_frame', 1.4, -16.6, -117.1, 0, { solid: false, sv: [1.5, 1.6, 1] });
 mouth(-18.01, -25.82, -117.37, -165); mouth(10.09, -25.65, -117.43, 157); mouth(-19.59, -25.69, -98.06, -70); mouth(-19.6, -25.68, -113.41, -109);
 put('brazier_ancient', 5, -23, -100.2, 0); put('brazier_ancient', -15.6, -26, -103.6, 0, { s: 0.9 }); put('brazier_ancient', -1.4, -20, -122.6, 0, { s: 0.7 }); put('brazier_ancient', -20.4, -21.4, -108.4, 0, { s: 0.6 });
-put('root_a', 8.4, -26, -106, 80); hang('root_curtain', 10.6, -14, -100, -90, { solid: false, id: 'ceil' }); hang('vine_hanging', -18.6, -14, -93, 90, { solid: false }); put('shroom_b', 9.6, -26, -91.8, 0, { solid: false }); put('shroom_a', -18, -26, -95.8, 0, { solid: false }); put('fern_cave', 1.6, -26, -91.6, 0, { solid: false });
+put('root_a', 5, -26, -103.5, 6); hang('root_curtain', 10.6, -14, -100, -90, { solid: false, id: 'ceil' }); hang('vine_hanging', -18.6, -14, -93, 90, { solid: false }); put('shroom_b', 9.6, -26, -91.8, 0, { solid: false }); put('shroom_a', -18, -26, -95.8, 0, { solid: false }); put('fern_cave', 1.6, -26, -91.6, 0, { solid: false });
 put('arch', -18.6, -26, -94, 74, { s: 0.72 });
 
 // the engineers' hall: half pillars, dials, animals over the doors, jars nobody came back for

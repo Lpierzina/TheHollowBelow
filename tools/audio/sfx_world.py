@@ -517,3 +517,38 @@ def _(r, i): return mix((strike('wood', r, 2.0, hard=.14, click=.2), .8), (strik
 @sfx('ui_begin', 1, -6, **{**U, 'send': .8})
 def _(r, i):
     s = lambda q, t, g: (plucked(hz(q), 2.6, .35), g, t); return mix((boom(r, 58, 1.0), .9), (strike('wood', r, 3.2, hard=.2, click=.3), .4), s('D3', .0, .5), s('A3', .07, .42), s('D4', .14, .38), s('A4', .22, .3), (unit(whoosh(r, 1.8, [(0, 140), (.7, 420), (1.8, 160)], .8, [(0, 0), (.6, 1), (1.8, 0)])), .3), (shimmer(r, 2.6, [hz('D3'), hz('A3')], [(0, 0), (.8, 1), (2.6, 0)]), .18))
+
+
+# ================================================================ the pilgrims' stones, and the echoes in them
+T = dict(sheet='stones', ref=6, far=34, prio=3, cd=.1)
+
+
+def soft(note, dur, g=1.0, at=0.0, bright=.22): return (lp(plucked(hz(note), dur, bright), 3600), g, at)
+
+
+@sfx('stone_wake', 1, -11, **{**T, 'far': 45})
+def _(r, i): return mix((shimmer(r, 2.3, [hz('D3'), hz('A3'), hz('D4'), hz('F#4')], [(0, 0), (.7, 1), (2.3, 0)], breathy=.015), .6), (thump(84, 46, .4, .05, .02), .5), soft('D3', 2.2, .5, .05), soft('A3', 2.0, .4, .22), soft('D4', 1.9, .36, .42))
+
+
+@sfx('lesson_step', 1, -13, **T)
+def _(r, i): return mix(soft('A4', 1.2, .6), soft('D5', 1.4, .55, .11), (shimmer(r, .9, [hz('D4'), hz('A4')], [(0, 0), (.15, 1), (.9, 0)], breathy=.01), .18))
+
+
+@sfx('lesson_done', 1, -9, **T)
+def _(r, i): return mix(*[soft(n, 2.4, .6 - .04 * k, k * .13) for k, n in enumerate(('D4', 'F#4', 'A4', 'D5', 'F#5'))], soft('D3', 2.8, .55, .02), (shimmer(r, 2.6, [hz('D4'), hz('A4'), hz('D5')], [(0, 0), (.8, 1), (2.6, 0)], breathy=.012), .34, .2))
+
+
+@sfx('echo_rise', 1, -16, **{**T, 'prio': 2})
+def _(r, i): return mix((shimmer(r, 1.0, [hz('A3'), hz('D4'), hz('E4')], [(0, 0), (.75, 1), (1.0, 0)], breathy=.02), .7), (unit(whoosh(r, .9, [(0, 170), (.9, 560)], .8, [(0, 0), (.7, 1), (.9, 0)])), .22))
+
+
+@sfx('echo_fade', 1, -16, **{**T, 'prio': 2})
+def _(r, i): return mix((shimmer(r, 1.1, [hz('E4'), hz('A3'), hz('D4')], [(0, 0), (.06, 1), (1.1, 0)], breathy=.02), .7), (unit(whoosh(r, .9, [(0, 620), (.9, 160)], .8, [(0, 0), (.08, 1), (.9, 0)])), .24), soft('D4', .9, .3))
+
+
+@sfx('echo_touch', 1, -12, **{**T, 'prio': 2})
+def _(r, i): return mix((thump(150, 70, .16, .03, .006), .7), (shimmer(r, .6, [hz('D4'), hz('G4')], [(0, 0), (.03, 1), (.6, 0)], breathy=.02), .5), soft('D4', .6, .35))
+
+
+@sfx('echo_hit', 3, -12, **{**T, 'prio': 2, 'cd': .04})
+def _(r, i): return mix((thump(190, 88, .09, .02, .002), .8), soft(('D5', 'E5', 'A4')[i], .5, .5, .004, .3), (lp(strike('crystal', r, 1.5, .3, .35, .2), 4200), .22))

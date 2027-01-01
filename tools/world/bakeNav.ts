@@ -1,4 +1,5 @@
 /** Navigation meshes for people and small animals, built from the exact collision geometry. Args: human|small|both */
+import { stoneBoxes, STONES } from '../../src/data/lessons.ts';
 import { init, exportNavMesh, NavMeshQuery, type NavMesh } from '@recast-navigation/core';
 import { generateTiledNavMesh } from '@recast-navigation/generators';
 import { ARENA, DIGS, DOORS, INTERACTS, JUMP_LINKS, LIFT, PICKUPS, ROUTES, SPAWN_POINT, SPAWNS, WAYLIGHTS } from '../../src/world/entities.ts';
@@ -24,6 +25,7 @@ const ROUND = new Set(['stool', 'bottle_crate', 'sack_pile', 'lamp_crate', 'plan
 for (const q of placed()) for (const b of placedBoxes(q, table)) { const up = ROUND.has(q.prop) ? 0.25 : 0; box([b.c[0], b.c[1] + up, b.c[2]], [b.h[0], b.h[1] + up, b.h[2]], b.yaw); }
 // what stands there because it can be used: the lights and the levers, as in physics.ts
 for (const l of WAYLIGHTS) box([l.p[0], l.p[1] + 0.6, l.p[2]], [0.34, 0.7, 0.34], 0);
+for (const q of STONES) for (const b of stoneBoxes(q)) box(b.c, b.h, b.yaw);
 for (const i of INTERACTS) if (i.prop && table[i.prop] && !['claw_marks', 'pressure_drum'].includes(i.prop)) for (const b of placedBoxes({ prop: i.prop, p: i.p, r: [0, ((i.yaw ?? 0) * Math.PI) / 180, 0], s: [1, 1, 1], region: i.region, solid: true }, table)) box(b.c, b.h, b.yaw);
 for (const d of DOORS) if (d.bridge) box([d.p[0], d.p[1] + d.lift, d.p[2]], d.half, (d.yaw * Math.PI) / 180);
 for (const y of [LIFT.top, LIFT.bottom]) box([LIFT.x, y - 0.15, LIFT.z], [LIFT.half + 0.25, 0.15, LIFT.half + (y === LIFT.top ? 0.75 : 0.25)], 0);

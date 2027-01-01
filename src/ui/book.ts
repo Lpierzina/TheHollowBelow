@@ -1,11 +1,15 @@
 import { COMPANIONS } from '../data/companions.ts';
 import { ITEMS, LEVELS } from '../data/items.ts';
+import { STONES } from '../data/lessons.ts';
 import { DOCS, QUEST, QUEST_NAME } from '../data/quest.ts';
 import type { Sim } from '../sim/sim.ts';
+import { regionAt } from '../world/layout.ts';
 import { $, esc, make } from './dom.ts';
 import { emblem, icon, sealMark, weaponIcon } from './icons.ts';
+import { withGlyphs } from './glyphs.ts';
 import { LORE } from './lore.ts';
 import { docHtml, isStone } from './menus.ts';
+import { visited } from './survey.ts';
 import type { UI, View } from './ui.ts';
 
 const first = (n: string): string => n.split(' ')[0], pc = (v: number): string => `${Math.round(v * 100)}%`;
@@ -18,7 +22,7 @@ export function inventoryView(ui: UI): View {
   const el = make('v inventory sheet', `<header class="hd"><h1>Inventory</h1></header><div class="set-tabs"></div><div class="inv-body"></div>${ui.foot(page === 'pack' ? [['confirm', 'Use or wear'], ['back', 'Close']] : [['back', 'Close']])}`); $(el, '.set-tabs').replaceWith(ui.tabs([{ id: 'pack', label: 'Pack' }, { id: 'pair', label: `${first(s.hero.def.name)} and ${s.comp.def.name}` }], page, (id) => { page = id as typeof page; ui.refresh(); }));
   return page === 'pack' ? pack(ui, s, el) : partners(ui, s, el);
 }
-const SHELF: [string, string[]][] = [['Supplies', ['draught']], ['Materials', ['ore', 'glowquartz', 'bronze', 'ironwood']], ['Gear', ['weapon', 'mantle', 'war_belt', 'den_token']], ['Charms', ['relic_moon', 'relic_sun', 'relic_star']], ['Keepsakes', ['heartstone', 'vault_key', 'lore_tag']]];
+const SHELF: [string, string[]][] = [['Supplies', ['draught']], ['Materials', ['ore', 'glowquartz', 'bronze', 'ironwood']], ['Gear', ['weapon', 'mantle', 'war_belt', 'den_token']], ['Charms', ['relic_moon', 'relic_sun', 'relic_star', 'relic_cord']], ['Keepsakes', ['heartstone', 'vault_key', 'lore_tag']]];
 function pack(ui: UI, s: Sim, el: HTMLElement): View {
   const h = s.hero.def, body = $(el, '.inv-body'), left = make('inv-l scroll'), right = make('inv-r'); body.append(left, right); let start = '';
   const detail = (ic: string, name: string, kind: string, txt: string, extra = ''): void => { right.innerHTML = `<div class="big">${icon(ic)}</div><p class="kind">${esc(kind)}</p><h2>${esc(name)}</h2><p>${esc(txt)}</p>${extra}`; };
@@ -53,17 +57,20 @@ function partners(ui: UI, s: Sim, el: HTMLElement): View {
 }
 
 // ---- journal -------------------------------------------------------------------------------------------------------
-let part: 'log' | 'papers' | 'lore' = 'log';
+let part: 'log' | 'moves' | 'papers' | 'lore' = 'log';
 export function journalView(ui: UI): View {
   const s = ui.host.sim; if (!s) return empty(ui, 'Journal');
   const el = make('v journal sheet', `<header class="hd"><h1>Journal</h1></header><div class="set-tabs"></div><div class="jr-body"><div class="jr-l scroll" data-g="list"></div><div class="jr-p paper">${sealMark('j-seal')}<article class="jr-r scroll"></article></div></div>${ui.foot([...(part === 'papers' ? [['confirm', 'Read'] as [never, string]] : []), ['back', 'Close']])}`), list = $(el, '.jr-l'), right = $(el, '.jr-r'); let firstKey = '';
-  $(el, '.set-tabs').replaceWith(ui.tabs([{ id: 'log', label: 'Expedition' }, { id: 'papers', label: 'Papers' }, { id: 'lore', label: 'Field notes' }], part, (id) => { part = id as typeof part; ui.refresh(); }));
+  $(el, '.set-tabs').replaceWith(ui.tabs([{ id: 'log', label: 'Expedition' }, { id: 'moves', label: 'Moves' }, { id: 'papers', label: 'Papers' }, { id: 'lore', label: 'Field notes' }], part, (id) => { part = id as typeof part; ui.refresh(); }));
   const row = (key: string, ic: string, t: string, cls: string, page_: () => string, stone = false, on?: () => void): void => { const e = make('jrow ' + cls, `${ic ? icon(ic) : ''}<span>${esc(t)}</span>`); firstKey ||= key; list.append(ui.act(e, key, { focus: () => { for (const x of list.querySelectorAll('.jrow')) x.setAttribute('aria-selected', String(x === e)); right.innerHTML = page_(); right.parentElement!.classList.toggle('stone', stone); right.scrollTop = 0; }, on })); };
   const none = (t: string): void => { list.append(ui.act(make('jrow none', `<span>${t}</span>`), 'none', {})); right.innerHTML = '<p class="blank">The rest of the page is empty.</p>'; };
   if (part === 'log') {
     const cur = s.story.finished ? -1 : QUEST.findIndex((q) => q.id === s.story.step.id), o = s.objective(); list.append(make('jr-h', esc(QUEST_NAME), 'h3'));
     if (s.story.finished) row('done', 'tick', 'Chapter complete', 'now', () => `<h2>${esc(QUEST_NAME)}</h2><p>We went down two and came back three. The seal is awake, and there is something green and living on the other side.</p><p class="onward">${esc(o.text)}</p>`);
     for (let i = cur < 0 ? QUEST.length - 1 : cur; i >= 0; i--) { const q = QUEST[i], now = i === cur, did = s.story.did(q); row('q-' + q.id, now ? 'focus' : did ? 'tick' : 'minus', q.title, now ? 'now' : 'past', () => `<h2>${esc(q.title)}</h2><p>${esc(s.story.fill(q.log))}</p>${now ? `<p class="onward">${esc(o.text)}</p>${o.hint ? `<p class="onward soft">${esc(o.hint)}</p>` : ''}` : did ? '<p class="tick">Done</p>' : '<p class="onward soft">Passed by</p>'}`); }
+  } else if (part === 'moves') {
+    const t = s.training, g = (x: string): string => withGlyphs(ui.host, s.story.fill(x)), at = (id: string): string => { const q = STONES.find((v) => v.steps[s.hero.def.id].some((k) => k.deed === id)); if (!q) return ''; const r = regionAt(q.p[0], q.p[1] + 0.5, q.p[2]); return visited(s, r.id) && (!q.need || s.has(q.need)) ? `The pilgrim stone at ${r.name} lets you practise it.` : 'A pilgrim stone further down lets you practise it.'; };
+    for (const who of ['hero', 'comp'] as const) { const l = t.moves.filter((m) => m.who === who), d = who === 'hero' ? s.hero.def : s.comp.def; list.append(make('jr-h', `${esc(first(d.name))}, ${l.filter((m) => t.knows(m.id)).length} of ${l.length} done`, 'h3')); for (const m of l) { const did = t.knows(m.id), stone = at(m.id); row('m-' + m.id, did ? 'tick' : 'minus', s.story.fill(m.name), did ? 'past' : '', () => `<h2>${esc(s.story.fill(m.name))}</h2><p class="mv-k">${g(m.keys)}</p><p>${g(m.text)}</p>${did ? '<p class="tick">Done</p>' : '<p class="tick">Not done yet</p>'}${stone ? `<p class="onward">${esc(stone)}</p>` : ''}`); } }
   } else if (part === 'papers') {
     const got = Object.keys(DOCS).filter((d) => s.has('read_' + d)); for (const d of got) row('d-' + d, isStone(d) ? 'secret' : 'scroll', DOCS[d].title, '', () => docHtml(d), isStone(d), () => ui.go('doc', d)); if (!got.length) none('No papers yet. People leave them lying about.');
   } else { for (const g of ['People', 'Places', 'Creatures', 'The old kingdom'] as const) { const l = LORE.filter((x) => x.group === g && x.known(s)); if (!l.length) continue; list.append(make('jr-h', g, 'h3')); for (const x of l) row('l-' + x.id, x.icon, x.title, '', () => `<h2>${esc(x.title)}</h2>${x.body.map((b) => `<p>${esc(b)}</p>`).join('')}`); } }

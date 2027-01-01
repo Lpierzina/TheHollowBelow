@@ -60,7 +60,7 @@ in `src/world/mill.ts`.
 
 Waterfalls are listed in `src/world/layout.ts`. `npx tsx tools/world/bakeFalls.ts` lets the water run down the finished rock, strand by strand, and writes where it clings, leaves the
 edge, strikes a ledge and lands to `public/assets/world/falls.hbz`. The rock is worn where the water runs, so this comes first of all world bakes:
-`bakeFalls`, `bakeMesh`, `bakePlace`, `bakeNav human` and `small`, `bakeLight`, `bakeMap`. `src/render/world/water.ts` draws sheets, foam, spray, mist and wet rock from it, and
+`bakeFalls`, `bakeMesh`, `ledges` (trees on the mountain, after its shape in `src/world/cliff.ts` has changed), `bakePlace`, `bakeNav human` and `small`, `bakeLight`, `bakeMap`. `src/render/world/water.ts` draws sheets, foam, spray, mist and wet rock from it, and
 `src/app/soundscape.ts` takes the places the sound comes from.
 
 ### Prop kits: material library

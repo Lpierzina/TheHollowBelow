@@ -23,7 +23,7 @@ export interface Overlap { a: Thing; b: Thing | null; area: number; at: number[]
 async function shapes(): Promise<Map<string, Shape>> {
   const l = new GLTFLoader(), out = new Map<string, Shape>(); l.setMeshoptDecoder(MeshoptDecoder); (globalThis as { self?: unknown }).self ??= globalThis; const a = new Vector3();
   const take = (o: Object3D, inv: Matrix4): Shape => { const v: number[] = [], box = new Box3(); o.traverse((q) => { const m = q as Mesh; if (!m.isMesh || SKIP.has((m.material as Material).name)) return; const M = new Matrix4().multiplyMatrices(inv, m.matrixWorld), p = m.geometry.attributes.position, ix = m.geometry.index!; for (let i = 0; i < ix.count; i++) { a.fromBufferAttribute(p, ix.getX(i)).applyMatrix4(M); v.push(a.x, a.y, a.z); box.expandByPoint(a); } }); return { tri: Float32Array.from(v), box }; };
-  for (const k of ['mine', 'camp', 'village', 'cave', 'ancient', 'machines', 'detail']) {
+  for (const k of ['mine', 'camp', 'village', 'cave', 'ancient', 'machines', 'detail', 'pilgrim']) {
     const b = readFileSync(path.join(A, `props/${k}.glb`)), g = await l.parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, ''); g.scene.updateMatrixWorld(true);
     for (const n of g.scene.children) { const inv = n.matrixWorld.clone().invert(); out.set(n.name, take(n, inv)); n.traverse((c) => { if (c !== n && c.name) out.set(n.name + '/' + c.name, take(c, inv)); }); }
   }

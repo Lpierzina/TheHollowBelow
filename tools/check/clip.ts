@@ -23,7 +23,7 @@ export interface Found { prop: string; p: readonly number[]; region: string; hum
 /** Samples of each prop's surface in its own frame: x, y, z and the area each stands for. */
 export async function surfaces(soft = SOFT): Promise<Map<string, number[][]>> {
   const l = new GLTFLoader(), out = new Map<string, number[][]>(); l.setMeshoptDecoder(MeshoptDecoder); (globalThis as { self?: unknown }).self ??= globalThis; let seed = 7; const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (const k of ['mine', 'camp', 'village', 'cave', 'ancient', 'machines', 'detail']) {
+  for (const k of ['mine', 'camp', 'village', 'cave', 'ancient', 'machines', 'detail', 'pilgrim']) {
     const b = read(`props/${k}.glb`), g = await l.parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, '');
     for (const n of [...g.scene.children]) {
       n.updateMatrixWorld(true); const inv = new Matrix4().copy(n.matrixWorld).invert(), pts: number[][] = []; out.set(n.name, pts);

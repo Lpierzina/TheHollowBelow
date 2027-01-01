@@ -41,7 +41,7 @@ describe('the two orcs', () => {
     }); expect(blows).toBeGreaterThan(4); expect(both).toBe(0); expect(under).toBe(0);
   });
   it('the Warden does not look where it treads, and the burst out of its core blinds them too', () => {
-    const { s, w, orcs } = hall('kael'); w.hp = w.maxHp * 0.3; run(s, 12, () => { w.hp = w.maxHp * 0.3; for (const o of orcs()) o.hp = o.maxHp; }); const o = orcs()[0]; expect(o.waiting).toBe(false); o.stagger = 0; o.action = null; s.muster!.trample(s, o.p, 2, 20, null); expect(o.hp).toBe(o.maxHp - 20); expect(o.stagger).toBeGreaterThan(1);
+    const { s, w, orcs } = hall('kael'); w.hp = w.maxHp * 0.3; run(s, 12, () => { w.hp = w.maxHp * 0.3; for (const o of orcs()) o.hp = o.maxHp; }); const o = orcs()[0]; expect(o.waiting).toBe(false); for (let i = 0; i < 40 && o.caught; i++) run(s, 0.25, () => { o.hp = o.maxHp; w.hp = w.maxHp * 0.3; }); /* not while Fen has it by the arm */ o.stagger = 0; o.action = null; s.muster!.trample(s, o.p, 2, 20, null); expect(o.hp).toBe(o.maxHp - 20); expect(o.stagger).toBeGreaterThan(1);
     o.stagger = 0; o.body.teleport(w.p.x + 4, C.y + 0.05, w.p.z); s.muster!.dazzle(s); expect(o.stagger).toBeGreaterThan(2);
   });
   it('fall with it, and are all there again when the fight begins anew', () => {

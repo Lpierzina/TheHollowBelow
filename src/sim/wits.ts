@@ -103,7 +103,7 @@ export class Wits {
   /** What lies in wait ahead: she says how many, once, and keeps an eye on them. */
   private count(sim: Sim, me: Companion, lead: Hero): void {
     if (this.warnT > sim.time) return; this.warnT = sim.time + 0.5; const by = new Map<string, Enemy[]>();
-    for (const f of sim.foes) if (f instanceof Enemy && f.alive && !f.engaged && !f.deaf && !this.told.has(f.spawn.group) && distXZ(f.p, lead.p) < 19 && dist(f.p, me.p) < 15 && (this.sees(sim, me.p, f.p, 0.4) || (f.state === 'hidden' && dist(f.p, me.p) < 8))) { const g = by.get(f.spawn.group) ?? []; g.push(f); by.set(f.spawn.group, g); }
+    for (const f of sim.foes) if (f instanceof Enemy && f.alive && !f.engaged && !f.deaf && !f.echo && !this.told.has(f.spawn.group) && distXZ(f.p, lead.p) < 19 && dist(f.p, me.p) < 15 && (this.sees(sim, me.p, f.p, 0.4) || (f.state === 'hidden' && dist(f.p, me.p) < 8))) { const g = by.get(f.spawn.group) ?? []; g.push(f); by.set(f.spawn.group, g); }
     for (const [g, list] of by) { this.told.add(g); const n = Math.min(4, sim.foes.filter((f) => f instanceof Enemy && f.alive && f.spawn.group === g).length); me.look = this.gaze = { ...list[0].p }; for (const f of sim.foes) if (f instanceof Enemy && f.spawn.group === g) f.revealed = 7; for (let i = 0; i < n; i++) sim.after(i * 0.3, () => sim.sfx('rune_count', me.p, 1)); me.begin('caw', 0.5 + n * 0.3, { soft: true }); sim.emit({ t: 'fx', id: 'warn', x: me.p.x, y: me.p.y + 0.7, z: me.p.z }); if (sim.time > this.spoke) sim.emit({ t: 'bark', who: sim.story.fill('{h}'), text: sim.story.fill(COUNT[n]) }); this.spoke = sim.time + 20; return; }
   }
 
@@ -148,7 +148,7 @@ export class Wits {
   private whom(sim: Sim, me: Companion, lead: Hero | Companion): Foe | null {
     let best: Foe | null = null, bs = -1e9; const pr = me.prowl as Flurry;
     for (const f of sim.foes) {
-      if (!f.alive || !f.engaged || f.deaf || dist(f.p, lead.p) > 19) continue; const d = dist(f.p, me.p), a = f.action, k = a?.atk, on = f.target === lead, gap = distXZ(f.p, lead.p) - f.radius; let s = -d * 0.3 + (f === this.pick ? 1.5 : 0) + (f.uid === sim.lockId ? 3 : 0) + (on ? 2 : 0) + (big(f.kind) ? 2 : 0) + (f.hp < 16 ? -3 : 0) + (f.stagger > 0.5 ? -5 : 0);
+      if (!f.alive || !f.engaged || f.deaf || sim.training.off(f) || dist(f.p, lead.p) > 19) continue; const d = dist(f.p, me.p), a = f.action, k = a?.atk, on = f.target === lead, gap = distXZ(f.p, lead.p) - f.radius; let s = -d * 0.3 + (f === this.pick ? 1.5 : 0) + (f.uid === sim.lockId ? 3 : 0) + (on ? 2 : 0) + (big(f.kind) ? 2 : 0) + (f.hp < 16 ? -3 : 0) + (f.stagger > 0.5 ? -5 : 0);
       if (k && on && a!.t < k.windup * 0.75 && (k.proj || gap < 5) && k.windup - a!.t > clamp(d / 13, 0.18, 0.6)) s += k.proj ? 7 : 8; // that blow will never fall
       if (f instanceof Archer) s += 2; if (on && gap < 6 && Math.abs(angDiff(yawTo(lead.p, f.p), lead.yaw)) > 1.6) s += 4; if (pr.cd <= 0 && !pr.can(sim, f)) s -= 4; if (s > bs) { bs = s; best = f; }
     }

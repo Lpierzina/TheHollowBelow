@@ -1,7 +1,7 @@
 # Kit B: rock, crystal, fungus, roots, ancient architecture and machines
 
 **Files**
-- `public/assets/props/cave.glb`, `ancient.glb`, `machines.glb`
+- `public/assets/props/cave.glb`, `ancient.glb`, `machines.glb`, `pilgrim.glb`
 - `public/assets/tex/{rock_cave,rock_cliff,rock,masonry,paving,stone_carved,moss,bronze,crystal,shroom_cap,shroom_stem}_{albedo,nrm,orm}.webp`
 - `public/assets/tex/glyphs_mask.webp`, `glyphs_nrm.webp`
 - `public/assets/tex/detail_nrm.webp`: the fine surface every material shows up close (normal in RG, shade in B)
@@ -24,8 +24,11 @@ scikit-image (BSD), Pillow (MIT-CMU). The preview page uses three.js (MIT), alre
 **Shared sets.** Some props name materials whose textures belong to kit A (`wood_aged`, `bark`, `plaster`, `dirt_path`); see that
 kit's licence note.
 
+**The mountain over the village.** Its shape (clefts, ledges, leaning blocks) is a formula in `src/world/cliff.ts`; `tools/world/ledges.ts` looks for ledges on it
+wide enough to carry a tree. The far peaks are built in `src/render/world/sky.ts` while the game loads.
+
 **Leaves, grass and loose stones.** Fir boughs, bushes, ferns, grass tufts and the stones along the walls are drawn and built by
 `src/render/world/foliage.ts` and `scree.ts` while the game loads. They are original code with no image files behind them.
 
-**Rebuild.** `python textures.py`, `python glyphs.py`, then `python water.py`, `python cave.py`, `python ancient.py`, `python machines.py` from
+**Rebuild.** `python textures.py`, `python glyphs.py`, then `python water.py`, `python cave.py`, `python ancient.py`, `python machines.py`, `python pilgrim.py` from
 `tools/assets/env_b/`. Output is seeded.

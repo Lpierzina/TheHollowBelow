@@ -12,6 +12,7 @@ export type FoeState = 'hidden' | 'idle' | 'look' | 'chase' | 'return' | 'dead';
 /** Shared base so targeting, damage and rendering treat ordinary creatures and the Warden alike. */
 export abstract class Foe extends Actor {
   readonly foe = true;
+  /** A likeness called up by a pilgrim stone, to practise on: nobody is in danger from it, and it counts for nothing. */ readonly echo: boolean = false;
   abstract readonly name: string;
   abstract readonly xp: number;
   target: Actor | null = null;
@@ -46,6 +47,8 @@ export abstract class Foe extends Actor {
   /** Cannot be hurt just now. */ get deaf(): boolean { return false; }
 }
 
+/** What a blow must have to go straight through a guard: every hero's heavy strike does. */
+const THROUGH = 0.25;
 /** The deepest step down, in metres, that anything takes of its own accord. */
 const DROP = 1.1;
 
@@ -128,7 +131,7 @@ export class Enemy extends Foe {
   /** Up there it only watches them. */
   protected lookOn(sim: Sim, dt: number): void { this.state = 'idle'; this.alert = 0.15; this.seen = 0; this.look = sim.hero.chest(); this.walkMove(0, 0, this.def.accel, dt); if (this.action && (this.action.t += dt) >= this.action.dur) this.action = null; }
   /** Visibility of an actor, 0..1 per second scale. */
-  private see(sim: Sim, a: Actor): number {
+  protected see(sim: Sim, a: Actor): number {
     if (!a.alive) return 0;
     const stealth = sim.visibility(a); if (stealth <= 0) return 0;
     const d = this.def, dd = dist(this.p, a.p), range = d.sight * (this.state === 'chase' ? 1.7 : this.state === 'hidden' ? 0.55 : 1) * stealth;
@@ -310,12 +313,12 @@ export class Enemy extends Foe {
 
   // ---- looking after itself
   /** Sees a blow or a shot on its way and decides, once for each, whether to do something about it. */
-  private watch(sim: Sim): void {
+  protected watch(sim: Sim): void {
     const a = this.action; if (this.wardT > 0 || (a && !(a.atk && this.phase > 2.55))) return;
     for (const p of sim.party) {
       const b = p.action, k = b?.atk; if (!b || !k || k.proj || b.fired || !p.alive || this.weighed.has(b) || b.t < Math.min(0.09, k.windup * 0.4)) continue; this.weighed.add(b);
       const gap = distXZ(this.p, p.p) - this.radius - p.radius, to = yawTo(p.p, this.p); if (gap > Math.max(k.range ?? 0, k.blast ?? 0) + (k.lunge ?? 0) * 0.12 + 0.2 || sim.visibility(p) <= 0 || !this.faces(p.p)) continue;
-      if ((k.arc ?? 360) < 300 && Math.abs(angDiff(to, Math.atan2(b.dirX, b.dirZ))) > 0.9) continue; if (this.consider(sim, p, p.p, false, (k.armorBreak ?? 0) >= 0.3)) return;
+      if ((k.arc ?? 360) < 300 && Math.abs(angDiff(to, Math.atan2(b.dirX, b.dirZ))) > 0.9) continue; if (this.consider(sim, p, p.p, false, (k.armorBreak ?? 0) >= THROUGH)) return;
     }
     for (const q of sim.combat.projectiles) {
       if (q.owner.foe || q.dead > 0 || this.weighed.has(q)) continue; const dx = this.p.x - q.p.x, dz = this.p.z - q.p.z, d = Math.hypot(dx, dz), v = Math.hypot(q.v.x, q.v.z) || 1, along = (dx * q.v.x + dz * q.v.z) / v;
@@ -376,7 +379,7 @@ export class Enemy extends Foe {
     if (this.deaf) { this.called = true; return { dmg, crit: false, blocked: false }; }
     let crit = false, blocked = false; const a = this.action, k = a?.atk, w = a?.ward; this.battered += 1;
     if (w && w.kind !== 'hop' && this.warding && this.stagger <= 0 && Math.abs(angDiff(yawTo(this.p, from), this.yaw)) < 1.4) {
-      if (armorBreak >= 0.3) { sim.sfx('guard_break', this.p, 0.9); sim.fx('block', this.chest(), 1.2); poise = 0; this.reel(Math.min(1.3, this.def.staggerTime)); } // a heavy blow goes straight through a guard
+      if (armorBreak >= THROUGH) { sim.sfx('guard_break', this.p, 0.9); sim.fx('block', this.chest(), 1.2); poise = 0; this.reel(Math.min(1.3, this.def.staggerTime)); } // a heavy blow goes straight through a guard
       else {
         a!.stopped = true; const through = w.kind === 'parry' ? 0.08 : w.through ?? 0.4; if (src && this.lockT < 1) { this.target = src; this.lockT = 2.5; }
         if (w.kind === 'parry') { sim.sfx('parry', this.p, 0.8); sim.fx('parry', this.chest(), 0.9); if (src && dist(src.p, this.p) < 3.6) sim.rebound(src); } else sim.sfx(w.sfx, this.p, 0.8);

@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { TerrainChunk } from '../world/terrain.ts';
+import { stoneBoxes, STONES } from '../data/lessons.ts';
 import { placedBoxes, type Placed, type PropTable, type WorldBox } from '../world/props.ts';
 import { DIGS, DOORS, LIFT, NO_FOOTING, SHUT, WAYLIGHTS, INTERACTS } from '../world/entities.ts';
 import { PLAYFIELD } from '../world/layout_play.ts';
@@ -125,6 +126,7 @@ export class Physics {
     for (const d of DIGS) if (d.id !== 'dug_arena_b') this.dyn.set(d.id, { col: this.box([d.p[0], d.p[1] + 0.6, d.p[2]], [0.95, 0.75, 0.45], d.yaw * D, G.DOOR), enabled: true });
     for (const d of SHUT) { const col = this.box([d.p[0], d.p[1] + 0.6, d.p[2]], [0.95, 0.75, 0.45], d.yaw * D, G.DOOR); col.setEnabled(false); this.dyn.set(d.id, { col, enabled: false }); }
     for (const l of WAYLIGHTS) this.box([l.p[0], l.p[1] + 0.6, l.p[2]], [0.34, 0.7, 0.34], 0, G.PROP);
+    for (const q of STONES) for (const b of stoneBoxes(q)) this.box(b.c, b.h, b.yaw, G.PROP);
     for (const i of INTERACTS) if (i.prop && table[i.prop] && !['claw_marks', 'pressure_drum'].includes(i.prop)) for (const b of placedBoxes({ prop: i.prop, p: i.p, r: [0, (i.yaw ?? 0) * D, 0], s: [1, 1, 1], region: i.region, solid: true }, table)) this.box(b.c, b.h, b.yaw, G.PROP);
     // lift platform with railings on the shaft sides
     this.lift = this.box([LIFT.x, LIFT.bottom - 0.15, LIFT.z], [LIFT.half, 0.15, LIFT.half], 0, G.DOOR);

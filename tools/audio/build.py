@@ -19,7 +19,7 @@ from score import TRACKS, STINGS, render_track
 
 WORK = Path(os.environ.get('AUDIO_WORK', Path(tempfile.gettempdir()) / 'hollowbound_audio')); OUT = Path(__file__).resolve().parents[2] / 'public/assets/audio'; FF = os.environ.get('FFMPEG', 'ffmpeg')
 GAP, HEAD, MARK, WRAP = 0.09, 0.2, 0.05, 0.12  # seconds: silence between sprites, first sprite, sync pulse, wrapped padding either side of a loop
-SHEETS = ['foley', 'combat', 'life', 'warden', 'world', 'ui', 'air', 'moves', 'goblin', 'orc', 'bouts']
+SHEETS = ['foley', 'combat', 'life', 'warden', 'world', 'ui', 'air', 'moves', 'goblin', 'orc', 'bouts', 'stones']
 # rate, libmp3lame options and low-pass per kind; soft or low material needs neither 44.1 kHz nor many bits. The score does: at low
 # rates the coding error under held strings is heard as grit (measured: 5 to 15 dB under the music above 1 kHz at -q:a 7.5).
 Q = dict(crisp=(44100, '-q:a 7', 15500), sheet=(32000, '-abr 1 -b:a 36k', 14200), loops=(32000, '-abr 1 -b:a 36k', 13500), water=(32000, '-q:a 3', 13500), bed=(32000, '-abr 1 -b:a 36k', 10000), music=(44100, '-q:a 3', 16500), dense=(44100, '-q:a 4', 16000), sting=(44100, '-q:a 3', 16500))
@@ -81,7 +81,7 @@ def pack_sheets(M, sheets):
             if d['send'] != 1: e['send'] = d['send']
             if d['flat']: e['flat'] = True
             M['sfx'][id] = e
-        M['files'][sh] = dict(url=f'sfx_{sh}.mp3', bytes=encode(np.concatenate(parts), f'sfx_{sh}.mp3', 'crisp' if sh in ('foley', 'combat', 'moves', 'ui', 'life', 'bouts') else 'sheet'), kind='sfx', mark=True)
+        M['files'][sh] = dict(url=f'sfx_{sh}.mp3', bytes=encode(np.concatenate(parts), f'sfx_{sh}.mp3', 'sting' if sh == 'stones' else 'crisp' if sh in ('foley', 'combat', 'moves', 'ui', 'life', 'bouts') else 'sheet'), kind='sfx', mark=True)
 
 
 def pack_sheet(sh):

@@ -10,6 +10,7 @@ export const ITEMS: Record<string, ItemDef> = Object.fromEntries([
   D({ id: 'relic_moon', name: 'Moon sigil', text: 'A charm of the old people. Stamina returns 30% faster.', kind: 'charm', icon: 'moon', effect: { stamina: 0.3 } }),
   D({ id: 'relic_sun', name: 'Sun sigil', text: 'A charm of the old people. 25 more health.', kind: 'charm', icon: 'sun', effect: { hp: 25 } }),
   D({ id: 'relic_star', name: 'Star sigil', text: 'A charm of the old people. Hits restore focus twice as fast.', kind: 'charm', icon: 'star', effect: { focus: 1 } }),
+  D({ id: 'relic_cord', name: "Pilgrims' cord", text: 'Two strands, one knot. 10% heavier blows from both of you.', kind: 'charm', icon: 'moves', effect: { damage: 0.1, companion: 0.1 } }),
   D({ id: 'den_token', name: 'Kindred charm', text: 'Worn by your companion: 40% stronger strikes, and they rise twice as quickly when downed.', kind: 'gear', icon: 'paw', effect: { companion: 0.4 } }),
   D({ id: 'heartstone', name: "The Warden's heart", text: 'A bronze and crystal device. It beats, very slowly.', kind: 'key', icon: 'heart' }),
   D({ id: 'vault_key', name: 'Vault key', text: 'Cut from an orc\'s belt. It opens the gate the two of them were guarding.', kind: 'key', icon: 'key' }),
