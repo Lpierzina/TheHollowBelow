@@ -156,7 +156,6 @@ export const DRESSING: readonly (readonly [string, number, number, number, numbe
   ['stalagmite_a', 22.82, -18.78, -87.71, 321, 0.82, 'grotto', 1],
   ['stalagmite_a', 23.46, -18.64, -84.35, 227, 1.03, 'grotto', 1],
   ['stalagmite_a', 65.08, -18.77, -110.26, 270, 0.69, 'grotto', 1],
-  ['stalagmite_a', 32.16, -16.31, -70.54, 251, 0.8, 'den', 1],
   ['stalagmite_a', 28.65, -19.8, -109.6, 191, 0.89, 'grotto', 1],
   ['stalagmite_a', 24.3, -16.7, -79.19, 21, 0.73, 'den', 1],
   ['stalagmite_a', 40.84, -19.07, -110.26, 197, 0.53, 'grotto', 1],

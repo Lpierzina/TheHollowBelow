@@ -7,6 +7,7 @@ import { placedBoxes, type Placed } from '../../src/world/props.ts';
 import { CLIMBS, DIGS, INTERACTS, PICKUPS, ROUTES, SPAWNS, WAYLIGHTS } from '../../src/world/entities.ts';
 import { OUT, propTable } from './common.ts';
 
+import { seen } from '../check/free.ts';
 const D = Math.PI / 180, table = propTable(), missing = new Set<string>();
 function march(x: number, y: number, z: number, dx: number, dy: number, dz: number, max: number): number {
   const pr = primsIn(Math.min(x, x + dx * max) - 1, Math.min(y, y + dy * max) - 1, Math.min(z, z + dz * max) - 1, Math.max(x, x + dx * max) + 1, Math.max(y, y + dy * max) + 1, Math.max(z, z + dz * max) + 1);
@@ -33,7 +34,7 @@ for (const q of PLACEMENTS) {
     // start beyond the central pillar
     const t = march(x + Math.sin(ang) * 14, y, z + Math.cos(ang) * 14, Math.sin(ang), 0, Math.cos(ang), 40);
     if (t < 4) continue;
-    x += Math.sin(ang) * (14 + t); z += Math.cos(ang) * (14 + t); yaw = ang + Math.PI;
+    x += Math.sin(ang) * (14 + t); z += Math.cos(ang) * (14 + t); { const e = 0.45, gx = rock(x + e, y, z) - rock(x - e, y, z), gz = rock(x, y, z + e) - rock(x, y, z - e), out = Math.atan2(-gx, -gz), off = Math.atan2(Math.sin(out - ang - Math.PI), Math.cos(out - ang - Math.PI)); yaw = ang + Math.PI + (Math.hypot(gx, gz) > 0.1 ? Math.max(-0.9, Math.min(0.9, off)) : 0); } if (seen({ prop: q.prop, p: [x, y, z], r: [0, yaw, 0], s: [q.s, q.s, q.s], region: q.region, solid: false }, table) < 0.35) continue; // growing straight out of the face it sits on, and not out of a corner
     if (Math.hypot(x + 52, z + 150) < 8 || Math.hypot(x + 52, z + 104) < 8) continue; // keep the road clear
   } else if (q.seat) {
     const i = table[q.prop], sx = q.s * (q.sv?.[0] ?? 1), sy = q.s * (q.sv?.[1] ?? 1), sz = q.s * (q.sv?.[2] ?? 1);

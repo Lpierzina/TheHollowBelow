@@ -60,7 +60,8 @@ in `src/world/mill.ts`.
 
 Waterfalls are listed in `src/world/layout.ts`. `npx tsx tools/world/bakeFalls.ts` lets the water run down the finished rock, strand by strand, and writes where it clings, leaves the
 edge, strikes a ledge and lands to `public/assets/world/falls.hbz`. The rock is worn where the water runs, so this comes first of all world bakes:
-`bakeFalls`, `calm` (after something that hangs on a wall of the first two levels, or a timber frame, has moved), `bakeMesh`, `ledges` (trees on the mountain, after its shape in `src/world/cliff.ts` has changed), `dress` (loose rock, dripstone and crystal of the first two levels, after `src/world/hewn.ts` or `src/world/built.ts` has changed), `bakePlace`, `bakeNav human` and `small`, `bakeLight`, `bakeMap`, `bakeWater` (where drips fall). `src/render/world/water.ts` draws sheets, foam, spray, mist and wet rock from it, and
+`bakeFalls`, `calm` (after something that hangs on a wall, or a timber frame, has moved), `bakeMesh`, `ledges` (trees on the mountain, after its shape in `src/world/cliff.ts` has changed), `dress` (loose rock, dripstone and crystal of the first two levels, after `src/world/hewn.ts` or `src/world/built.ts` has changed), `bakePlace`, `bakeNav human` and `small`, `bakeLight`, `bakeMap`, `bakeWater` (where drips fall). The columns of the third level are described once, in `src/world/basalt.ts`, for the rock and for its surface alike: the joints that are drawn lie where the rock is cut. Its halls, with their windows, niches, domes and breaches, are
+in `src/world/built.ts`, and the surface takes their measures from there. `src/render/world/water.ts` draws sheets, foam, spray, mist and wet rock from it, and
 `src/app/soundscape.ts` takes the places the sound comes from.
 
 ### Prop kits: material library

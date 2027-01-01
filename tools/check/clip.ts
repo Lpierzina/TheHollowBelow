@@ -50,10 +50,10 @@ export async function clips(): Promise<Found[]> {
 /** Materials that fade out by themselves when the camera comes near (materials.ts). */
 const FADES = new Set([...SOFT, 'shroom_cap', 'shroom_stem', 'bark', 'crystal', 'canvas', 'straw']);
 /** Stands a person or an animal all over the walkable ground, looks every way with the game's own camera distances, and reports scenery that would reach through the front of the lens (12 cm ahead, 26 by 15 cm) and be cut open. */
-export async function lens(spots = 5000): Promise<{ looks: number; cut: { prop: string; p: readonly number[]; region: string; n: number; at: number[]; part: number[] }[] }> {
+export async function lens(spots = 5000, from = 5): Promise<{ looks: number; cut: { prop: string; p: readonly number[]; region: string; n: number; at: number[]; part: number[] }[] }> {
   const w = await loadWorld(), surf = await surfaces(FADES), placed = JSON.parse(read('world/placed.json').toString()) as Placed[], grid = new Map<string, number[]>(), C = 0.5, v = new Vector3(), hits = new Map<number, { n: number; at: number[]; part: number[] }>(); let looks = 0;
   placed.forEach((q, i) => { const M = matrixOf(q); for (const [x, y, z] of surf.get(q.prop) ?? []) { v.set(x, y, z).applyMatrix4(M); const k = `${Math.floor(v.x / C)},${Math.floor(v.y / C)},${Math.floor(v.z / C)}`; let l = grid.get(k); if (!l) grid.set(k, (l = [])); l.push(v.x, v.y, v.z, i); } });
-  w.phys.setFlags(() => false); w.phys.step(); let seed = 5; const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  w.phys.setFlags(() => false); w.phys.step(); let seed = from; const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
   // spots: beside the props themselves, where the trouble would be, on ground that can be stood on
   for (let s = 0; s < spots; s++) {
     const q = placed[Math.floor(rnd() * placed.length)], human = s % 3 > 0, a = rnd() * 6.28, d = rnd() * 3.5, n = w.nav.nearest(human ? 'human' : 'small', { x: q.p[0] + Math.sin(a) * d, y: q.p[1], z: q.p[2] + Math.cos(a) * d }, 0.6); if (!n) continue; const g = w.phys.ground(n.x, n.y + 0.3, n.z, 0, 2); if (!Number.isFinite(g)) continue;

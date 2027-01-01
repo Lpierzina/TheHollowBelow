@@ -34,9 +34,10 @@ test('scenery is solid where it looks solid', async () => {
 }, 60_000);
 
 test('the camera does not cut the scenery open', async () => {
-  const r = await lens(7000), cut = r.cut.filter((c) => !DOOR.has(c.prop)); expect(r.looks).toBeGreaterThan(30_000);
-  expect(cut.filter((c) => c.n > 12).map((c) => `${c.prop} at ${c.p.map((v) => v.toFixed(1)).join(' ')}: ${c.n} times, ${c.part.join(' ')}`)).toEqual([]); expect(cut.reduce((t, c) => t + c.n, 0) / r.looks).toBeLessThan(0.004);
-}, 60_000);
+  // three samples: ten looks are taken from every spot, so one unlucky spot beside a rail would pass for a fault
+  const sum = new Map<string, number>(), part = new Map<string, string>(); let looks = 0, cuts = 0; for (const from of [5, 101, 2024]) { const r = await lens(7000, from); expect(r.looks).toBeGreaterThan(30_000); looks += r.looks; for (const c of r.cut) { if (DOOR.has(c.prop)) continue; const k = `${c.prop} at ${c.p.map((v) => v.toFixed(1)).join(' ')}`; sum.set(k, (sum.get(k) ?? 0) + c.n); part.set(k, c.part.join(' ')); cuts += c.n; } }
+  expect([...sum].filter(([, n]) => n / 3 > 12).map(([k, n]) => `${k}: ${n} times, ${part.get(k)}`)).toEqual([]); expect(cuts / looks).toBeLessThan(0.004);
+}, 90_000);
 
 test('nobody sees past a blocked passage', async () => { const g = await gaps(); expect(g.length).toBeGreaterThan(16); expect(g.filter((x) => x.gap > 0.06)).toEqual([]); }, 60_000);
 

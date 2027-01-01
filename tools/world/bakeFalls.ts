@@ -36,7 +36,7 @@ for (const [n, f] of FALLS.entries()) {
   }
   // a column that got caught high up while the rest went on is dropped, and follows its neighbour unseen
   const ends = path.filter((p) => p.length > 8).map((p) => p[p.length - 1].p[1]).sort((a, b) => a - b), usual = ends[ends.length >> 1];
-  const pos = new Float32Array(cols * rows * 3), info = new Float32Array(cols * rows * 4), good = path.map((p) => p.length > 8 && p[p.length - 1].p[1] < usual + Math.max(2, H * 0.12));
+  const pos = new Float32Array(cols * rows * 3), info = new Float32Array(cols * rows * 4), long = path.filter((p) => p.length > 8).map((p) => p[p.length - 1].t).sort((a, b) => a - b), good = path.map((p) => p.length > 8 && p[p.length - 1].p[1] < usual + Math.max(2, H * 0.12) && p[p.length - 1].t < long[long.length >> 1] * 2.4); /* (one that came to lie on a ledge is not followed further) */
   for (let c = 0; c < cols; c++) { // an edge column that started in rock follows its neighbour, unseen
     let q = c; if (!good[c]) { for (let k = 1; k < cols; k++) { if (good[c - k]) { q = c - k; break; } if (good[c + k]) { q = c + k; break; } } } const p = path[q], L = p[p.length - 1].l; let k = 0;
     for (let r = 0; r < rows; r++) { const l = L * (r / (rows - 1)) ** 1.25; while (k < p.length - 2 && p[k + 1].l < l) k++; const a = p[k], b = p[k + 1], m = Math.min(1, Math.max(0, (l - a.l) / Math.max(1e-6, b.l - a.l))), i = r * cols + c; for (let e = 0; e < 3; e++) pos[i * 3 + e] = a.p[e] + (b.p[e] - a.p[e]) * m; info[i * 4] = a.t + (b.t - a.t) * m; info[i * 4 + 1] = a.foam + (b.foam - a.foam) * m; info[i * 4 + 3] = good[c] ? 1 : 0; }

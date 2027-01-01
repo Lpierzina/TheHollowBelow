@@ -1,9 +1,10 @@
+import { columns, crown, crowned, flowAt, hanging, type Memo } from './basalt.ts';
 import { BUILT } from './built.ts';
 import { HITCHES } from './calm.ts';
 import { mountain } from './cliff.ts';
-import { hewn, ribs } from './hewn.ts';
+import { hewn, quiet, ribs } from './hewn.ts';
 import { OPS, type Face, type Op, type Style } from './layout.ts';
-import { fbm3, hash3, noise3 } from './noise.ts';
+import { fbm3, noise3 } from './noise.ts';
 
 /**
  * Rock field. value > 0 inside rock, < 0 in open space, roughly metric near the surface.
@@ -17,7 +18,7 @@ export interface Prim {
   d: (x: number, y: number, z: number) => number;
 }
 
-const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
+const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
 /** Smooth max: rounds the junction between walls and floors. */
 const smax = (a: number, b: number, k: number) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * 0.25; };
 
@@ -41,26 +42,21 @@ export function wallNoise(st: Style, x: number, y: number, z: number): number {
   if (w.amp2) n += w.amp2 * noise3(x * 0.9, y * 1.15, z * 0.9);
   return n;
 }
-/** Where people and animals stand and walk in the chasm: the relief is held back here so rims, doorways and paths keep their shape. */
-const CALM: readonly (readonly [number, number, number, number, number, number])[] = [
-  [-68, -31, -111, -36, -25.6, -90], [-70, -33, -164, -34, -26, -149.5], [-61, -31, -138, -43, -26, -121], [-37, -24, -136.5, -26, -18, -117.5], [-81, -35.5, -131, -57, -28, -117], [-46, -37.5, -152, -34.5, -30, -135.5],
+/** Where people and animals stand and walk in the chasm, and the height of the ground there: the relief is held back here so rims, doorways and paths keep their shape. */
+const CALM: readonly (readonly [number, number, number, number, number, number, number])[] = [
+  [-68, -31, -111, -36, -25.6, -90, -29], [-70, -33, -164, -34, -26, -149.5, -30.6], [-61, -31, -138, -43, -26, -121, -29.2], [-37, -24, -136.5, -26, -18, -117.5, -22], [-81, -35.5, -131, -57, -28, -117, -33], [-46, -37.5, -152, -34.5, -30, -135.5, -35.5],
 ];
-/**
- * Relief of the great cliffs: uneven beds that jut out and step back, broken by upright joints into blocks, with a
- * shadowed undercut below each lip. Positive opens space, in metres, about -1.2 to 1.2.
- */
-function crag(x: number, y: number, z: number): number {
-  let near = 1e9; for (const b of CALM) { const dx = Math.max(b[0] - x, 0, x - b[3]), dy = Math.max(b[1] - y, 0, y - b[4]), dz = Math.max(b[2] - z, 0, z - b[5]); near = Math.min(near, dx * dx + dy * dy + dz * dz); }
-  const calm = 0.3 + 0.7 * clamp((Math.sqrt(near) - 0.4) / 3, 0, 1);
-  // beds dip and wander; their thickness runs from about one metre to four
-  const lie = y + (x * 0.6 - z) * 0.07 + noise3(x * 0.045, y * 0.03, z * 0.045) * 2.4, b = lie * 0.40 + noise3(3.7, lie * 0.13, 8.3) * 1.1, k = Math.floor(b), f = b - k;
-  const step = (i: number): number => { // how far bed i, and the block of it at this place, stands back
-    const u = x * 0.36 + noise3(x * 0.2, i * 1.7, z * 0.2) * 0.7 + i * 3.17, v = z * 0.36 + noise3(z * 0.2, i * 2.3, x * 0.2) * 0.7 - i * 1.93, a = Math.floor(u), c = Math.floor(v), p = u - a, q = v - c, e = Math.min(p, 1 - p, q, 1 - q);
-    return (hash3(i, 17, 5) - 0.5) * 1.5 + (hash3(a, i, c) - 0.5) * 1.15 + 0.42 * (1 - clamp(e / 0.13, 0, 1)) * (hash3(a, i + 41, c) > 0.35 ? 1 : 0);
-  };
-  // the top of a bed slopes back into the one above, its underside is cut in sharply
-  const t = clamp((f - 0.72) / 0.28, 0, 1), s = step(k) * (1 - t * t) + step(k + 1) * t * t + 0.35 * clamp(1 - f / 0.16, 0, 1);
-  return s * calm;
+/** The small shelves on which something grows. */
+const SHELVES: readonly (readonly [number, number, number, number, number])[] = OPS.flatMap((o) => (o.k === 'ledge' && o.crag && o.hx < 4.6 && o.top > -26 ? [[o.c[0], o.c[2], o.hx + 2, o.hz + 2, o.top] as const] : []));
+/** Beside a way, up to above head height, and over those shelves the rock comes no further in than it ever did. */
+const beside = (x: number, y: number, z: number): boolean => CALM.some((b) => y > b[6] - 0.6 && y < b[6] + 3.4 && x > b[0] - 3 && x < b[3] + 3 && z > b[2] - 3 && z < b[5] + 3) || SHELVES.some((b) => y > b[4] - 0.6 && y < b[4] + 4.2 && Math.abs(x - b[0]) < b[2] && Math.abs(z - b[1]) < b[3]);
+/** The unevenness the walls by the ways had before they were cut into columns, in metres, positive opens space. */
+const uneven = (x: number, y: number, z: number): number => (1 - Math.abs(noise3(x * 0.3, y * 0.75, z * 0.3)) * 2) * 0.2 + noise3(x * 0.8, y * 0.6, z * 0.8) * 0.3;
+/** Basalt over a face that lies `plain` deep in the rock here (positive inside): columns below, the lumpy crown of the flow above them. `deep` is the same measure anywhere else. */
+function basalt(x: number, y: number, z: number, plain: number, deep: (x: number, y: number, z: number) => number, memo: Memo, most: number, least: (y: number) => number): number {
+  if (Math.abs(plain) > 3.4) return plain; const f = flowAt(x, y, z)[1], e = crowned(f); let d = 0;
+  if (e < 1) d += (1 - e) * columns(x, y, z, deep, memo, most, least); if (e > 0) d += e * (plain - Math.max(crown(x, y, z, f) * most, least(y)));
+  return d + (plain - d) * clamp((Math.abs(plain) - 2) / 1.4, 0, 1);
 }
 const floorNoise = (st: Style, x: number, z: number) => WALL[st].floor * (noise3(x * 0.55, 3.3, z * 0.55) + 0.5 * noise3(x * 1.4, 8.1, z * 1.4));
 
@@ -92,12 +88,17 @@ function build(op: Op): Prim {
       };
     }
     case 'void': {
-      const { c, hx, hz, y0, y1, r, style } = op, rough = op.crag ?? 0;
-      const big = style === 'cave';
+      const { c, hx, hz, y0, y1, r, style } = op, rough = op.crag ?? 0, memo: Memo = new Map();
+      const big = style === 'cave', slow = (x: number, y: number, z: number): number => noise3(x * 0.055, y * 0.045, z * 0.055) * 3 + noise3(x * 0.17, y * 0.11, z * 0.17) * 1.7, deep = (x: number, y: number, z: number): number => boxDist(x - c[0], z - c[2], hx, hz, r) - slow(x, y, z);
       return {
         op, carve: true, style, box: [c[0] - hx - 7, y0 - 1, c[2] - hz - 7, c[0] + hx + 7, y1 + 7, c[2] + hz + 7],
         d: (x, y, z) => {
-          const n = big ? noise3(x * 0.055, y * 0.045, z * 0.055) * 3 + noise3(x * 0.17, y * 0.11, z * 0.17) * 1.7 + (1 - Math.abs(noise3(x * 0.3, y * 0.75, z * 0.3)) * 2) * (rough ? 0.2 : 0.35) + (rough ? crag(x, y, z) * rough : 0) : wallNoise(style, x, y, z);
+          if (rough) {
+            const n = slow(x, y, z), plain = boxDist(x - c[0], z - c[2], hx, hz, r) - n, near = Math.abs(plain) < 3.4, k = near ? quiet(x, y, z) : 1; let side = k > 0 ? basalt(x, y, z, plain, deep, memo, rough, () => -9) : plain;
+            if (near && (k < 1 || beside(x, y, z))) { const was = plain - uneven(x, y, z); side = was + (side - was) * k; if (beside(x, y, z)) side = Math.min(side, was); }
+            return smax(smax(side, y - y1 - n - (y > y1 - 6 ? hanging(x, y, z) * rough : 0), 5), y0 - y, 0.3);
+          }
+          const n = big ? slow(x, y, z) + (1 - Math.abs(noise3(x * 0.3, y * 0.75, z * 0.3)) * 2) * 0.35 : wallNoise(style, x, y, z);
           return smax(smax(boxDist(x - c[0], z - c[2], hx, hz, r) - n, y - y1 - n, style === 'cave' ? 5 : 0.3), y0 - y, 0.3);
         },
       };
@@ -125,21 +126,26 @@ function build(op: Op): Prim {
       };
     }
     case 'ledge': {
-      const { c, hx, hz, top, bottom, r, style } = op, rough = op.crag ?? 0, rot = ((op.rot ?? 0) * Math.PI) / 180, cs = Math.cos(rot), sn = Math.sin(rot), taper = op.taper ?? 0;
+      const { c, hx, hz, top, bottom, r, style } = op, rough = op.crag ?? 0, memo: Memo = new Map(), rot = ((op.rot ?? 0) * Math.PI) / 180, cs = Math.cos(rot), sn = Math.sin(rot), taper = op.taper ?? 0;
       const pad = Math.max(0, taper * (top - bottom)) + 2;
+      // columns stand straight down from the rim for a few metres, and only then the stumps of others before them
+      const flank = (x: number, y: number, z: number): number => { const a = x - c[0], b = z - c[2], below = Math.max(top - y, 0); return boxDist(a * cs - b * sn, a * sn + b * cs, hx, hz, r) + taper * clamp(below - 3.5, 0, 22.5) - wallNoise(style, x, y, z) * 0.6 * clamp(below / 1.5, 0.12, 1); };
       return {
         op, carve: false, style, box: [c[0] - hx - pad, bottom - 1, c[2] - hz - pad, c[0] + hx + pad, top + 1, c[2] + hz + pad],
         d: (x, y, z) => {
           const lx = (x - c[0]) * cs - (z - c[2]) * sn, lz = (x - c[0]) * sn + (z - c[2]) * cs;
-          const below = Math.max(top - y, 0), n = (rough ? wallNoise(style, x, y, z) * 0.6 - crag(x, y, z) * rough * clamp((below - 0.5) / 2, 0, 1) : wallNoise(style, x, y, z)) * clamp(below / 1.5, 0.12, 1);
+          const below = Math.max(top - y, 0);
+          if (rough) { const plain = flank(x, y, z), k = clamp((below - 0.9) / 0.6, 0, 1), side = k > 0 ? plain * (1 - k) - basalt(x, y, z, -plain, (a, b, e) => -flank(a, b, e), memo, rough, (v) => (v > top - 5.5 ? 0.05 : -9)) * k : plain; return Math.max(smax(side, y - top - floorNoise(style, x, z), WALL[style].round * 0.25 + 0.02), bottom - y); }
+          const n = wallNoise(style, x, y, z) * clamp(below / 1.5, 0.12, 1);
           const side = boxDist(lx, lz, hx, hz, r) + taper * Math.min(below, 26) * (below > 0.8 ? 1 : below / 0.8) * 0.9 - n;
           return Math.max(smax(side, y - top - floorNoise(style, x, z), WALL[style].round * 0.25 + 0.02), bottom - y);
         },
       };
     }
     case 'ramp': {
-      const { a: A, b: B, w, bottom, style } = op, hw = w / 2, bx = B[0] - A[0], bz = B[2] - A[2], L = Math.hypot(bx, bz);
+      const { a: A, b: B, w, bottom, style } = op, rough = style === 'cave' && bottom < -50 ? 0.7 : 0, memo: Memo = new Map(), hw = w / 2, bx = B[0] - A[0], bz = B[2] - A[2], L = Math.hypot(bx, bz);
       const lo = Math.min(A[1], B[1]), hi = Math.max(A[1], B[1]);
+      const flank = (x: number, y: number, z: number): number => { const s = ((x - A[0]) * bx + (z - A[2]) * bz) / L, lat = Math.abs((x - A[0]) * bz - (z - A[2]) * bx) / L, below = Math.max(A[1] + (B[1] - A[1]) * clamp(s / L, 0, 1) - y, 0); return Math.max(lat - hw - clamp(below - 2.5, 0, 14) * 0.14, -s - (A[1] > B[1] ? 1.4 : 0.5), s - L - (B[1] > A[1] ? 1.4 : 0.5)); };
       return {
         op, carve: false, style,
         box: [Math.min(A[0], B[0]) - hw - 2, bottom - 1, Math.min(A[2], B[2]) - hw - 2, Math.max(A[0], B[0]) + hw + 2, hi + 1, Math.max(A[2], B[2]) + hw + 2],
@@ -147,18 +153,21 @@ function build(op: Op): Prim {
           const s = ((x - A[0]) * bx + (z - A[2]) * bz) / L, lat = Math.abs((x - A[0]) * bz - (z - A[2]) * bx) / L, t = clamp(s / L, 0, 1);
           const topY = A[1] + (B[1] - A[1]) * t, below = Math.max(topY - y, 0);
           const n = wallNoise(style, x, y, z) * clamp(below / 2, 0.05, 0.8);
-          const side = Math.max(lat - hw - Math.min(below, 14) * 0.12 - n, -s - (A[1] > B[1] ? 1.4 : 0.5), s - L - (B[1] > A[1] ? 1.4 : 0.5));
-          void lo;
+          let side = Math.max(lat - hw - Math.min(below, 14) * 0.12 - n, -s - (A[1] > B[1] ? 1.4 : 0.5), s - L - (B[1] > A[1] ? 1.4 : 0.5));
+          if (rough && below > 1) { const k = clamp(below - 1, 0, 1), plain = flank(x, y, z); side += (-basalt(x, y, z, -plain, (a, b, e) => -flank(a, b, e), memo, rough, (v) => (v > lo - 2 ? 0 : -9)) - side) * k; }
           return Math.max(smax(side, (y - topY - floorNoise(style, x, z)) * 0.95, 0.15), bottom - y);
         },
       };
     }
     case 'pillar': {
-      const { c, r, y0, y1, flare, style } = op, rough = op.crag ?? 0, R = r + flare * (y1 - y0) + 3;
+      const { c, r, y0, y1, flare, style } = op, rough = op.crag ?? 0, memo: Memo = new Map(), R = r + flare * (y1 - y0) + 3, low = y1 < 0 ? 3.5 : 0;
+      const flank = (x: number, y: number, z: number): number => { const below = Math.max(y1 - y, 0); return Math.hypot(x - c[0], z - c[2]) - r - flare * Math.max(0, below - low) - wallNoise(style, x, y, z) * 0.6 * clamp(below / 1.6, 0.1, 1.5); };
       return {
         op, carve: false, style, box: [c[0] - R, y0 - 1, c[2] - R, c[0] + R, y1 + 1, c[2] + R],
         d: (x, y, z) => {
-          const below = Math.max(y1 - y, 0), n = (rough ? wallNoise(style, x, y, z) * 0.6 - crag(x, y, z) * rough * clamp((below - 0.5) / 2, 0, 1) : wallNoise(style, x, y, z)) * clamp(below / 1.6, 0.1, 1.5);
+          const below = Math.max(y1 - y, 0);
+          if (rough) { const plain = flank(x, y, z), k = clamp((below - 0.9) / 0.6, 0, 1), side = k > 0 ? plain * (1 - k) - basalt(x, y, z, -plain, (a, b, e) => -flank(a, b, e), memo, rough, (v) => (low && v > y1 - 5.5 ? 0.05 : -9)) * k : plain; return Math.max(smax(side, y - y1 - floorNoise(style, x, z), 0.3), y0 - y); }
+          const n = wallNoise(style, x, y, z) * clamp(below / 1.6, 0.1, 1.5);
           return Math.max(smax(Math.hypot(x - c[0], z - c[2]) - r - flare * below - n, y - y1 - floorNoise(style, x, z), 0.3), y0 - y);
         },
       };

@@ -9,17 +9,17 @@ import { hash3, noise3 } from './noise.ts';
  */
 const clamp = (v: number, a = 0, b = 1): number => (v < a ? a : v > b ? b : v), ss = (a: number, b: number, v: number): number => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 
-/** Where there is any: on the first level, and below it as far as the rims of the great chasm. */
+/** Where there is any: everywhere below the mountain, from the mouth of the mine to the First Seal. */
 export function reach(x: number, y: number, z: number): number {
   const first = ss(-33.5, -30.5, x) * ss(80, 78, x) * ss(-14.6, -12.8, y) * ss(19.5, 15, z) * ss(-70, -68, z); if (first >= 1) return 1;
-  return Math.max(first, ss(-84, -82, x) * ss(82, 80, x) * ss(-124, -122, z) * ss(-44, -47, z) * (1 - ss(-38, -42, x) * ss(-92, -97, z)));
+  return Math.max(first, ss(-84, -82, x) * ss(82, 80, x) * ss(-124, -122, z) * ss(-44, -47, z), ss(-132, -135, z), ss(-28, -30, x) * ss(-94, -97, z));
 }
-/** How much of it there is at this place, 0 to 1: none where something hangs on the wall or somebody has to find their footing. */
-export function rugged(x: number, y: number, z: number): number {
-  const k = reach(x, y, z); if (k <= 0) return 0; let near = 1;
-  for (const c of spots(x, z)) { const d = Math.hypot(x - c[0], (y - c[1]) * 0.85, z - c[2]) - c[3]; if (d < 1.3) near = Math.min(near, ss(0, 1.3, d)); if (near <= 0) return 0; }
-  return k * near;
+/** Nothing where something hangs on the wall or somebody has to find their footing, 1 from a step away. */
+export function quiet(x: number, y: number, z: number): number {
+  let near = 1; for (const c of spots(x, z)) { const d = Math.hypot(x - c[0], (y - c[1]) * 0.85, z - c[2]) - c[3]; if (d < 1.3) near = Math.min(near, ss(0, 1.3, d)); if (near <= 0) return 0; } return near;
 }
+/** How much of it there is at this place, 0 to 1. */
+export function rugged(x: number, y: number, z: number): number { const k = reach(x, y, z); return k <= 0 ? 0 : k * quiet(x, y, z); }
 /** The quiet places by the square of four metres they may reach into, so that not all of them are asked every time. */
 const CELL = 4, grid = new Map<number, (readonly [number, number, number, number])[]>(), at = (i: number, j: number): number => (i + 500) * 1000 + j + 500, NONE: (readonly [number, number, number, number])[] = [];
 for (const c of CALM_SPOTS) { const r = c[3] + 1.4; for (let i = Math.floor((c[0] - r) / CELL); i <= Math.floor((c[0] + r) / CELL); i++) for (let j = Math.floor((c[2] - r) / CELL); j <= Math.floor((c[2] + r) / CELL); j++) { const k = at(i, j), l = grid.get(k); if (l) l.push(c); else grid.set(k, [c]); } }
