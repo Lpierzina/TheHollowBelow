@@ -1,6 +1,6 @@
 # What was tested, and what was not
 
-Last full run: 31 December 2026. The browser suites ran against the committed build in `site/`, the one Shadw.cloud serves.
+Last full run: 1 January 2027. The browser suites ran against the committed build in `site/`, the one Shadw.cloud serves.
 Machine: a 4-core Linux container **without a graphics card**. Chromium drew everything in software.
 
 ## Results
@@ -15,7 +15,7 @@ Machine: a 4-core Linux container **without a graphics card**. Chromium drew eve
 | ... `menus` | Mouse capture refused by the browser, settings, credits, map and marks, journal, inventory, world paused behind menus, rebinding, settings kept across a reload, four window sizes, lost focus, F3 opening and closing the performance display | passed |
 | ... `ready` | The first look at ten regions after loading: at most 2 shaders, 12 models and 12 textures may still have to be prepared in one frame | passed; the version before fails it |
 | ... `hosting` | A stand-in for Shadw.cloud's limits (100 requests in 10 seconds, its file types, headers and caching): a first visit, five quick reloads, and a host that refuses or cuts off every asset download once | passed: 25 requests for a visit, 24 for five quick reloads, none refused |
-| `npm run test:chapter` | The whole chapter in the page of the production build, once per pair, with save, leave, Continue at every stage and the secrets | 4 of 4 pairs passed, 0 defeats, 7.5 to 10.2 minutes of play. In one run Kael's scripted player ran out of its own time limit at the lift, because a goblin had led it away; that limit no longer counts the chase |
+| `npm run test:chapter` | The whole chapter in the page of the production build, once per pair, with save, leave, Continue at every stage and the secrets | 4 of 4 pairs passed, 0 defeats, 8.0 to 9.9 minutes of play. In one run Kael's scripted player ran out of its own time limit at the lift, because a goblin had led it away; that limit no longer counts the chase |
 
 The raw picture was searched for broken pixels (negative, infinite or absurdly bright), which bloom turns into a coloured burst, in 42 views
 of the title and all regions at the high preset: none found. Before the fix of 27 December, 40 of the 42 had some.
