@@ -1,40 +1,112 @@
 import type { Spawn } from '../world/entities.ts';
 import type { Actor } from './actor.ts';
 import { Enemy } from './enemy.ts';
-import { angDiff, dist, distXZ, yawTo, type Vec3 } from './math.ts';
+import type { Role } from './gang.ts';
+import { angDiff, damp, dist, distXZ, yawTo, type Vec3 } from './math.ts';
 import type { Physics } from './physics.ts';
 import type { Sim } from './sim.ts';
 
-export type Tactic = 'shoot' | 'flee' | 'hide';
+export type Tactic = 'shoot' | 'flee' | 'hide' | 'jeer';
+/** How it mocks whoever is after it, and how long that takes. */
+const JEERS: [string, number, string][] = [['taunt', 1.5, 'goblin_taunt'], ['moon', 2, 'goblin_rude'], ['beckon', 1.7, 'goblin_laugh']];
 const GOLDEN = 2.39996;
 
 /**
  * A goblin with a bow. It looks for a clear line, takes one shot, runs until rock stands between it and its target,
  * squats there for a moment and then comes out somewhere to do it again. Anyone who gets close makes it run early;
  * chased too often in a row it loses its nerve and stands, which is the time to hit it. The shot is one long draw, two short
- * ones, or three arrows from a flat bow; up close it has an arrow in the fist and the stave across the shins.
+ * ones, or three arrows from a flat bow; up close it has an arrow in the fist and the stave across the shins. Out of sight it does
+ * not simply wait: it puts its head round the edge, looks, and pulls it back. What it does among others of its kind, see `Gang`.
  */
 export class Archer extends Enemy {
   tactic: Tactic = 'shoot'; /** Where it is running to, or the place it means to shoot from. */ spot: Vec3 | null = null;
   /** Seconds left of standing its ground after being chased too often. */ winded = 0;
+  /** Round the edge for a look: which side, where from, where to, and for how long already. */
+  peek: { side: number; home: Vec3; at: Vec3; t: number; long: number } | null = null; private peekT = 1; private jeerT = 0; private cheek = 0; private hushT = 0;
   private t = 0; private slow = 0; private flights = 0; private loosed = false; private scared = false; private think = 0;
   /** Hiding places it could not get to, and where it was a moment ago while running. */
   private readonly shun: Vec3[] = []; private ranAt: Vec3 = { x: 0, y: 0, z: 0 }; private ranT = 0;
   constructor(sp: Spawn, phys: Physics) { super(sp, phys); this.patience = 12; }
 
   protected override chase(sim: Sim, dt: number, visible: Actor | null): void {
-    const T = this.quarry(sim, dt, visible); if (T && this.astray(sim, T, dt)) return; this.crouch = false; this.winded -= dt; this.think -= dt; this.care = this.winded > 0 ? 0.45 : 1; // out of breath it is no longer so nimble
+    const T = this.quarry(sim, dt, visible), role = sim.gang.of(this); if (this.tactic !== 'hide' || !T) this.peek = null; this.extra.peek = damp(this.extra.peek ?? 0, this.peek && this.peek.t > 0 ? this.peek.side : 0, 11, dt); if (T && role?.part !== 'lurk' && this.astray(sim, T, dt)) return; this.crouch = false; this.winded -= dt; this.think -= dt; this.care = this.winded > 0 ? 0.45 : 1; // out of breath it is no longer so nimble
     if (!T) { this.tactic = 'shoot'; this.spot = null; this.flights = 0; this.winded = 0; return; }
     this.look = T.chest(); this.chatter(sim);
-    const near = this.nearest(sim);
+    const near = this.nearest(sim); if (role && this.play(sim, dt, T, near, visible, role)) return;
     if (this.loosed) { this.loosed = false; this.flights = 0; this.run(sim, T); }
     else if (this.scared) { this.scared = false; if (this.tactic !== 'flee') this.run(sim, T); }
     switch (this.tactic) {
       case 'shoot': this.aim(sim, dt, T, near); break;
       case 'flee': this.flee(sim, dt, T); break;
       case 'hide': this.hide(sim, dt, T, near, visible); break;
+      case 'jeer': this.tactic = 'shoot'; break;
     }
   }
+  // ---- among others
+  /** One of them sees you, all of them know. */
+  protected override quarry(sim: Sim, dt: number, visible: Actor | null): Actor | null { if (!visible && sim.gang.size > 1 && sim.gang.of(this)) this.lost = Math.min(this.lost, sim.gang.unseen); return super.quarry(sim, dt, visible); }
+  /** For how long it has not seen anybody. */
+  get blind(): number { return this.lost; }
+  /** Something new to do: whatever it was about, it forgets. */
+  orders(_sim: Sim): void { this.spot = null; this.path.clear(); this.t = 0; this.slow = 0; this.flights = 0; this.loosed = this.scared = false; this.jeerT = 0.3 + Math.random() * 0.5; this.cheek = 0; this.tactic = 'shoot'; this.think = 0; if (this.action && !this.action.atk && this.stagger <= 0) this.action = null; }
+  /** Away, and down. */
+  bolt(sim: Sim): void { const T = this.target; this.winded = 0; this.flights = 0; this.loosed = this.scared = false; if (!T || !this.alive || this.caught || this.stagger > 0) return; if (this.action?.atk && this.action.t > this.action.atk.windup * 0.6) { this.scared = true; return; } this.action = null; this.run(sim, T); }
+  /** Its part in the game with the bait. False: as if it were alone. */
+  private play(sim: Sim, dt: number, T: Actor, near: Actor | null, visible: Actor | null, r: Role): boolean {
+    const hit = this.scared, shot = this.loosed; switch (r.part) {
+      case 'bait': {
+        this.scared = this.loosed = false; if (!r.led && (hit || (this.tactic === 'jeer' && distXZ(T.p, this.p) < 6.2) || (near && distXZ(near.p, this.p) < 4))) { r.led = true; r.ledT = 0; this.spot = null; this.path.clear(); sim.sfx('goblin_laugh', this.p, 1); }
+        if (r.led) { // after me, after me
+          if (!r.post) { r.post = this.cover(sim, T) ?? { ...this.home }; } if (this.tactic !== 'hide') { this.tactic = 'flee'; if (this.go(sim, r.post, this.def.run, dt)) this.squat(r.post); else if (this.exposed(sim, T, this.p) && distXZ(T.p, this.p) > 7.5 && distXZ(this.p, r.post) > 3) this.look = T.chest(); return true; }
+          this.lie(sim, dt, T, visible, true); return true;
+        }
+        if (this.tactic !== 'jeer') { if (this.tactic === 'hide') this.peek = null; if (this.go(sim, r.stage!, this.def.run * 0.8, dt) || (distXZ(this.p, r.stage!) < 3.5 && this.clear(sim, this.p, T))) { this.tactic = 'jeer'; this.jeerT = 0.15; } else { this.tactic = 'shoot'; } return true; }
+        this.jeer(sim, dt, T); return true;
+      }
+      case 'lurk': {
+        this.loosed = false; if (hit) { this.scared = false; sim.gang.found(sim, this); return true; } if (this.tactic !== 'hide') { if (!r.post && this.think <= 0) { this.think = 0.7; r.post = this.cover(sim, T); } this.tactic = 'flee'; if (!r.post) { this.crouch = true; this.walkMove(0, 0, this.def.accel, dt); this.face(yawTo(this.p, T.p), this.def.turn, dt); return true; } if (this.go(sim, r.post, this.def.run * 0.9, dt)) this.squat(r.post); return true; }
+        if (this.lie(sim, dt, T, visible, true) && this.think <= 0) { this.think = 1.2; const to = this.cover(sim, T); if (to) { r.post = to; this.tactic = 'flee'; this.path.clear(); } } return true; // seen where it squats: somewhere else, then
+      }
+      case 'rush': {
+        if (r.late > 0) { this.scared = this.loosed = false; this.look = T.chest(); this.walkMove(0, 0, this.def.accel, dt); this.face(yawTo(this.p, T.p), this.def.turn, dt); this.extra.peek = 0; return true; }
+        if (shot) { this.loosed = false; r.blows++; } if (r.blows >= 2 || hit) { r.part = 'rest'; this.scared = false; this.winded = 0; this.flights = 0; this.run(sim, T); return true; }
+        this.tactic = 'shoot'; this.winded = Math.max(this.winded, 0.3); if (!r.knife) return false; // stands and shoots, and does not run from anybody until it is over
+        const gap = distXZ(this.p, T.p) - T.radius - this.radius * 0.6, yaw = yawTo(this.p, T.p), off = Math.abs(angDiff(yaw, this.yaw)); if (gap > 9 || !this.reachable(T)) { r.knife = false; return false; }
+        if (gap < 1.55) { this.face(yaw, this.def.turn, dt); const k = sim.mayAttack(this) && off < 0.7 ? this.option(gap, off) : null; if (k && !k.proj) { r.blows++; this.launch(sim, k, yaw); } else this.steer(sim, yaw + r.side * 1.5, this.def.walk * 1.5, dt, yaw); return true; }
+        if (this.clear(sim, this.p, T) && gap < 6) this.steer(sim, yaw + r.side * Math.min(0.9, gap * 0.2), this.def.run * 0.95, dt); else this.go(sim, T.p, this.def.run, dt); return true;
+      }
+      case 'rest': if (this.tactic !== 'hide') return false; this.scared = this.loosed = false; if (hit || (near && distXZ(near.p, this.p) < (near.crouch ? 1.8 : 3) && this.slow > 0.25)) { this.run(sim, near ?? T); return true; } this.lie(sim, dt, T, visible, false); return true;
+    }
+  }
+  private squat(at: Vec3): void { this.tactic = 'hide'; this.slow = 0; this.spot = { ...at }; this.peek = null; this.peekT = 0.5 + Math.random() * 1.1; }
+  /** In plain sight and very pleased with itself. An arrow now and then, so that nobody gets the idea of just waiting. */
+  private jeer(sim: Sim, dt: number, T: Actor): void {
+    const yaw = yawTo(this.p, T.p), flat = distXZ(this.p, T.p); this.walkMove(0, 0, this.def.accel, dt); this.face(yaw, this.def.turn, dt); if ((this.jeerT -= dt) > 0 || Math.abs(angDiff(yaw, this.yaw)) > 0.35) return;
+    if (!this.clear(sim, this.p, T)) { this.tactic = 'shoot'; this.jeerT = 0.2; const r = sim.gang.of(this), v = this.vantage(sim, T); if (r && v) r.stage = v; return; }
+    if (this.cheek >= 2 && flat > 5 && flat < 14 && sim.mayAttack(this)) { const k = this.option(flat, 0); if (k?.proj) { this.cheek = 0; this.jeerT = 0.5; this.launch(sim, k, yaw); return; } }
+    this.mock(sim); if (T === sim.actor || flat < 12) sim.gang.mocked(sim, this);
+  }
+  private mock(sim: Sim): void { const j = JEERS[(this.cheek + this.uid + Math.floor(Math.random() * 2)) % JEERS.length]; this.cheek++; this.begin(j[0], j[1]); sim.sfx(j[2], this.p, 1); this.jeerT = 0.35 + Math.random() * 0.8; }
+  /** Out of sight, with a look round the edge every now and then. True when it can be seen where it sits. */
+  private lie(sim: Sim, dt: number, T: Actor, visible: Actor | null, keen: boolean): boolean {
+    this.crouch = true; this.slow += dt; const yaw = yawTo(this.p, T.p), p = this.peek; this.hushT -= dt;
+    if (p) {
+      p.t += dt; const out = p.t > 0 && p.t < p.long, to = out ? p.at : p.home, d = distXZ(this.p, to); if (d > 0.06) this.steer(sim, yawTo(this.p, to), Math.min(2.2, d * 7), dt, yaw); else this.walkMove(0, 0, this.def.accel, dt); this.face(yaw, this.def.turn, dt);
+      if (out && p.t > 0.45 && distXZ(T.p, this.p) < 14 && Math.abs(angDiff(yawTo(T.p, this.p), T === sim.actor ? sim.camYaw : T.yaw)) < 0.16 && this.clear(sim, this.p, T)) { p.t = p.long; if (this.hushT <= 0) { this.hushT = 5; sim.sfx('goblin_curious', this.p, 0.6); } } // they are looking straight at it
+      if (p.t > p.long + 0.4) { this.peek = null; this.peekT = (keen ? 0.9 : 1.3) + Math.random() * 1.6; } return false;
+    }
+    this.walkMove(0, 0, this.def.accel, dt); this.face(yaw, this.def.turn * 0.6, dt); if ((this.peekT -= dt) <= 0 && this.slow > 0.3) { this.peek = this.edge(sim, T); if (!this.peek) this.peekT = 1.4; } return !!visible && this.slow > 0.5;
+  }
+  /** How far it has to lean, and to which side, to get one eye past whatever it sits behind. */
+  private edge(sim: Sim, T: Actor): Archer['peek'] {
+    const y = yawTo(this.p, T.p), lx = Math.cos(y), lz = -Math.sin(y), eye = { x: T.p.x, y: T.p.y + T.height * 0.92, z: T.p.z }, first = Math.random() < 0.5 ? 1 : -1; let best: Archer['peek'] = null, bd = 9;
+    for (const s of [first, -first]) for (let k = 0.3; k < Math.min(1.5, bd); k += 0.2) {
+      const x = this.p.x + lx * s * k, z = this.p.z + lz * s * k; if (sim.phys.cast(this.p.x, this.p.y + 0.5, this.p.z, lx * s, 0, lz * s, k + this.radius * 0.7) >= 0) break; const g = sim.phys.ground(x, this.p.y + 0.4, z, 0.2, 1.1); if (!Number.isFinite(g)) break;
+      if (!sim.phys.sees(eye, { x, y: this.p.y + 0.92, z })) continue; const go = Math.max(0, k - 0.2); best = { side: s, home: { ...this.p }, at: { x: this.p.x + lx * s * go, y: this.p.y, z: this.p.z + lz * s * go }, t: -0.05, long: 0.85 + Math.random() * 0.7 }; bd = k; break;
+    }
+    return best;
+  }
+  // ---- alone
   /** Whoever is close enough to be frightening. */
   private nearest(sim: Sim): Actor | null { let b: Actor | null = null, d = 1e9; for (const a of sim.party) if (a.alive && sim.visibility(a) > 0 && Math.abs(a.p.y - this.p.y) < 2.4) { const q = distXZ(a.p, this.p); if (q < d) { d = q; b = a; } } return d < 4.4 ? b : null; }
   private clear(sim: Sim, from: Vec3, T: Actor): boolean { return sim.phys.sees({ x: from.x, y: from.y + this.height * 0.8, z: from.z }, T.chest()); }
@@ -72,12 +144,12 @@ export class Archer extends Enemy {
     }
     if (this.go(sim, this.spot, this.def.run, dt)) {
       if (this.t > 0.8 && distXZ(this.p, this.spot) > 0.25 && this.exposed(sim, T, this.p)) { this.t = Math.min(this.t, 1.8); this.steer(sim, yawTo(this.p, this.spot), 1.8, dt); return; } // tuck in the last elbow
-      this.tactic = 'hide'; this.t = 1.3 + Math.random() * 1.7; this.slow = 0; this.face(yawTo(this.p, T.p), this.def.turn, dt); }
+      this.squat(this.p); this.peekT = 0.35 + Math.random() * 0.5; this.t = 1.6 + Math.random() * 1.7; this.face(yawTo(this.p, T.p), this.def.turn, dt); }
   }
   private hide(sim: Sim, dt: number, T: Actor, near: Actor | null, visible: Actor | null): void {
-    this.crouch = true; this.t -= dt; this.slow += dt; this.walkMove(0, 0, this.def.accel, dt); this.face(yawTo(this.p, T.p), this.def.turn * 0.6, dt);
+    this.t -= dt; const open = this.lie(sim, dt, T, visible, false);
     if (near && distXZ(near.p, this.p) < (near.crouch ? 1.8 : 3.4) && this.slow > 0.25) { this.run(sim, near); return; } // footsteps round the corner
-    if (this.t <= 0 || (visible && this.slow > 0.5)) { this.tactic = 'shoot'; this.spot = null; this.think = 0; }
+    if ((this.t <= 0 && !this.peek) || open) { this.peek = null; this.tactic = 'shoot'; this.spot = null; this.think = 0; if (this.cheek < 1 && !near && distXZ(T.p, this.p) > 6 && this.clear(sim, this.p, T)) this.mock(sim); else this.cheek = Math.random() < 0.4 ? 0 : 1; }
   }
 
   /** Ground around a point that is part of the walkable world, on a loose spiral. */
@@ -93,14 +165,14 @@ export class Archer extends Enemy {
   }
   private pick(sim: Sim, list: { p: Vec3; s: number }[], max: number, shy: Actor | null): Vec3 | null { list.sort((a, b) => a.s - b.s); for (const c of list.slice(0, 5)) if (this.way(sim, c.p, shy) < max) return c.p; return null; }
   /** Whether someone could see any part of it standing at `p`. */
-  private exposed(sim: Sim, a: Actor, p: Vec3): boolean { const e = { x: a.p.x, y: a.p.y + a.height * 0.92, z: a.p.z }; return sim.phys.sees(e, { x: p.x, y: p.y + 0.95, z: p.z }) || sim.phys.sees(e, { x: p.x, y: p.y + 0.4, z: p.z }); }
+  exposed(sim: Sim, a: Actor, p: Vec3): boolean { const e = { x: a.p.x, y: a.p.y + a.height * 0.92, z: a.p.z }; return sim.phys.sees(e, { x: p.x, y: p.y + 0.95, z: p.z }) || sim.phys.sees(e, { x: p.x, y: p.y + 0.4, z: p.z }); }
   /** The handiest place that `from` cannot see, not even the tips of its ears. */
   cover(sim: Sim, from: Actor): Vec3 | null {
     const other = sim.party.find((a) => a !== from && a.alive), list: { p: Vec3; s: number }[] = [], ux = (this.p.x - from.p.x), uz = (this.p.z - from.p.z), ul = Math.hypot(ux, uz) || 1;
     for (const p of this.around(sim, 34, 2.2, 13)) {
-      const far = distXZ(p, from.p); if (far < 4.5 || this.shun.some((q) => distXZ(q, p) < 3) || this.exposed(sim, from, p)) continue; const sx = (p.z - from.p.z) / far * 0.4, sz = -(p.x - from.p.x) / far * 0.4, edge = this.exposed(sim, from, { x: p.x + sx, y: p.y, z: p.z + sz }) || this.exposed(sim, from, { x: p.x - sx, y: p.y, z: p.z - sz });
+      const far = distXZ(p, from.p); if (far < 4.5 || this.shun.some((q) => distXZ(q, p) < 3) || this.exposed(sim, from, p)) continue; const sx = (p.z - from.p.z) / far * 0.4, sz = -(p.x - from.p.x) / far * 0.4, edge = this.exposed(sim, from, { x: p.x + sx, y: p.y, z: p.z + sz }) || this.exposed(sim, from, { x: p.x - sx, y: p.y, z: p.z - sz }), sill = !edge && (this.exposed(sim, from, { x: p.x + sx * 2.5, y: p.y, z: p.z + sz * 2.5 }) || this.exposed(sim, from, { x: p.x - sx * 2.5, y: p.y, z: p.z - sz * 2.5 })); /* something to look past */
       const d = distXZ(p, this.p), toward = ((p.x - this.p.x) * ux + (p.z - this.p.z) * uz) / (ul * (d || 1));
-      list.push({ p, s: d + Math.max(0, 9 - far) + (toward < -0.3 ? 6 : 0) + (edge ? 5 : 0) + (other && sim.phys.sees(other.chest(), { x: p.x, y: p.y + 0.9, z: p.z }) ? 4 : 0) + Math.random() * 2 });
+      list.push({ p, s: d + Math.max(0, 9 - far) + (toward < -0.3 ? 6 : 0) + (edge ? 5 : sill ? -2.5 : 0) + (sim.foes.some((f) => f !== this && f instanceof Archer && f.alive && f.spot && distXZ(f.spot, p) < 2.2) ? 5 : 0) + (other && sim.phys.sees(other.chest(), { x: p.x, y: p.y + 0.9, z: p.z }) ? 4 : 0) + Math.random() * 2 });
     }
     return this.pick(sim, list, 21, from);
   }
@@ -114,14 +186,17 @@ export class Archer extends Enemy {
   private brave(a: object): boolean { if (this.shotOf !== a) { this.shotOf = a; this.dare = Math.random() < 0.42 - 0.5 * this.nerve; } return this.dare; }
   private shotOf: object | null = null; private dare = false;
   protected override act(sim: Sim, dt: number): void {
-    const a = this.action!, k = a.atk;
+    const a = this.action!, k = a.atk; if (!k || k.proj) this.crouch = false; if (!k && this.target && JEERS.some((j) => j[0] === a.name) && distXZ(this.target.p, this.p) < 5.6) { this.action = null; this.jeerT = 0; return; } // here they come
     // someone is nearly on top of it and the arrow is not away yet: all but the bold ones think again
     if (k?.proj && !a.fired && a.t < k.windup * 0.85 && this.winded <= 0 && !this.brave(a)) { const n = this.nearest(sim); if (n && distXZ(n.p, this.p) < 2.6 + this.nerve * 1.6) { this.action = null; this.run(sim, n); return; } }
+    if (!k && this.target && this.stagger <= 0) { const y = yawTo(this.p, this.target.p), u = a.t / a.dur; if (a.name === 'moon') this.face(u > 0.04 && u < 0.72 ? y + Math.PI : y, 11, dt); else if (a.name === 'taunt' || a.name === 'beckon' || a.name === 'whistle') this.face(y, 9, dt); }
     super.act(sim, dt);
     if (a.atk?.proj && a.fired && this.action !== a) this.loosed = true;
   }
+  protected override launch(...o: Parameters<Enemy['launch']>): void { super.launch(...o); o[0].gang.struck(o[0]); }
   override take(...o: Parameters<Enemy['take']>): ReturnType<Enemy['take']> {
     const a = this.action, drawing = !!a?.atk?.proj && !a.fired, r = super.take(...o); this.scared = this.winded <= 0;
+    if (JEERS.some((j) => j[0] === a?.name) && this.action === a) this.action = null; // that wiped the grin off its face
     if (drawing && this.action === a && this.stagger <= 0) this.begin('hit', 0.32); // any blow spoils its aim
     return r;
   }

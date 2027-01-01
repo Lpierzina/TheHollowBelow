@@ -279,12 +279,12 @@ export const SPAWNS: Spawn[] = [
   sp('wk3', 'skitterer', [2, -33, -151], 'wk_c'),
   // two guards at the vault gate, for good once beaten
   sp('or1', 'orc', [-65.6, -28.5, -77], 'vault', { yaw: 90, once: true }), sp('or2', 'orc', [-65.6, -28.5, -82], 'vault', { yaw: 90, once: true, guise: 1 }),
-  // archers keep apart from the others, where there is rock to run behind
-  sp('go1', 'goblin', [12, -6, -41], 'uw_e'), sp('go2', 'goblin', [-16.5, -6, -35], 'uw_f'),
-  sp('go3', 'goblin', [52, -19, -100.5], 'gr_e'), sp('go4', 'goblin', [40, -19, -87], 'gr_f'),
-  sp('go5', 'goblin', [-6, -26, -108.5], 'ww_c'), sp('go6', 'goblin', [-35.5, -28, -70.5], 'li_b', { hidden: true }),
-  sp('go7', 'goblin', [-57, -29.1, -128], 'ch_a', { need: ['chasm_bridge'] }), sp('go8', 'goblin', [-63, -30.6, -157], 'ch_e', { hidden: true }),
-  sp('go9', 'goblin', [-10, -33, -159], 'wk_d'), sp('go10', 'goblin', [3.5, -33, -159], 'wk_d'),
+  // goblins keep apart from the others, where there is rock to squat behind, and seldom come alone
+  sp('go1', 'goblin', [12, -6, -41], 'uw_e'), sp('go11', 'goblin', [16.4, -6, -37.8], 'uw_e'), sp('go2', 'goblin', [-16.5, -6, -35], 'uw_f'),
+  sp('go3', 'goblin', [52, -19, -100.5], 'gr_e'), sp('go4', 'goblin', [40, -19, -87], 'gr_e'), sp('go12', 'goblin', [44.5, -19, -90.2], 'gr_e'),
+  sp('go5', 'goblin', [-6, -26, -108.5], 'ww_c'), sp('go13', 'goblin', [-1.4, -26, -112.2], 'ww_c'), sp('go6', 'goblin', [-35.5, -28, -70.5], 'li_b', { hidden: true }),
+  sp('go7', 'goblin', [-57, -29.1, -128], 'ch_a', { need: ['chasm_bridge'] }), sp('go8', 'goblin', [-63, -30.6, -157], 'ch_e', { hidden: true }), sp('go14', 'goblin', [-61.6, -30.6, -152.7], 'ch_e', { hidden: true }),
+  sp('go9', 'goblin', [-10, -33, -159], 'wk_d'), sp('go10', 'goblin', [3.5, -33, -159], 'wk_d'), sp('go15', 'goblin', [-5.7, -33, -162.3], 'wk_d'),
 ];
 
 export interface Pickup { id: string; p: V3; item: string; n: number; prop?: string; region: RegionId; unique?: boolean; secret?: boolean }

@@ -28,11 +28,21 @@ export class Orc extends Enemy {
   get pinned(): boolean { const a = this.action; return a?.name === 'attack2' && this.phase >= 1.4 && this.phase < 2.6; }
 
   override update(sim: Sim, dt: number): void {
+    if (this.deaf) { super.update(sim, dt); return; }
     this.extra.clank = Math.max(0, (this.extra.clank ?? 0) - dt * 3.6); this.rest -= dt; if (this.stagger > 0) this.steady = 6; else this.steady -= dt; if (this.action || this.stagger > 0 || !this.engaged) this.guarding = false;
     if (this.state === 'return') this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.1 * dt);
     this.rung = Math.max(0, this.rung - dt * 0.5); super.update(sim, dt);
   }
 
+  /** Six metres down, and the floor knows it. */
+  protected override landed(sim: Sim): void {
+    super.landed(sim); this.begin('land', 0.85); this.rest = 1.1; this.struck = false; sim.fx('slam', this.p, 1.1, 'orc'); sim.emit({ t: 'shake', amt: 0.75, x: this.p.x, y: this.p.y, z: this.p.z });
+    for (const a of sim.party) if (a.alive && a.mode !== 'fly' && distXZ(a.p, this.p) < 1.9 && Math.abs(a.p.y - this.p.y) < 1.5) sim.hurtActor(a, 9, this, { poise: 20, push: 6 }); // whoever stands right under it is shoved aside
+  }
+  /** On the edge of the gallery: follows them with its eyes, turns after them, and now and then lets the axe speak. */
+  protected override lookOn(sim: Sim, dt: number): void {
+    super.lookOn(sim, dt); this.face(this.post + clamp(angDiff(yawTo(this.p, sim.hero.p), this.post), -0.8, 0.8), this.def.turn * 0.4, dt); this.grunt -= dt; if (this.grunt > 0 || this.action) return; this.grunt = 7 + Math.random() * 9; if (sim.warden?.engaged && Math.random() < 0.6) this.begin('taunt', 1.9); else sim.sfx('orc_idle', this.p, 0.6);
+  }
   // ---- at its post
   protected override idle(sim: Sim, dt: number): void {
     this.crouch = this.guarding = false; this.look = null; if (distXZ(this.p, this.home) > 0.8) { this.go(sim, this.home, this.def.walk, dt); return; }
@@ -50,7 +60,7 @@ export class Orc extends Enemy {
     this.rest = 0.7 + Math.random() * 0.5; if (!this.struck && spread && sim.time - this.roared > 25) { this.roared = sim.time; this.begin('taunt', 1.9); }
   }
   /** The other one is dead. */
-  enrage(sim: Sim): void { if (!this.alive || this.fury) return; this.fury = 1; if (this.state !== 'chase') this.alarm(sim, sim.actor, false); if (!this.action?.atk && this.stagger <= 0) { this.roared = sim.time; this.begin('taunt', 1.6); sim.sfx('orc_alert', this.p, 1); } }
+  enrage(sim: Sim): void { if (!this.alive || this.fury) return; this.fury = 1; if (this.deaf) { this.called = true; return; } if (this.state !== 'chase') this.alarm(sim, sim.actor, false); if (!this.action?.atk && this.stagger <= 0) { this.roared = sim.time; this.begin('taunt', 1.6); sim.sfx('orc_alert', this.p, 1); } }
 
   // ---- fighting
   protected override chase(sim: Sim, dt: number, visible: Actor | null): void {
@@ -58,7 +68,7 @@ export class Orc extends Enemy {
     const d = this.def, flat = distXZ(this.p, T.p), gap = flat - T.radius - this.radius * 0.6, yaw = yawTo(this.p, T.p), off = Math.abs(angDiff(yaw, this.yaw)), los = sim.phys.sees(this.eye(), T.chest()), turn = d.turn * (1 + this.fury * 0.2), can = sim.mayAttack(this);
     this.look = T.chest(); this.chatter(sim); this.dropT -= dt; if (gap < 4 && los) this.holdT -= dt; if (this.holdT <= 0) { this.dropT = 0.9 + Math.random() * 0.6; this.holdT = 3 + Math.random() * 4 + this.nerve * 2; this.extra.stance = Math.random() < 0.5 ? 0 : 1; } this.guarding = gap < 9 && los && this.dropT <= 0;
     // three on the flat of the axe is enough: the butt of it comes straight back
-    if (this.riled && los && gap < 2.4 && off < 0.9) { this.riled = false; this.rung = 0; const k = this.def.attacks[gap < 0.75 && this.cds[2] <= 0 ? 2 : 4]; this.strike(sim, k, yaw, 0.82); return; }
+    if (this.riled && los && (can || !this.band) && gap < 2.4 && off < 0.9) { this.riled = false; this.rung = 0; const k = this.def.attacks[gap < 0.75 && this.cds[2] <= 0 ? 2 : 4]; this.strike(sim, k, yaw, 0.82); return; }
     if (los && can && this.rest <= 0 && this.reachable(T)) { const k = this.choose(gap, off); if (k) { this.strike(sim, k, yaw); return; } }
     // close enough: it turns with whoever is in front of it and lets them come, or gives the other one room
     const hold = can ? 1.5 : 3.1;
@@ -78,7 +88,7 @@ export class Orc extends Enemy {
   }
   private strike(sim: Sim, k: Move, yaw: number, quick = 1): void {
     const A = this.def.attacks, i = A.indexOf(k); this.cds[i] = k.cd * (0.85 + Math.random() * 0.4); for (let j = 0; j < A.length; j++) if (j !== i) this.cds[j] = Math.max(this.cds[j], 0.4);
-    this.did.note(k.anim); this.guarding = false; this.wrench = 0; const q = timed(k, quick); this.rest = q.windup + k.active + k.recover + (0.55 + Math.random() * 0.6) * (this.fury ? 0.4 : 1); this.attack(q, { dirX: Math.sin(yaw), dirZ: Math.cos(yaw) }); sim.sfx('orc_windup', this.p, 1);
+    this.did.note(k.anim); this.guarding = false; this.wrench = 0; const q = timed(k, quick); this.rest = q.windup + k.active + k.recover + (0.55 + Math.random() * 0.6) * (this.fury ? 0.4 : 1) * (this.band ? 2.6 : 1); this.attack(q, { dirX: Math.sin(yaw), dirZ: Math.cos(yaw) }); sim.sfx('orc_windup', this.p, 1);
     this.on = null; let r = Math.random() / (this.fury ? 1.8 : 1); for (const [n, p] of k.then ?? []) { r -= p; if (r < 0) { this.on = n; break; } }
   }
   /** What the swing it is in goes straight on to. */ private on: string | null = null;
@@ -87,7 +97,7 @@ export class Orc extends Enemy {
     if (!k) { if (a.name === 'buck') this.yaw += Math.sin(a.t * 7.5) * 3.2 * dt; if (a.name === 'taunt' && T) this.face(yawTo(this.p, T.p), this.def.turn * 0.6, dt); this.walkMove(0, 0, 12, dt); if (a.t >= a.dur && this.action === a) this.action = null; return; }
     // it follows its mark while the axe goes up, then commits; a step aside in the last moment is enough
     const sure = k.anim === 'attack2' ? 0.66 : 0.72; if (a.t < k.windup * sure && T) { this.face(yawTo(this.p, T.p), this.def.turn * 0.75, dt); a.dirX = Math.sin(this.yaw); a.dirZ = Math.cos(this.yaw); }
-    if (this.on && this.phase > 2.32) { const n = this.def.attacks.find((m) => m.anim === this.on)!; this.on = null; if (T?.alive) { const y = yawTo(this.p, T.p), g = distXZ(this.p, T.p) - T.radius - this.radius * 0.6; if (g >= n.min && g < n.max + 0.4 && Math.abs(angDiff(y, this.yaw)) < 1.1) { this.action = null; this.strike(sim, n, y, 0.72); return; } } }
+    if (this.on && this.phase > 2.32) { const n = this.def.attacks.find((m) => m.anim === this.on)!; this.on = null; if (T?.alive && (!this.band || sim.mayAttack(this))) { const y = yawTo(this.p, T.p), g = distXZ(this.p, T.p) - T.radius - this.radius * 0.6; if (g >= n.min && g < n.max + 0.4 && Math.abs(angDiff(y, this.yaw)) < 1.1) { this.action = null; this.strike(sim, n, y, 0.72); return; } } }
     const active = a.t >= k.windup && a.t < k.windup + k.active, push = active || (k.anim === 'attack2' && a.t > k.windup * 0.8 && a.t < k.windup); let w = push ? k.lunge ?? 0 : 0; if (T && distXZ(this.p, T.p) < T.radius + this.radius + 0.3 || (w && this.brink(sim, a.dirX, a.dirZ))) w = 0;
     if (this.strikes(a)) {
       sim.sfx(k.sfx, this.p, 1);

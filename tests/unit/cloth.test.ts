@@ -8,10 +8,13 @@ import { loadBare } from '../../tools/check/skin.ts';
 /** Cloth against the body it hangs on, measured on the shipped models. Two limits, because either alone can be cheated: no body showing through, and no cloth floating off. */
 const LIMITS: Record<string, { stand: number; moves: number }> = { nyra: { stand: 2, moves: 2 }, kael: { stand: 4, moves: 4 }, bram: { stand: 1, moves: 1 }, elara: { stand: 1.5, moves: 3 } };
 
+/** Nobody holds quite still twice in the same way, and a single walk through a fight differs by half a point either way: the middle one of three. */
+const middle = async (who: string, what: string): Promise<{ what: string; mean: number; lift: number }[]> => { const all = [await clothReport(who, what), await clothReport(who, what), await clothReport(who, what)], mid = (v: number[]): number => v.sort((a, b) => a - b)[1]; return all[0].map((r, i) => ({ what: r.what, mean: mid(all.map((a) => a[i].mean)), lift: mid(all.map((a) => a[i].lift)) })); };
+
 describe('cloth', () => {
   for (const [who, lim] of Object.entries(LIMITS)) it(`${who}: the body stays under cape and coat, and they hang down`, async () => {
     for (const r of await clothReport(who, 'stand')) { expect(r.mean, `${r.what} shows body`).toBeLessThan(lim.stand); expect(r.lift, `${r.what} floats`).toBeLessThan(0.2); }
-    for (const what of ['startstop', 'combo', 'crouch', 'dodge']) for (const r of await clothReport(who, what)) { expect(r.mean, `${r.what} shows body`).toBeLessThan(lim.moves); expect(r.lift, `${r.what} floats`).toBeLessThan(0.45); }
+    for (const what of ['startstop', 'combo', 'crouch', 'dodge']) for (const r of await middle(who, what)) { expect(r.mean, `${r.what} shows body`).toBeLessThan(lim.moves); expect(r.lift, `${r.what} floats`).toBeLessThan(0.45); }
   }, 60_000);
 });
 

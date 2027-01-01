@@ -46,6 +46,9 @@ export class Warden extends Foe {
   get engaged(): boolean { return !this.asleep && this.alive; }
   override get deaf(): boolean { return this.asleep || this.invuln > 0; }
   hear(): void { /* The Warden hears everything already. */ }
+  /** Even that head can be pecked at: for as long as it lasts it has eyes for nothing else. */
+  override harass(sim: Sim, by: Actor, time: number): void { if (!this.engaged || this.deaf || this.caught || this.stagger > 0) return; if (!this.harried) { sim.sfx('warden_groan', this.p, 0.7); this.distractBy(sim, by, time, true); } this.harried = { by, t: time }; this.heed = Math.max(this.heed, time); this.target = by; }
+  override released(): void { super.released(); this.heed = Math.min(this.heed, 0.5); }
   distractBy(sim: Sim, who: Actor, stun: number, rapt = false): void {
     if (!this.engaged) return; this.target = who; this.pending = 4; sim.sfx('warden_groan', this.p, 0.7); if (!rapt || this.deaf) return;
     const a = this.action; if (a?.atk && a.t < a.atk.windup * 0.5) this.action = null; this.heed = stun; this.shield = 0; this.guarding = false; this.on = null; // turns its back on everybody else
@@ -54,7 +57,7 @@ export class Warden extends Foe {
   get sealed(): boolean { return this.phase_ >= 2 && this.exposed <= 0; }
 
   expose(sim: Sim, time: number): void {
-    this.shield = 0; this.guarding = false; this.on = null; this.exposed = time; this.conduitCd = time + 7; this.ringR = -1; this.begin('stagger', Math.min(time, 6.5)); this.stagger = Math.min(time, 6.5);
+    this.shield = 0; this.guarding = false; this.on = null; this.exposed = time; this.conduitCd = time + 7; this.ringR = -1; sim.muster?.dazzle(sim); this.begin('stagger', Math.min(time, 6.5)); this.stagger = Math.min(time, 6.5);
     sim.sfx('core_open', this.p, 1); sim.emit({ t: 'shake', amt: 0.7, x: this.p.x, y: this.p.y, z: this.p.z }); sim.fx('core_burst', { x: this.p.x, y: this.p.y + 3.4, z: this.p.z }, 1.6);
   }
   update(sim: Sim, dt: number): void {
@@ -71,6 +74,8 @@ export class Warden extends Foe {
     if (this.phase_ === 1 && f <= 0.7) this.shift(sim, 2); else if (this.phase_ === 2 && f <= 0.34 && this.exposed <= 0) this.shift(sim, 3);
     if (this.caught) { if (this.action) this.action.t += dt; this.walkMove(0, 0, 14, dt); return; }
     if (this.stagger > 0) { this.stagger -= dt; if (this.action) this.action.t += dt; this.walkMove(0, 0, 10, dt); if (this.stagger <= 0) this.action = null; return; }
+    if (this.harried) { const h = this.harried; h.t -= dt; if (h.t <= 0 || !h.by.alive || this.deaf) { this.harried = null; if (this.action?.name === 'swat') this.action = null; } else if (!this.action && h.t > 0.4) { this.extra.flail = this.extra.flail ? 0 : 1; this.begin('swat', 1.15); } }
+    if (this.action?.name === 'swat') { const a = this.action, T = this.target; this.heed -= dt; this.cd = Math.max(this.cd, 0.35); this.walkMove(0, 0, 8, dt); if (T) { this.look = T.chest(); this.face(yawTo(this.p, T.p), 1.8, dt); } if ((a.t += dt) >= a.dur) this.action = null; return; }
     if (this.action) { this.act(sim, dt); return; }
     this.pending -= dt; this.cd -= dt;
     if (this.heed > 0) { this.heed -= dt; const T = this.target; if (T?.alive) { this.cd = Math.max(this.cd, 0.35); this.look = T.chest(); this.walkMove(0, 0, 8, dt); this.face(yawTo(this.p, T.p), 2.1, dt); if (this.heed <= 0) this.pending = 0; return; } this.heed = this.pending = 0; } // then it remembers who has been hammering on it
@@ -127,11 +132,11 @@ export class Warden extends Foe {
       if (a.t < k.windup * 0.78 && a.name !== 'beam' && a.name !== 'summon') { this.face(yawTo(this.p, T.p), a.name === 'charge' ? 2.4 : 1.5, dt); a.dirX = Math.sin(this.yaw); a.dirZ = Math.cos(this.yaw); }
       if (on && !a.fired) {
         a.fired = true; sim.sfx(k.sfx, this.p, 1); if (k.shake) sim.emit({ t: 'shake', amt: k.shake, x: this.p.x, y: this.p.y, z: this.p.z });
-        if (a.name === 'slam') { const at = { x: this.p.x + a.dirX * 3.1, y: this.p.y, z: this.p.z + a.dirZ * 3.1 }; sim.blast(this, at, k, a); sim.fx('slam', at, 1.6, 'warden'); }
+        if (a.name === 'slam') { const at = { x: this.p.x + a.dirX * 3.1, y: this.p.y, z: this.p.z + a.dirZ * 3.1 }; sim.blast(this, at, k, a); sim.muster?.trample(sim, at, k.blast!, k.dmg * 0.8, a); sim.fx('slam', at, 1.6, 'warden'); }
         if (a.name === 'summon') this.quarry(sim, true);
         if (a.name === 'stomp') { this.ringR = 1.2; this.ringHits.clear(); sim.fx('stomp', this.p, 2, 'warden'); }
       }
-      if (k.range && active) sim.melee(this, k, a); if (a.name === 'shove' && active) v = k.lunge!;
+      if (k.range && active) { sim.melee(this, k, a); sim.muster?.swung(sim, k, a); } if (a.name === 'shove' && active) v = k.lunge!;
       if (a.name === 'charge' && active) {
         v = k.lunge!; const c = ARENA.c, nx = this.p.x + a.dirX * 2.4, nz = this.p.z + a.dirZ * 2.4, out = Math.hypot(nx - c[0], nz - c[2]) > ARENA.r - 1.4;
         if (out || (a.t > k.windup + 0.25 && (this.body.wallX || this.body.wallZ) && this.speed < 5)) { a.t = k.windup + k.active; v = 0; this.vel.x = this.vel.z = 0; sim.emit({ t: 'shake', amt: 0.8, x: this.p.x, y: this.p.y, z: this.p.z }); sim.sfx('warden_crash', this.p, 1); sim.fx('dust', { x: nx, y: this.p.y + 1, z: nz }, 2); if (this.phase_ === 1) { this.stagger = 2.6; this.begin('stagger', 2.6); return; } }
@@ -158,7 +163,7 @@ export class Warden extends Foe {
     if (this.ringR > 11) { this.ringR = -1; this.extra.ring = -1; }
   }
   private fallStones(sim: Sim, dt: number): void {
-    for (const s of this.stones) { const was = s.t; s.t += dt; if (was < s.dur && s.t >= s.dur) { sim.sfx('rock_impact', s, 1); sim.fx('rockfall', s, 1); sim.emit({ t: 'shake', amt: 0.35, x: s.x, y: s.y, z: s.z }); for (const a of sim.party) if (distXZ(a.p, s) < s.r + a.radius && a.p.y - s.y < 3) sim.hurtActor(a, 17, this, { poise: 26, push: 4, from: s }); } }
+    for (const s of this.stones) { const was = s.t; s.t += dt; if (was < s.dur && s.t >= s.dur) { sim.sfx('rock_impact', s, 1); sim.fx('rockfall', s, 1); sim.emit({ t: 'shake', amt: 0.35, x: s.x, y: s.y, z: s.z }); for (const a of sim.party) if (distXZ(a.p, s) < s.r + a.radius && a.p.y - s.y < 3) sim.hurtActor(a, 17, this, { poise: 26, push: 4, from: s }); sim.muster?.trample(sim, s, s.r, 15, null); } }
     this.stones = this.stones.filter((s) => s.t < s.dur + 0.6);
     if (this.phase_ < 3 || this.stagger > 0) return; this.stoneCd -= dt; if (this.stoneCd > 0) return; this.stoneCd = 7.5 + Math.random() * 3; this.quarry(sim, false);
   }

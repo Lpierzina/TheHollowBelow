@@ -82,9 +82,23 @@ const ST: Record<string, Clip> = {
     [.34, { y: .03, z: -.03, pitch: -.08, sp: -.12, cp: -.16, hp: -.30, hr: .16, jaw: 1.2, ear: .9, eyes: .8, shake: 1.6, ...L(1, .30, 1.27, .08, -2.7, 0, .2), ...R_(1, -.17, .70, .15, .2) }],
     [.52, { hr: -.18, jaw: .8, ...L(1, .24, 1.22, .16, -2.3, 0, .2) }], [.68, { hr: .14, jaw: 1.25, shake: 1.6, ...L(1, .32, 1.28, .06, -2.8, 0, .2) }],
     [.82, { y: .0, sp: -.06, cp: -.06, hp: -.12, hr: 0, jaw: .6, ear: .3, eyes: .2, shake: .4 }], [1, ZERO]]),
+  // turned round and bent over: a hand for its own backside, three times, and a grin over the shoulder (the turning is done by its feet)
+  moon: Clip.of(S, [
+    [0, ZERO], [.14, { y: -.04, jaw: .4, ear: .4, live: -.3, ...L(1, .26, .62, .16, -.5) }], [.28, { y: -.07, pitch: .44, sp: .30, cp: .20, hp: -.20, jaw: .9, ear: .9, eyes: .6, st: .2, live: -.5, rf: -.4, ...L(1, .30, .62, .20, -.4, .2), ...R_(1, -.28, .74, -.42, .3) }],
+    [0.36, { x: .06, roll: .10, hr: 0.1, ...R_(1, -.30, .80, -.60, .5) }], [0.42, { x: -.06, roll: -.10, hr: -0.08, ...R_(1, -.13, .70, -.40, .1) }], [0.49, { x: .06, roll: .10, hr: 0.1, ...R_(1, -.30, .80, -.60, .5) }], [0.55, { x: -.06, roll: -.10, hr: -0.08, ...R_(1, -.13, .70, -.40, .1) }], [0.62, { x: .06, roll: .10, hr: 0.1, ...R_(1, -.32, .84, -.62, .5) }], [0.68, { x: -.06, roll: -.10, hr: -0.08, ...R_(1, -.13, .70, -.40, .1) }], [.76, { x: 0, roll: 0, y: -.02, pitch: .05, sp: .02, cp: .0, hp: -.05, hr: 0, jaw: 1, ear: .5, ...R_(0, -.24, .66, .0) }], [1, ZERO]]),
+  // come on, then: a crooked arm, three times, and a hop for each
+  beckon: Clip.of(S, [
+    [0, ZERO], [.12, { hr: .22, hp: -.10, ear: .7, eyes: .5, live: -.3, rf: -.5, ...L(1, .30, .66, .06, -.5, .5), ...R_(1, -.26, .96, .24, .4) }], [0.24, { y: -0.01, cp: -0.06, jaw: .9, ...R_(1, -.27, 1.10, .34, .5) }], [0.36, { y: -0.05, cp: 0.1, jaw: .5, ...R_(1, -.20, 1.02, .12, .7) }], [0.46, { y: 0.01, cp: -0.06, jaw: 1.1, ...R_(1, -.27, 1.12, .36, .5) }], [0.57, { y: -0.05, cp: 0.1, jaw: .5, ...R_(1, -.20, 1.02, .12, .7) }], [0.67, { y: 0.01, cp: -0.06, jaw: 1.2, ...R_(1, -.27, 1.12, .36, .5) }], [0.77, { y: -0.05, cp: 0.1, jaw: .6, ...R_(1, -.20, 1.02, .12, .7) }], [.88, { y: 0, cp: 0, hr: -.12, jaw: .5, ...L(0), ...R_(0) }], [1, ZERO]]),
+  // two fingers between its teeth
+  whistle: Clip.of(S, [
+    [0, ZERO], [.26, { y: -.05, cp: .06, hp: .06, ear: -.4, live: -.6, rf: .5, ...R_(1, -.04, .97, .22, .9) }], [.42, { y: .02, z: -.02, sp: -.08, cp: -.14, hp: -.26, ear: .9, eyes: .9, jaw: .25, shake: 1, ...R_(1, -.03, 1.01, .19, 1) }], [.78, { shake: 1, hp: -.28 }], [1, ZERO]]),
   hit: Clip.of(S, [
     [0, { ...ZERO }], [.16, { y: -.05, z: -.12, pitch: -.12, yaw: .20, roll: .08, sp: -.12, cp: -.18, cy: .35, cr: .14, hp: -.22, hy: .2, hr: .30, jaw: 1, ear: -.9, eb: .5, eyes: -.5, ...R_(1, -.34, .82, .16, .5), ...L(1, .38, .72, .10, -.7, .4) }],
     [.5, { y: -.09, z: -.06, cy: .05, hp: .12, hr: -.05, ear: -.5, ...R_(0, -.28, .62, .14), ...L(0, .28, .62, .12, -.4) }], [1, ZERO]]),
+  // the bird again: ducks, both arms over its ears, and hits out without looking
+  swat: Clip.of(S, [
+    [0, ZERO], [.10, { y: -.10, z: -.04, pitch: .04, sp: .10, cp: .12, hp: .30, hr: .18, hy: .12, jaw: .9, ear: -1, eb: .6, eyes: -1, live: -.6, ...L(1, .13, 1.10, .20, -1.9, 0, .2), ...R_(1, -.24, .92, .22, .6) }], [.21, { hr: -.16, hy: -.14, hp: .16, jaw: .5 }], [.31, { y: -.13, hr: .18, hy: .12, hp: .32, jaw: 1 }], [.42, { hr: -.10, hy: -.08, hp: .14 }],
+    [.56, { y: -.05, cy: .32, yaw: .14, sp: .02, cp: 0, hp: .1, hy: -.1, hr: .1, jaw: .8, ...L(1, .42, 1.16, .02, -2.2, 0, .2, 0, .4) }], [.72, { y: -.06, z: .05, cy: -.42, yaw: -.18, hy: .30, hr: -.1, hp: 0, jaw: 1.2, ...L(1, -.10, 1.08, .34, -1.5, 0, .2, 0, .4) }], [.84, { cy: -.36, ...L(1, -.12, .92, .26, -1.2, 0, .2) }], [1, { ...ZERO, ...L(0), ...R_(0) }]]),
   // seeing stars: knees knocking, bow dragging
   stagger: Clip.of(S, [
     [0, ZERO], [.09, { z: -.12, y: -.03, pitch: -.22, sp: -.16, cp: -.22, cy: .3, hp: -.35, hr: .35, jaw: 1.2, ear: -.6, eb: .4, eyes: -.5, live: -1, ...R_(1, -.40, .96, .08, .6), ...L(1, .42, .84, .10, -1, .3) }],
@@ -129,10 +143,10 @@ export function createGoblinAnimator(root: Object3D): Animator {
     update(rawDt: number, v: ActorView): void {
       const dt = clamp(rawDt, 0, .1), k = root.scale.x || 1; time += dt; const dead = v.mode === 'dead', act = dead ? 'death' : v.action, ph = dead && v.action !== 'death' ? 1 : v.phase, T = m.target;
       if (act === 'hit' && (was !== act || ph < wasPh - .5)) dir = Math.random() < .5 ? -1 : 1; was = act; wasPh = ph;
-      m.begin(); ST[act]?.add(T, ph); if (act === 'hit' && dir < 0) for (const c of [S.yaw, S.roll, S.cy, S.cr, S.hy, S.hr]) T[c] *= -1;
+      m.begin(); ST[act]?.add(T, ph); if (act === 'hit' && dir < 0) for (const c of [S.yaw, S.roll, S.cy, S.cr, S.hy, S.hr]) T[c] *= -1; if (act === 'swat' && v.extra.flail) for (const c of [S.hy, S.hr, S.roll]) T[c] *= -1;
       if (act === 'tumble') { const way = v.extra.way ?? 0; if (way) T[S.roll] *= -way; else { T[S.pitch] -= T[S.roll]; T[S.roll] = 0; } } if (!met) { met = true; individual(mats, 'goblin_body', v); }
       m.resolve(dt, act, ph, act === 'hit' ? 24 : act === 'tumble' || act === 'duck' ? 26 : act ? 15 : 10, act === 'emerge'); const c = m.v, live = clamp(1 + c[S.live]);
-      const sp = v.speed, run = smooth(2.2, 4.6, sp), walk = smooth(.05, .5, sp) * (1 - run); low += ((v.crouch && !dead ? 1 : 0) * (1 - run * .7) - low) * ease(dt, .16); const flat = low * live;
+      const sp = v.speed, run = smooth(2.2, 4.6, sp), walk = smooth(.05, .5, sp) * (1 - run); low += ((v.crouch && !dead ? 1 : 0) * (1 - run * .7) - low) * ease(dt, .16); const pk = clamp(v.extra.peek ?? 0, -1, 1) * live * (1 - run), flat = low * live * (1 - .3 * Math.abs(pk));
       // ---- gait: a rolling shuffle that turns into an all-out scamper
       gait.stride = lerp(clamp(.42 + sp * .24, .4, .95), .75 + sp * .17, run); gait.duty = lerp(.62, .28, run); gait.lift = lerp(.06, .16, run); feet.home[2] = .08 + c[S.st] * .13; feet.home[5] = .08 - c[S.st] * .11; feet.home[0] = .130 + .035 * flat + .02 * Math.abs(c[S.st]); feet.home[3] = -feet.home[0];
       feet.frame(v, k); feet.update(dt, v, gait, v.mode === 'air');
@@ -140,9 +154,9 @@ export function createGoblinAnimator(root: Object3D): Animator {
       const cyc = feet.cycle * 6.2832, sw = Math.sin(cyc + 1.1), bob = Math.cos(cyc * 2 + .6), br = Math.sin(time * (1.7 + 1.5 * v.alert)), trem = c[S.shake] * Math.sin(time * 38) * .008, calm = live * (1 - run); rock += ((feet.up[0] - feet.up[1]) - rock) * ease(dt, .06);
       const sway = wobble(time * .8, 2) * calm, jit = twitch(time * .7, 4) * calm * v.alert;
       rig.reset();
-      rig.move(hips, c[S.x] + sway * .012 - rock * .022 * walk + jit * .012 + Math.sin(time * 1.1) * .035 * flat, c[S.y] + trem - (.055 * run + .012 * walk + .235 * flat + .02 * v.alert) * live + (br * .004 + bob * (.012 * walk + .034 * run)) * live, c[S.z] - .05 * flat);
-      rig.rot(hips, c[S.pitch] + (sP + .08 + .20 * run + .24 * flat + lean) * live, c[S.yaw] - sw * (.10 * walk + .16 * run) + turn * .03, c[S.roll] + (rock * .06 * walk - turn * .05 * run) * live);
-      rig.rot(spine, c[S.sp] + (.07 + .08 * run + .16 * flat) * live, c[S.sy] + turn * .04, -rock * .04 * walk); rig.rot(chest, c[S.cp] + (.10 + .06 * run + .14 * flat + br * .014) * live + trem * 2, c[S.cy] + sw * (.14 * walk + .30 * run) + turn * .05, c[S.cr] - rock * .05 * walk);
+      rig.move(hips, c[S.x] + .13 * pk + sway * .012 - rock * .022 * walk + jit * .012 + Math.sin(time * 1.1) * .035 * flat, c[S.y] + trem - (.055 * run + .012 * walk + .235 * flat + .02 * v.alert) * live + (br * .004 + bob * (.012 * walk + .034 * run)) * live, c[S.z] - .05 * flat);
+      rig.rot(hips, c[S.pitch] + (sP + .08 + .20 * run + .24 * flat + lean) * live, c[S.yaw] - sw * (.10 * walk + .16 * run) + turn * .03, c[S.roll] - .16 * pk + (rock * .06 * walk - turn * .05 * run) * live);
+      rig.rot(spine, c[S.sp] + (.07 + .08 * run + .16 * flat) * live, c[S.sy] + turn * .04, -rock * .04 * walk - .22 * pk); rig.rot(chest, c[S.cp] + (.10 + .06 * run + .14 * flat + br * .014) * live + trem * 2, c[S.cy] + sw * (.14 * walk + .30 * run) + turn * .05, c[S.cr] - .24 * pk - rock * .05 * walk);
       // ---- head: always on whoever it is afraid of, even over its shoulder
       let ly = 0, lp = 0, want = 0;
       if (v.look) { const dx = v.look.x - v.x, dz = v.look.z - v.z, cy = Math.cos(v.yaw), sy = Math.sin(v.yaw), lx = dx * cy - dz * sy, lz = dx * sy + dz * cy, d = Math.hypot(lx, lz) + .3, a = Math.atan2(lx, lz); if (Math.abs(a) < 2.4) back = Math.sign(a) || 1; ly = clamp(Math.abs(a) > 2.4 ? back * Math.abs(a) : a, -1.25, 1.25) * (1 - .35 * run); want = Math.atan2(v.look.y - v.y - .95, d); lp = clamp(-want, -.5, .5); }
@@ -150,7 +164,7 @@ export function createGoblinAnimator(root: Object3D): Animator {
       lookY += (ly * live - lookY) * ease(dt, .09); lookP += (lp * live - lookP) * ease(dt, .12); aimP += (clamp(want, -.7, .8) * c[S.aim] - aimP) * ease(dt, .07);
       rig.rot(neck, c[S.np] - (.10 + .12 * run + .30 * flat) * live, lookY * .35, 0); rig.rot(head, 0, 0, 0); rig.fkAll();
       const free = clamp(Math.abs(c[S.pitch]) - .4) + clamp(Math.abs(c[S.roll]) - .5) + clamp(c[S.np] * 3), tilt = twitch(time * .5, 6) * .18 * calm;   // fallen or dazed, the head goes with the body
-      qeuler(Q, 0, c[S.hp] + lookP + (.04 + .10 * run - .06 * flat) * live + trem * 4, c[S.yaw] + c[S.cy] + c[S.sy] + c[S.hy] + lookY, c[S.hr] + tilt + trem * 5); rig.setModel(head, Q, 0, .92 * (1 - clamp(free)));
+      qeuler(Q, 0, c[S.hp] + lookP + (.04 + .10 * run - .06 * flat) * live + trem * 4, c[S.yaw] + c[S.cy] + c[S.sy] + c[S.hy] + lookY, c[S.hr] - .30 * pk + tilt * (1 - Math.abs(pk)) + trem * 5); rig.setModel(head, Q, 0, .92 * (1 - clamp(free)));
       if (free > .01) rig.add(head, c[S.hp] * clamp(free), 0, c[S.hr] * clamp(free)); rig.fk(head); rig.rot(jaw, Math.max(0, c[S.jaw]) * .42 + Math.max(0, twitch(time * 2.6, 9)) * .10 * live + c[S.shake] * Math.abs(Math.sin(time * 26)) * .10 + run * .12 * live, 0, 0);
       const flick = twitch(time * 1.6, 11) * .22 * calm; for (let e = 0; e < 2; e++) { const s = e ? -1 : 1; rig.rot(ears[e], 0, s * (c[S.eb] * .5 + (.75 * run + .28 * flat) * live - .10 * v.alert), s * (c[S.ear] * .42 + (.12 * v.alert - .10 * run - .30 * flat + bob * .10 * run + (e ? flick : -flick * .6)) * live)); }
       // ---- arms: swinging freely, taken over by the hands' targets when they have work to do

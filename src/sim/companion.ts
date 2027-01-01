@@ -9,6 +9,10 @@ import type { Vec3 } from './math.ts';
 import { Repertoire } from './moves.ts';
 import { Fury } from './fury.ts';
 import { Jaws } from './jaws.ts';
+import { Flurry } from './flurry.ts';
+import type { Hero } from './hero.ts';
+import { SHOULDER } from './wits.ts';
+import type { Pickup } from '../world/entities.ts';
 import { Prowl } from './prowl.ts';
 import type { Physics } from './physics.ts';
 import type { Sim } from './sim.ts';
@@ -19,14 +23,15 @@ export class Companion extends Actor {
   readonly def: CompanionDef;
   stamina = 100; maxStamina = 100; private wait = 0;
   distractCd = 0; downT = 0; carrying = '';
+  /** What she is bringing somebody, and whose shoulder she sits on. */ loot: Pickup | null = null; perched: Hero | null = null;
   sensing = false; senseAmt = 0;
   climb: ClimbDef | null = null; private climbCd = 0;
-  private jumpBuf = 0; private stepD = 0; private coyote = 0; private landT = 0; private flapT = 0;
+  private jumpBuf = 0; private stepD = 0; private coyote = 0; /** Seconds until it may settle on the floor again. */ landT = 0; private flapT = 0;
   idleT = 0; private readonly did = new Repertoire();
   /** What it can do besides biting and scratching: the way it takes hold of somebody. */ readonly prowl: Prowl | null; /** Seconds until it can slip out from under a blow again. */ private slipCd = 0;
   /** Rate of the turn it is in, rad/s: it builds up and dies away. */ private turnV = 0; /** Seconds for which it goes where it is pointed, wall or no wall. */ private bold = 0;
   /** On its way down from an edge: first it gathers itself (`coil` seconds), then it flies. */ private drop: { l: Leap; coil: number; full: number; t: number } | null = null; private dropCd = 0; private perchCd = 0; private aside = 0; private asideT = 0;
-  constructor(def: CompanionDef, phys: Physics) { super(def.id, phys, def.radius, def.height, 0.4); this.def = def; this.hp = this.maxHp = def.hp; this.lip = 0.95; this.prowl = def.fury ? new Fury(this) : !def.stalk ? null : def.climbs ? new Prowl(this, def.stalk.reach) : new Jaws(this); }
+  constructor(def: CompanionDef, phys: Physics) { super(def.id, phys, def.radius, def.height, 0.4); this.def = def; this.hp = this.maxHp = def.hp; this.lip = 0.95; this.prowl = def.flies ? new Flurry(this) : def.fury ? new Fury(this) : !def.stalk ? null : def.climbs ? new Prowl(this, def.stalk.reach) : new Jaws(this); }
   get busy(): boolean { return (!!this.action && !this.action.soft) || !!this.errand || !!this.prowl?.ride; }
   get flying(): boolean { return this.mode === 'fly'; }
 
@@ -44,6 +49,10 @@ export class Companion extends Actor {
       if (this.downT <= 0) this.rise(sim, h?.up ?? 0.5);
       return;
     }
+    if (this.perched) { // goes where the shoulder goes
+      const h = this.perched, s = Math.sin(h.yaw), c = Math.cos(h.yaw); if (sim.actor === this || sim.order === 'stay' || !h.alive || h.stagger > 0 || this.stagger > 0 || sim.partner !== this) { this.perched = null; this.takeOff(sim); }
+      else { this.body.teleport(h.p.x + c * SHOULDER.left - s * SHOULDER.back, h.p.y + SHOULDER.up, h.p.z - s * SHOULDER.left - c * SHOULDER.back); this.mode = 'perch'; this.body.grounded = true; this.airT = 0; this.vel.x = this.vel.y = this.vel.z = 0; this.yaw = h.yaw; this.pitch = this.roll = 0; this.extra.grip = 1; this.extra.seat = 1; if (this.action && (this.action.t += dt) >= this.action.dur) this.action = null; return; }
+    } this.extra.seat = 0; if (this.def.flies) this.extra.grip = 0;
     if (this.prowl) { this.prowl.watch(sim, it, dt); if (this.prowl.ride) { this.stagger = 0; this.errand = null; this.prowl.hold(sim, it, dt); return; } }
     if (this.stagger > 0) { this.stagger -= dt * (h ? 1.6 : 1); this.errand = null; if (this.mode === 'fly') this.fly(sim, it, dt, true); else this.walkMove(0, 0, 24, dt); return; }
     if (this.errand || this.action?.job) { this.toil(sim, dt); return; }

@@ -14,8 +14,8 @@ export const SEATS: Record<string, Record<string, { h: number; back: number }>> 
   nyra: { warden: { h: 1.7, back: 1.2 }, orc: { h: 0.5, back: 0.64 } },
 };
 export const big = (kind: string): boolean => kind in SEATS.onyx;
-/** What it may do to whom at this moment: bring down somebody who does not know, get onto a broad back, drag off somebody small, hang on to an arm, or tear into somebody stunned: round it, or all over it. */
-export type Hold = 'back' | 'drag' | 'arm' | 'maul' | 'crawl';
+/** What it may do to whom at this moment: bring down somebody who does not know, get onto a broad back, drag off somebody small, hang on to an arm, tear into somebody stunned, round it or all over it, or fly in its face. */
+export type Hold = 'back' | 'drag' | 'arm' | 'maul' | 'crawl' | 'harry';
 export interface Opening { kind: 'takedown' | Hold; foe: Foe }
 /** Somebody who has been leapt at: on the way there, and then held on to. */
 export interface Ride { foe: Foe; kind: Hold; t: number; on: boolean; from: Vec3; time: number; beat: number; first: number }
@@ -45,14 +45,15 @@ export class Prowl {
   ride: Ride | null = null;
   constructor(me: Companion | Hero, reach: number, duo = false) { this.me = me; this.reach = reach; this.duo = duo; this.way = WAYS[me.def.id]; }
 
+  /** Whether it has whatever it needs under its feet. */ protected get poised(): boolean { return this.me.body.grounded; }
   /** Looks for an opening a few times a second. */
   watch(sim: Sim, it: Intent, dt: number): void {
     this.cd -= dt; this.lookT -= dt; const me = this.me; if (!this.duo) this.threaten(sim, dt);
-    if (this.ride || me.busy || !me.alive || !me.body.grounded) { if (this.lookT < -0.4 || this.ride) this.opening = null; return; }
+    if (this.ride || me.busy || !me.alive || !this.poised) { if (this.lookT < -0.4 || this.ride) this.opening = null; return; }
     if (this.lookT > 0) return; this.lookT = 0.12; this.opening = this.find(sim, it);
   }
   /** Lips back and a growl from deep down, as long as somebody who has seen her is in front of her and nothing else is going on. */
-  private threaten(sim: Sim, dt: number): void {
+  protected threaten(sim: Sim, dt: number): void {
     const me = this.me, e = me.extra; this.growlT -= dt; const at = me.alive && !me.busy && !this.ride && !me.sneak ? sim.foes.find((f) => f.alive && f.engaged && distXZ(f.p, me.p) - f.radius < 9 && Math.abs(f.p.y - me.p.y) < 4 && Math.abs(angDiff(yawTo(me.p, f.p), me.yaw)) < 1.5) : undefined;
     e.snarl = damp(e.snarl ?? 0, at ? 1 : 0, at ? 7 : 2.5, dt); if (!at) { this.growlT = Math.max(this.growlT, 0.35); return; }
     if (this.growlT > 0) return; this.growlT = 5.2 + 1.3 * (this.growls++ % 3); sim.sfx(this.sits ? 'onyx_growl' : this.hunts ? 'fen_growl' : 'bristle_growl', me.p, sim.actor === me ? 1 : 0.75);
@@ -64,7 +65,7 @@ export class Prowl {
   protected find(sim: Sim, it: Intent): Opening | null {
     const me = this.me, mine = sim.actor === me, wish = Math.hypot(it.mx, it.mz), yaw = mine ? it.aimYaw : it.face ?? me.yaw; let best: Opening | null = null, bs = 1e9;
     for (const f of sim.foes) {
-      if (!sim.visible(f) || !f.alive || (this.duo && !this.busyWith(sim, f)) || this.taken(sim, f)) continue; const flat = distXZ(f.p, me.p), gap = flat - f.radius - me.radius, dy = f.p.y - me.p.y; if (gap > this.reach || dy > 1.6 || dy < -5.5) continue;
+      if (!sim.visible(f) || !f.alive || (f instanceof Enemy && f.deaf) || (this.duo && !this.busyWith(sim, f)) || this.taken(sim, f)) continue; const flat = distXZ(f.p, me.p), gap = flat - f.radius - me.radius, dy = f.p.y - me.p.y; if (gap > this.reach || dy > 1.6 || dy < -5.5) continue;
       const to = yawTo(me.p, f.p), off = Math.min(Math.abs(angDiff(to, yaw)), wish > 0.2 ? Math.abs(angDiff(to, Math.atan2(it.mx, it.mz))) : 9, Math.abs(angDiff(to, me.yaw))); if (off > 1) continue;
       const unaware = f instanceof Enemy && !f.engaged, hold = this.hands(sim, f, gap, dy, unaware);
       if (!hold && (this.duo || !this.hunts || !(unaware && gap > -0.1))) continue; const c = gap + off * 3 + (f.uid === sim.lockId ? -6 : 0); if (c >= bs) continue;

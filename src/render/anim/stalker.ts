@@ -86,6 +86,10 @@ const ST: Record<string, Clip> = {
   hit: Clip.of(S, [
     [0, { ...ZERO }], [.16, { y: -.06, z: -.16, pitch: -.12, yaw: .12, roll: .08, s2: -.12, cp: -.18, cy: .34, cr: .15, np: -.25, ny: .30, hp: -.20, hr: .45, jaw: .9, flare: .8, throat: .5, eyes: -.6, ...L(1, .46, .62, .50, -.4, -.7), ...R_(0) }],
     [.45, { y: -.16, z: -.10, cy: -.10, np: .15, hr: -.10, eyes: .6, ...L(0, .33, .20, .44) }], [1, ZERO]]),
+  // snaps at the thing in front of its face, and misses; paws at it, and misses
+  swat: Clip.of(S, [
+    [0, ZERO], [.10, { y: -.05, z: -.08, pitch: -.08, cp: -.08, np: -.22, ny: .20, hp: .10, hr: .30, jaw: .3, eyes: -.9, flare: .6, throat: .3, live: -.6 }], [.20, { np: .06, ny: -.24, hr: -.25, hp: -.1, jaw: 1.1 }], [.26, { jaw: -.05 }], [.34, { np: -.26, ny: .22, hr: .30, hp: .12, jaw: 1, flare: .9 }], [.42, { ny: -.05, hr: 0, jaw: 0 }],
+    [.55, { y: .02, z: -.06, pitch: -.26, s1: -.14, s2: -.16, cp: -.10, cy: .24, np: -.05, ny: -.1, jaw: .8, throat: .6, shake: .3, ...L(1, .48, 1.10, .46, -.9, -.9) }], [.70, { z: .10, pitch: -.14, cy: -.30, np: .05, ny: .28, hr: .15, jaw: 1.2, shake: 0, ...L(1, -.06, 1.16, .92, -.3, -.9) }], [.82, { pitch: -.04, cy: -.20, ...L(1, -.02, .55, .78, 0, -.5) }], [1, ZERO]]),
   // sags onto its elbows, head hanging sideways, throat glowing
   stagger: Clip.of(S, [
     [0, ZERO], [.08, { z: -.14, y: .02, pitch: -.30, s1: -.15, s2: -.20, cp: -.25, cy: .25, np: -.36, hp: -.12, hr: .5, jaw: 1.1, throat: 1.2, eyes: -.6, live: -1, ...L(1, .62, .95, .40, -.6, -.9), ...R_(1, -.50, .60, .48, -.4, -.8) }],

@@ -51,7 +51,7 @@ It needs WebGL 2 and a real graphics card. Chrome, Edge and Firefox on a desktop
 | Kael Thornwood, ranger | Sword and bow | Fen, gray wolf | Follow scents, dig through rubble, slip through low passages, drag off small enemies, hold big ones |
 | Nyra Voss, shadowblade | Twin blades, and from the backs of giants | Onyx, black panther | See in the dark, climb, leap across chasms, stalk |
 | Bram Stoneheart, guardian | Warhammer and shield | Bristle, stoneback badger | Tunnel through soft earth, break mineral crust, feel tremors, tear into whoever is stunned, turn every enemy's back to Bram |
-| Elara Moonveil, arcanist | Elemental magic | Rune, raven | Fly over any gap, carry small things, work delicate switches |
+| Elara Moonveil, arcanist | Elemental magic | Rune, raven | Fly over any gap, carry small things, work delicate switches, peck at somebody's eyes until it has forgotten Elara, scout ahead and count what waits there |
 
 Each pair gets through the mine by its own routes and opens the Warden's core in its own way.
 
@@ -88,6 +88,12 @@ them through). Jump lets go sooner. Crouched he is hard to see and hear, and who
 An orc, the crystal crawler or the Warden he crawls all over, scratching and biting eleven times on the way, and leaps off with a kick. None of them gets a blow in while he is at it; jump lets go sooner. His growl turns every enemy near round to him,
 and its back to Bram, whose blows then hurt more and stun sooner. Bristle slips out from under some blows, feels the light ones hardly at all, is back on his feet eight seconds after going down, and his wounds close by themselves when he is left alone.
 Play Bram, and Bristle growls when they crowd him and falls on whoever he stuns without being asked.
+
+**Rune and Elara together.** A heavy attack close by, and Rune is in somebody's face: nine quick pecks from three sides and a rake with both feet to finish. Each of them is small. What counts is that it turns after her, slaps at the air and has no eyes for
+Elara, whose blows meanwhile hurt a third more. It works on everybody, the Warden too; jump lets go sooner. Play Elara, and Rune picks the moment herself: whoever is about to strike at her, or has crept up from behind. In between she darts in for a peck and is gone before the paw comes up.
+
+**A clever bird.** Nobody has to tell Rune what to do. She flies ahead from one lookout to the next and waits there. She says how many lie in wait, one caw for each. She fetches what glitters and puts it in Elara's hand, and she warns of whoever strikes from behind. When Elara stands about, she comes onto
+her shoulder; when that goes on for long, she flies a little way towards whatever has to be done next, calls and bows. And she repeats, at the worst moment, whatever she has heard down there. Whistle, and she comes straight to the shoulder.
 
 **Onyx hunts.** Crouch and come from behind: a heavy attack on somebody who has not noticed her is one leap, and the end of it; the large crystal crawler takes more than one. She growls at whatever has seen her, never at prey. On an orc or the Warden, a heavy attack from the side or from behind takes her onto its back,
 where she tears at it and springs away. Run at a drop and she leaps down, forepaws first, and runs on.
@@ -126,6 +132,8 @@ the Warden.
 
 **Goblin archers** shoot from a distance (one long draw, two quick arrows, or three at once), run, hide behind whatever is near and come back for more. The arrowhead flares just before the
 string goes: roll, raise a guard or step behind something. Any hit spoils their aim, and one that is chased hard enough runs out of breath.
+There are fifteen of them, most of them in twos and threes, and together they are clever. They squat behind things and put one eye past the edge. One comes out into the open, waves, sings, or turns its back and slaps it, and runs as soon as anybody comes, round the corner to where the others wait. Then there is a whistle,
+they are everywhere at once for four seconds, and gone again. Do not run after the one that laughs: go round, or pick off whoever peeks. When one of them falls in the middle of it, the rest run.
 
 **Two orc guards** with battle axes hold a locked vault off the lift hall, past the red banner. They are slow and hit terribly hard, but every heavy
 blow is raised for a full second first. Blows from the front glance off the axe: strike from behind, while they let it sink for a breath, or while the blade is stuck in the floor. Hammering on it brings the butt of the haft. They stay
@@ -134,6 +142,8 @@ blows, room for two more draughts) and the ore and glowquartz to reforge a weapo
 
 **The Stone Warden** carries its age: straps of bronze, rusted chains, roots. Every wound opens glowing cracks in it, and with each new phase plates of its armour break off and lie on the
 floor of the hall, crystals push out from underneath, and its blows split the ground.
+It is not alone. Two orcs look on from the gallery. One leaps down when the Warden seals its core, the other when the roof begins to fall, and sooner if somebody goes for them up there. They take turns and keep out from under the hammer, but the Warden does not look where it treads: lure them under it. The burst out of an open conduit
+dazes them as well. Whoever brought Bristle has more to do: after a while it scratches overhead, and skitterers drop out of the roof, go round in a ring and rush in one after another, again and again.
 
 **Creatures.** A defeated creature stays gone for 15 minutes of play and never comes back while you are near its home. Resting at a
 waylight brings all of them back. The ambush at the lost camp, the orc guards and the Warden happen once and never return.

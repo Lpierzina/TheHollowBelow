@@ -90,6 +90,15 @@ const ST: Record<string, Clip> = {
   hit: Clip.of(S, [
     [0, READY], [.18, { y: -.04, z: -.10, pitch: -.08, yaw: .10, roll: .04, sp: -.06, cp: -.08, cy: .20, cr: .08, hp: -.08, hy: -.1, hr: .20, jaw: .9, eyes: -.3, ...A(-.12, 1.14, .50, -1.2, -.4) }],
     [.5, { y: -.06, z: -.05, cy: 0, hp: .10, hr: -.04, jaw: .3 }], [1, READY]]),
+  // off the edge of a gallery: gathers itself, and the axe goes up on the way down
+  leap: Clip.of(S, [
+    [0, READY], [.14, { y: -.27, z: .02, pitch: .22, sp: .16, cp: .12, hp: -.28, jaw: .5, st: .5, live: -.8, fix: .9, eyes: .5, ...A(-.24, .92, .44, -1.1, -.5) }], [.22, { y: -.29, pitch: .25, jaw: .9, shake: .3 }],
+    [.32, { y: .05, z: .05, pitch: -.02, sp: -.02, cp: -.06, hp: -.05, jaw: 1.2, shake: 0, st: .3, fix: 1, ...A(-.18, 1.52, .44, -1.55, -.1) }], [.55, { y: .03, z: 0, pitch: -.10, sp: -.12, cp: -.16, hp: .02, jaw: 1.4, eyes: 1, ...A(-.11, 1.97, .18, -2.45, .0) }],
+    [.86, { y: .0, pitch: .08, sp: -.06, cp: -.14, hp: -.10, st: .55, ...A(-.11, 2.00, .15, -2.55, .0) }], [1, { y: -.02, pitch: .18, sp: .08, cp: .04, hp: -.2, ...A(-.08, 1.72, .66, -1.0, .0) }]]),
+  // and the floor comes up: down on its haunches, the blade in the stone before it, and up again with a snarl
+  land: Clip.of(S, [
+    [0, { y: -.14, z: .08, pitch: .28, sp: .20, cp: .22, hp: -.28, jaw: 1, st: .6, live: -1, fix: 1, eyes: .8, shake: .4, ...A(-.06, 1.06, .84, .12, .0) }], [.12, { y: -.36, z: .10, pitch: .36, sp: .28, cp: .28, hp: -.40, jaw: .6, st: .6, shake: .2, ...A(-.05, .62, .88, .58, .0) }],
+    [.42, { y: -.33, pitch: .33, sp: .26, cp: .25, hp: -.52, jaw: .3, shake: 0, eyes: 1.1, ...A(-.05, .64, .87, .56, .0) }], [.66, { y: -.13, z: -.04, pitch: .06, sp: .08, cp: .06, hp: -.16, jaw: 1.1, fix: .9, ...A(-.11, .98, .62, -.3, -.1) }], [.84, { y: -.04, cp: -.06, hp: -.08, jaw: 1, fix: .5, ...A(-.16, 1.06, .54, -1.0, -.4) }], [1, READY]]),
   // a beast on its back: bent under the weight, wrenching round, the free hand clutching over its shoulder at nothing
   buck: Clip.of(S, [
     [0, READY], [.10, { y: -.16, z: .06, pitch: .18, sp: .12, cp: .14, hp: -.30, jaw: 1.2, eyes: .8, live: -.8, st: .7, fix: .6, shake: .4, ...A(-.52, .95, .30, -.6, -.9), ...F(.40, 1.40, .20, .8) }],
@@ -97,6 +106,11 @@ const ST: Record<string, Clip> = {
     [.46, { x: -.05, y: -.18, yaw: -.24, roll: -.06, sy: -.16, cy: -.32, cr: -.10, hy: -.45, hr: -.15, jaw: 1.2, shake: .5, ...A(-.62, 1.10, -.02, -.3, -1.5), ...F(.44, 1.45, .10, .8) }],
     [.64, { x: .05, y: -.17, yaw: .22, roll: .06, sy: .16, cy: .32, cr: .10, hy: .45, hr: .12, jaw: .8, shake: .2, ...A(-.60, 1.02, .16, -.5, -1.2), ...F(.22, 1.88, -.14, 1.0) }],
     [.82, { x: 0, y: -.20, z: .10, pitch: .26, yaw: -.06, sp: .16, cp: .16, sy: 0, cy: -.05, cr: 0, hy: 0, hr: 0, hp: -.2, jaw: 1.1, shake: .5, ...A(-.46, .92, .44, -.8, -.7), ...F(.42, 1.10, .30, .8) }], [1, READY]]),
+  // a bird in its face: flinches at every peck, a hand before its eyes, and then a swipe at the place where she was
+  swat: Clip.of(S, [
+    [0, READY], [.09, { y: -.05, z: -.05, pitch: -.06, sp: -.06, cp: -.08, cy: .06, hp: .16, hy: .10, hr: .14, jaw: .8, eyes: -.9, live: -.7, fix: .5, ...A(-.40, 1.00, .34, -.8, -.8), ...F(.30, 1.62, .46, .9) }], [.20, { hp: -.04, hy: -.16, hr: -.10, jaw: .4, ...F(.20, 1.74, .44, 1.0) }], [.30, { z: -.08, hp: .18, hy: .14, hr: .16, jaw: 1, ...F(.28, 1.66, .42, 1.0) }],
+    [.40, { hp: -.02, hy: -.12, hr: -.08 }], [.50, { z: -.06, cy: .26, yaw: .10, hp: .14, hy: -.10, hr: .08, jaw: .9, ...F(.74, 1.78, .18, 1.1) }], [.60, { cy: .34, yaw: .14, shake: .3, ...F(.86, 1.86, .02, 1.2) }],
+    [.74, { z: .06, y: -.07, pitch: .05, sp: .06, cp: .06, cy: -.30, yaw: -.12, hp: -.04, hy: .24, hr: -.06, jaw: 1.3, eyes: -.2, shake: 0, ...F(-.16, 1.80, .62, .8) }], [.85, { cy: -.34, ...F(-.30, 1.62, .46, .7) }], [1, READY]]),
   // somebody hangs on its right arm: bent over to that side, legs wide, hauling; the free fist threatens and does not reach
   gripped: Clip.of(S, [
     [0, READY], [.05, { x: -.06, y: -.17, yaw: -.14, roll: .14, pitch: .10, sp: .12, sy: -.08, cp: .08, cy: -.20, cr: .14, hr: .12, jaw: 1.2, live: -.3, st: .5, fix: 1, eyes: .6, shake: .4, ...A(-.74, .84, .58, .42, -.16, .5, .05), ...F(.66, 1.25, .25, .8) }],
@@ -147,12 +161,12 @@ export function createOrcAnimator(root: Object3D): Animator {
       // ---- how it holds itself between blows: at its post, axe on the shoulder, ready, or behind the blade
       al += ((v.alert > .5 ? 1 : 0) - al) * ease(dt, .22); gd += ((v.guard ? 1 : 0) - gd) * ease(dt, .13); cr += (walk * (v.alert > .5 ? 0 : 1) - cr) * ease(dt, .25); w[2] = cr * (1 - al); w[1] = (1 - cr) * (1 - al); gs += ((v.extra.stance ?? 0) - gs) * ease(dt, .16); w[3] = al * gd * (1 - gs); w[4] = al * gd * gs; w[0] = al * (1 - gd);
       m.begin(); if (ST[act]) ST[act].add(T, ph); else for (let s = 0; s < 5; s++) if (w[s] > .001) for (let c = 0; c < S.count; c++) T[c] += STANCE[s][c] * w[s];
-      if (act === 'hit' && dir < 0) for (const c of [S.yaw, S.roll, S.cr, S.hy, S.hr]) T[c] *= -1;
+      if (act === 'hit' && dir < 0) for (const c of [S.yaw, S.roll, S.cr, S.hy, S.hr]) T[c] *= -1; if (act === 'swat' && v.extra.flail) for (const c of [S.hy, S.hr, S.roll]) T[c] *= -1;
       m.resolve(dt, act, ph, act === 'hit' ? 20 : act ? 9 : 11); if (!met) { met = true; if (!guise) individual(mats, 'orc_body', v, .7); }
        const c = m.v, live = clamp(1 + c[S.live]);
       // ---- gait: heavy, wide, shoulders rolling
       gait.stride = lerp(clamp(.55 + sp * .42, .6, 1.2), .95 + sp * .30, run); gait.duty = lerp(.66, .50, run); gait.lift = lerp(.075, .13, run); const st = c[S.st]; feet.home[2] = .04 + st * .19; feet.home[5] = .04 - st * .17; feet.home[0] = .225 + .035 * Math.abs(st); feet.home[3] = -feet.home[0];
-      feet.frame(v, k); feet.update(dt, v, gait, v.mode === 'air'); if (feet.landed >= 0 && sp > .3) thud = 1; thud *= Math.exp(-dt / .11);
+      feet.frame(v, k); feet.update(dt, v, gait, v.mode === 'air'); if (act === 'leap' && v.mode === 'air') { const tuck = smooth(.24, .48, ph) * (1 - smooth(.66, .95, ph)); for (let i = 0; i < 2; i++) { const x = feet.home[i * 3] * (1 + tuck * .25), z = feet.home[i * 3 + 2] - tuck * .10; feet.anchor(i, x, z); feet.pos[i * 3] = x; feet.pos[i * 3 + 2] = z; feet.pos[i * 3 + 1] = tuck * (i ? .30 : .42); } } if (feet.landed >= 0 && sp > .3) thud = 1; thud *= Math.exp(-dt / .11);
       turn += (clamp(v.turnRate, -3, 3) - turn) * ease(dt, .14); slope(SL, v); sP += (SL[0] * .3 - sP) * ease(dt, .2);
       const cyc = feet.cycle * 6.2832, sw = Math.sin(cyc + 1.1), br = Math.sin(time * (1.15 + .9 * v.alert)), trem = c[S.shake] * Math.sin(time * 31) * .007, calm = live * (1 - walk), clank = clamp(v.extra.clank ?? 0); rock += ((feet.up[0] - feet.up[1]) - rock) * ease(dt, .09);
       const sway = wobble(time * .45, 2) * calm;

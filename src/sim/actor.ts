@@ -57,7 +57,7 @@ export abstract class Actor {
   hp = 1; maxHp = 1;
   crouch = false; guarding = false; guardT = 0;
   action: Action | null = null;
-  hurt = 99; iframes = 0; stagger = 0; poise = 0;
+  hurt = 99; /** How hard the last blow was, for how brightly it shows. */ sting = 1; iframes = 0; stagger = 0; poise = 0;
   alert = 0; look: Vec3 | null = null;
   airT = 0; protected slideT = 0; /** Seconds a slide has led nowhere. */ private wedged = 0; groundN: Vec3 = v3(0, 1, 0);
   /** Scales incoming motion for hit reactions. */

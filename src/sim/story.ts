@@ -1,7 +1,7 @@
 import { cineTime } from '../data/cinematics.ts';
 import { BARKS, DIALOGUE, DOCS, DUG, GOALS, HINTS, QUEST, STUCK, WATER_STAGES, type Line, type QuestStep } from '../data/quest.ts';
 import { RECIPES, VAULT } from '../data/items.ts';
-import { ARENA, DIGS, INTERACTS, LIFT, PICKUPS, ROUTES, TRIGGERS, WAYLIGHTS, type DigDef, type InteractDef, type RouteId } from '../world/entities.ts';
+import { ARENA, DIGS, INTERACTS, LIFT, PICKUPS, ROUTES, TRIGGERS, WAYLIGHTS, type DigDef, type InteractDef, type Pickup, type RouteId } from '../world/entities.ts';
 import type { Actor } from './actor.ts';
 import { dist, distXZ, fromA, inBox, type Vec3 } from './math.ts';
 import type { Sim } from './sim.ts';
@@ -138,6 +138,8 @@ export class Story {
   // ---- scripts -----------------------------------------------------------------------------------------------
   say(id: string, then?: () => void): void { const s = this.sim; s.dialogue = { id, lines: (DIALOGUE[id] as Line[]).map((l) => ({ who: this.fill(l.who), text: this.fill(l.text) })), i: 0, t: 0, then }; s.emit({ t: 'sfx', id: 'dialogue', vol: 0.3 }); }
   bark(id: string): void { const b = BARKS[id]; if (b) this.sim.emit({ t: 'bark', who: this.fill(b.who), text: this.fill(b.text) }); }
+  /** Whoever finds it has it; `quiet`: and has not shown it to anybody yet. */
+  take(k: Pickup, quiet = false): void { this.set(k.id); this.sim.give(k.item, k.n, quiet); }
   play(id: string, then?: () => void): void { const s = this.sim; s.cine = { id, t: 0, dur: cineTime(id), then }; s.emit({ t: 'cinematic', id, time: s.cine.dur }); }
   run(id: string, i?: InteractDef): void {
     const s = this.sim, has = (f: string) => s.flags.has(f);
@@ -188,7 +190,7 @@ export class Story {
     }
     if (s.has('seal_seen') === false && s.has('warden_dead') && distXZ(s.hero.p, { x: -52, y: 0, z: -238 }) < 5 && s.actor === s.hero && distXZ(s.comp.p, s.hero.p) > 9) s.bringPartner(true);
     // pickups are collected by touch, by either partner
-    for (const k of PICKUPS) { if (s.flags.has(k.id)) continue; for (const a of s.party) if (a.alive && Math.hypot(a.p.x - k.p[0], a.p.z - k.p[2]) < 1.15 + (a === s.actor ? 0 : -0.5) && Math.abs(a.p.y - k.p[1]) < (a.mode === 'fly' ? 2 : 1.5)) { this.set(k.id); s.give(k.item, k.n); if (k.secret) { s.stats.secrets++; s.sfx('secret', a.p, 0.9); s.addXp(20); } break; } }
+    for (const k of PICKUPS) { if (s.flags.has(k.id)) continue; for (const a of s.party) if (a.alive && !(a === s.comp && s.aiComp.raven.wants(k)) && Math.hypot(a.p.x - k.p[0], a.p.z - k.p[2]) < 1.15 + (a === s.actor ? 0 : -0.5) && Math.abs(a.p.y - k.p[1]) < (a.mode === 'fly' ? 2 : 1.5)) { this.take(k); if (k.secret) { s.stats.secrets++; s.sfx('secret', a.p, 0.9); s.addXp(20); } break; } }
     // the survivor walks home once nobody is watching
     if (s.has('return_open') && !s.has('joss_home') && dist(s.actor.p, { x: 62, y: -10, z: -48 }) > 30) this.set('joss_home');
     if (s.has('ambush') && !s.has('camp_secured') && s.ambushCleared()) { this.set('camp_secured'); s.addXp(20); setTimeoutSim(s, 1.4, () => this.say('joss_safe')); }

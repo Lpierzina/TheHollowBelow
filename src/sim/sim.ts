@@ -23,6 +23,8 @@ import type { Physics } from './physics.ts';
 import { newStats, SAVE_VERSION, type SaveData, type Stats } from './save.ts';
 import { Story, type NpcView, type Objective, type Prompt } from './story.ts';
 import { Warden, WARDEN_HP } from './warden.ts';
+import { Gang } from './gang.ts';
+import { Muster } from './muster.ts';
 import { Orc } from './orc.ts';
 import { big } from './prowl.ts';
 import type { Mech } from './work.ts';
@@ -51,7 +53,7 @@ export class Sim {
   digging: { id: string; t: number; dur: number } | null = null; beamFx: { from: Vec3; t: number } | null = null;
   readonly doorT = new Map<string, number>(); readonly mech = new Map<string, Mech>();
   liftY: number = LIFT.bottom; private liftGoal: number = LIFT.bottom; private liftHold = 0; private liftWait = 0; private slain = new Map<string, number>();
-  readonly timers: { t: number; f: () => void }[] = []; private events: SimEvent[] = [];
+  readonly timers: { t: number; f: () => void }[] = []; after(t: number, f: () => void): void { this.timers.push({ t, f }); } private events: SimEvent[] = [];
   waylight = 'wl_village'; region: Region = REGIONS[0]; wind = false; private windT = 0; private heroDownT = 0; private fadeT = 0; private defeatT = 0;
   private safePos: { h: Vec3; c: Vec3 } = { h: fromA(SPAWN_POINT), c: fromA(SPAWN_POINT) }; private safeT = 0; private spawnT = 0; private mapT = 0; private lightT = 0; private healT = 0; camYaw = Math.PI;
   trail: Vec3[] = []; private trailT = 0; wantSave: { auto: boolean } | null = null; private saveCd = 0; playSeconds = 0;
@@ -92,7 +94,7 @@ export class Sim {
   private placeParty(at: Vec3, yaw: number): void {
     this.hero.body.teleport(at.x, at.y + 0.06, at.z); this.hero.yaw = yaw; copy(this.hero.prev, this.hero.p); this.hero.prevYaw = yaw; this.comp.body.teleport(at.x, at.y + 0.06, at.z); this.comp.yaw = this.comp.prevYaw = yaw; this.camYaw = yaw; this.bringPartner(true, true); this.settle();
   }
-  private settle(): void { this.hero.cancelMantle(); this.comp.prowl?.cancel(); for (const a of this.party) { a.vel.x = a.vel.y = a.vel.z = 0; copy(a.prev, a.p); a.action = null; a.stagger = 0; if (a.mode !== 'perch') a.mode = 'ground'; } this.safePos = { h: { ...this.hero.p }, c: { ...this.comp.p } }; this.comp.climb = null; }
+  private settle(): void { this.hero.cancelMantle(); this.comp.prowl?.cancel(); this.comp.perched = null; for (const a of this.party) { a.vel.x = a.vel.y = a.vel.z = 0; copy(a.prev, a.p); a.action = null; a.stagger = 0; if (a.mode !== 'perch') a.mode = 'ground'; } this.safePos = { h: { ...this.hero.p }, c: { ...this.comp.p } }; this.comp.climb = null; }
   recalc(full = false): void {
     const lv = this.level, h = this.hero, c = this.comp, hf = h.hp / h.maxHp, cf = c.hp / c.maxHp; h.maxHp = h.def.hp + (lv - 1) * 8 + this.bonus('hp'); c.maxHp = c.def.hp + (lv - 1) * 8; h.hp = full ? h.maxHp : Math.min(h.maxHp, Math.max(h.hp, hf * h.maxHp)); c.hp = full ? c.maxHp : Math.min(c.maxHp, Math.max(c.hp, cf * c.maxHp));
   }
@@ -130,13 +132,14 @@ export class Sim {
   liftAt(w: 'top' | 'bottom'): boolean { return Math.abs(this.liftY - LIFT[w]) < 0.02; }
   get liftMoving(): boolean { return this.liftY !== this.liftGoal || this.liftHold > 0; }
   /** Few enough others are striking at the same target. Archers take turns among themselves. */
-  mayAttack(f: Foe): boolean { const t = f.target; let n = 0; for (const o of this.foes) if (o !== f && o.alive && o.target === t && o instanceof Archer === f instanceof Archer && o.action?.atk && o.action.t < o.action.atk.windup + o.action.atk.active) n++; return n < (t === this.actor ? 1 : 2); }
+  /** What the goblins are up to together. */ readonly gang = new Gang();
+  mayAttack(f: Foe): boolean { if (f instanceof Enemy && f.band && this.muster) return this.muster.may(this, f); if (this.gang.phase === 'spring' && f instanceof Archer && this.gang.of(f)) return this.gang.may(this, f); const t = f.target; let n = 0; for (const o of this.foes) if (o !== f && o.alive && o.target === t && o instanceof Archer === f instanceof Archer && o.action?.atk && o.action.t < o.action.atk.windup + o.action.atk.active) n++; return n < (t === this.actor ? 1 : 2); }
   ambushCleared(): boolean { return SPAWNS.filter((s) => s.group === 'ambush').every((s) => this.slain.has(s.id)); }
   visible(f: Foe): boolean { return f.alive && !(f instanceof Enemy && f.state === 'hidden' && f.revealed <= 0) && !(f instanceof Warden && f.asleep); }
   pickTarget(a: Actor, aimYaw: number, mx: number, mz: number, range: number): Foe | null {
     const l = this.foeById(this.lockId); if (l && a === this.actor && dist(l.p, a.p) < range * 1.6 + l.radius) return l;
     const yaw = Math.hypot(mx, mz) > 0.2 ? Math.atan2(mx, mz) : range > 12 ? aimYaw : a.yaw; let best: Foe | null = null, bs = 1e9;
-    for (const f of this.foes) { if (!this.visible(f)) continue; const d = dist(f.p, a.p) - f.radius; if (d > range || Math.abs(f.p.y - a.p.y) > (range > 12 ? 14 : 3.4)) continue; const off = Math.abs(angDiff(yawTo(a.p, f.p), yaw)); if (off > (range > 12 ? 0.55 : d < 1.6 ? 2.6 : 1.3)) continue; const s = d + off * (range > 12 ? 14 : 3); if (s < bs && this.phys.sees(a.chest(), f instanceof Warden ? { x: f.p.x, y: f.p.y + 2.6, z: f.p.z } : f.chest())) { bs = s; best = f; } }
+    for (const f of this.foes) { if (!this.visible(f) || (f instanceof Enemy && f.deaf)) continue; const d = dist(f.p, a.p) - f.radius; if (d > range || Math.abs(f.p.y - a.p.y) > (range > 12 ? 14 : 3.4)) continue; const off = Math.abs(angDiff(yawTo(a.p, f.p), yaw)); if (off > (range > 12 ? 0.55 : d < 1.6 ? 2.6 : 1.3)) continue; const s = d + off * (range > 12 ? 14 : 3); if (s < bs && this.phys.sees(a.chest(), f instanceof Warden ? { x: f.p.x, y: f.p.y + 2.6, z: f.p.z } : f.chest())) { bs = s; best = f; } }
     return best;
   }
 
@@ -174,9 +177,11 @@ export class Sim {
   hurtActor(t: Actor, n: number, src: Actor | null, o: HitOpts = {}): void { this.combat.hurt(t, n, src, o); }
   enterCombat(): void { this.combatT = 6; }
   distract(who: Actor, r: number, stun: number): void { for (const f of this.foes) if (f.alive && dist(f.p, who.p) < r && this.phys.sees(who.chest(), f.chest())) f.distractBy(this, who, stun, who instanceof Companion && !!who.def.distract.rivets); this.hintDone('distract'); this.fx('call_ring', who.p, r / 8, this.comp.def.id); }
-  give(id: string, n: number): void {
-    const d = ITEMS[id]; if (!d) return; this.items[id] = Math.min(this.room(id), (this.items[id] ?? 0) + n); this.emit({ t: 'toast', text: n > 1 ? `${d.name} ×${n}` : d.name, icon: d.icon, sub: d.kind === 'material' ? undefined : d.text }); this.sfx(d.kind === 'material' || d.kind === 'consumable' ? 'pickup' : 'pickup_rare', this.actor.p, 0.8);
-    if (d.kind === 'charm' && this.charms.length < 2 && !this.charms.includes(id)) { this.charms.push(id); } this.recalc();
+  /** Into the bag; `quiet`: and nobody has been told yet. */
+  give(id: string, n: number, quiet = false): void { if (!ITEMS[id]) return; this.items[id] = Math.min(this.room(id), (this.items[id] ?? 0) + n); if (ITEMS[id]!.kind === 'charm' && this.charms.length < 2 && !this.charms.includes(id)) this.charms.push(id); this.recalc(); if (!quiet) this.boast(id, n); }
+  /** Says what has been found. */
+  boast(id: string, n: number): void {
+    const d = ITEMS[id]; if (!d) return; this.emit({ t: 'toast', text: n > 1 ? `${d.name} ×${n}` : d.name, icon: d.icon, sub: d.kind === 'material' ? undefined : d.text }); this.sfx(d.kind === 'material' || d.kind === 'consumable' ? 'pickup' : 'pickup_rare', this.actor.p, 0.8);
   }
   /** How many of something the two of them can carry. */
   room(id: string): number { return (ITEMS[id]?.max ?? 999) + (id === 'draught' && this.items.war_belt ? 2 : 0); }
@@ -192,7 +197,7 @@ export class Sim {
   partnerHeal(): void { const p = this.partner; if (p.alive && this.foesAware() && p instanceof Hero && (this.items.draught ?? 0) > 1) this.heal(p); }
   slay(f: Foe): void {
     f.die(this); this.stats.kills++; if (f.uid === this.lockId) { this.lockId = 0; const n = this.foes.find((o) => o.alive && o.engaged && dist(o.p, this.actor.p) < 11); if (n) this.lockId = n.uid; }
-    if (f instanceof Enemy) { this.slain.set(f.spawn.id, this.time); this.addXp(f.xp); for (const d of f.def.drops) if (Math.random() < d.chance) this.give(d.item, 1); if (f.spawn.group === 'vault' && !this.has('vault_key') && SPAWNS.every((s) => s.group !== 'vault' || this.slain.has(s.id))) this.story.run('vault_key'); } else this.wardenSlain();
+    if (f instanceof Enemy) { if (!f.band) this.slain.set(f.spawn.id, this.time); this.addXp(f.band === 'swarm' ? 4 : f.band ? 45 : f.xp); for (const d of f.def.drops) if (Math.random() < d.chance) this.give(d.item, 1); if (f.spawn.group === 'vault' && !this.has('vault_key') && SPAWNS.every((s) => s.group !== 'vault' || this.slain.has(s.id))) this.story.run('vault_key'); } else this.wardenSlain();
   }
 
   // ---- downed, defeat, checkpoints ---------------------------------------------------------------------------
@@ -207,7 +212,7 @@ export class Sim {
   private defeat(): void { if (this.defeatT > 0) return; this.defeatT = 3.2; this.stats.deaths++; this.emit({ t: 'gameover' }); this.emit({ t: 'fade', time: 3.4, text: 'The dark closes in' }); }
   /** Returns both partners to the last waylight. Progress is kept; ordinary creatures still standing recover. */
   respawn(): void {
-    const w = WAYLIGHTS.find((x) => x.id === this.waylight)!; for (const f of this.foes) f.dispose(); this.foes = []; this.warden = null; this.temp.clear(); this.lockId = 0; this.combatT = 0; this.combat.projectiles = []; this.digging = null; this.cine = null; this.dialogue = null; this.timers.length = 0;
+    const w = WAYLIGHTS.find((x) => x.id === this.waylight)!; for (const f of this.foes) f.dispose(); this.foes = []; this.warden = null; this.muster = null; this.gang.reset(); this.temp.clear(); this.lockId = 0; this.combatT = 0; this.combat.projectiles = []; this.digging = null; this.cine = null; this.dialogue = null; this.timers.length = 0;
     const p = this.nav.nearest('human', { x: w.p[0] + Math.sin(w.yaw * Math.PI / 180) * 1.7, y: w.p[1], z: w.p[2] + Math.cos(w.yaw * Math.PI / 180) * 1.7 }, 2.5) ?? { x: w.p[0] + 1.3, y: w.p[1], z: w.p[2] + 1.3 };
     this.hero.mode = this.comp.mode = 'ground'; this.control = 'human'; this.wind = false; this.heroDownT = this.windT = 0; this.hero.stamina = this.hero.maxStamina; this.hero.exhausted = false; this.hero.focus = 3; this.recalc(true); this.placeParty(p, yawTo(p, fromA(w.p)) + Math.PI); this.aiHero.reset(); this.aiComp.reset(); this.order = 'follow'; this.syncWorld(false); this.liftWait = 0; this.liftHold = 0; this.story.reset();
   }
@@ -235,7 +240,7 @@ export class Sim {
     for (let i = 0; i < 12; i++) { const ang = this.camYaw + Math.PI + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.52, r = i > 8 ? 1.1 : 1.9, q = this.nav.nearest(k, { x: base.x + Math.sin(ang) * r, y: base.y, z: base.z + Math.cos(ang) * r }, 0.7); if (!q || Math.abs(q.y - base.y) > 1.2 || distXZ(q, a.p) < a.radius + b.radius + 0.1) continue; if (!this.phys.sees({ x: base.x, y: base.y + 0.7, z: base.z }, { x: q.x, y: q.y + 0.7, z: q.z })) continue; const s = i + Math.abs(q.y - base.y) * 4; if (s < bs) { bs = s; best = q; } }
     if (!best) { const q = this.nav.nearest(k, base, 2.5); if (q && Math.abs(q.y - base.y) < 1.5) best = q; } if (!best) return false;
     if (human && !force) { const r = this.nav.path('human', this.hero.p, best); if (!r.complete || r.blocked) return false; }
-    if (b.mode === 'downed' && !force) return false; if (b instanceof Companion) { b.prowl?.cancel(); b.climb = null; if (b.mode !== 'downed') b.mode = 'ground'; } else b.cancelMantle();
+    if (b.mode === 'downed' && !force) return false; if (b instanceof Companion) { b.prowl?.cancel(); b.perched = null; b.climb = null; if (b.mode !== 'downed') b.mode = 'ground'; } else b.cancelMantle();
     b.body.teleport(best.x, best.y + 0.06, best.z); copy(b.prev, b.p); b.vel.x = b.vel.y = b.vel.z = 0; b.airT = 0; b.yaw = b.prevYaw = yawTo(best, a.p); if (!b.busy || force) b.action = b.mode === 'downed' ? b.action : null; (human ? this.aiHero : this.aiComp).reset(); if (!quiet) this.fx('arrive', b.p, 0.8); return true;
   }
   private command(input: PlayerInput): void {
@@ -243,7 +248,7 @@ export class Sim {
     if (input.recall) {
       this.order = 'follow'; this.sfx('whistle', this.actor.p, 1); const p = this.partner; if (this.control === 'human' && !this.hero.busy) this.hero.begin('command', 0.6, { soft: true });
       const far = dist(p.p, this.actor.p), k = p === this.hero ? 'human' as const : 'small' as const, r = this.nav.path(k, p.p, this.actor.p), ok = r.complete && !r.blocked && p.mode !== 'climb'; this.temp.add('did_recall');
-      if (far > 14 || !ok) { if (!this.bringPartner(false)) this.emit({ t: 'toast', text: this.story.fill('{h} cannot reach you here'), sub: 'They will wait where they are' }); } else (p === this.hero ? this.aiHero : this.aiComp).reset();
+      if (far > 14 || !ok) { if (!this.bringPartner(false)) this.emit({ t: 'toast', text: this.story.fill('{h} cannot reach you here'), sub: 'They will wait where they are' }); } else (p === this.hero ? this.aiHero : this.aiComp).reset(); if (p === this.comp && p.def.flies) this.aiComp.raven.called(this.hero);
     }
     if (input.ability) { const c = this.comp; if (c.alive && c.distractCd <= 0 && c.mode !== 'climb') { if (this.control === 'human') c.distract(this); } else if (this.control === 'human') this.sfx('denied', c.p, 0.4); }
   }
@@ -258,7 +263,7 @@ export class Sim {
   private lift(dt: number): void {
     if (this.liftHold > 0) { this.liftHold -= dt; return; } if (this.liftY === this.liftGoal) return;
     const d = this.liftGoal - this.liftY, s = Math.sign(d), left = Math.abs(d), v = LIFT.speed * clamp(Math.min(left, Math.abs(this.liftY - (s > 0 ? LIFT.bottom : LIFT.top)) + 0.25) / 1.6, 0.12, 1), was = this.liftY; this.liftY = left <= v * dt ? this.liftGoal : this.liftY + s * v * dt;
-    const dy = this.liftY - was; for (const a of this.party) if (Math.abs(a.p.x - LIFT.x) < LIFT.half && Math.abs(a.p.z - LIFT.z) < LIFT.half && Math.abs(a.p.y - was) < 1.2 && a.mode !== 'fly') { const r = LIFT.half - a.radius - 0.12; /* nobody is shoved over the edge on the way */ a.body.teleport(clamp(a.p.x, LIFT.x - r, LIFT.x + r), Math.max(a.p.y + dy, this.liftY + 0.02), clamp(a.p.z, LIFT.z - r, LIFT.z + r)); a.body.grounded = true; }
+    const dy = this.liftY - was; for (const a of this.party) if (Math.abs(a.p.x - LIFT.x) < LIFT.half && Math.abs(a.p.z - LIFT.z) < LIFT.half && Math.abs(a.p.y - was) < (a.mode === 'fly' ? 2.4 : 1.2) && (a.mode !== 'fly' || a === this.partner)) { /* a partner in the air goes along with it and comes down on the way */ const r = LIFT.half - a.radius - 0.12; /* nobody is shoved over the edge on the way */ a.body.teleport(clamp(a.p.x, LIFT.x - r, LIFT.x + r), Math.max(a.p.y + dy, this.liftY + 0.02), clamp(a.p.z, LIFT.z - r, LIFT.z + r)); if (a.mode !== 'fly') a.body.grounded = true; }
     // whoever waits with their toes under the edge is eased back a step before it lands
     if (dy < 0) for (const a of this.party) { const x = a.p.x - LIFT.x, z = a.p.z - LIFT.z, m = Math.max(Math.abs(x), Math.abs(z)), gap = this.liftY - a.p.y; if (a.mode !== 'fly' && m >= LIFT.half && m < LIFT.half + a.radius + 0.06 && gap > 0 && gap < 3.4) { const by = Math.min(LIFT.half + a.radius + 0.06 - m, 1.2 * dt), side = Math.abs(x) > Math.abs(z); a.body.teleport(a.p.x + (side ? Math.sign(x) * by : 0), a.p.y, a.p.z + (side ? 0 : Math.sign(z) * by)); } }
     this.phys.setLift(this.liftY); this.phys.setBlocked('lift_gate', !this.liftAt('top'));
@@ -271,9 +276,10 @@ export class Sim {
     const c = this.comp; if (c.mode === 'downed') c.rise(this, 0.6); if (c.p.z > -176 || distXZ(c.p, this.hero.p) > 14) { const ctl = this.control; this.control = 'human'; this.bringPartner(true, true); this.control = ctl; }
     this.phys.setBlocked('arena_gate', true); this.sfx('door_stone', { x: -52, y: -31, z: -171 }, 1); this.story.play('warden_wake', () => { w.wake(this); this.combatT = 6; });
   }
-  private ensureWarden(): Warden { if (!this.warden) { this.warden = new Warden(this.phys); this.foes.push(this.warden); } return this.warden; }
+  private ensureWarden(): Warden { if (!this.warden) { this.warden = new Warden(this.phys); this.foes.push(this.warden); this.muster = new Muster(this, this.warden); } return this.warden; }
+  /** Whoever stands with the Warden. */ muster: Muster | null = null;
   private wardenSlain(): void {
-    this.lockId = 0; this.addXp(180); this.temp.delete('boss_on'); this.story.set('warden_dead'); this.items.bronze = (this.items.bronze ?? 0) + 3; this.recalc(true); if (this.comp.mode === 'downed') this.comp.rise(this, 1); this.emit({ t: 'achievement', id: 'ACH_STONE_WARDEN' });
+    this.lockId = 0; this.addXp(180); this.temp.delete('boss_on'); this.story.set('warden_dead'); this.items.bronze = (this.items.bronze ?? 0) + 3; this.recalc(true); if (this.comp.mode === 'downed') this.comp.rise(this, 1); this.emit({ t: 'achievement', id: 'ACH_STONE_WARDEN' }); this.muster?.fall(this);
     this.story.play('warden_fall', () => { this.emit({ t: 'bark', who: this.story.fill('{h}'), text: 'It kept its watch longer than anyone remembered to thank it.' }); this.requestSave(true); });
   }
 
@@ -308,7 +314,7 @@ export class Sim {
     this.mark.t = Math.max(0, this.mark.t - dt); this.aim = input.eye && this.actor === h && h.alive && !locked && !this.lockId ? sight(this, h, input.eye, input.camYaw, input.camPitch, input.help * (input.guard ? 1 : 2.5)) : null;
     // ---- partners
     const none = idle(); none.aimYaw = input.camYaw; const mine = locked ? none : this.intent(input, this.actor); const lead = this.actor, mate = this.partner;
-    const theirs = hold || this.fadeT > 0 || this.temp.has('riding') ? idle() : (mate === h ? this.aiHero : this.aiComp).think(this, mate, lead, dt); if (locked && !hold) theirs.light = theirs.heavy = false;
+    const theirs = hold || this.fadeT > 0 || this.temp.has('riding') ? idle() : (mate === h ? this.aiHero : this.aiComp).think(this, mate, lead, dt); if (this.temp.has('riding') && mate.mode === 'fly') theirs.dodgeHeld = true; if (locked && !hold) theirs.light = theirs.heavy = false;
     if (this.windT > 0) { this.windT -= dt; if (this.windT <= 0) { this.revive(h, 0.4); this.emit({ t: 'toast', text: this.story.fill('{c} pulled you back'), sub: 'Once between waylights' }); } }
     if (this.heroDownT > 0) { this.heroDownT -= dt; if (this.heroDownT <= 0) this.revive(h, 0.4); }
     h.update(this, this.control === 'human' ? mine : theirs, dt); c.update(this, this.control === 'human' ? theirs : mine, dt);
@@ -316,7 +322,7 @@ export class Sim {
     this.apart(); for (const a of this.party) a.yawRate = angDiff(a.yaw, a.prevYaw) / dt;
     if (mate.alive && this.combatT <= 0 && mate.hp < mate.maxHp) mate.hp = Math.min(mate.maxHp, mate.hp + dt * 2.5);
     // ---- the world
-    this.lift(dt); this.doors(dt); if (!hold) { for (const f of this.foes) { f.update(this, dt); f.yawRate = angDiff(f.yaw, f.prevYaw) / dt; } this.combat.update(dt); }
+    this.lift(dt); this.doors(dt); if (!hold) { for (const f of [...this.foes]) { f.update(this, dt); f.yawRate = angDiff(f.yaw, f.prevYaw) / dt; } this.muster?.update(this, dt); this.gang.update(this, dt); this.combat.update(dt); } else for (const f of this.foes) if (!f.alive) f.update(this, dt); /* whoever falls goes on falling while the scene looks on */
     if (this.digging) { this.digging.t += dt; if (c.action === null || c.mode === 'downed') this.digging = null; else if (c.def.id === 'bristle' && c.action.name === 'dig' && this.digging.t % SPADE.cycle > SPADE.kick + 0.04) { if (Math.random() < 0.55) { const s = Math.sin(c.yaw), k = Math.cos(c.yaw); this.emit({ t: 'fx', id: 'dig', x: c.p.x - s * 0.3, y: c.p.y + 0.14, z: c.p.z - k * 0.3, dx: -s, dy: 0.55, dz: -k, s: 1 }); } } else if (Math.random() < 0.2) { const g = DIGS.find((x) => x.id === this.digging!.id)!; this.fx(g.prop === 'mineral_wall' ? 'crystal' : 'dig', { x: g.p[0], y: g.p[1] + 0.3, z: g.p[2] }, 0.4); } }
     if (this.beamFx && (this.beamFx.t -= dt) <= 0) this.beamFx = null; this.gear(dt);
     this.story.update(dt); this.falls(dt); this.spawner(dt); this.survey(dt); this.phys.step();
@@ -369,8 +375,8 @@ export class Sim {
     this.spawnT -= dt; for (let i = this.foes.length - 1; i >= 0; i--) { const f = this.foes[i]; if (f instanceof Enemy && f.state === 'dead' && f.deadT > 6) { f.dispose(); this.foes.splice(i, 1); } } if (this.spawnT > 0) return; this.spawnT = 0.5; const near = (p: Vec3) => Math.min(dist(p, this.hero.p), dist(p, this.comp.p));
     for (const [id, t] of this.slain) { const s = SPAWNS.find((x) => x.id === id); if (s && !s.once && this.time - t > RESPAWN_SECONDS && near(fromA(s.p)) > 60) this.slain.delete(id); }
     for (const s of SPAWNS) { if (this.slain.has(s.id) || this.foes.some((f) => f instanceof Enemy && f.spawn.id === s.id)) continue; if (!(s.need ?? []).every((f) => this.has(f)) || (s.not ?? []).some((f) => this.has(f))) continue; const d = near(fromA(s.p)); if (d > 44 || (d < 7 && s.group !== 'ambush' && this.time > 2)) continue; this.foes.push(s.kind === 'goblin' ? new Archer(s, this.phys) : s.kind === 'orc' ? new Orc(s, this.phys) : new Enemy(s, this.phys)); }
-    for (let i = this.foes.length - 1; i >= 0; i--) { const f = this.foes[i]; if (f instanceof Enemy && f.alive && near(f.p) > 58 && !f.engaged) { f.dispose(); this.foes.splice(i, 1); } }
-    if (this.has('warden_gate') && !this.has('warden_dead') && near({ x: -52, y: -32, z: -206 }) < 60) this.ensureWarden(); else if (this.warden && !this.temp.has('boss_on') && near(this.warden.p) > 70) { this.foes.splice(this.foes.indexOf(this.warden), 1); this.warden.dispose(); this.warden = null; }
+    for (let i = this.foes.length - 1; i >= 0; i--) { const f = this.foes[i]; if (f instanceof Enemy && f.alive && !f.band && near(f.p) > 58 && !f.engaged) { f.dispose(); this.foes.splice(i, 1); } }
+    if (this.has('warden_gate') && !this.has('warden_dead') && near({ x: -52, y: -32, z: -206 }) < 60) this.ensureWarden(); else if (this.warden && !this.temp.has('boss_on') && near(this.warden.p) > 70) { this.foes.splice(this.foes.indexOf(this.warden), 1); this.warden.dispose(); this.warden = null; for (const f of this.foes) if (f instanceof Enemy && f.band) f.dispose(); this.foes = this.foes.filter((f) => !(f instanceof Enemy && f.band)); this.muster = null; }
   }
   refreshTrail(): void { this.trailT = 0; }
   private survey(dt: number): void {
@@ -378,9 +384,9 @@ export class Sim {
     if (this.mapT <= 0) { this.mapT = 0.25; for (const q of this.party) { const r = q === a ? this.region : regionAt(q.p.x, q.p.y + 0.5, q.p.z); this.disc.mark(r.level, q.p.x, q.p.z, q.p.y, r.level === 0 ? 14 : r.id === 'chasm' || r.id === 'warden' ? 12 : 9); }
       const r = regionAt(a.p.x, a.p.y + 0.5, a.p.z); if (r !== this.region) { this.region = r; const first = !this.flags.has('visited_' + r.id); this.flags.add('visited_' + r.id); if (first || this.time - (this.lastRegion.get(r.id) ?? -1e9) > 240) this.emit({ t: 'region', id: r.id, name: r.name }); if (first) { this.addXp(8); if (r.id !== 'chasm' && r.id !== 'warden') this.requestSave(true); if (r.id === 'den') this.emit({ t: 'achievement', id: 'ACH_HIDDEN_DEN' }); } this.lastRegion.set(r.id, this.time); } }
     if (this.lightT <= 0) { this.lightT = 0.3; if (!this.temp.has('boss_on')) for (const w of WAYLIGHTS) { if (w.need && !this.has(w.need)) continue; if (dist(a.p, fromA(w.p)) < 2.9 && this.waylight !== w.id && a === this.hero) this.kindle(w.id); }
-      if (a === this.comp && this.comp.prowl) { const o = this.comp.prowl.opening; if (o?.kind === 'takedown' || o?.kind === 'drag') this.hint(o.kind); if (this.foes.some((f) => big(f.kind) && f.alive && dist(f.p, a.p) < 14 && !f.deaf)) this.hint(this.comp.def.climbs ? 'spring' : this.comp.def.fury ? 'rage' : 'arm'); if (o?.kind === 'maul' || o?.kind === 'crawl') this.hint('rage'); }
+      if (a === this.comp && this.comp.prowl) { const o = this.comp.prowl.opening; if (o?.kind === 'takedown' || o?.kind === 'drag') this.hint(o.kind); if (!this.comp.def.flies && this.foes.some((f) => big(f.kind) && f.alive && dist(f.p, a.p) < 14 && !f.deaf)) this.hint(this.comp.def.climbs ? 'spring' : this.comp.def.fury ? 'rage' : 'arm'); if (o?.kind === 'maul' || o?.kind === 'crawl') this.hint('rage'); if (o?.kind === 'harry') this.hint('harry'); }
       if (a === this.hero && this.comp.def.fury) { const r = this.comp.prowl?.ride; if (r?.on) this.hint('raging'); if (this.comp.alive && this.comp.distractCd <= 0 && this.foes.filter((f) => f.alive && f.engaged && f.target === a && dist(f.p, a.p) < 7).length > 1) this.hint('growl'); }
-      if (a === this.hero && this.foes.some((f) => f.caught?.how === 'arm')) this.hint('pinned');
+      if (a === this.hero && this.foes.some((f) => f.caught?.how === 'arm')) this.hint('pinned'); if (a === this.hero && this.foes.some((f) => f.harried)) this.hint('harried');
       if (a === this.hero && this.hero.prowl && this.comp.alive && this.foes.some((f) => big(f.kind) && f.alive && f.engaged && dist(f.p, a.p) < 14 && !f.deaf)) this.hint('duo');
       if (this.combatT > 0) { this.hint('combat'); if (a.hp < a.maxHp * 0.55) this.hint('heal'); if (this.stats.kills > 0) this.hint('lock'); if (this.stats.kills > 0 && a === this.hero && this.foes.some((f) => f.alive && f.engaged && dist(f.p, a.p) > 6)) this.hint('aim'); if (this.stats.kills > 2) this.hint('signature'); if (this.stats.kills > 3 && this.control === 'human') this.hint('chain'); if (this.stats.kills > 4) this.hint('distract'); }
       if (a === this.hero && this.hero.p.z < 17 && this.hero.p.z > 12) this.hint('jump'); if (a === this.hero && this.combatT <= 0) for (const l of LADDERS) if (Math.abs(a.p.y - l.p[1]) < 1 && Math.hypot(a.p.x - l.p[0], a.p.z - l.p[2]) < 3.2) this.hint('ladder'); if (this.control === 'companion' && this.aiHero.status === 'wait' && this.flags.has('gate1_open')) this.hint('recall'); if (this.region.id === 'upper_works' && this.has('visited_upper_works')) this.hint('approach'); }

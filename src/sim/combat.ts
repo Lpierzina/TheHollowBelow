@@ -19,7 +19,7 @@ export class Combat {
 
   /** Player or partner damage after gear and level bonuses. */
   private scale(src: Actor, k: AttackDef, a: Action | null): number {
-    const s = this.sim; let d = k.dmg * (a?.mult ?? 1); if (src.foe) return d;
+    const s = this.sim; let d = k.dmg * (a?.mult ?? 1); if (src.foe) return src instanceof Enemy && src.band ? d * (src.band === 'watch' ? 0.58 : 0.72) : d; /* those the Warden calls are no guards on a full night's sleep */
     d *= 1 + (s.level - 1) * 0.05; if (src instanceof Hero) d *= 1 + s.bonus('damage'); else d *= 1 + s.bonus('companion');
     return s.actor === src ? d : d * 0.65;
   }
@@ -48,9 +48,9 @@ export class Combat {
       if (blind && !small) dmg *= 3; else if (cat && t.engaged && t.target !== src && !(t instanceof Warden)) dmg *= cat.flank; // while it minds somebody else
       const r = small ? { dmg: t.hp + dmg * 0.5, crit: true, blocked: false } : t.take(s, dmg, (k.poise ?? 8) * (a?.mult && a.mult > 1.5 ? 2 : 1), k.armorBreak ?? 0, src, from); if (a?.head && !r.blocked) r.crit = true; const at = this.contact(src, t, k);
       if (k.anim === 'worry' && src instanceof Companion && src.prowl?.ride?.kind === 'drag') r.dmg = Math.min(r.dmg, Math.max(0, t.hp - 1)); // not dead before he has done with it
-      t.hp -= r.dmg; if (!(r.blocked && t.guarding)) t.hurt = 0; if (r.dmg > 0.5) s.stats.damage += r.dmg;
+      t.hp -= r.dmg; if (!(r.blocked && t.guarding)) { t.sting = Math.max(t.hurt < 0.12 ? t.sting : 0, t instanceof Foe ? clamp(r.dmg / 11, 0.18, 1) : 1); t.hurt = 0; } if (r.dmg > 0.5) s.stats.damage += r.dmg;
       const yaw = yawTo(from, t.p), P = (k.push ?? 2) * (t instanceof Warden ? 0 : t.radius > 0.6 ? 0.35 : 1); t.push.x += Math.sin(yaw) * P; t.push.z += Math.cos(yaw) * P;
-      s.fx(r.blocked ? 'spark' : r.crit ? 'hit_crit' : 'hit', at, clamp(dmg / 22, 0.5, 1.8), t.kind); s.sfx(r.blocked ? 'hit_stone' : r.crit ? 'hit_crit' : 'hit_flesh', at, 0.9); s.damageText(at, r.dmg, r.crit, r.blocked);
+      s.fx(r.blocked ? 'spark' : r.crit ? 'hit_crit' : 'hit', at, k.anim === 'peck' && dmg < 5 ? 0.15 : clamp(dmg / 22, 0.5, 1.8), t.kind); s.sfx(r.blocked ? 'hit_stone' : r.crit ? 'hit_crit' : 'hit_flesh', at, 0.9); s.damageText(at, r.dmg, r.crit, r.blocked);
       if (src === s.actor) { s.emit({ t: 'hitstop', time: clamp(dmg / 700, 0.025, 0.085) }); s.emit({ t: 'rumble', strong: clamp(dmg / 60, 0.1, 0.7), weak: 0.3, time: 0.12 }); if (k.shake) s.emit({ t: 'shake', amt: k.shake }); }
       if (src instanceof Hero) src.onHit(s);
       if (t.hp <= 0 && t.mode !== 'dead') { t.hp = 0; s.slay(t); }
@@ -78,7 +78,7 @@ export class Combat {
       dmg *= 1 - t.def.armor - s.bonus('armor');
     } else if (t instanceof Companion) { if (!o.env) dmg *= 1 - (t.def.hardy?.hide ?? 0); if (t.action?.name === 'brace') { dmg *= 0.25; poise = 0; } }
     if (dmg < 0.5) return;
-    t.hp -= dmg; t.hurt = 0; s.fx('hurt', { x: t.p.x, y: t.p.y + t.height * 0.6, z: t.p.z }, 1); s.sfx(t instanceof Hero ? 'hero_hurt' : 'companion_hurt', t.p, 0.8);
+    t.hp -= dmg; t.hurt = 0; t.sting = 1; s.fx('hurt', { x: t.p.x, y: t.p.y + t.height * 0.6, z: t.p.z }, 1); s.sfx(t instanceof Hero ? 'hero_hurt' : 'companion_hurt', t.p, 0.8);
     if (t === s.actor) { s.emit({ t: 'rumble', strong: 0.6, weak: 0.5, time: 0.2 }); s.emit({ t: 'shake', amt: clamp(dmg / 45, 0.15, 0.6) }); s.stats.hurt += dmg; }
     if (!o.env) { t.push.x -= Math.sin(yaw) * (o.push ?? 2); t.push.z -= Math.cos(yaw) * (o.push ?? 2); }
     if (t.hp <= 0) { t.hp = 0; s.downed(t); return; }

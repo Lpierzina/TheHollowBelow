@@ -75,7 +75,7 @@ export const COMPANIONS: Record<CompanionId, CompanionDef> = {
     heavy2: { anim: 'gust', windup: 0.34, active: 0.2, recover: 0.4, dmg: 10, poise: 38, range: 3.2, arc: 110, push: 8, stamina: 24, sfx: 'gust' },
     distract: { anim: 'caw', time: 0.8, radius: 12, stun: 1.7, cooldown: 8, name: 'Mocking call', sfx: 'caw' },
     sense: { name: 'Raven sight', text: 'From above, mechanisms, glyphs and anything that glitters shine through the gloom.' },
-    abilities: [{ name: 'Flight', text: 'Cross any gap and slip through high openings.' }, { name: 'Light-fingered', text: 'Carry small objects and work delicate switches.' }, { name: 'Mocking call', text: 'Turn every head in the room.' }],
+    abilities: [{ name: 'Flight', text: 'Cross any gap and slip through high openings.' }, { name: 'Light-fingered', text: 'Carry small objects and work delicate switches.' }, { name: 'Flurry', text: 'Ten quick pecks in the face. It thinks of nothing else, and Elara strikes as often as she likes.' }, { name: 'Mocking call', text: 'Turn every head in the room.' }, { name: 'Clever bird', text: 'Scouts ahead, counts what lies in wait, fetches what glitters and shows the way.' }],
     blurb: 'Remembers everything. Repeats some of it.', cam: { dist: 1.75, height: 0.42, fov: 66 },
   },
 };

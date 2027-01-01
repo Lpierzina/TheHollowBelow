@@ -47,6 +47,10 @@ const CR: Record<string, Clip> = {
   taunt: Clip.of(S, [
     [0, Z], [.22, { y: -.07, z: -.06, np: .16, hp: .2, live: -.7 }], [.44, { y: .06, z: -.04, pitch: -.16, cp: -.10, np: -.26, hp: -.22, jaw: 1, tp: .5, cry: 1.6, flare: .35, shake: .5, glow: .5 }], [.58, { hr: .16, jaw: 1.1, shake: .7 }], [.74, { y: .05, pitch: -.15, np: -.26, hr: -.14, jaw: .9, cry: 1.4, flare: .3 }], [.88, { y: -.08, pitch: .05, np: .08, hp: .1, hr: 0, jaw: 0, flare: 0, shake: 0 }], [1, Z]]),
   hit: Clip.of(S, [[0, Z], [.14, { y: -.05, z: -.10, pitch: -.05, roll: .09, yaw: .08, np: -.10, hp: -.18, hr: .22, jaw: .7, flare: .4, cry: .8, glow: .9, tp: .3 }], [.42, { y: -.07, z: -.04, roll: -.03, np: .10, hp: .12, hr: -.06, jaw: .1, flare: 0, glow: .4 }], [1, Z]]),
+  // draws its head in at every peck, and then heaves itself up and snaps
+  swat: Clip.of(S, [
+    [0, Z], [.10, { y: -.06, z: -.05, np: .10, hp: .22, hr: .20, ny: .10, jaw: -.1, shy: .6, live: -.6, glow: .6, cry: .5 }], [.20, { hr: -.16, ny: -.12, hp: .05, jaw: .6 }], [.30, { hr: .20, ny: .12, hp: .22, jaw: 0 }], [.42, { hr: -.1, ny: -.05, hp: .1, jaw: .3 }],
+    [.56, { y: -.08, z: -.08, pitch: .04, np: .12, hp: .1, shy: .4, hr: 0, ny: 0 }], [.70, { y: .07, z: .10, pitch: -.24, cp: -.10, np: -.36, hp: -.22, jaw: 1.2, shy: 0, flare: .4, cry: 1.2, glow: 1, ...F(1, -.02, .20, .06) }], [.78, { jaw: -.1 }], [.90, { y: -.08, pitch: .04, np: 0, hp: 0, jaw: 0, flare: 0, ...F(0) }], [1, Z]]),
   // rolled over the edge of its own shell; legs row the air until it finds the ground again
   stagger: Clip.of(S, [
     [0, Z], [.06, { y: .10, roll: -.55, pitch: -.12, w0: 1, w2: 1, y0: .06, y2: .06, live: -.8, jaw: .8, glow: .8 }], [.13, { y: .30, x: .10, roll: -1.55, ...F(1, -.02, .02, 0), ...B(1, -.02, .02, 0), glow: 1.6 }],

@@ -87,6 +87,10 @@ const WD: Record<string, Clip> = {
     [0, Z], [.20, { y: -.26, z: .04, sp: .14, cp: .22, np: .16, hp: .24, live: -.8, ...Hm(1, -1.70, 1.50, .95, -.2, 0), ...Sh(1, 1.60, 1.70, .92, -.2) }], [.38, { y: .02, z: -.06, pitch: -.08, sp: -.14, cp: -.26, np: -.20, hp: -.32, jaw: 1.3, sick: 2.6, teal: .8, heart: 1, core: .35, spin: 6, shake: 1.1, float: .8, ...Hm(1, -2.72, 2.10, .10, -.15, -.6), ...Sh(1, 2.50, 2.25, .10, .6) }],
     [.56, { hr: .10, hy: .16, jaw: 1.4, shake: 1.3 }], [.74, { y: .02, cp: -.24, hp: -.28, hr: -.08, hy: -.12, jaw: 1.2, sick: 2.2, core: .3, shake: .9, float: .7, ...Hm(1, -2.70, 2.05, .12, -.15, -.6), ...Sh(1, 2.48, 2.20, .12, .6) }], [.90, { y: -.12, sp: .04, cp: .08, hp: .08, hr: 0, hy: 0, jaw: .1, core: 0, shake: .1, float: 0, ...Hm(0), ...Sh(0) }], [1, Z]]),
   hit: Clip.of(S, [[0, Z], [.16, { y: -.05, z: -.08, pitch: -.03, sp: -.05, sy: .08, cp: -.09, cy: .16, cr: .04, hp: -.12, hy: .14, jaw: .4, sick: 1.8, teal: -.4, shake: .5 }], [.50, { y: -.08, cp: .05, cy: -.03, hp: .06, sick: .4, shake: 0 }], [1, Z]]),
+  // something very small keeps hitting it in the eye: the head jerks away, and then the slab of an arm goes after it
+  swat: Clip.of(S, [
+    [0, Z], [.10, { y: -.04, z: -.06, sp: -.05, cp: -.08, hp: .12, hy: .22, hr: .14, jaw: .4, teal: -.5, sick: 1, live: -.7, ...Sh(1, 2.0, 2.7, .5, .4) }], [.20, { hy: -.20, hr: -.12, hp: -.05 }], [.30, { hy: .22, hr: .14, hp: .14, jaw: .7 }], [.40, { hy: -.1, hr: -.05, hp: 0 }],
+    [.54, { y: -.06, z: -.10, yaw: .10, sy: .16, cy: .26, cr: .05, hy: -.20, jaw: .6, shake: .3, ...Sh(1, 2.5, 3.5, -.2, 1.0) }], [.70, { z: .12, yaw: -.10, sy: -.14, cy: -.30, cr: -.05, hy: .34, jaw: 1, shake: .5, ...Sh(1, .55, 3.55, 1.35, .5) }], [.82, { z: .10, cy: -.26, shake: .1, ...Sh(1, .45, 2.6, 1.2, .2) }], [1, { ...Z, ...Sh(0) }]]),
   // something has got onto its back: it wrenches itself from side to side, and neither hand reaches
   buck: Clip.of(S, [
     [0, Z], [.10, { y: -.16, z: .10, pitch: .10, sp: .10, cp: .14, hp: -.20, jaw: .9, sick: 1.6, shake: .5, live: -.8, ...Hm(1, -2.20, 2.20, .10, -.6, -.5), ...Sh(1, 2.10, 2.10, .10, .5) }],

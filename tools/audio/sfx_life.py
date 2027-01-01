@@ -253,6 +253,33 @@ def _(r, i): return mix(*[(tok(r, 880 + 60 * i), .8, .09 * j) for j in range(4)]
 def _(r, i): return mix(*[(caw(r, .2, 500 + 12 * j), .9 + .05 * j, (.235 - .02 * i) * j) for j in range(3 + i)])
 
 
+@sfx('rune_scold', 4, -11, **{**C, 'cd': .3, 'poly': 1})
+def _(r, i):   # in somebody's face: short, hard and furious, three or four in a breath, each from a little higher
+    return mix(*[(caw(r, .10 + .02 * (j % 2), 560 + 26 * i + 34 * j, 1, .4), .85 + .05 * j, .128 * j) for j in range(3 + i % 2)])
+
+
+@sfx('rune_rake', 2, -9, **C)
+def _(r, i):   # both feet down over the brow, and off
+    return mix((caw(r, .24, 520 + 30 * i, 1, .65), .8), (unit(whoosh(r, .30, [(0, 600), (.10, 1900), (.30, 500)], .6, [(0, 0), (.09, 1), (.30, 0)], .08)), .6, .03), *[(strike('chitin', r, .8, hard=.7, click=1), .32, .05 + .035 * j) for j in range(4)], (cloth(r, .2, lo=900, hi=4200, flut=50), .22, .08))
+
+
+@sfx('rune_count', 3, -12, **{**C, 'cd': .2})
+def _(r, i): return mix((caw(r, .13, 470 + 14 * i, 1, .35), 1), (tok(r, 860), .22, .14))   # one for each
+
+
+@sfx('rune_mimic_knock', 2, -15, **{**C, 'poly': 1})
+def _(r, i): return mix(*[(tok(r, 410 + 12 * j), .9, t) for j, t in enumerate([0, .17, .34] if i else [0, .15, .30, .62, .77])], (gurgle(r, .2, 300), .3, 1.05 if i == 0 else .62))   # a knuckle on a door
+
+
+@sfx('rune_mimic_drip', 2, -16, **{**C, 'poly': 1})
+def _(r, i):   # water, as a raven says it
+    drop = lambda f: unit(throat(r, .11, [(0, f), (.03, f * .8), (.11, f * 1.9)], [(900, 420, 1), (1900, 500, .4)], 1.4, [(0, 0), (.01, 1), (.06, .6), (.11, 0)], .01, 30, .05, top=5200)); return mix(*[(drop(430 + 45 * k), .9 - .1 * k, t) for k, t in enumerate([0, .42, .66] if i else [0, .30, .84, 1.02])])
+
+
+@sfx('rune_mimic_latch', 1, -16, **{**C, 'poly': 1})
+def _(r, i): return mix((tok(r, 1250), .8), (tok(r, 900), .9, .07), (gurgle(r, .34, 210), .6, .16), (tok(r, 620), 1, .54))
+
+
 @sfx('caw', 2, -6, **{**C, 'far': 70, 'ref': 7, 'prio': 3, 'poly': 1, 'send': 1.3})
 def _(r, i): return mix((caw(r, .3, 440), .9), (caw(r, .26, 480), 1, .34), (caw(r, .38, 420, 1, .7), 1, .66), *([(tok(r, 900), .4, 1.08), (tok(r, 780), .4, 1.18)] if i else []))
 
@@ -341,6 +368,16 @@ def _(r, i): return mix((chitter(r, .75, 46, 24), .9), (hiss(r, .7, 3400, .4), .
 def _(r, i): return mix((chitter(r, .42, 18, 80, [(0, 0), (.36, 1), (.42, 0)]), 1), (hiss(r, .42, 3000, .5, [(0, 0), (.36, 1), (.42, 0)]), .3))
 
 
+@sfx('skitterer_leap', 3, -12, **{**E, 'prio': 2, 'cd': .14})
+def _(r, i): return mix((chitter(r, .34, 60, 30), .8), (unit(whoosh(r, .5, [(0, 420), (.35, 900), (.5, 700)], .7, [(0, 0), (.4, 1), (.5, 0)])), .35, .05))
+
+
+@sfx('swarm_stir', 2, -6, **{**E, 'prio': 3, 'far': 90, 'ref': 9, 'send': 1.5, 'poly': 1})
+def _(r, i):   # up under the roof, where the light does not reach: first one of them, then all
+    d = 2.1; n = ns(d); legs = mix(*[(clicks(r, np.cumsum(r.uniform(.02, .09, 9)), (.5, 1.2), .6), r.uniform(.3, .7), t) for t in np.sort(r.uniform(0, 1.5, 15)) ** 1.1])
+    return mix((legs, .9), (chitter(r, d, 9, 62, [(0, 0), (.6, .4), (1.7, 1), (d, 0)], 1.1), .55), (rubble(r, 1.2, 16, 'stone', (.15, .6), [(0, .3), (.8, 1), (1.2, .05)], .6), .22, .6), (unit(throat(r, 1.3, [(0, 170), (.7, 240 + 20 * i), (1.3, 150)], [(760, 300, 1), (1700, 500, .4)], .6, gate(1.3, .5), .07, 60, .4, am=(41, .7), sub=.5, top=4200)), .32, .6))
+
+
 @sfx('skitterer_death', 2, -9, **{**E, 'prio': 2})
 def _(r, i): return mix((crunch_(r), .8), (chitter(r, 1.0, 60, 7, [(0, 1), (.4, .7), (1.0, 0)]), .7, .04), (hiss(r, .9, 2600, .6, [(0, 0), (.1, 1), (.9, 0)]), .3, .05), (clicks(r, [.75, .83, .95], (1.1, 1.7), .4), .5), (thump(130, 70, .12), .5, .5))
 
@@ -425,6 +462,11 @@ def _(r, i):
     return mix((syl(r, .16, 260, 340, 'e', 'i'), .8), (syl(r, .09, 310, 280, 'a'), .7, .2), (syl(r, .09, 300, 260, 'o'), .7, .31))
 
 
+@sfx('rune_mimic_goblin', 2, -14, **{**C, 'poly': 1})
+def _(r, i):   # a goblin, done by a raven: the tune is right and the throat is not
+    f = 330 + 20 * i; return mix(*[(mix((syl(r, .15, f * k, f * k, 'i', 'a', .05, .35, .1), .6), (caw(r, .15, f * k * 1.1, 1, .25), .5)), .9, t) for k, t in [(1, 0), (.84, .2), (1.12, .39), (1, .58)]], (tok(r, 900), .25, .86))
+
+
 @sfx('goblin_step', 4, -20, **{**G, 'prio': 0, 'cd': .06, 'far': 22})
 def _(r, i): return mix((thump(170, 95, .06, .02, .002), .8), (scuff(r, .05, 900, 4200), .4, .005), (leather(r, .09), .10, .01))
 
@@ -442,6 +484,28 @@ def _(r, i):
 
 @sfx('goblin_flee', 4, -9, **{**G, 'prio': 3, 'cd': .6})
 def _(r, i): return cackle(r, 5 + i % 2, 400 + 35 * i, .095, .118) if i < 3 else mix((syl(r, .3, 620, 420, 'i', 'e', .09, .4, .05), 1), (cackle(r, 4, 440, .08, .1), .7, .32))
+
+
+@sfx('goblin_taunt', 4, -8, **{**G, 'prio': 3, 'far': 60, 'cd': .5})
+def _(r, i):   # nya, nya-nya, nya: everybody has known that tune since they were five
+    f = 395 + 22 * i; tune = [(1, 0), (.84, .19), (1.12, .37), (1, .55), (.84, .73)][:5 - i % 2]
+    return mix(*[(syl(r, .165, f * k * .97, f * k * 1.02, 'i', 'a', .04, .3, .08), .9, t * 1.05) for k, t in tune], (cackle(r, 3 + i % 2, 430, .085, .11), .6, .98))
+
+
+@sfx('goblin_laugh', 3, -8, **{**G, 'prio': 3, 'far': 60, 'cd': .5})
+def _(r, i): return mix((syl(r, .2, 350, 520 + 20 * i, 'e', 'i', .06, .3), .8), (cackle(r, 7 + i, 470 + 20 * i, .09, .108, .955), 1, .19))
+
+
+@sfx('goblin_rude', 2, -8, **{**G, 'prio': 3, 'far': 60, 'cd': .5})
+def _(r, i):   # three flat ones with the palm, and what it thinks of you
+    slap = lambda: unit(mix((thump(230, 130, .07, .01, .001), 1), (leather(r, .07), .5), (unit(bp(white(r, ns(.05)), 700, 3200, 1) * curve([(0, 0), (.002, 1), (.05, 0)], ns(.05))), .55)))
+    return mix(*[(slap(), .8, t) for t in (.84, 1.10, 1.36)], (syl(r, .3, 300, 440 + 30 * i, 'o', 'e', .05), .6, .30), (cackle(r, 4, 440, .09, .12), .7, 1.42))
+
+
+@sfx('goblin_signal', 2, -6, **{**G, 'prio': 3, 'far': 80, 'send': 1.4, 'poly': 1})
+def _(r, i):   # two fingers between its teeth: up, and down, and up
+    d = .62; n = ns(d); f = curve([(0, 1500), (.10, 2350 + 90 * i), (.24, 2280), (.34, 1780), (.46, 2500 + 90 * i), (d, 2420)], n) * (1 + .006 * wander(r, n, 18)); ph = TAU * np.cumsum(f) / SR; e = curve([(0, 0), (.03, 1), (.27, .9), (.32, .45), (.38, 1), (d - .08, .8), (d, 0)], n)
+    blown = unit(breath(r, d, [(2300, 500, 1)], [(0, 0), (.04, 1), (d - .1, .7), (d, 0)])); return mix((unit((np.sin(ph) + .16 * np.sin(2 * ph)) * e), 1), (blown, .07))
 
 
 @sfx('goblin_windup', 3, -10, **{**G, 'prio': 3})
@@ -493,6 +557,14 @@ def _(r, i): return mix((snort(r, .24, 1.1), .6), (gruff(r, .55, 86, 118 + 8 * i
 def _(r, i):   # the butt of the axe on the floor, then the roar
     d = 1.35 + .1 * i; roar = unit(throat(r, d, [(0, 92), (.18, 165 + 10 * i), (d * .55, 148), (d, 74)], [([(0, 420), (.2, 720), (d * .7, 640), (d, 400)], 260, 1), ([(0, 800), (.2, 1180), (d, 780)], 320, .7), (2350, 620, .34), (3400, 900, .12)], .62, [(0, 0), (.10, 1), (d * .6, .82), (d, 0)], .085, 74, .6, am=(37, .5), sub=.8, drive=2.1, top=7500))
     hit = lambda: unit(mix((thump(110, 50, .22), 1), (strike('iron', r, 1.3, hard=.7, click=.8), .32), (grit(r, .2, 8), .2, .01))); return mix((hit(), .5), (hit(), .62, .27), (roar, 1, .48), (snort(r, .3), .2, .48 + d))
+
+
+@sfx('orc_leap', 2, -6, **{**O, 'prio': 3, 'far': 70, 'send': 1.2})
+def _(r, i): return mix((snort(r, .25, .9), .5), (gruff(r, .7, 104, 176 + 10 * i, 'o', 'a', .09, .55, .12), 1, .22), (leather(r, .4, 46), .25, .15), (heft(r, .8, 120, 420), .5, .5))
+
+
+@sfx('orc_land', 2, -3.5, **{**O, 'prio': 3, 'far': 80, 'send': 1.3})
+def _(r, i): return mix((boom(r, 44, .9), 1), (thump(120, 40, .34), 1), (strike('iron', r, 1.8, hard=.8, click=.9), .34, .02), (rubble(r, .8, 24, 'stone', (.3, 1.5), [(0, 1), (.15, .6), (.8, .03)], .7), .28, .03), (gruff(r, .45, 142, 86, 'a', 'u', .09, .55, .05), .6, .03))
 
 
 @sfx('orc_windup', 3, -9, **{**O, 'prio': 3})

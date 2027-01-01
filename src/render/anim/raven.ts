@@ -1,6 +1,7 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import type { Object3D } from 'three';
 import type { ActorView, Animator } from './types';
+import { BOUT, BOUTS, FIRST, PECK, PECKS } from '../../sim/bout.ts';
 import { TAU, bump, clamp, damp, fract, mix, sat, smooth, wrapPi } from './quadruped';
 
 /*
@@ -466,6 +467,30 @@ export class Raven implements Animator {
         this.setWing(PR, 0.12 * rear * (1 - beat) + 0.22 * rush - 0.34 * key(x, [1.4, 0, 1.8, 1, 2.6, 0]), on); this.setWing(HN, 0.06 + 0.34 * rush - 0.20 * key(x, [1.8, 0, 2.2, 1, 2.8, 0]), on); this.setWing(FLX, 0.10 + 0.62 * rush, on);
         if (fly) this.free(0.8 * on, -0.40 - 0.45 * back, 0.30 - 0.55 * back, 0.10 - 0.6 * back, 0.5 - 0.6 * back);
         break;
+      }
+      case 'swoop': { // flat out at a face: one long beat, and then up in front of it, feet first
+        const rear = smooth(0.62, 1, x), rush = 1 - rear;
+        C[C_.PITCH] = mix(C[C_.PITCH], -0.12 * rush + 0.95 * rear, 0.9); C[C_.HP] -= 0.12 * rush + 0.45 * rear; C[C_.JAW] += 0.6 * smooth(0.3, 0.6, x); C[C_.TF] += 1.2 * rear; C[C_.TP] -= 0.3 * rear; this.free(1, -0.5 - 0.5 * rear, 0.7 - 1.1 * rear, -0.5 - 0.3 * rear, 0.5 - 0.7 * rear);
+        break;
+      }
+      case 'flurry': { // bolt upright in the air on a storm of wings, and the bill goes in and out like a needle; then off to the side of the head, and again
+        const t = v.extra.rideT ?? x * (BOUT * BOUTS - 0.08), n = Math.min(BOUTS - 1, Math.floor(t / BOUT)), q = t - n * BOUT - FIRST, i = clamp(Math.round(q / PECK), 0, PECKS - 1), d = q - i * PECK;
+        const hit = d < 0 ? smooth(-0.075, 0, d) : 1 - smooth(0, 0.095, d), coil = bump(sat((d + 0.13) / 0.09), 0.5), hop = smooth(0.50, 0.58, t - n * BOUT) * (1 - smooth(0.78, 0.86, t - n * BOUT)), odd = (i + n) & 1 ? 1 : -1, end = smooth(BOUT * BOUTS - 0.34, BOUT * BOUTS - 0.1, t);
+        C[C_.PITCH] = 0.92 + 0.10 * coil - 0.20 * hit - 0.25 * hop + 0.25 * end; C[C_.YAW] += 0.10 * odd * hit; C[C_.ROLL] += 0.30 * hop * (n & 1 ? 1 : -1); C[C_.BZ] += -0.02 * coil + 0.055 * hit; C[C_.BY] += 0.012 * coil;
+        C[C_.NP] = -0.34 + 0.34 * coil - 0.42 * hit; C[C_.HP] = -0.52 + 0.24 * coil - 0.34 * hit; C[C_.HR] += 0.24 * odd * hit; C[C_.HY] *= 0.2; C[C_.NY] *= 0.2; C[C_.JAW] += 0.55 * bump(sat((d + 0.08) / 0.16), 0.45) + 0.4 * hop + 0.7 * end; C[C_.LID] += 0.4 * hit;
+        C[C_.TF] = 1.35; C[C_.TP] = -0.42 + 0.14 * hit; const b = Math.sin(TAU * t * 7.6), c = Math.cos(TAU * t * 7.6);
+        this.setWing(FOLD, 0.10 + 0.16 * Math.max(0, -c), 1); this.setWing(HAND, 0.22 * Math.max(0, -c), 1); this.setWing(PRESS, 0, 1); this.setWing(EL, 0.42 + 0.78 * b, 1); this.setWing(SW, 0.30 + 0.34 * -b, 1); this.setWing(PR, -0.18 + 0.28 * Math.max(0, -c) - 0.34 * Math.max(0, c), 1); this.setWing(HN, 0.10 - 0.4 * Math.max(0, c), 1); this.setWing(FLX, 0.16 + 0.4 * Math.max(0, -c), 1);
+        const tread = Math.sin(TAU * t * 5.8) * (1 - end); this.free(1, -1.05 - 0.15 * end, -0.35 - 0.35 * end, -0.75, -0.25 + 0.5 * bump(sat((t - BOUT * BOUTS + 0.2) / 0.2), 0.6)); C[LEG + A1] += 0.34 * tread; C[LEG + LS + A1] -= 0.34 * tread;
+        break;
+      }
+      case 'bow': { // this way, please: twice down to her toes with the wings a little open
+        const a = bump(sat(x / 0.46), 0.5), b = bump(sat((x - 0.44) / 0.46), 0.45), k = Math.max(a, b), env = key(x, [0, 0, 0.1, 1, 0.85, 1, 1, 0]); if (fly) { C[C_.HP] -= 0.3 * k; break; }
+        C[C_.PITCH] -= 0.62 * k; C[C_.NP] -= 0.20 * k; C[C_.HP] += 0.24 * k - 0.05 * env; C[C_.BY] -= 0.022 * k; C[C_.TF] += 0.9 * k; C[C_.TP] += 0.34 * k; C[C_.JAW] += 0.35 * bump(sat((x - 0.5) / 0.3), 0.4); C[C_.HY] *= 1 - 0.8 * env; C[C_.NY] *= 1 - 0.8 * env; C[C_.LID] += 0.6 * k;
+        const o = 0.20 * k; this.wing(FOLD, -o); this.wing(PRESS, -o * 1.3); this.wing(EL, 0.5 * o); break;
+      }
+      case 'mimic': { // head on one side, throat puffed out, and something that is not a raven comes out of it
+        const env = key(x, [0, 0, 0.14, 1, 0.80, 1, 1, 0]), k = Math.max(bump(sat((x - 0.16) / 0.16), 0.4), bump(sat((x - 0.38) / 0.16), 0.4), bump(sat((x - 0.60) / 0.16), 0.4));
+        C[C_.HR] += side * 0.62 * env; C[C_.HY] = mix(C[C_.HY], side * 0.25, env * 0.6); C[C_.NP] += 0.20 * env - 0.08 * k; C[C_.HP] += 0.05 * env - 0.16 * k; C[C_.JAW] += 0.30 * k; C[C_.TF] += 0.35 * env; C[C_.BY] += 0.006 * env; C[C_.PITCH] += 0.10 * env - 0.04 * k; C[C_.LID] += 0.5 * k; break;
       }
       case 'caw': { // lean out and mock, two short calls and a long one
         const env = key(x, [0, 0, 0.12, 1, 0.86, 1, 1, 0]), a = bump(sat((x - 0.10) / 0.20), 0.35), b = bump(sat((x - 0.34) / 0.20), 0.35), c = bump(sat((x - 0.58) / 0.36), 0.25), k = Math.max(a, b, c);

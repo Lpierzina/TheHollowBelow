@@ -345,6 +345,13 @@ const SK: Record<string, Clip> = {
     [0, { y: 0, pitch: 0, roll: 0, jaw: 0, fp: 0, ab2: 0, live: 0, ...allW(0), ...front(0, 0, 0, 0), ...mid(0, 0, 0, 0), ...hind(0, 0, 0, 0) }], [.08, { y: -.09, live: -1, fp: -.8, ...allW(0) }],
     [.22, { y: .02, pitch: -.14, roll: .42, jaw: .5, fp: -.5, ab2: .3, ...front(1, -.04, .08, -.04), ...mid(1, -.08, .09, 0), ...hind(1, -.04, .08, .05) }], [.50, { y: .02, pitch: -.04, roll: .20, ab2: .1, ...front(1, .04, .05, .04), ...mid(1, .02, .05, 0), ...hind(1, .03, .05, -.04) }],
     [.68, { y: -.11, pitch: .06, roll: -.12, jaw: .1, ab2: -.3, ...front(0, 0, 0, 0), ...mid(0, 0, 0, 0), ...hind(0, 0, 0, 0) }], [1, { y: 0, pitch: 0, roll: 0, jaw: 0, fp: 0, ab2: 0, live: 0 }]]),
+  // lets go of the roof: on its back at first, turns over in the air, all legs spread for the floor
+  leap: Clip.of(S, [
+    [0, { y: 0, pitch: -.3, roll: 3.1, jaw: .2, fp: -.9, ab1: .2, ab2: .4, live: -1, glow: .8, rattle: .4, curl: .6, ...front(1, -.14, .04, -.12), ...mid(1, -.18, .04, 0), ...hind(1, -.14, .05, .16) }], [.22, { roll: 2.5, curl: .3, jaw: .6 }],
+    [.55, { pitch: .10, roll: .2, jaw: 1, fp: .2, curl: 0, rattle: 1, ...front(1, .12, .20, .10), ...mid(1, .14, .24, 0), ...hind(1, .10, .22, -.10) }], [.85, { pitch: .04, roll: -.05, ab1: .05, ab2: .2, ...front(1, .08, -.06, .08), ...mid(1, .10, -.06, 0), ...hind(1, .08, -.06, -.06) }],
+    [1, { y: 0, pitch: 0, roll: 0, jaw: .8, fp: -.3, glow: 1, rattle: .6, ...front(1, .06, -.03, .06), ...mid(1, .08, -.03, 0), ...hind(1, .06, -.03, -.04) }]]),
+  land: Clip.of(S, [
+    [0, { y: -.10, pitch: .06, jaw: .6, fp: -.7, ab1: -.1, ab2: -.5, live: -.9, glow: 1, rattle: .5, ...allW(0), ...front(0, .05, 0, .05), ...mid(0, .07, 0, 0), ...hind(0, .05, 0, -.03) }], [.25, { y: -.16, pitch: -.02, ab2: -.6 }], [.55, { y: .01, pitch: -.18, jaw: 1, fp: .1, ab2: .3, rattle: 1 }], [1, { y: 0, pitch: 0, jaw: 0, fp: 0, ab1: 0, ab2: 0, live: 0, glow: 0, rattle: 0, ...front(0, 0, 0, 0), ...mid(0, 0, 0, 0), ...hind(0, 0, 0, 0) }]]),
   // flat to the floor behind its crossed forelegs
   block: Clip.of(S, [
     [0, { y: 0, z: 0, pitch: 0, hp: 0, jaw: 0, fp: 0, ab1: 0, ab2: 0, live: 0, glow: 0, ...front(0, 0, 0, 0) }], [.13, { y: -.13, z: -.12, pitch: -.20, hp: .50, jaw: -.05, fp: -1.1, ab1: -.15, ab2: -.4, live: -.85, glow: -.4, ...front(1, -.25, .40, -.04) }],
@@ -365,6 +372,10 @@ const SK: Record<string, Clip> = {
     [.25, { y: -.135, roll: 3.08 }], [.78, { y: -.135, pitch: 0, roll: 3.14, hp: -.3, jaw: .4, glow: 1.6, curl: 1, ...allW(1), ...front(1, -.13, .04, -.16), ...mid(1, -.18, .04, .0), ...hind(1, -.14, .05, .18) }],
     [.84, { y: -.12, roll: 2.85, curl: .4 }], [.91, { y: .03, pitch: -.15, roll: 1.1, ab1: 0, ab2: -.2, ...front(1, .02, .04, 0), ...mid(1, .02, .02, 0), ...hind(1, .02, .04, 0) }],
     [.96, { y: -.06, pitch: .04, roll: -.05, curl: 0, ...allW(0) }], [1, { y: 0, pitch: 0, roll: 0, hp: 0, jaw: 0, fp: 0, ab1: 0, ab2: 0, live: 0, glow: 0, curl: 0, ...front(0, 0, 0, 0), ...mid(0, 0, 0, 0), ...hind(0, 0, 0, 0) }]]),
+  // both forelegs up against the thing above it, snapping
+  swat: Clip.of(S, [
+    [0, { y: 0, z: 0, pitch: 0, yaw: 0, roll: 0, hp: 0, hy: 0, hr: 0, jaw: 0, fp: 0, ab2: 0, rattle: 0, live: 0, glow: 0, ...front(0, 0, 0, 0) }], [.10, { y: -.07, z: -.05, pitch: -.08, hp: .30, hr: .2, jaw: .2, fp: -1, rattle: .6, live: -.7, glow: .8, ...front(1, -.04, .20, .0) }], [.20, { hp: -.15, hr: -.2, jaw: 1, pitch: -.16, ...front(1, .04, .30, .04) }], [.30, { hp: .28, hr: .2, jaw: .1, pitch: -.06, ...front(1, -.06, .22, .0) }], [.42, { hp: 0, hr: 0, jaw: .8 }],
+    [.56, { y: -.08, z: -.08, pitch: -.10, yaw: .16, jaw: .5, ab2: .3, ...front(1, .06, .18, -.02) }], [.70, { y: .03, z: .08, pitch: -.52, yaw: -.10, hp: -.1, jaw: 1.2, rattle: 1, ...front(1, -.10, .44, .14) }], [.84, { y: -.06, pitch: -.1, jaw: .1, ...front(.5, 0, .08, .04) }], [1, { y: 0, z: 0, pitch: 0, yaw: 0, roll: 0, hp: 0, hy: 0, hr: 0, jaw: 0, fp: 0, ab2: 0, rattle: 0, live: 0, glow: 0, ...front(0, 0, 0, 0) }]]),
   // clean off the floor, in somebody's teeth: legs going all ways, then drawn in
   dragged: Clip.of(S, [
     [0, { y: 0, pitch: 0, roll: 0, hp: 0, jaw: 0, fp: 0, ab1: 0, ab2: 0, aby: 0, live: 0, glow: 0, curl: 0, rattle: 0, ...allW(0), ...front(0, 0, 0, 0), ...mid(0, 0, 0, 0), ...hind(0, 0, 0, 0) }],
