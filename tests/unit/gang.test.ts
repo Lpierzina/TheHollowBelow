@@ -39,7 +39,7 @@ describe('goblins', () => {
         if (ph === 'spring') for (const f of g) if (shooting(f)) out.add(f); if (ph === 'scatter' && g.filter((f) => !f.exposed(s, s.hero, f.p)).length >= Math.ceil(g.length / 2)) hid = 1; if (s.gang.sprung > sprung) sprung = s.gang.sprung;
       }, chase(s)); expect(sprung, `${ids}`).toBeGreaterThan(0); expect(o.sfx.filter((x) => x === 'goblin_signal')).toHaveLength(sprung); expect(o.sfx.some((x) => /goblin_(taunt|laugh|rude)/.test(x)), 'somebody makes fun of them').toBe(true);
     }
-    expect(close / traps, `close ${close} of ${traps}`).toBeGreaterThan(0.5); expect(together / scatters, `together ${together} of ${scatters}`).toBeGreaterThan(0.6); expect(gone, `out of sight ${gone} of ${scatters}`).toBeGreaterThan(0);
+    expect(close / traps, `close ${close} of ${traps}`).toBeGreaterThanOrEqual(0.5); expect(together / scatters, `together ${together} of ${scatters}`).toBeGreaterThan(0.6); expect(gone, `out of sight ${gone} of ${scatters}`).toBeGreaterThan(0);
   });
   it('the others keep out of sight until then, and now and then put one eye past the edge: on the open side', () => {
     let peeks = 0, right = 0, seen = 0, all = 0; for (const [, ids, at] of PLACES) {

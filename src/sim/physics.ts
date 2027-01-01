@@ -49,8 +49,8 @@ export class Body {
   }
   /**
    * Up, over and down again onto a low edge. The controller's own step now and then catches on one, above all where the ground
-   * before it is uneven, and whoever walks there would stand against a plank for good. For made things only: on bare rock it
-   * would let an animal cling to a lip that it ought to slide from.
+   * before it is uneven, and whoever walks there would stand against a plank for good. For made things, and for bare rock only
+   * where it is level on top: else an animal would cling to a lip that it ought to slide from.
    */
   private stepUp(dx: number, dz: number, mask: number): boolean {
     const d = Math.hypot(dx, dz), f = Math.max(d, this.r * 0.24 + 0.07) / d, x = dx * f, z = dz * f, snap = this.snap;
@@ -60,6 +60,27 @@ export class Body {
       const m = this.sweep(0, u, 0, x, 0, z, mask); if (m.x * x + m.z * z < (x * x + z * z) * 0.8 || Math.abs(m.y) > 0.05) return false;
       const n = this.sweep(m.x, u + m.y, m.z, 0, -u - m.y, 0, mask), gain = u + m.y + n.y; if (!this.kcc.computedGrounded() || gain < 0.04 || Math.hypot(n.x, n.z) > 0.03) return false;
       this.p.x += m.x + n.x; this.p.y += gain; this.p.z += m.z + n.z; return true;
+    } finally { this.setSnap(snap); this.sync(); }
+  }
+  /** Whether the rock ahead is a low step with level ground on it, and not the foot of a slope. */
+  private shelf(dx: number, dz: number, mask: number): boolean {
+    const d = Math.hypot(dx, dz), top = this.up + 0.06, hs: number[] = [];
+    for (const far of [this.r + 0.1, this.r + 0.28]) { const h = this.w.castRayAndGetNormal(new RAPIER.Ray({ x: this.p.x + (dx / d) * far, y: this.p.y + top, z: this.p.z + (dz / d) * far }, { x: 0, y: -1, z: 0 }), top, true, undefined, query(mask), this.col); if (!h || h.normal.y < 0.85) return false; hs.push(top - h.timeOfImpact); }
+    return hs[0] > 0.05 && hs[0] < this.up && Math.abs(hs[1] - hs[0]) < 0.12;
+  }
+  /**
+   * A single steep facet of rock, a hand high, met head-on stops a foot dead although there is level ground right behind it. So the foot is
+   * lifted over it, but only where it comes down on something one can stand on: on a slope that is steep all the way nobody gains a step.
+   */
+  private lip(dx: number, dz: number, mask: number): boolean {
+    const d = Math.hypot(dx, dz), f = Math.max(d, 0.05) / d, x = dx * f, z = dz * f, snap = this.snap, { x: px, y: py, z: pz } = this.p; this.setSnap(false);
+    try {
+      for (const up of [0.06, 0.13]) {
+        const u = this.sweep(0, 0, 0, 0, up, 0, mask).y; if (!(u > up * 0.8)) return false; const m = this.sweep(0, u, 0, x, 0, z, mask); if (!(m.x * x + m.z * z > (x * x + z * z) * 0.7) || m.y > 0.03) continue;
+        const n = this.sweep(m.x, u + m.y, m.z, 0, -u - m.y - 0.02, 0, mask), gain = u + m.y + n.y; if (!this.kcc.computedGrounded() || gain < -0.03 || gain > up || Math.hypot(n.x, n.z) > 0.03) continue;
+        this.p.x += m.x + n.x; this.p.y += gain; this.p.z += m.z + n.z; if (this.probe((this.toe ??= new RAPIER.Ball(this.r * 0.4)), mask, 0.68)) return true; this.p.x = px; this.p.y = py; this.p.z = pz;
+      }
+      return false;
     } finally { this.setSnap(snap); this.sync(); }
   }
   /**
@@ -72,14 +93,28 @@ export class Body {
     if (ok) { this.grounded = this.kcc.computedGrounded(); this.p.x += nx * 0.012 + m.x; this.p.y += m.y; this.p.z += nz * 0.012 + m.z; this.grounded &&= this.footing(mask); } this.sync(); return ok;
   }
   /**
+   * Falling, with a steep lip of rock under one side: nothing to stand on, yet the controller takes it for ground and holds whoever
+   * touches it where they are. So they come away from it a little, and go on down.
+   */
+  private slip(x: number, z: number, dy: number, mask: number): void {
+    const l = Math.hypot(x, z), a = Math.atan2(x, z);
+    // straight away from it first; wedged between two, whichever way is open
+    for (let i = l < 0.02 ? 1 : 0; i <= 8; i++) {
+      const t = i ? a + i * 0.7854 : a, out = i ? 0.07 : 0.03, m = this.sweep(0, 0, 0, Math.sin(t) * out, 0, Math.cos(t) * out, mask); if (!Number.isFinite(m.x + m.y + m.z)) continue;
+      const d = this.sweep(m.x, 0, m.z, 0, dy, 0, mask); if (!Number.isFinite(d.x + d.y + d.z) || d.y > dy * 0.4) continue;
+      this.p.x += m.x + d.x; this.p.y += d.y; this.p.z += m.z + d.z; this.grounded = this.kcc.computedGrounded() && this.footing(mask); this.sync(); return;
+    }
+    this.grounded = l < 0.35; this.sync(); // held on all sides: then that is where they stand
+  }
+  /**
    * Whether there is something under the feet. To the controller every wall that leans back by a hair is ground as well, and with a
    * fresh jump from each touch anybody could hop up a cliff.
    */
   private footing(mask: number): boolean { return this.probe((this.ball ??= new RAPIER.Ball(this.r * 0.9)), mask) || this.probe((this.toe ??= new RAPIER.Ball(this.r * 0.4)), mask); }
   /** A wide ball finds the edges people stand on; a narrow one the floor where something leans against them. */
-  private probe(b: RAPIER.Ball, mask: number): boolean {
+  private probe(b: RAPIER.Ball, mask: number, flat = 0.34): boolean {
     const h = this.w.castShape({ x: this.p.x, y: this.p.y + b.radius + 0.08, z: this.p.z }, { x: 0, y: 0, z: 0, w: 1 }, { x: 0, y: -1, z: 0 }, b, 0, 0.34, false, undefined, query(mask), this.col);
-    return !!h && h.normal1.y > 0.34;
+    return !!h && h.normal1.y > flat;
   }
   private ball: RAPIER.Ball | null = null; private toe: RAPIER.Ball | null = null;
   move(dx: number, dy: number, dz: number, mask = this.wall): void {
@@ -87,19 +122,20 @@ export class Body {
     this.kcc.computeColliderMovement(this.col, { x: dx, y: dy, z: dz }, undefined, query(mask));
     const m = this.kcc.computedMovement();
     this.grounded = this.kcc.computedGrounded();
-    this.wallX = 0; this.wallZ = 0; this.headHit = false; let made = false;
+    this.wallX = 0; this.wallZ = 0; this.headHit = false; let made = false, offX = 0, offZ = 0, off = 0;
     for (let i = 0; i < this.kcc.numComputedCollisions(); i++) {
       const c = this.kcc.computedCollision(i), n = c?.normal1;
-      if (!n) continue;
+      if (!n) continue; offX += n.x; offZ += n.z; off++;
       if (Math.abs(n.y) < 0.95 && c.collider && ((c.collider.collisionGroups() >>> 16) & (G.PROP | G.DOOR))) made = true;
       if (Math.abs(n.y) < 0.5) { this.wallX += n.x; this.wallZ += n.z; } else if (n.y < -0.5) this.headHit = true;
     }
     const l = Math.hypot(this.wallX, this.wallZ); if (l > 1) { this.wallX /= l; this.wallZ /= l; }
     const want = dx * dx + dz * dz, ran = m.x * dx + m.z * dz;
-    if (made && stood && this.snap && want > 1e-4 && ran < want * 0.3 && m.y < 0.05 && this.stepUp(dx, dz, mask)) { this.grounded = true; this.wallX = this.wallZ = 0; return; }
+    if (stood && this.snap && want > 1e-4 && ran < want * 0.3 && m.y < 0.05 && (made || this.shelf(dx, dz, mask)) && this.stepUp(dx, dz, mask)) { this.grounded = true; this.wallX = this.wallZ = 0; return; }
     if (l > 0.3 && want > 1e-6 && m.x * m.x + m.z * m.z < want * 0.02 && this.freed(dx, dy, dz, mask)) return;
+    if (l < 0.3 && stood && this.snap && !this.headHit && want > 1e-5 && m.x * m.x + m.z * m.z < want * 0.02 && this.lip(dx, dz, mask)) { this.grounded = true; return; }
     if (Number.isFinite(m.x + m.y + m.z)) { this.p.x += m.x; this.p.y += m.y; this.p.z += m.z; }
-    this.grounded &&= this.footing(mask); this.sync();
+    this.grounded &&= this.footing(mask); this.sync(); if (!this.grounded && dy < -0.005 && m.y > dy * 0.2) this.slip(offX / Math.max(1, off), offZ / Math.max(1, off), dy, mask);
   }
   dispose(): void { this.w.removeCollider(this.col, false); this.w.removeCharacterController(this.kcc); }
 }

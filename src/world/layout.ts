@@ -45,7 +45,7 @@ export const REGIONS: Region[] = [
 export type Op =
   | { k: 'terrain' }
   /** Room with a flat floor. hx/hz half extents, r corner radius, rot yaw in degrees. */
-  | { k: 'room'; c: V3; hx: number; hz: number; h: number; r: number; style: Style; rot?: number; dome?: number }
+  | { k: 'room'; c: V3; hx: number; hz: number; h: number; r: number; style: Style; rot?: number; dome?: number; /** Cut to measure: none of the unevenness of a wall. */ even?: boolean }
   /** Passage along a polyline of floor points. */
   | { k: 'tunnel'; p: V3[]; w: number; h: number; style: Style }
   /** Plain vertical void (shafts, pits): box footprint from y0 to y1. */

@@ -1,4 +1,5 @@
 import { LEDGES } from './ledges.ts';
+import { DRESSING } from './dressing.ts';
 import type { RegionId, V3 } from './layout.ts';
 import { CLIMBS, LADDER, LADDERS } from './entities.ts';
 import { rng } from './noise.ts';
@@ -132,7 +133,7 @@ along([[34.6, 0, 33], [35.4, 0, 48], [35.8, 0, 64], [35, 0, 80], [31, 0, 92], [2
   for (let i = 0; i < 74; i++) {
     const a = r() * Math.PI * 2, d = 42 + r() * 26, x = Math.sin(a) * d * 1.02, z = 64 + Math.cos(a) * d * 0.86;
     if (z < 22 || z > 120 || (Math.abs(x) < 12 && z < 46) || x > 66) continue;
-    const yaw = r() * 360, s = 0.8 + r() * 0.5; if ([[-28, 39.5, 5], [31.4, 90.9, 1.4]].some(([a, b, d]) => Math.hypot(x - a, z - b) < d)) continue; // not through a house, nor through the wall
+    const yaw = r() * 360, s = 0.8 + r() * 0.5; if ([[-28, 39.5, 5], [31.4, 90.9, 1.4], [-59.4, 82.2, 1]].some(([a, b, d]) => Math.hypot(x - a, z - b) < d)) continue; // not through a house, nor through the wall, nor inside the mountain
     put(['pine_a', 'pine_b', 'pine_small'][i % 3], x, 0, z, yaw, { s, sink: 0.25 });
   }
   for (const [x, z] of [[-12, 34], [12, 33], [-20, 31], [22, 34], [-32, 47], [31, 41], [-33, 74], [14, 97], [-18, 97]]) put(r() > 0.5 ? 'pine_a' : 'pine_b', x, 0, z, r() * 360, { s: 0.75 + r() * 0.3, sink: 0.2 });
@@ -199,7 +200,8 @@ wall('wall_tools', 24.2, -4.35, -32.4, N); wall('wall_tools', 22.4, -4.35, -27.6
 // ---- Collapsed Tunnel ---------------------------------------------------------------------------------------
 region = 'collapsed';
 frames([[19.4, -6.15, -43.2], [26, -6.5, -44]], 3.4, 2, 3.05, 0.4);
-put('rubble_large', 36.3, -7, -43.9, -90, { s: 0.82, solid: true }); put('rubble_large', 38.9, -8, -44.4, 90, { s: 0.78 });
+// what came down: heaped against the blocked way from both sides, between the climb, the mouth of the burrow and the vent
+put('rubble_large', 36.9, -7.05, -43.25, -90, { sv: [0.42, 0.78, 0.55], fix: true }); put('rubble_large', 39.2, -8.1, -43.7, 90, { sv: [0.42, 0.62, 0.52], fix: true });
 put('timber_frame_broken', 32.5, -6.9, -44, 88); put('timber_beam', 32.6, -6.7, -42.4, 40, { tz: 16 });
 put('climb_timbers', 35.85, -6.95, -45.9, -90, { sv: [0.9, 1.12, 1], fix: true });
 hang('vent_frame', 35.6, -1.85, -43.2, -90, { solid: false, sv: [1.4, 1.4, 1] });
@@ -210,7 +212,7 @@ frames([[29.2, -7, -36.2], [36, -7.6, -33.6], [43.5, -8.2, -36.5]], 4.8, 2, 2.9,
 put('timber_frame_a', 50.4, -9.2, -45.7, 74);
 
 by('wall_lagging', 32.6, -6.9, -45.6, N); by('wall_lagging', 32.4, -6.9, -42.6, S); put('rubble_small', 31.4, -6.9, -46.2, 80); put('pickaxe', 30.6, -6.86, -42, 40, { tx: 84 }); wall('vein_ore', 27, -5.1, -46, N, { s: 1.2 });
-by('wall_lagging', 45.8, -8, -46.4, N); by('lamp_crate', 41, -8, -44.4, W); wall('vein_ore', 41.6, -6.2, -42.8, W, { s: 1.2 }); put('backpack', 41.4, -8, -43.3, 70); put('scatter_papers', 42.8, -8, -44.8, 0); roof('ceiling_ropes', 43.4, -7, -44, 70);
+by('wall_lagging', 45.8, -8, -46.4, N); put('lamp_crate', 42.9, -8, -41.7, 200); wall('vein_ore', 42, -5.2, -46.2, N, { s: 1.1 }); put('backpack', 41.4, -8, -43.3, 70); put('scatter_papers', 42.8, -8, -44.8, 0); roof('ceiling_ropes', 43.4, -7, -44, 70);
 
 // ---- Lost Camp ----------------------------------------------------------------------------------------------
 region = 'camp';
@@ -228,12 +230,17 @@ put('lamp_crate', 62.7, -10, -53.6, 160); put('lamp_crate', 53.4, -10, -48.4, 60
 by('wall_lagging', 66.4, -10, -42, S); by('water_butt', 70, -10, -42, S); wall('wall_pegs', 55.2, -8.2, -42, S); by('wall_lagging', 70, -10, -46, E); by('tarp_pile', 69.6, -10, -54.6, N); wall('vein_crystal', 59.4, -7.6, -54.6, N, { s: 1.2 }); wall('vein_ore', 53.6, -7.8, -54.6, N, { s: 1.3 }); wall('wall_tools', 64.9, -8.35, -55, N, { s: 0.9 });
 wall('wall_pegs', 71.4, -8.2, -60.6, S); by('bottle_crate', 71.9, -10, -60.6, S); wall('wall_shelf', 72.6, -8.5, -64, E); put('candles', 69.2, -10, -65.4, 0); put('scatter_papers', 68.2, -10, -62.8, 100); by('wall_lagging', 70, -10, -64, N); roof('ceiling_ropes', 70, -9, -62.4, 0);
 
+// lamps on the walls, so that the rock shows
+for (const [g, x, y, z, a] of [['entrance', -5.5, 0.5, -3.4, W], ['entrance', 5.6, 0.4, 2.8, E], ['entrance', 2.6, 0.5, -4.6, N], ['upper_works', -14.6, -3.5, -39, W], ['upper_works', 15, -3.5, -37.2, E], ['upper_works', 4, -3.3, -46, N], ['upper_works', -3.4, -3.4, -28.6, S], ['collapsed', 33.3, -4.3, -45.8, N], ['collapsed', 45, -5.4, -46, N], ['camp', 57.4, -7.4, -53.4, N], ['camp', 69.6, -7.4, -49.6, E], ['camp', 64, -7.1, -42.4, S]] as [RegionId, number, number, number, number][]) { region = g; wall('wall_lamp', x, y, z, a); }
+// loose rock along the walls of the first level, dripstone and roots under its roof
+for (const [p, x, y, z, a, s, g, solid] of DRESSING) PLACEMENTS.push({ prop: p, p: [x, y, z], yaw: a, s, region: g, fix: true, solid: !!solid, id: 'dressing' });
+
 // ---- Crystal Grotto -----------------------------------------------------------------------------------------
 region = 'grotto';
 {
   const r = rng(5);
   put('shroom_giant', 41, -19, -92.4, 20, { s: 1.1 }); put('shroom_giant', 54, -19, -98.4, 160, { s: 1.35 }); put('shroom_giant', 34.6, -19, -98.8, 70, { s: 0.8 }); put('shroom_giant', 62.6, -19, -99.4, 0, { s: 0.9 });
-  put('crystal_giant', 64.6, -14.6, -84.6, 200, { s: 0.7 }); put('crystal_giant', 31.6, -19, -107.4, 40, { s: 0.8 });
+  put('crystal_giant', 61.8, -14.6, -85.6, 200, { s: 0.7 }); put('crystal_giant', 31.6, -19, -107.4, 40, { s: 0.8 });
   // two flat stones make a step up the knee-high shelf in the east of the grotto
   put('slab_a', 51.6, -19.6, -105.75, 27, { sv: [1.15, 0.8, 0.9] }); put('slab_a', 54.2, -19.55, -107.2, 31, { sv: [1, 0.62, 0.9] });
   for (const [p, x, y, z, s] of [['crystal_a', 50.6, -19, -84.4, 1], ['crystal_b', 28.6, -19, -94.4, 1.1], ['crystal_c', 45.4, -19, -107.6, 1.2], ['crystal_a', 65, -19, -107, 1.1], ['crystal_b', 56.8, -14.6, -85.6, 0.8], ['crystal_c', 38.4, -19, -85.4, 0.9], ['crystal_a', 52.6, -19, -109, 0.8]] as [string, number, number, number, number][]) put(p, x, y, z, r() * 360, { s });
@@ -286,7 +293,7 @@ put('lift_headframe', -38, -6, -62, 0, { fix: true });
 // a timber apron around the lift: without it there is a knee-deep slot between the platform and the rock that swallows people
 for (const s of [-1, 1]) { for (const k of [-1, 0, 1]) put('plank_walkway', -38 + s * 2.75, -28, -62 + k * 2.13, 0, { fix: true, sv: [0.37, 1, 1.065] }); for (const k of [-1, 1]) put('plank_walkway', -38 + k * 1.14, -28, -62 + s * 2.75, 90, { fix: true, sv: [0.37, 1, 1.14] }); }
 for (const y of [-28, -24, -20, -16, -12, -8]) for (const sx of [-1, 1]) hang('lift_rail', -38 + sx * 2.5, y, -62, 90);
-for (const [x, z, a] of [[-44, -67, 90], [-31.6, -68.6, 90]]) put('timber_frame_large', x, -28, z, a);
+for (const [x, z, a] of [[-44, -67.15, 90], [-31.6, -68.6, 90]]) put('timber_frame_large', x, -28, z, a);
 for (const [p, x, y, z, a] of [['crate_a', -29.3, -28, -71.3, 4], ['crate_b', -29.4, -28, -72.7, 96], ['barrel', -45.4, -28, -60.6, 0], ['plank_pile', -45.4, -28, -68.4, 90], ['winch', -33.4, -28, -60.4, 200], ['ore_pile', -30.6, -28, -60, 0], ['workbench', -42.6, -6, -51.6, 40], ['tool_rack', -44, -6, -55, 90], ['crate_a', -33.2, -6, -57.6, 0], ['barrel', -43, -6, -57.8, 0]] as [string, number, number, number, number][]) put(p, x, y, z, a);
 hang('hanging_lamp', -38, -20.3, -69.6, 0, { s: 1.1 }); hang('hanging_lamp', -45, -21.6, -65, 0); hang('hanging_lamp', -31.4, -21.6, -65, 0); hang('hanging_lamp', -41.6, -0.6, -54, 0); hang('hanging_lamp', -35, -0.6, -54, 0);
 rails([[-31, -6, -50.8], [-38, -6, -53.6], [-38, -6, -58.6]]);
@@ -335,7 +342,7 @@ put('shroom_giant', -79, -22.4, -122.6, 0, { s: 0.62, solid: false }); put('crys
 put('crystal_b', -29.4, -19, -108.4, 200, { solid: false }); put('shroom_c', -28.8, -19, -111.6, 0, { solid: false }); put('rock_cluster_a', -28.6, -19, -110.4, 80, { solid: false });
 put('shroom_giant', -40.6, -17.4, -99.2, 30, { s: 0.7, solid: false }); put('crystal_c', -37, -17.4, -99.6, 0, { s: 0.8, solid: false }); put('shroom_b', -38.8, -17.4, -98.4, 0, { solid: false });
 put('crystal_b', -65.6, -14.6, -98.6, 120, { solid: false }); put('shroom_b', -62.8, -14.6, -98.4, 0, { solid: false }); put('crystal_giant', -35.6, -14.4, -157, 20, { s: 0.55, solid: false }); put('shroom_c', -37.6, -14.4, -156.4, 0, { solid: false });
-for (const [x, y, z, a] of [[-46, -21.6, -157.6, 0], [-41.8, -21, -158.6, 40], [-77, -26, -121.6, 90], [-31.2, -23, -110.8, 90], [-39, -20.6, -97.4, 0], [-64.6, -18, -97.2, 0], [-35.4, -18, -155, 20]]) { hang('root_curtain', x, y, z, a, { solid: false, id: 'ceil', s: 0.9 }); hang('vine_hanging', x + 1.1, y, z + 0.3, a, { solid: false, id: 'ceil', s: 1.3 }); }
+for (const [x, y, z, a] of [[-46, -21.6, -157.6, 0], [-41.8, -21, -158.6, 40], [-77, -26, -121.6, 90], [-31.2, -23, -110.8, 90], [-35.4, -18, -155, 20]]) { hang('root_curtain', x, y, z, a, { solid: false, id: 'ceil', s: 0.9 }); hang('vine_hanging', x + 1.1, y, z + 0.3, a, { solid: false, id: 'ceil', s: 1.3 }); }
 hang('vine_hanging', -35.6, -25.6, -131, 90, { solid: false, id: 'ceil', s: 1.5 }); hang('root_curtain', -35.5, -25.6, -125.4, 90, { solid: false, id: 'ceil' });
 // a slab at the mouth of the animals' tunnel: whoever leaps back across needs somewhere to land
 put('slab_a', -82.2, -33.52, -120.35, 28, { s: 1.35, fix: true });
@@ -358,7 +365,7 @@ put('workbench_ancient', 6.6, -33, -156.6, -90); put('workbench_ancient', -8.6, 
 hang('wall_panel_glyph', 2.4, -31.4, -168.8, 0); hang('wall_panel_glyph', -10.4, -31.4, -168.8, 0); hang('wall_panel_glyph', -4, -31.2, -147.3, 180);
 put('brazier_ancient', 1.6, -33, -149.6, 0); put('brazier_ancient', -15.2, -33, -163, 0); put('brazier_ancient', 4.8, -33, -167, 0, { s: 0.8 }); put('brazier_ancient', -1.6, -28, -173, 0, { s: 0.6 });
 mouth(7.91, -32.77, -169.09, 168); mouth(-15.9, -32.77, -169.04, -168);
-put('block_a', 3.2, -33, -166.6, 10); put('block_b', -11.6, -33, -167, 60); put('statue_broken', 8.3, -33, -153.6, -90); put('pump_column', -15.6, -33, -160.6, 0, { solid: true }); hang('root_curtain', -10, -21.6, -147.6, 180, { solid: false, id: 'ceil' }); put('shroom_b', 0.4, -33, -168, 0, { solid: false }); put('arch', -17.2, -33, -157.6, 88, { s: 0.86 });
+put('block_a', 3.2, -33, -166.6, 10); put('block_b', -11.6, -33, -167, 60); put('statue_broken', 8.65, -33, -153.6, -90); put('pump_column', -15.6, -33, -160.6, 0, { solid: true }); hang('root_curtain', -10, -21.6, -147.6, 180, { solid: false, id: 'ceil' }); put('shroom_b', 0.4, -33, -168, 0, { solid: false }); put('arch', -17.2, -33, -157.6, 88, { s: 0.86 });
 
 // a place of work and learning, left in the middle of the day
 for (const x of [-7.4, -0.6]) by('pilaster', x, -33, -167, N, { s: 1.5 }); by('pilaster', 0.8, -33, -149, S, { s: 1.5 }); by('pilaster', 6.8, -33, -165, E, { s: 1.5 }); by('pilaster', -15, -33, -163.4, W, { s: 1.5 });

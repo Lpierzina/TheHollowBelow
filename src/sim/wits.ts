@@ -10,7 +10,7 @@ import { big } from './prowl.ts';
 import type { Sim } from './sim.ts';
 
 /** What she is about: on a lookout, off to get something, showing the way, or on her partner's shoulder. */
-interface Plan { kind: 'perch' | 'fetch' | 'show' | 'shoulder'; p: Vec3; t: number; there: number; item?: Pickup; said?: boolean }
+interface Plan { kind: 'perch' | 'fetch' | 'show' | 'shoulder'; p: Vec3; t: number; there: number; item?: Pickup; said?: boolean; /** Seconds on the way round some corner, after a whistle. */ round?: number }
 /** Where she sits on the shoulder: to the left, above the floor, and behind the middle. */
 export const SHOULDER = { left: 0.2, up: 1.36, back: 0.02 };
 /** What she has learned to sound like. */
@@ -58,6 +58,8 @@ export class Wits {
     this.think -= dt; this.dull -= dt; this.look -= dt; this.callT -= dt; const d = dist(me.p, lead.p), moving = lead.speed > 0.7; this.still = moving || lead.busy ? 0 : this.still + dt; this.blind = this.sees(sim, me.p, lead.p, 0.9) ? 0 : this.blind + dt; if (moving) this.shown = Math.max(0, this.shown - dt * 0.05);
     for (const [k, t] of this.seen) if (t < sim.time - 40) this.seen.delete(k);
     if (lead.mode !== 'ground' && lead.mode !== 'air') { this.plan = null; return false; } if (this.blind === 0) this.last = { x: lead.p.x, y: lead.p.y + 1.3, z: lead.p.z }; const gone = d > 17 || this.blind > (this.plan?.kind === 'fetch' ? 5 : 0.3);
+    // whistled for from behind a corner: the way round it first, as far as it takes to see the shoulder
+    { const P = this.plan; if (P?.kind === 'shoulder' && !P.there && this.blind > 0.3 && d < 17 && (P.round = (P.round ?? 0) + dt) < 10) return false; }
     if (gone && this.last && this.blind > 0 && this.blind < 5 && dist(me.p, this.last) > 1 && this.sees(sim, me.p, this.last, 0.1)) { this.drop(sim, me); this.plan = null; this.fly(me, this.last, it, true, 1.2); return true; } // out of sight round some corner: to where she saw them last
     if (d > 17 || this.blind > (this.plan?.kind === 'fetch' ? 5 : 1.6)) { this.drop(sim, me); this.plan = null; return false; }
     this.count(sim, me, lead); const P = this.plan; if (P) P.t += dt;
