@@ -101,6 +101,12 @@ const WD: Record<string, Clip> = {
     [.62, { y: -.52, z: -.08, pitch: .06, sp: .04, cp: .02, cy: .04, hp: .1, core: 1, ...Hm(1, -1.82, 1.32, .98, -.2, -.1), ...Sh(1, 2.02, 1.32, .52, .1), ...Lf(1, .04, .06, .52), ...Rf(1, .02, .14, -.78, .8) }],
     [.84, { y: -.90, z: -.06, pitch: .10, roll: .03, sp: .06, cp: .04, cr: -.03, np: .20, hp: .30, hy: .20, hr: .16, jaw: .5, shake: .9, ...Hm(1, -1.62, 1.18, 1.02, -.12, -.05), ...Sh(1, 1.95, 1.02, .62, .05, .06, -.06), ...Lf(1, .10, 0, .82), ...Rf(1, .02, .05, -.88, 1.15) }], [.96, { y: -.84, shake: .3 }],
     [1.20, { y: -.87, z: -.06, pitch: .10, roll: .03, sp: .06, cp: .05, cy: .04, cr: -.03, np: .16, hp: .20, hy: .26, hr: .18, jaw: .4, core: 1, sick: .8, teal: -.55, heart: 1.5, spin: -.4, shake: 0, live: -1, ...Hm(1, -1.62, 1.22, 1.02, -.12, -.05), ...Sh(1, 1.95, 1.04, .62, .05, .06, -.06), ...Lf(1, .10, 0, .82), ...Rf(1, .02, .06, -.88, 1.15) }]]),
+  // the hammer arm held down at its side: it stoops over it, heaves, and beats the air with the slab
+  gripped: Clip.of(S, [
+    [0, Z], [.06, { x: -.10, y: -.56, pitch: .08, roll: .17, sp: .08, sy: -.10, sr: .06, cp: .12, cy: -.16, cr: .16, hy: -.30, hr: .14, jaw: .9, core: .3, sick: .5, shake: .5, live: -.6, ...Hm(1, -1.80, 1.12, .84, -.95, -.08), ...Sh(1, 2.10, 2.00, .20, .5), ...Lf(1, .16, 0, .34), ...Rf(1, .06, .02, -.34, .12) }],
+    [.24, { x: .06, y: -.50, yaw: .08, roll: .12, cy: -.02, cr: .12, hy: -.45, jaw: .4, shake: .9, ...Sh(1, 2.05, 2.60, -.10, .8) }], [.33, { x: -.08, y: -.62, yaw: -.10, roll: .20, cy: -.56, cr: .20, cp: .18, jaw: 1, shake: .3, ...Sh(1, 1.10, 1.90, 1.25, -.5) }], [.45, { x: .06, y: -.54, yaw: .04, roll: .13, cy: -.10, cr: .14, cp: .10, jaw: .4, shake: .8, ...Sh(1, 2.00, 1.80, .40, .3) }],
+    [.60, { x: .08, y: -.48, yaw: .10, cy: 0, cp: .02, ...Sh(1, 2.10, 2.70, -.10, .9) }], [.69, { x: -.08, y: -.64, yaw: -.10, roll: .21, cy: -.36, cr: .22, cp: .20, jaw: 1, shake: .4, ...Sh(1, 1.05, 1.80, 1.30, -.5) }], [.84, { x: .06, y: -.54, yaw: .04, roll: .13, cy: -.10, cr: .14, cp: .08, jaw: .5, shake: 1, ...Sh(1, 2.00, 1.80, .40, .3) }],
+    [1, { x: -.06, y: -.56, roll: .17, cy: -.16, cr: .16, jaw: .9, shake: .5, ...Hm(1, -1.80, 1.12, .84, -.95, -.08), ...Lf(1, .16, 0, .34), ...Rf(1, .06, .02, -.34, .12) }]]),
   // seconds: slab square to the front, hammer cocked behind it
   guard: Clip.of(S, [[0, Z], [.22, { y: -.12, yaw: -.06, ...Sh(1, 1.0, 2.0, 1.20, -.6), ...Hm(1, -2.10, 1.60, -.10, .2, -.1) }], [.48, { y: -.32, z: -.06, pitch: .06, yaw: -.12, sy: -.06, cy: -.10, cp: .08, np: -.02, hp: .02, live: -.55, ...Sh(1, .42, 2.0, 1.36, -.92), ...Hm(1, -2.10, 1.78, -.42, .45, -.1) }], [.60, { y: -.29 }], [.75, { y: -.31, z: -.06, pitch: .06, yaw: -.12, sy: -.06, cy: -.10, cp: .08, np: -.02, hp: .02, live: -.55, ...Sh(1, .42, 2.0, 1.36, -.92), ...Hm(1, -2.10, 1.78, -.42, .45, -.1) }]]),
   // the shutters blow open, it goes to its knees, and what held the stones together stops
@@ -259,7 +265,8 @@ export function createWardenAnimator(root: Object3D): Animator {
       rig.fkAll();
       for (const A of arms) {
         const o = A.o, w = clamp(c[o]); if (A.side > 0) { Q[0] = Q[1] = Q[2] = 0; Q[3] = 1; rig.setModel(shield, Q, 0, .7 * live); }   // the slab hangs plumb while the arm swings
-        if (w <= .001) continue; const hx = c[o + 1] + jx * 1.5, hy = c[o + 2] + jy * 1.5 + thud * .1, hz = c[o + 3];
+        const g = A.side < 0 && act === 'gripped' ? clamp(v.extra.gw ?? 0) : 0; // in somebody's teeth, and it goes where they go
+        if (w <= .001) continue; const hx = lerp(c[o + 1] + jx * 1.5, v.extra.gx ?? 0, g), hy = lerp(c[o + 2] + jy * 1.5 + thud * .1, v.extra.gy ?? 0, g), hz = lerp(c[o + 3], v.extra.gz ?? 0, g);
         rig.fk(A.clav); rig.fk(A.limb.a); A.limb.solve(hx, hy, hz, A.side, A.side < 0 ? .15 : -.35, A.side < 0 ? -.20 : -.55, w); rig.fk(A.hand);
         if (A.side < 0) { qeuler(Q, 0, c[S.rp], 0, c[S.rr]); rig.setModel(A.hand, Q, 0, w); } else { rig.fk(shield); qeuler(Q, 0, c[S.st], c[S.sa], c[S.sl]); rig.setModel(shield, Q, 0, w); const gr = clamp(c[S.grip]) * w; if (gr > .001) { rig.fk(shield); const h = A.hand * 3, s3 = shield * 3, f4 = slab * 4, cs = Math.cos(c[S.sa]), sn = Math.sin(c[S.sa]), gx = rig.mp[h] + .18 * cs - .08 * sn - rig.mp[s3], gy = rig.mp[h + 1] + .30 - rig.mp[s3 + 1], gz = rig.mp[h + 2] - .18 * sn - .08 * cs - rig.mp[s3 + 2]; Q2[0] = -rig.mq[f4]; Q2[1] = -rig.mq[f4 + 1]; Q2[2] = -rig.mq[f4 + 2]; Q2[3] = rig.mq[f4 + 3]; qrot(V, 0, Q2, 0, gx * gr, gy * gr, gz * gr); rig.move(shield, V[0], V[1], V[2]); } }
       }

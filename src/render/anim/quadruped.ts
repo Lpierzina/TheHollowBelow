@@ -99,6 +99,8 @@ export interface Gait {
   nod1?: number; nod1p?: number; nod2?: number; nod2p?: number; twist?: number; twistp?: number;
   /** Extra wrist and hock fold in the swing. */
   flick?: number;
+  /** How far the paws are set towards the line under the body: 0 as wide as it stands, 1 all on one line. */
+  track?: number;
   /** Posture offsets while in this gait. */
   neck: number; head: number; body: number; tail: number;
 }
@@ -154,6 +156,8 @@ interface Leg {
   cor: number; // extra fold of the foot that keeps the limb within its reach
 }
 
+/** Where a gait says nothing about it: trotting and running set the paws a little narrower than standing. */
+const TRACK = [0, 0.10, 0.18];
 const NAMES = ['hips', 'spine1', 'spine2', 'chest', 'neck1', 'neck2', 'head', 'jaw', 'ear_l', 'ear_r', 'eye_l', 'eye_r', 'lid_l', 'lid_r',
   'tail1', 'tail2', 'tail3', 'tail4', 'tail5', 'tail6',
   'scapula_l', 'humerus_l', 'radius_l', 'carpus_l', 'paw_f_l', 'scapula_r', 'humerus_r', 'radius_r', 'carpus_r', 'paw_f_r',
@@ -440,10 +444,10 @@ export class Quadruped implements Animator {
     }
     if (this.surgeT > 0) this.gait = 2;
     const gi = back ? Math.min(this.gait, 1) : this.gait, g = G[gi], kg = damp(6.5, dt), w = this.gw;
-    let duty = 0, stride = 0, liftF = 0, liftH = 0, flick = 0;
+    let duty = 0, stride = 0, liftF = 0, liftH = 0, flick = 0, track = 0;
     for (let i = 0; i < 3; i++) {
       w[i] += ((i === gi ? 1 : 0) - w[i]) * kg;
-      duty += w[i] * G[i].duty; stride += w[i] * (G[i].s0 + G[i].s1 * ve); liftF += w[i] * G[i].liftF; liftH += w[i] * G[i].liftH; flick += w[i] * (G[i].flick ?? 0);
+      duty += w[i] * G[i].duty; stride += w[i] * (G[i].s0 + G[i].s1 * ve); liftF += w[i] * G[i].liftF; liftH += w[i] * G[i].liftH; flick += w[i] * (G[i].flick ?? 0); track += w[i] * (G[i].track ?? TRACK[i]);
     }
     for (let i = 0; i < 4; i++) { let d = g.fall[i] - this.fall[i]; d -= Math.round(d); this.fall[i] = fract(this.fall[i] + d * damp(5.5, dt)); }
 
@@ -485,6 +489,10 @@ export class Quadruped implements Animator {
           L.tsw = clamp((1 - L.phase) * T, 0.14, L.phase > 0.4 * duty ? 0.5 : 0.16); // land in step with the gait again
         }
       }
+      if (!L.swing && !still) { // a paw the body has turned away from, or stopped short of, steps straight back under it: the other one of the pair holds meanwhile
+        const q = moving && st ? 0.5 - L.phase / duty : 0, ex = mx - L.hx - fvx * q * duty * T, ez = mz - L.hz - fvz * q * duty * T, side = Math.abs(mx - L.hx);
+        if ((side > 0.17 * S.H || Math.hypot(ex, ez * 0.6) > (0.30 + 0.9 * this.gw[2] * (1 - sat(Math.abs(this.turn) / 2.5))) * S.H) && !this.legs[i ^ 1].swing) { L.swing = true; L.u = 0; L.sx = L.wx; L.sz = L.wz; L.syaw = L.wyaw; L.tsw = 0.12; }
+      }
       if (L.swing) {
         L.u += dt / L.tsw;
         const u = Math.min(L.u, 1), left = (1 - u) * L.tsw;
@@ -494,7 +502,7 @@ export class Quadruped implements Animator {
         if (r > mr) { ox *= mr / r; oz *= mr / r; }
         // where home will be when the foot lands
         const ang = v.yaw + this.turn * left, ca = Math.cos(ang), sa = Math.sin(ang);
-        const tx = L.hx * (1 - 0.18 * w[2] - 0.10 * w[1]) + ox, tz = L.hz + oz + (L.front ? (S.foreReach ?? 0.06) * S.H * amt * fwd * (1 - w[2]) : 0); // forelimbs work a little ahead of where they stand
+        const tx = L.hx * (1 - track * mix(1, fwd * amt, sat(track * 3))) + ox, tz = L.hz + oz + (L.front ? (S.foreReach ?? 0.06) * S.H * amt * fwd * (1 - w[2]) : 0); // forelimbs work a little ahead of where they stand
         const gx = v.x + v.vx * left + tx * ca + tz * sa, gz = v.z + v.vz * left - tx * sa + tz * ca;
         const e = u * u * (3 - 2 * u), e2 = mix(mix(e, u * u * u * (u * (6 * u - 15) + 10), 0.5), u, 0.30 * w[2] * smooth(0.45, 1, u)); // a running paw is still travelling when it touches down
         const wx = mix(L.sx, gx, e2), wz = mix(L.sz, gz, e2);
@@ -518,6 +526,10 @@ export class Quadruped implements Animator {
         m = L.m0 = (L.front ? 0.62 : 0.40) * smooth(L.front ? 0.45 : 0.55, 1, q) * amt * (0.8 + 0.3 * w[2]);
         if (!L.front) m -= trail * (1 - smooth(0, 0.62, q));
         L.load = Math.min(1, L.load + dt * 14);
+      }
+      { // legs do not straddle: whipping round, a paw skids along rather than being left out to the side
+        const most = 0.20 * S.H + Math.abs(this.lvx) * duty * T * 0.5, x = clamp(mx, L.hx - most, L.hx + most);
+        if (x !== mx) { if (!L.swing) { L.wx += (x - mx) * c; L.wz -= (x - mx) * s; } mx = x; }
       }
       L.x = mx; L.z = mz; L.y = L.hy + this.ground(v, mx, mz) + h; L.yaw = wrapPi(L.wyaw - v.yaw); L.m = m; L.p = p;
       const o = FEET + i * FS;

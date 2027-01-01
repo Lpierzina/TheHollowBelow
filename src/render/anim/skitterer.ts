@@ -365,6 +365,12 @@ const SK: Record<string, Clip> = {
     [.25, { y: -.135, roll: 3.08 }], [.78, { y: -.135, pitch: 0, roll: 3.14, hp: -.3, jaw: .4, glow: 1.6, curl: 1, ...allW(1), ...front(1, -.13, .04, -.16), ...mid(1, -.18, .04, .0), ...hind(1, -.14, .05, .18) }],
     [.84, { y: -.12, roll: 2.85, curl: .4 }], [.91, { y: .03, pitch: -.15, roll: 1.1, ab1: 0, ab2: -.2, ...front(1, .02, .04, 0), ...mid(1, .02, .02, 0), ...hind(1, .02, .04, 0) }],
     [.96, { y: -.06, pitch: .04, roll: -.05, curl: 0, ...allW(0) }], [1, { y: 0, pitch: 0, roll: 0, hp: 0, jaw: 0, fp: 0, ab1: 0, ab2: 0, live: 0, glow: 0, curl: 0, ...front(0, 0, 0, 0), ...mid(0, 0, 0, 0), ...hind(0, 0, 0, 0) }]]),
+  // clean off the floor, in somebody's teeth: legs going all ways, then drawn in
+  dragged: Clip.of(S, [
+    [0, { y: 0, pitch: 0, roll: 0, hp: 0, jaw: 0, fp: 0, ab1: 0, ab2: 0, aby: 0, live: 0, glow: 0, curl: 0, rattle: 0, ...allW(0), ...front(0, 0, 0, 0), ...mid(0, 0, 0, 0), ...hind(0, 0, 0, 0) }],
+    [.06, { y: .05, pitch: -.20, jaw: 1.1, fp: -.5, ab2: .4, live: -1, glow: 1.4, rattle: .6, ...front(1, .10, .12, .08), ...mid(1, .08, -.02, 0), ...hind(1, .06, .10, -.10) }], [.18, { roll: .35, pitch: -.35, aby: .3, ...front(1, -.10, -.04, .02), ...mid(1, .10, .14, .05), ...hind(1, -.06, -.02, -.16) }],
+    [.32, { roll: -.35, aby: -.3, jaw: .6, ...front(1, .12, .14, .06), ...mid(1, -.08, -.02, -.05), ...hind(1, .08, .12, -.06) }], [.46, { roll: .35, aby: .3, jaw: 1, rattle: .9, ...front(1, -.10, -.02, .0), ...mid(1, .10, .12, .05), ...hind(1, -.06, .0, -.14) }],
+    [.62, { roll: -.30, aby: -.35, jaw: .5, curl: .3, rattle: .3, ...front(1, -.04, .04, -.06), ...mid(1, -.06, .03, .0), ...hind(1, -.02, .06, -.02) }], [1, { y: .05, pitch: -.30, roll: .15, aby: .2, jaw: .3, rattle: 0, curl: 1, glow: -.3, ...front(1, -.13, .0, -.14), ...mid(1, -.16, .0, .0), ...hind(1, -.12, .02, .14) }]]),
   death: Clip.of(S, [
     [0, { z: 0, y: 0, pitch: 0, roll: 0, yaw: 0, hp: 0, jaw: 0, fp: 0, ab1: 0, ab2: 0, live: 0, glow: 0, curl: 0, ...allW(0), ...front(0, 0, 0, 0), ...mid(0, 0, 0, 0), ...hind(0, 0, 0, 0) }],
     [.10, { z: -.08, y: .07, pitch: -.65, roll: .3, hp: -.5, jaw: 1.2, fp: .4, ab2: .6, glow: 2.2, ...front(1, .10, .26, .05) }],

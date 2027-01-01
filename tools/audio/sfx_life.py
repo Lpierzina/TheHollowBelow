@@ -39,6 +39,33 @@ def _(r, i): return mix((sniff(r, .1), .5), (sniff(r, .11, 1, 1.1), .55, .15), (
 def _(r, i): return mix((snarl(r, 1.3, 74 + 6 * i), 1), (huff(r, .2, 360), .3, .02), *([(bark(r, .8, .16, .05), .8, 1.18)] if i else []))
 
 
+def growl_wolf(r, d, f=62, env=None, rate=27, depth=.55, top=3400):
+    """Lips drawn back and the mouth shut: higher and quicker than a cat's, with a rattle in the nose, and nothing above it that could hiss."""
+    n = ns(d); env = env or gate(d, .22, .7); f0 = [(0, f * .9), (d * .45, f * 1.14), (d, f * .84)]
+    chest = unit(throat(r, d, f0, [(150, 100, 1), (330, 170, .8), (560, 220, .35)], .5, env, .045, 34, .05, sub=.5, drive=1.3, top=1400))
+    nose = unit(throat(r, d, f0, [(480, 240, 1), (1020, 360, .55), (1900, 520, .20)], .65, env, .06, 52, .14, sub=.7, drive=1.5, top=top))
+    return unit(lp(hp((chest * .8 + nose * .8) * pulse(r, n, rate, depth), 55), top))
+
+
+@sfx('fen_growl', 3, -10, **{**C, 'far': 42, 'send': 1.1, 'poly': 1, 'cd': 2})
+def _(r, i):   # head low, eyes on somebody: a long warning that swells, and the breath in between
+    d = [1.5, 1.8, 1.3][i]; f = [60, 54, 66][i]
+    return mix((growl_wolf(r, d, f, [(0, 0), (.25, .6), (d * .65, 1), (d, 0)], [(0, 24), (d * .6, 30), (d, 22)]), 1), (growl_wolf(r, .7, f * 1.2, [(0, 0), (.15, .8), (.45, .7), (.7, 0)], 34, .5), .45, d - .08), *([(unit(bark(r, .74, .13, .04)), .30, d + .48)] if i == 2 else []))
+
+
+@sfx('fen_worry', 2, -7, **{**C, 'far': 48, 'send': 1.1, 'poly': 1})
+def _(r, i):   # the mouth full and the head going from side to side: the growl is thrown about with it, and something rattles and tears between the teeth
+    d = 1.78; w = 6.2; n = ns(d); t_ = np.arange(n) / SR; beat = .5 + .5 * np.cos(2 * np.pi * (w * t_ - .5)); e = [(0, 0), (.05, 1), (1.5, .95), (d, 0)]
+    g = growl_wolf(r, d, 88 + 8 * i, e, 36, .5, 3000)[:n]; g = unit(g * (.35 + .65 * beat ** 1.3)); rags = [(unit(cloth(r, .10, lo=300, hi=2300)), .22 + .06 * (k % 2), .07 + k / w) for k in range(10)]; thumps = [(thump(92, 52, .11), .32, .10 + k / w * 2) for k in range(5)]
+    return mix((g, 1), (snarl(r, .22, 120 + 8 * i, [(0, 0), (.02, 1), (.15, .8), (.22, 0)]), .5), *rags, *thumps)
+
+
+@sfx('fen_tug', 2, -7, **{**C, 'far': 48, 'send': 1.1, 'poly': 1})
+def _(r, i):   # teeth in an arm that will not come: one growl without end, and a wrench in it every three quarters of a second
+    d = 2.66; e = [(0, 0), (.06, 1), (.35, .62), (.72, .55), (.82, 1), (1.1, .62), (1.44, .55), (1.54, 1), (1.85, .62), (2.14, .6), (2.24, 1), (2.5, .5), (d, 0)]
+    return mix((growl_wolf(r, d, 70 + 6 * i, e, [(0, 31), (d, 26)], .5, 3200), 1), *[(snarl(r, .26, 104 + 6 * ((k + i) % 3), [(0, 0), (.04, 1), (.16, .7), (.26, 0)]), .30, b) for k, b in enumerate((.02, .76, 1.48, 2.18))], *[(thump(80, 46, .12), .30, b + .06) for b in (.02, .76, 1.48, 2.18)])
+
+
 def echo(x, taps):
     """Rock walls answering: later, softer and duller each time."""
     y = np.concatenate([x, np.zeros(ns(max(t for t, _, _ in taps)))])

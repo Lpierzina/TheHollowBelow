@@ -85,7 +85,7 @@ export class Model {
     const preset = FUR_PRESETS[kind as keyof typeof FUR_PRESETS]; if (preset) { const ms: SkinnedMesh[] = []; body.traverse((n) => { const s = n as SkinnedMesh; if (s.isSkinnedMesh && s.geometry.getAttribute('_fur')) ms.push(s); }); for (const s of ms) this.fur.push(createFur(s, { ...preset, shells: q.fur })); }
     patch(body); for (const m of mats.values()) if (!seen.has(m) && (m as MeshStandardMaterial).isMeshStandardMaterial) lit(m, { rim: 0.35, flash: this.flash, dissolve: this.dissolve, nearFade: this.near, solid: this.solid });
   }
-  update(dt: number): void { const v = this.view; this.root.position.set(v.x, v.y, v.z); this.root.rotation.set(0, v.yaw, 0); if (this.kind === 'rune') { /* the raven animator owns pitch and roll */ } this.flash.value = Math.max(0, 1 - v.hurt / 0.16) * (this.kind === 'warden' ? 0.22 : 0.8); this.anim.update(dt, v); }
+  update(dt: number): void { const v = this.view; this.root.position.set(v.x, v.y, v.z); this.root.rotation.set(0, v.yaw, 0); if (this.kind === 'rune') { /* the raven animator owns pitch and roll */ } this.flash.value = Math.max(0, 1 - v.hurt / 0.16) * (this.kind === 'warden' ? 0.22 : v.action === 'dragged' ? 0.2 : v.action === 'gripped' ? 0.4 : 0.8); this.anim.update(dt, v); }
   /** Melts into the dark: everything but the eyes. */
   dark(k: number): void {
     if (Math.abs(k - this.dim) < 0.004) return; this.dim = k; if (!this.coats) { this.coats = []; const seen = new Set<Material>(); this.root.traverse((n) => { const m = n as Mesh; if (m.isMesh) for (const x of (Array.isArray(m.material) ? m.material : [m.material]) as MeshStandardMaterial[]) if (x.color && !seen.has(x) && !/eye/i.test(x.name + n.name)) { seen.add(x); this.coats!.push([x, x.color.clone()]); } }); }
@@ -102,6 +102,8 @@ shadows(on: boolean): void { if (on === this.shade && (on || this.tick++ % 24)) 
 
 /** Where the chest is in the rest pose: height, and how far forward. */
 const CHEST: Record<string, [number, number]> = { warden: [2.6, 0], orc: [1.38, -0.06] };
+/** Between the wolf's teeth, seen from his head; and where the small ones are bitten: bone and offset. */
+const MUZZLE = new Vector3(0, -0.055, 0.17), NECK: Record<string, [string, number, number, number]> = { goblin: ['neck', 0, 0.03, -0.05], stalker: ['neck2', 0, 0.02, 0.03], skitterer: ['body', 0, 0.05, 0.08] };
 const Q = new Quaternion(), UP = new Vector3(0, 1, 0), P = new Vector3(), S = new Vector3(), N = new Vector3();
 /** Mirrors simulated actors into the scene, interpolated between ticks. */
 export class ActorsView {
@@ -133,7 +135,8 @@ export class ActorsView {
     const live = new Set<number | string>(), tier = sim.items.weapon_t2 ? 2 : 1, near = sim.actor.p; let nb = 0;
     if (tier !== this.tier) { this.tier = tier; const m = this.models.get(sim.hero.uid); if (m) { m.dispose(); this.models.delete(sim.hero.uid); } }
     const blob = (x: number, y: number, z: number, r: number, o: number, n: { x: number; y: number; z: number }): void => { if (nb >= 24 || o < 0.02) return; const M = new Matrix4().compose(P.set(x, y + 0.025, z), Q.setFromUnitVectors(UP, N.set(n.x, n.y, n.z)), S.set(r * 2, 1, r * 2)); M.elements[15] = o; this.blobs.setMatrixAt(nb++, M); };
-    const under = (a: Hero | Companion): Actor | null => (a.prowl?.ride?.on ? a.prowl.ride.foe : null), ha = under(sim.hero), ca = under(sim.comp); // whoever carries somebody moves first
+    const under = (a: Hero | Companion): Actor | null => (a.prowl?.ride?.on && a.prowl.ride.kind === 'back' ? a.prowl.ride.foe : null), ha = under(sim.hero), ca = under(sim.comp); // whoever carries somebody moves first
+    const r = sim.comp.prowl?.ride, prey = r?.on && r.kind !== 'back' ? r.foe : null, T = this.teeth; if (prey && T.uid !== prey.uid) { T.uid = prey.uid; T.arm = r!.kind === 'arm'; T.hold = T.left = 0; } T.hold = prey ? Math.min(1, T.hold + dt / (T.arm ? 0.16 : 0.1)) : 0; if (prey) T.left = 1; else if (T.left > 0) T.left = Math.max(0, T.left - dt / 0.26); else T.uid = -1;
     for (const a of [ha, ca, sim.hero, sim.comp, ...sim.foes.filter((f) => f !== ha && f !== ca)] as (Actor | null)[]) {
       if (!a) continue;
       const pal = a instanceof Hero || a instanceof Companion, d = Math.hypot(a.p.x - near.x, a.p.z - near.z); if (!pal && (d > 62 || (a instanceof Enemy && a.state === 'dead' && a.deadT > 5.9))) continue;
@@ -142,11 +145,23 @@ export class ActorsView {
       if (a instanceof Companion) { v.extra.carry = a.carrying ? 1 : 0; if (a.def.stalk) m.dark(a.extra.stalk ?? 0); }
       if (a instanceof Enemy && a.kind !== 'warden') m.root.children[0].scale.setScalar(0.93 + 0.14 * (a.extra.build ?? 0.5));   // no two the same size
       if (a instanceof Enemy) m.dissolve.value = a.state === 'dead' ? Math.max(0, (a.deadT - 3.2) / 2.6) : 0;
-      m.root.visible = !(a instanceof Hero) || a.solid > 0.01; m.update(d > 34 && !pal ? dt : dt); if (pal && a.prowl) this.seat(a, m, a === sim.hero ? ha : ca, dt, a === sim.hero ? 0 : 1, !!ha || !!ca);
+      if (prey && a === prey && T.arm) { // what is in his teeth, as its own body sees it
+        const k = 1 / (m.root.children[0].scale.x * m.root.scale.x || 1), x = T.at.x - v.x, z = T.at.z - v.z, c = Math.cos(v.yaw), s = Math.sin(v.yaw); v.extra.gw = T.hold * T.hold * (3 - 2 * T.hold); v.extra.gx = (x * c - z * s) * k; v.extra.gy = (T.at.y - v.y) * k; v.extra.gz = (x * s + z * c) * k;
+      }
+      m.root.visible = !(a instanceof Hero) || a.solid > 0.01; m.update(d > 34 && !pal ? dt : dt); if (pal && a.prowl?.sits) this.seat(a, m, a === sim.hero ? ha : ca, dt, a === sim.hero ? 0 : 1, !!ha || !!ca);
+      if (prey && a === sim.comp) { const b = m.bone('head'); if (b) { b.updateWorldMatrix(true, false); T.at.copy(MUZZLE).applyMatrix4(b.matrixWorld); } }
+      if (a.uid === T.uid && !T.arm && T.left > 0) this.dangle(m, T, !!prey);
       const g = a.body.grounded ? v.y : sim.phys.ground(v.x, v.y, v.z, 0.3, 6), hgt = Number.isFinite(g) ? v.y - g : 9, w = a.kind === 'warden' ? 2.4 : a.kind === 'crawler' ? 1.3 : a.kind === 'stalker' || a.kind === 'orc' ? 0.95 : a instanceof Hero ? 0.52 : a.kind === 'rune' ? 0.3 : 0.62; if (hgt < 5) blob(v.x, Number.isFinite(g) ? g : v.y, v.z, w * (1 + hgt * 0.15), 0.62 * Math.max(0, 1 - hgt / 5) * (1 - m.dissolve.value), a.groundN);
     }
     if (show.npcs) for (const n of sim.npcs()) { const d = Math.hypot(n.p.x - near.x, n.p.z - near.z); if (d > 60) continue; const m = this.ensure('npc:' + n.id, n.kind, 1, false); if (!m) continue; live.add('npc:' + n.id); this.npc(m, n, sim, dt); m.update(dt); blob(n.p.x, n.p.y, n.p.z, 0.5, 0.55, { x: 0, y: 1, z: 0 }); }
     this.blobs.count = nb; this.blobs.instanceMatrix.needsUpdate = true; for (const [k, m] of this.models) if (!live.has(k)) { m.dispose(); this.models.delete(k); }
+  }
+  /** What the wolf has in his teeth: whose it is, how firmly, and where his teeth are. */
+  private readonly teeth = { uid: -1, arm: false, hold: 0, left: 0, at: new Vector3(), slip: new Vector3() };
+  /** Somebody small hangs from his jaws by the neck, and falls out of them. */
+  private dangle(m: Model, T: ActorsView['teeth'], held: boolean): void {
+    const n = NECK[m.kind], b = n && m.bone(n[0]); if (!b) return; const w = held ? T.hold * T.hold * (3 - 2 * T.hold) : T.left * T.left;
+    if (held) { b.updateWorldMatrix(true, false); T.slip.copy(T.at).sub(P.set(n[1], n[2], n[3]).applyMatrix4(b.matrixWorld)); } m.root.position.addScaledVector(T.slip, w);
   }
   /** Sits on the back of whoever it has leapt on: goes along with every move of the chest, and lets go of it gently. */
   private seat(a: Hero | Companion, m: Model, on: Actor | null, dt: number, i: 0 | 1, any: boolean): void {

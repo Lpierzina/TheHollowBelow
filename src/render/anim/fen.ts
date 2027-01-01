@@ -1,28 +1,31 @@
 import type { Object3D } from 'three';
 import type { Animator } from './types';
-import { Ch, Quadruped, clip, commonClips, commonSpecial, sat, smooth, type Gait, type QuadSpec } from './quadruped';
+import { swing } from '../../sim/jaws';
+import { bump, Ch, Quadruped, clip, commonClips, commonSpecial, sat, smooth, type Gait, type QuadSpec } from './quadruped';
 
-// Fen, gray wolf: alert and economical. A long swinging walk, a springy floating trot, an open rolling gallop.
+// Fen, gray wolf: built to cover ground. The head is carried level with the back, every paw is set on one line under the body, and nothing moves that need not:
+// a long loose walk with rolling shoulders, a floating trot that leaves the back still, a low stretched run with the tail streaming out behind.
 const walk: Gait = {
-  fall: [0.25, 0.75, 0, 0.5], duty: 0.61, s0: 0.46, s1: 0.37, liftF: 0.080, liftH: 0.060,
-  bob1: 0, bob1p: 0, bob2: 0.007, bob2p: 0.07, pitch1: 0, pitch1p: 0, pitch2: 0.012, pitch2p: 0.20, flex1: 0, flex1p: 0,
-  roll: 0.036, rollp: 0.82, sway: 0.014, bend: 0.075, bendp: 0.02, nod2: 0.060, nod2p: 0.32, twist: 0.055, twistp: 0.55, flick: 0.20, neck: -0.10, head: 0, body: -0.004, tail: 0,
+  fall: [0.25, 0.75, 0, 0.5], duty: 0.60, s0: 0.52, s1: 0.40, liftF: 0.072, liftH: 0.052,
+  bob1: 0, bob1p: 0, bob2: 0.008, bob2p: 0.07, pitch1: 0, pitch1p: 0, pitch2: 0.010, pitch2p: 0.20, flex1: 0, flex1p: 0,
+  roll: 0.040, rollp: 0.82, sway: 0.018, bend: 0.085, bendp: 0.02, nod2: 0.050, nod2p: 0.32, twist: 0.065, twistp: 0.55, flick: 0.22, track: 0.62, neck: -0.40, head: 0.27, body: -0.022, tail: -0.04, tailc: -0.02,
 };
 const trot: Gait = {
-  fall: [0.5, 0, 0, 0.5], duty: 0.42, s0: 0.62, s1: 0.27, liftF: 0.12, liftH: 0.085,
-  bob1: 0, bob1p: 0, bob2: 0.020, bob2p: 0.46, pitch1: 0, pitch1p: 0, pitch2: 0.010, pitch2p: 0.1, flex1: 0, flex1p: 0,
-  roll: 0.018, rollp: 0.8, sway: 0.005, bend: 0.040, bendp: 0.0, nod2: 0.035, nod2p: 0.62, twist: 0.04, twistp: 0.5, flick: 0.10, neck: -0.08, head: 0, body: 0.004, tail: 0.32,
+  fall: [0.5, 0, 0, 0.5], duty: 0.41, s0: 0.72, s1: 0.30, liftF: 0.105, liftH: 0.075,
+  bob1: 0, bob1p: 0, bob2: 0.015, bob2p: 0.46, pitch1: 0, pitch1p: 0, pitch2: 0.007, pitch2p: 0.1, flex1: 0, flex1p: 0,
+  roll: 0.020, rollp: 0.8, sway: 0.006, bend: 0.045, bendp: 0.0, nod2: 0.022, nod2p: 0.62, twist: 0.045, twistp: 0.5, flick: 0.12, track: 0.80, neck: -0.38, head: 0.25, body: -0.018, tail: 0.24, tailc: -0.045,
 };
 const gallop: Gait = {
-  fall: [0.56, 0.44, 0.0, 0.12], duty: 0.25, s0: 1.02, s1: 0.270, liftF: 0.18, liftH: 0.10,
-  bob1: 0.034, bob1p: 0.90, bob2: 0.018, bob2p: 0.40, pitch1: 0.125, pitch1p: 0.33, pitch2: 0, pitch2p: 0, flex1: 0.46, flex1p: 0.93,
-  roll: 0.03, rollp: 0.1, sway: 0.004, bend: 0.03, bendp: 0.2, nod1: 0.085, nod1p: 0.06, neck: -0.34, head: 0.06, body: -0.030, tail: 0.75,
+  fall: [0.56, 0.44, 0.0, 0.12], duty: 0.235, s0: 1.12, s1: 0.285, liftF: 0.17, liftH: 0.095,
+  bob1: 0.036, bob1p: 0.90, bob2: 0.018, bob2p: 0.40, pitch1: 0.118, pitch1p: 0.33, pitch2: 0, pitch2p: 0, flex1: 0.52, flex1p: 0.93,
+  roll: 0.03, rollp: 0.1, sway: 0.004, bend: 0.035, bendp: 0.2, nod1: 0.085, nod1p: 0.06, track: 0.45, neck: -0.44, head: 0.17, body: -0.050, tail: 0.60, tailc: -0.095,
 };
 const plan = { cy: 0.817, lie: 0.165, sitDrop: -0.315, sitPitch: 0.86, restDrop: -0.475 };
 const SPEC: QuadSpec = {
   H: 0.82, gaits: [walk, trot, gallop], v1: 1.9, v2: 4.7, maxReach: 0.56,
-  scapRise: 0.021, scapSwing: 0.009, headSize: 1.13, lope: 0.62, jawOpen: 0.62,
-  tail: { k: 13, z: 0.42, pitch: 0.02, curl: 0.03, sway: 0.09, swayRate: 1.5, inertia: 1.0 },
+  surge: 1.3, supple: 1.2,
+  scapRise: 0.040, scapSwing: 0.016, headSize: 1.13, neckLen: 0.90, lope: 0.62, jawOpen: 0.62,
+  tail: { k: 10.5, z: 0.40, pitch: -0.02, curl: 0.02, sway: 0.08, swayRate: 1.2, inertia: 1.0 },
   neckRest: 0.02, headRest: 0, eyeYaw: 0.54, wallZ: 0.40, climbHeight: 0.80, climbHug: 0.33, climbStride: 0.48, spring: 15, idleSway: 1, breath: 0.014, breathRate: 0.42,
   crouch: clip({ BY: [0, -0.17], NECKP: [0, -0.42], HEADP: [0, 0.30], EARP: [0, 0.05], PITCH: [0, -0.02], TAILP: [0, -0.02], SCL: [0, 0.018], SCR: [0, 0.018] }),
   clips: {
@@ -74,6 +77,7 @@ const SPEC: QuadSpec = {
       q.play(q.spec.clips.shake, v.phase, 1, q.flip); q.play(q.spec.clips.shakeStand, v.phase, 1 - smooth(0.8, 4.2, q.speed), q.flip);
       return true;
     }
+    if (a === 'seize' || a === 'drag' || a === 'grip') { jaws(q, a, v); return true; }
     if (a !== 'howl') return commonSpecial(q, a, v);
     // a breath with the head low, then the muzzle swings up in one long arc and stays there, lips rounded, eyes shut; the note sags once and is caught again
     const t = v.phase, H = q.spec.H, inh = smooth(0, 0.10, t) * (1 - smooth(0.10, 0.24, t)), w = smooth(0.09, 0.30, t) * (1 - smooth(0.76, 1, t)), voice = smooth(0.13, 0.20, t) * (1 - smooth(0.74, 0.90, t));
@@ -92,5 +96,28 @@ const SPEC: QuadSpec = {
     q.add(Ch.TAILP, 0.28 * v.alert * w);
   },
 };
+
+/** Everything he does with somebody in his teeth, or about to have them there. Lengths in shoulder heights. */
+function jaws(q: Quadruped, a: string, v: Parameters<NonNullable<QuadSpec['special']>>[2]): void {
+  const H = q.spec.H, t = v.phase, T = v.extra.rideT ?? 0;
+  if (a === 'seize') { // one long flat bound, stretched from nose to hind toes, and the jaws already wide
+    const w = smooth(0, 0.3, t), shut = smooth(0.86, 1, t); q.add(Ch.FLEX, -0.24 * w * (1 - shut)); q.add(Ch.PITCH, 0.10 * (1 - t) - 0.05 * shut); q.add(Ch.NECKP, -0.20 * w - 0.12 * shut); q.add(Ch.HEADP, 0.16 * w - 0.06 * shut);
+    q.add(Ch.JAW, 1.05 * smooth(0.08, 0.55, t) * (1 - shut) + 0.2 * shut); q.add(Ch.EARP, 0.9 * w); q.add(Ch.LID, 0.2 * w + 0.4 * shut); q.add(Ch.TAILP, 0.3 * w); return;
+  }
+  const on = smooth(0, 0.12, T);
+  if (a === 'drag') { // backwards on braced legs, chest low, the whole forehand cracking from side to side; the chest starts each shake and the head ends it
+    const s = swing(T, 0), b = swing(T, -0.7), c = Math.abs(s);
+    q.add(Ch.NECKY, 0.52 * s); q.add(Ch.HEADY, 0.32 * s); q.add(Ch.HEADR, 0.50 * s); q.add(Ch.BEND, 0.20 * b); q.add(Ch.YAW, 0.11 * b); q.add(Ch.ROLL, -0.10 * b); q.add(Ch.TWIST, 0.14 * b); q.add(Ch.BX, -0.035 * b * H);
+    q.add(Ch.BY, (-0.12 + 0.02 * c) * on * H); q.add(Ch.BZ, -0.07 * on * H); q.add(Ch.PITCH, 0.05 * on); q.add(Ch.FLEX, 0.12 * on); q.add(Ch.NECKP, (-0.16 - 0.10 * c) * on); q.add(Ch.HEADP, (0.06 - 0.05 * c) * on);
+    q.add(Ch.JAW, 0.24 * on); q.add(Ch.EARP, 0.9 * on); q.add(Ch.LID, 0.6 * on); q.add(Ch.TAILP, 0.35 * on); q.add(Ch.TAILY, -0.45 * b); return;
+  }
+  // hanging on: forelegs propped out ahead, weight thrown back on the haunches, and every so often a wrench that goes through all of him
+  const beat = [0.06, 0.78, 1.5, 2.2]; let j = 0, side = 1; for (let i = 0; i < 4; i++) { const u = (T - beat[i] + 0.05) / 0.46; if (u > 0 && u < 1) { j = bump(u, 0.35); side = i & 1 ? -1 : 1; } }
+  const tug = Math.sin(T * 11) * 0.5 + Math.sin(T * 17.3) * 0.5, up = v.extra.high ?? 0;
+  q.add(Ch.BY, (-0.13 - 0.05 * j) * on * H); q.add(Ch.BZ, (-0.09 - 0.10 * j + 0.012 * tug) * on * H); q.add(Ch.PITCH, (0.07 + 0.05 * j + 0.12 * up) * on); q.add(Ch.FLEX, (0.14 + 0.08 * j) * on); q.add(Ch.BEND, 0.14 * j * side); q.add(Ch.ROLL, -0.07 * j * side + 0.012 * tug * on); q.add(Ch.TWIST, 0.10 * j * side);
+  q.add(Ch.NECKP, (0.58 + 0.24 * up - 0.14 * j) * on); q.add(Ch.HEADP, (-0.16 - 0.02 * up + 0.05 * j) * on); q.add(Ch.NECKY, (0.24 * j * side + 0.03 * tug) * on); q.add(Ch.HEADR, (0.40 * j * side + 0.05 * tug) * on); q.add(Ch.HEADY, 0.16 * j * side * on);
+  q.add(Ch.JAW, (0.30 - 0.10 * j) * on); q.add(Ch.EARP, 0.95 * on); q.add(Ch.LID, (0.45 + 0.3 * j) * on); q.add(Ch.TAILP, (0.25 + 0.3 * j) * on); q.add(Ch.TAILY, 0.20 * Math.sin(T * 5) * on);
+  q.setFoot(0, on, 0.06 * H, 0, 0.20 * H, -0.12); q.setFoot(1, on, -0.06 * H, 0, 0.15 * H, -0.10); q.setFoot(2, on, 0.05 * H, 0, 0.10 * H); q.setFoot(3, on, -0.05 * H, 0, 0.02 * H);
+}
 
 export function createFenAnimator(root: Object3D): Animator { return new Quadruped(root, SPEC, 11); }

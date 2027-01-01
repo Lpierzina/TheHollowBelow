@@ -48,7 +48,7 @@ It needs WebGL 2 and a real graphics card. Chrome, Edge and Firefox on a desktop
 
 | Adventurer | Fights with | Companion | Only the companion can |
 | --- | --- | --- | --- |
-| Kael Thornwood, ranger | Sword and bow | Fen, gray wolf | Follow scents, dig through rubble, slip through low passages |
+| Kael Thornwood, ranger | Sword and bow | Fen, gray wolf | Follow scents, dig through rubble, slip through low passages, drag off small enemies, hold big ones |
 | Nyra Voss, shadowblade | Twin blades, and from the backs of giants | Onyx, black panther | See in the dark, climb, leap across chasms, stalk |
 | Bram Stoneheart, guardian | Warhammer and shield | Bristle, stoneback badger | Tunnel through soft earth, break mineral crust, feel tremors |
 | Elara Moonveil, arcanist | Elemental magic | Rune, raven | Fly over any gap, carry small things, work delicate switches |
@@ -79,6 +79,10 @@ Each pair gets through the mine by its own routes and opens the Warden's core in
 Everyone rolls in their own way. Kael tumbles low and is up again at once. Nyra dives flat and rolls out of the landing. Bram rams with his
 shield shoulder, which hurts and staggers whoever is in the way, and rolls on. Elara blinks a few strides ahead, through creatures but never
 through walls or over an edge.
+
+**Fen and Kael together.** A heavy attack close to a goblin, a skitterer or a stalker, and Fen has it by the neck: he hauls it backwards, away from Kael, shakes it from side to side, lets it fall dazed and hops back unharmed. Steer him with
+the stick while he drags. Close to an orc or the Warden the same attack closes his jaws on its weapon arm: for 2.7 seconds it can neither strike nor guard, and Kael's blows count half as much again (the Warden's sealed stone lets a little under half of
+them through). Jump lets go sooner. Crouched he is hard to see and hear, and whoever small has not noticed him goes down in one pounce. Play Kael, and Fen does all this by himself.
 
 **Onyx hunts.** Crouch and come from behind: a heavy attack on somebody who has not noticed her is one leap, and the end of it; the large crystal crawler takes more than one. She growls at whatever has seen her, never at prey. On an orc or the Warden, a heavy attack from the side or from behind takes her onto its back,
 where she tears at it and springs away. Run at a drop and she leaps down, forepaws first, and runs on.

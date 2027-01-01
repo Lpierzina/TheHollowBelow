@@ -7,7 +7,7 @@ Machine: a 4-core Linux container **without a graphics card**. Chromium drew eve
 
 | Suite | What it covers | Result |
 | --- | --- | --- |
-| `npm test` | 396 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, the desktop shell, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, every lever and lock worked from several sides, aiming for all four, walking round the furniture, nothing to walk into or look through, plugs that fill their passages, animals climbing in front of the timbers and over the edge, nobody on two legs hopping up a wall, the three ladders up and down, the objective never falling back behind somebody who took another way, creatures finding their way back from ledges and off the top of things, the four rolls, the goblin archers, the orc guards and their vault, how varied and how fair the fighting is, that no closed door can be walked round, waiting beside the lift, capes and coats against the body, clothing layers in the right order, how the animals walk and trot, how steadily they follow, villagers standing on the ground, the smith hitting her anvil, the F3 display and its graphics card readings, the way to the conduit in the Warden fight, running water, drips, wading and their sounds, the panther's leaps, hunting and riding, Nyra's part in it, the mark on every mechanism behind a passage | 396 passed |
+| `npm test` | 410 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, the desktop shell, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, every lever and lock worked from several sides, aiming for all four, walking round the furniture, nothing to walk into or look through, plugs that fill their passages, animals climbing in front of the timbers and over the edge, nobody on two legs hopping up a wall, the three ladders up and down, the objective never falling back behind somebody who took another way, creatures finding their way back from ledges and off the top of things, the four rolls, the goblin archers, the orc guards and their vault, how varied and how fair the fighting is, that no closed door can be walked round, waiting beside the lift, capes and coats against the body, clothing layers in the right order, how the animals walk and trot, how steadily they follow, villagers standing on the ground, the smith hitting her anvil, the F3 display and its graphics card readings, the way to the conduit in the Warden fight, running water, drips, wading and their sounds, the panther's leaps, hunting and riding, Nyra's part in it, the mark on every mechanism behind a passage | 410 passed |
 | `npm run test:play` | A scripted player finishes the chapter without a browser. It saves and reloads at 17 points and finds the secrets | 4 of 4 pairs, 6.5 to 10.0 minutes of direct play. In 20 runs one defeat, and one run in which the scripted player pushed Fen against a plinth instead of walking round it; a person would not, and now it does not either. It does not visit the orc vault |
 | `npm run test:browser`, `pairs` | Every pair from title to play in the production build with real key and mouse events: previews, opening scene, walk, sprint, jump, roll, lantern, switch, companion movement, Rune's flight, pause, leave | passed |
 | ... `gamepad` | A simulated Xbox controller: menus, both sticks, dead zone, jump, roll, switch, button symbols, map, pause, unplugging and reconnecting | passed |
@@ -92,7 +92,7 @@ Three measuring tools replace looking at still pictures alone; their limits are 
 | --- | --- | --- | --- |
 | `tools/check/cloth.ts` | Body points that come through a cape or coat, standing | Nyra 46 %, Kael 25 % | 0.6 %, 2.2 % |
 | `tools/check/layers.ts` | Outer clothing that something worn underneath shows through, mean of seven moves | Kael 5.2 %, Nyra 4.6 %, Bram 3.3 %, Elara 1.8 % | 1.0 %, 0.8 %, 0.3 %, 0.3 % |
-| `tools/check/gait.ts` | Largest hitch of a leg joint in one frame, walk and trot | Fen 74 and 122 mm, Onyx 84 and 87 mm | 50 and 51 mm, 43 and 63 mm |
+| `tools/check/gait.ts` | Largest hitch of a leg joint in one frame, walk and trot | Fen 74 and 122 mm, Onyx 84 and 87 mm | 34 and 61 mm, 42 and 63 mm |
 | `tests/unit/bodies.test.ts` | Changes of gait, Fen behind a running adventurer | 248 a minute | 45 a minute |
 
 `npx tsx tools/check/cloth.ts`, `layers.ts` and `gait.ts` print the numbers for every character and move.
@@ -171,6 +171,16 @@ stream and race, there since the first version, were ripples so steep that they 
 The browser run `pairs` failed once in this round: with other work on the same machine the picture came so slowly that the script asked for a roll while the hero was still in the air from the jump
 before, and the game drops a roll asked for more than 0.2 s before landing. The script waits for the landing now.
 
+### Fen's jaws and paws (0.8)
+
+- `tests/unit/jaws.test.ts` has him seize a skitterer, a goblin and a stalker from four sides each: they land no blow while he has them, end up further from Kael, lie dazed, and he comes away unharmed. He takes an orc by the arm from six sides
+  and the Warden, holds on for two to three seconds, and Kael's blows count half as much again meanwhile. Played by the game himself, he does both unasked.
+- In one scripted playthrough as Kael he dragged off eight small ones and held the Warden once. A simple stand-in for a player, set against both orcs of the vault, won 4 of 12 fights with Fen's hold and none of 12 without it, and landed about three
+  blows in each hold. That is a small sample, and the stand-in is a poor fighter.
+- Three faults turned up on the way. In a test, somebody taken out of the world while in his jaws stopped the game's physics for good; swinging round his prey beside a ledge he could end up in the air (1 of 84 drags); both are gone. And on one steep spot of the
+  stream's bank an animal could be thrown back again and again (about 1 walk in 100, in earlier versions as well); 924 walks across it now pass.
+- Whoever walked close past the ladder in the grotto took hold of it (19 of 150 walks). Now it has to be walked at (0 of 60).
+
 ### The way to the conduit
 
 A recording of the Warden fight (31 December, version 0.4.0) showed the core sealed for 100 seconds, with Bristle sent back and forth and the conduit never found. Three things kept it hidden, for all four
@@ -229,7 +239,8 @@ instead of 30 in that fight.
 - **Sound by ear.** The first listener found the music on the title and the choice of pairs scratchy. Its coding errors were measured, the
   instruments and the files were made again, and the errors in the high range are now 5 to 16 dB lower than before. Whether it sounds clean
   is for ears to say. The same goes for Onyx's growl, which 0.7 makes deeper: the middle of its energy went from 438 to 267 Hz, that of her roar
-  from 616 to 331 Hz.
+  from 616 to 331 Hz. Fen's three new growls (0.8) have the middle of their energy between 320 and 470 Hz and about 1 percent or less of it above 3 kHz, where hiss begins.
+- **Fen's new holds and gaits in motion (0.8).** Judged from film strips of single frames and from measurements (his teeth and the arm they hold stay within centimetres of each other). How they look and feel at full speed is for a person to say.
 - **Real controllers.** The automated tests use a simulated standard gamepad. The recording above was played on a real one, walking and
   looking only. Vibration and PlayStation controllers were never felt or seen on a device.
 - **Firefox and Safari.** Only Chromium was available.

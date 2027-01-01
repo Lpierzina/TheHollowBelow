@@ -59,7 +59,7 @@ export abstract class Actor {
   action: Action | null = null;
   hurt = 99; iframes = 0; stagger = 0; poise = 0;
   alert = 0; look: Vec3 | null = null;
-  airT = 0; protected slideT = 0; groundN: Vec3 = v3(0, 1, 0);
+  airT = 0; protected slideT = 0; /** Seconds a slide has led nowhere. */ private wedged = 0; groundN: Vec3 = v3(0, 1, 0);
   /** Scales incoming motion for hit reactions. */
   readonly push: Vec3 = v3();
   extra: Record<string, number> = {};
@@ -134,7 +134,10 @@ export abstract class Actor {
       if (Number.isFinite(y)) copy(this.groundN, n); else { this.groundN.x = this.groundN.z = 0; this.groundN.y = 1; }
       // too steep to stand on: slide off instead of clinging to the face
       this.slideT = Number.isFinite(y) && n.y < 0.66 ? this.slideT + dt : 0;
-      if (this.slideT > 0.12) { const l = Math.hypot(n.x, n.z) || 1, k = 5.5; v.x = (n.x / l) * k; v.z = (n.z / l) * k; this.body.setSnap(false); this.body.move(v.x * dt, -k * dt, v.z * dt); }
+      if (this.slideT > 0.12) { const l = Math.hypot(n.x, n.z) || 1, k = 5.5; v.x = (n.x / l) * k; v.z = (n.z / l) * k; this.body.setSnap(false); this.body.move(v.x * dt, -k * dt, v.z * dt);
+        // wedged between the face and something behind: whoever is thrown back again and again there never gets out, so they may walk for a moment
+        this.wedged = ((this.p.x - bx) * n.x + (this.p.z - bz) * n.z) / l < k * dt * 0.5 ? this.wedged + dt : 0; if (this.wedged > 0.06) { this.wedged = 0; this.slideT = -0.4; }
+      } else if (this.slideT === 0) this.wedged = 0;
     } else { this.airT += dt; this.slideT = 0; }
   }
   dispose(): void { this.body.dispose(); }

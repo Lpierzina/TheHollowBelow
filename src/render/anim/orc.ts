@@ -97,6 +97,12 @@ const ST: Record<string, Clip> = {
     [.46, { x: -.05, y: -.18, yaw: -.24, roll: -.06, sy: -.16, cy: -.32, cr: -.10, hy: -.45, hr: -.15, jaw: 1.2, shake: .5, ...A(-.62, 1.10, -.02, -.3, -1.5), ...F(.44, 1.45, .10, .8) }],
     [.64, { x: .05, y: -.17, yaw: .22, roll: .06, sy: .16, cy: .32, cr: .10, hy: .45, hr: .12, jaw: .8, shake: .2, ...A(-.60, 1.02, .16, -.5, -1.2), ...F(.22, 1.88, -.14, 1.0) }],
     [.82, { x: 0, y: -.20, z: .10, pitch: .26, yaw: -.06, sp: .16, cp: .16, sy: 0, cy: -.05, cr: 0, hy: 0, hr: 0, hp: -.2, jaw: 1.1, shake: .5, ...A(-.46, .92, .44, -.8, -.7), ...F(.42, 1.10, .30, .8) }], [1, READY]]),
+  // somebody hangs on its right arm: bent over to that side, legs wide, hauling; the free fist threatens and does not reach
+  gripped: Clip.of(S, [
+    [0, READY], [.05, { x: -.06, y: -.17, yaw: -.14, roll: .14, pitch: .10, sp: .12, sy: -.08, cp: .08, cy: -.20, cr: .14, hr: .12, jaw: 1.2, live: -.3, st: .5, fix: 1, eyes: .6, shake: .4, ...A(-.74, .84, .58, .42, -.16, .5, .05), ...F(.66, 1.25, .25, .8) }],
+    [.24, { x: .03, y: -.18, yaw: -.06, roll: .10, cy: -.06, cr: .16, jaw: .6, ...F(.58, 1.52, .00, 1.1) }], [.31, { x: -.03, yaw: -.24, cy: -.34, cr: .20, sp: .14, jaw: 1.2, ...F(.18, 1.16, .66, .8) }], [.42, { x: .05, y: -.20, yaw: -.04, roll: .09, cy: -.10, cr: .14, sp: .06, shake: .7, jaw: .5, ...F(.64, 1.10, .30, .7) }],
+    [.56, { x: .06, yaw: .04, cp: .02, hp: -.10, ...F(.60, 1.44, .05, 1.1) }], [.63, { x: -.02, yaw: -.24, roll: .16, cy: -.36, cr: .20, sp: .15, cp: .10, hp: 0, jaw: 1.3, ...F(.14, 1.10, .68, .8) }], [.76, { x: .05, y: -.19, yaw: -.02, roll: .10, cy: -.08, sp: .05, jaw: .5, shake: .8, ...F(.66, 1.05, .28, .7) }],
+    [.92, { x: -.02, y: -.18, yaw: -.16, roll: .15, cy: -.24, cr: .18, sp: .10, jaw: 1, ...F(.62, 1.20, .22, .8) }], [1, { ...A(-.74, .84, .58, .42, -.16, .5, .05) }]]),
   // on one knee behind the axe, trying to remember where it is
   stagger: Clip.of(S, [
     [0, READY], [.08, { z: -.14, y: -.02, pitch: -.18, sp: -.12, cp: -.14, cy: .25, hp: -.25, hr: .28, jaw: 1.2, eyes: -.5, live: -1, fix: .8, ...A(-.34, 1.16, .44, -1.3, -.9), ...F(.72, 1.22, .20, .8) }],
@@ -124,6 +130,7 @@ export function createOrcAnimator(root: Object3D): Animator {
   const legs = ['l', 'r'].map((s) => ({ side: s === 'l' ? 1 : -1, foot: i('foot_' + s), toe: i('toe_' + s), limb: limb('thigh_' + s, 'shin_' + s, 'foot_' + s) }));
   const knots = [new Trail(rig, knot1, 0, .03, -.17, 2.8, .36, .01, .7), new Trail(rig, knot2, 0, -.20, -.04, 2.2, .30, .02, .9)], ring = new Trail(rig, keys, 0, -.16, .01, 2.4, .16, .02, .8), front = new Trail(rig, skF, 0, -.36, .04, 2.0, .34, .01, .6), rear = new Trail(rig, skB, 0, -.36, -.04, 1.9, .32, .01, .7), pelt = new Trail(rig, fur, 0, -.26, -.10, 2.6, .42, .01, .4);
   const feet = new Feet(HOME, [0, .5]), gait: Gait = { duty: .64, stride: 1.1, lift: .09, settle: .34, slack: .13 }, seed = Math.random() * 50, w = new Float32Array(5);
+  const pull = new Float32Array(3);
   let time = seed, lookY = 0, lookP = 0, eyes = 1, turn = 0, sP = 0, rock = 0, al = 0, gd = 0, cr = 0, was = '', wasPh = 0, dir = 1, guise = -1, thud = 0, gs = 0, met = false;
   /** Turns a fist so that it closes round the haft with the thumb toward the blade, in line with the forearm (x, y, z). */
   const wrap = (x: number, y: number, z: number): void => {
@@ -163,6 +170,8 @@ export function createOrcAnimator(root: Object3D): Animator {
       // ---- the axe, carried along with the chest unless it stands on or sticks in the floor
       const cb = chest * 3, ab = axe * 3, own = 1 - clamp(c[S.fix]), ground = act ? 0 : w[1]; const ox = (rig.mp[cb] - CHEST[0]) * own * (1 - ground), oy = (rig.mp[cb + 1] - CHEST[1]) * own * (1 - ground), oz = (rig.mp[cb + 2] - CHEST[2]) * own * (1 - ground);
       rig.move(axe, c[S.ax] + ox - rig.off[ab], c[S.ay] + oy + trem - rig.off[ab + 1], c[S.az] + oz - clank * .07 - rig.off[ab + 2]); rig.rot(axe, c[S.ap] + clank * .10 * Math.sin(time * 60), c[S.ah], c[S.ar]); rig.fk(axe); qrot(D, 0, rig.mq, axe * 4, 0, 0, 1);
+      // an arm in somebody's teeth goes where they go, and the axe with it
+      const caught = act === 'gripped' ? clamp(v.extra.gw ?? 0) : 0; if (caught > 0) { rig.move(axe, c[S.ax] + ox - rig.off[ab] + pull[0], c[S.ay] + oy + trem - rig.off[ab + 1] + pull[1], c[S.az] + oz - rig.off[ab + 2] + pull[2]); rig.fk(axe); } else pull.fill(0);
       for (let a = 0; a < 2; a++) {
         const H = arms[a], s = H.side, hold = clamp(c[a ? S.rw : S.lw]), L = H.limb, sb = L.a * 3, eb = L.b * 3, u = c[a ? S.rs : S.ls], o = a ? S.rx : S.lx, el = a ? .2 : c[S.le]; const gx = rig.mp[ab] + D[0] * u, gy = rig.mp[ab + 1] + D[1] * u, gz = rig.mp[ab + 2] + D[2] * u;
         const high = clamp((lerp(c[o + 1], gy, hold) - 1.45) * 2.2), across = clamp((lerp(c[o + 2], gz, hold) - .35) * 1.2) * (dead ? 0 : 1); rig.rot(H.clav, 0, -s * across * .22, s * high * .30); rig.fk(H.clav); rig.rot(L.a, 0, 0, 0); rig.fk(L.a); rig.rot(L.b, 0, 0, 0); rig.fk(L.b);
@@ -173,6 +182,7 @@ export function createOrcAnimator(root: Object3D): Animator {
         rig.fk(H.hand); if (hold > .001) rig.setModel(H.hand, Q, 0, hold);
         rig.rot(H.fing, 0, 0, -s * (1 - hold) * .38); rig.fk(H.fing);
       }
+      if (caught > 0) { const h = arms[1].hand * 3, e = arms[1].limb.b * 3, g = [v.extra.gx, v.extra.gy, v.extra.gz]; for (let n = 0; n < 3; n++) pull[n] = clamp(pull[n] + (g[n] - lerp(rig.mp[h + n], rig.mp[e + n], .22)) * .7, -.5, .5) * caught; }
       // ---- legs
       const kw = clamp(c[S.kw]), hb = hips * 3; let fwd = 0, aft = 0;
       for (let l = 0; l < 2; l++) {

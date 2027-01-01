@@ -66,6 +66,7 @@ export class Warden extends Foe {
     this.rings(sim, dt); this.fallStones(sim, dt);
     const f = this.hp / this.maxHp; e.wound = 1 - f; if (this.loose > 0 && (this.loose -= dt) <= 0) this.shed(sim);
     if (this.phase_ === 1 && f <= 0.7) this.shift(sim, 2); else if (this.phase_ === 2 && f <= 0.34 && this.exposed <= 0) this.shift(sim, 3);
+    if (this.caught) { if (this.action) this.action.t += dt; this.walkMove(0, 0, 14, dt); return; }
     if (this.stagger > 0) { this.stagger -= dt; if (this.action) this.action.t += dt; this.walkMove(0, 0, 10, dt); if (this.stagger <= 0) this.action = null; return; }
     if (this.action) { this.act(sim, dt); return; }
     // ---- choose
@@ -104,7 +105,7 @@ export class Warden extends Foe {
     return Math.random() < (sim.control === 'companion' ? 0.72 : 0.7) ? h : c;
   }
   private shift(sim: Sim, n: number): void {
-    this.phase_ = n; this.exposed = 0; this.shield = 0; this.guarding = false; this.on = null; this.stagger = 0; this.conduitCd = Math.min(this.conduitCd, 2); this.begin('roar', 2.6); this.invuln = 2.6; this.cd = 1.2; this.loose = 0.62;
+    this.phase_ = n; this.caught = null; this.exposed = 0; this.shield = 0; this.guarding = false; this.on = null; this.stagger = 0; this.conduitCd = Math.min(this.conduitCd, 2); this.begin('roar', 2.6); this.invuln = 2.6; this.cd = 1.2; this.loose = 0.62;
     sim.wardenPhase(n); sim.sfx('warden_roar', this.p, 1); sim.emit({ t: 'shake', amt: 1, x: this.p.x, y: this.p.y, z: this.p.z }); sim.fx('core_burst', { x: this.p.x, y: this.p.y + 3.4, z: this.p.z }, 1);
   }
   /** The roar shakes off what the blows have loosened. */
@@ -173,6 +174,7 @@ export class Warden extends Foe {
     const comp = src === sim.comp;
     if (this.exposed > 0) return { dmg: dmg * 2.1, crit: true, blocked: false };
     if (src && 'prowl' in src && (src as Companion).prowl?.ride?.foe === this) { this.poise += this.phase_ === 1 ? poise : 0; return { dmg: dmg * (this.phase_ === 1 ? 1.25 : 0.5), crit: true, blocked: false }; } // between the stones, where neither slab nor armour reaches
+    if (this.caught) { const mine = src === this.caught.by; this.poise += this.phase_ === 1 ? poise * 0.5 : 0; return { dmg: dmg * (this.phase_ === 1 ? (mine ? 1 : 1.5) : mine ? 0.35 : 0.45), crit: !mine, blocked: false }; } // one arm pinned, it is open on that side: blows find the joints
     // hammered on for long enough it puts the slab between itself and them
     this.beaten += dmg; if (this.shield > 0 && Math.abs(angDiff(yawTo(this.p, from), this.yaw)) < 1.1) {
       if (ab >= 0.3) { this.shield = 0; this.guarding = false; sim.sfx('guard_break', this.p, 1); sim.fx('block', this.chest(), 2); this.stagger = 1.3; this.begin('hit', 1.3); return { dmg: dmg * 0.8, crit: false, blocked: false }; }

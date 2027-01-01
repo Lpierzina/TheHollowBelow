@@ -47,6 +47,7 @@ export class Combat {
       const cat = src instanceof Companion ? src.def.stalk : undefined, blind = !!a?.takedown && t instanceof Enemy && (!t.engaged || t.uid === a.aimY), small = blind && frail(t as Enemy); // never knew what hit it: looking up while the cat is in the air already is too late
       if (blind && !small) dmg *= 3; else if (cat && t.engaged && t.target !== src && !(t instanceof Warden)) dmg *= cat.flank; // while it minds somebody else
       const r = small ? { dmg: t.hp + dmg * 0.5, crit: true, blocked: false } : t.take(s, dmg, (k.poise ?? 8) * (a?.mult && a.mult > 1.5 ? 2 : 1), k.armorBreak ?? 0, src, from); if (a?.head && !r.blocked) r.crit = true; const at = this.contact(src, t, k);
+      if (k.anim === 'worry' && src instanceof Companion && src.prowl?.ride?.kind === 'drag') r.dmg = Math.min(r.dmg, Math.max(0, t.hp - 1)); // not dead before he has done with it
       t.hp -= r.dmg; if (!(r.blocked && t.guarding)) t.hurt = 0; if (r.dmg > 0.5) s.stats.damage += r.dmg;
       const yaw = yawTo(from, t.p), P = (k.push ?? 2) * (t instanceof Warden ? 0 : t.radius > 0.6 ? 0.35 : 1); t.push.x += Math.sin(yaw) * P; t.push.z += Math.cos(yaw) * P;
       s.fx(r.blocked ? 'spark' : r.crit ? 'hit_crit' : 'hit', at, clamp(dmg / 22, 0.5, 1.8), t.kind); s.sfx(r.blocked ? 'hit_stone' : r.crit ? 'hit_crit' : 'hit_flesh', at, 0.9); s.damageText(at, r.dmg, r.crit, r.blocked);

@@ -164,7 +164,7 @@ export class Hero extends Actor {
     if (sim.actor !== this || this.busy || this.mantleCd > 0 || it.guard) return false; const p = this.p;
     for (const l of LADDERS) {
       const dx = p.x - l.p[0], dz = p.z - l.p[2], off = dx * l.n[0] + dz * l.n[1], lat = Math.abs(dx * l.n[1] - dz * l.n[0]), into = -(it.mx * l.n[0] + it.mz * l.n[1]) / wish; if (lat > 0.55 || Math.abs(off) > 1.2) continue;
-      if (off > 0.1 && off < 0.72 && into > 0.6 && p.y > l.p[1] - 0.5 && p.y < l.top - HEAD - 0.15) { this.ladder = l; this.mode = 'climb'; this.action = null; this.vel.x = this.vel.y = this.vel.z = 0; this.crouch = this.setCrouch(false, sim); this.rungs(l); sim.sfx('mantle', p, 0.4); sim.hintDone('ladder'); return true; }
+      if (off > 0.1 && off < 0.72 && into > 0.75 && p.y > l.p[1] - 0.5 && p.y < l.top - HEAD - 0.15) { this.ladder = l; this.mode = 'climb'; this.action = null; this.vel.x = this.vel.y = this.vel.z = 0; this.crouch = this.setCrouch(false, sim); this.rungs(l); sim.sfx('mantle', p, 0.4); sim.hintDone('ladder'); return true; }
       if (off < -0.12 && off > -0.95 && into < -0.6 && !it.sprint && !it.jump && this.body.grounded && Math.abs(p.y - l.top) < 0.6) { this.ladder = l; this.haul = { x: 0, y: 0, z: 0, dx: 0, dz: 0, far: 0, h: 0, end: 0, on: 0.55, t: 1, dur: 1, down: true, turn: 0.3 }; this.action = null; this.crouch = this.setCrouch(false, sim); sim.hintDone('ladder'); return true; }
     }
     return false;

@@ -26,14 +26,15 @@ export interface CompanionDef {
 }
 export const COMPANIONS: Record<CompanionId, CompanionDef> = {
   fen: {
-    id: 'fen', name: 'Fen', species: 'Gray wolf', hero: 'kael', hp: 80, walk: 1.7, run: 5.2, sprint: 9, accel: 30, jump: 5.8, leapSpeed: 8.4, reach: 1.15, radius: 0.33, height: 0.84, noise: 0.6, nose: 0.78,
-    light: { anim: 'bite', windup: 0.18, active: 0.12, recover: 0.26, dmg: 11, poise: 9, range: 1.75, arc: 110, lunge: 4, push: 1.6, sfx: 'bite' },
-    heavy: { anim: 'pounce', windup: 0.32, active: 0.24, recover: 0.42, dmg: 22, poise: 34, range: 2, arc: 120, lunge: 11, push: 4, stamina: 24, sfx: 'pounce' },
-    light2: { anim: 'snap', windup: 0.16, active: 0.26, recover: 0.24, dmg: 7, poise: 6, range: 1.7, arc: 120, lunge: 3.2, push: 1.2, beats: [0, 0.5], sfx: 'bite' },
-    heavy2: { anim: 'shake', windup: 0.24, active: 0.5, recover: 0.34, dmg: 8, poise: 14, range: 1.75, arc: 90, lunge: 5, push: 0.6, stamina: 24, beats: [0, 0.34, 0.68], sfx: 'bite' },
+    id: 'fen', name: 'Fen', species: 'Gray wolf', hero: 'kael', hp: 80, walk: 1.7, run: 5.2, sprint: 9, accel: 25, turn: [9, 4.6], brake: 20, jump: 5.8, leapSpeed: 8.4, reach: 1.15, radius: 0.33, height: 0.84, noise: 0.35, nose: 0.78,
+    stalk: { pace: 2.5, seen: 0.5, reach: 4.8, flank: 1.25 },
+    light: { anim: 'bite', windup: 0.18, active: 0.12, recover: 0.26, dmg: 14, poise: 9, range: 1.75, arc: 110, lunge: 4, push: 1.6, sfx: 'bite' },
+    heavy: { anim: 'pounce', windup: 0.32, active: 0.24, recover: 0.42, dmg: 28, poise: 34, range: 2, arc: 120, lunge: 11, push: 4, stamina: 24, sfx: 'pounce' },
+    light2: { anim: 'snap', windup: 0.16, active: 0.26, recover: 0.24, dmg: 9, poise: 6, range: 1.7, arc: 120, lunge: 3.2, push: 1.2, beats: [0, 0.5], sfx: 'bite' },
+    heavy2: { anim: 'shake', windup: 0.24, active: 0.5, recover: 0.34, dmg: 11, poise: 14, range: 1.75, arc: 90, lunge: 5, push: 0.6, stamina: 24, beats: [0, 0.34, 0.68], sfx: 'bite' },
     distract: { anim: 'howl', delay: 0.34, time: 2.3, radius: 11, stun: 1.6, cooldown: 9, name: 'Rallying howl', sfx: 'howl' },
     sense: { name: 'Scent', text: 'The world dims and every trail lights up: people, prey, and things left behind.' },
-    abilities: [{ name: 'Scent trails', text: 'Follow the living and the missing.' }, { name: 'Debris digging', text: 'Clear loose rubble and slip through low passages.' }, { name: 'Rallying howl', text: 'Stagger and distract enemies.' }],
+    abilities: [{ name: 'Scent trails', text: 'Follow the living and the missing.' }, { name: 'Seize and drag', text: 'Take a small foe by the neck, haul it away and shake it. One that has not seen him goes down in a single pounce.' }, { name: 'By the arm', text: 'Hang on to the weapon arm of a big one while Kael strikes, and be gone.' }, { name: 'Debris digging', text: 'Clear loose rubble and slip through low passages.' }, { name: 'Rallying howl', text: 'Stagger and distract enemies.' }],
     blurb: 'Patient, watchful, and never quite off duty.', cam: { dist: 2.35, height: 0.92, fov: 64 },
   },
   onyx: {
