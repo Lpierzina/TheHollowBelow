@@ -16,7 +16,7 @@ import { rock } from '../../src/world/sdf.ts';
 import { loadWorld } from '../world.ts';
 
 let world: SimWorld, sim: Sim | null = null; beforeAll(async () => { world = await loadWorld(); }); afterEach(() => { sim?.dispose(); sim = null; });
-const FIELD: Vec3 = { x: ARENA.c[0], y: ARENA.c[1], z: ARENA.c[2] }, KINDS = ['goblin', 'raider', 'skitterer', 'stalker', 'crawler', 'orc', 'warden', 'thornshot', 'pothelm', 'warbraid', 'skullmother', 'champion'];
+const FIELD: Vec3 = { x: ARENA.c[0], y: ARENA.c[1], z: ARENA.c[2] }, KINDS = ['goblin', 'raider', 'skitterer', 'stalker', 'crawler', 'orc', 'warden', 'thornshot', 'pothelm', 'warbraid', 'skullmother', 'champion', 'longbow'];
 const at = (flag: string, on: 'human' | 'companion' = 'human'): Sim => { sim?.dispose(); const s = (sim = new Sim(world, 'elara')); s.load(parseSave(JSON.stringify(JSON.parse(readFileSync(new URL('../fixtures/elara.json', import.meta.url), 'utf8'))[flag]))!); for (const a of AMBUSHES) s.note(a.id); s.order = 'follow'; s.switchTo(on, true); tick(s); for (const f of s.foes) f.dispose(); s.foes.length = 0; return s; };
 const tick = (s: Sim, i: Partial<PlayerInput> = {}): SimEvent[] => { s.cine = null; s.dialogue = null; (s as unknown as { spawnT: number }).spawnT = 1e9; s.tick({ ...emptyInput(), ...i }); return s.drain(); };
 const put = (a: Sim['comp'] | Sim['hero'] | Foe, p: Vec3, yaw = 0): void => { a.body.teleport(p.x, p.y + 0.05, p.z); a.vel.x = a.vel.y = a.vel.z = 0; a.yaw = a.prevYaw = yaw; Object.assign(a.prev, a.p); };
@@ -39,7 +39,7 @@ describe('the flurry', () => {
         if (e.hp < last) { struck++; steps.push(last - e.hp); last = e.hp; } if (end && i > end + 40) break;
       }
       expect(was, label).toBe(true); expect(struck, label).toBe(PECKS * BOUTS + 1); expect(hp - e.hp, label).toBeGreaterThan(15); expect(hp - e.hp, label).toBeLessThan(110); expect(Math.max(...steps.slice(0, 9)), 'each of them is small').toBeLessThan(11); expect(on / 60, label).toBeGreaterThan(2.1); expect(on / 60, label).toBeLessThan(2.9);
-      expect(far, label).toBeLessThan(kind === 'warden' ? 2.2 : 1.3); expect(blows, `${label}: it does not get a blow in`).toBe(0); expect(c.hp, label).toBeGreaterThanOrEqual(mine); const round = spots.reduce((m, y) => Math.max(m, Math.abs(angDiff(y, spots[0]))), 0); expect(round, `${label}: from more than one side`).toBeGreaterThan(0.5); expect(c.mode, label).toBe('fly'); expect(distXZ(c.p, e.p) - e.radius, label).toBeGreaterThan(0.6);
+      expect(far, label).toBeLessThan(kind === 'warden' ? 2.2 : 1.3); expect(blows, `${label}: it does not get a blow in`).toBe(0); expect(c.hp, label).toBeGreaterThanOrEqual(mine); const round = spots.reduce((m, y) => Math.max(m, Math.abs(angDiff(y, spots[0]))), 0); expect(round, `${label}: from more than one side`).toBeGreaterThan(0.5); expect(c.mode, label).toBe('fly'); expect(distXZ(c.p, e.p) - e.radius, label).toBeGreaterThan(kind === 'orc' ? 0.1 : 0.6); /* it comes after her */
     }
   });
   it.each(KINDS)('%s: it forgets Elara, turns its back on her, and every blow of hers does more', (kind) => {

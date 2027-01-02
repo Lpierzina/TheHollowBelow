@@ -45,7 +45,7 @@ const go = (s: Sim, e: Foe, press: Partial<PlayerInput> = { heavy: true }): Run 
 };
 
 describe('whoever is stunned', () => {
-  it.each(['goblin', 'raider', 'skitterer', 'stalker', 'thornshot', 'pothelm', 'warbraid', 'skullmother', 'champion'])('%s: nine blows from three sides, and he is off again unhurt', (kind) => {
+  it.each(['goblin', 'raider', 'skitterer', 'stalker', 'thornshot', 'pothelm', 'warbraid', 'skullmother', 'champion', 'longbow'])('%s: nine blows from three sides, and he is off again unhurt', (kind) => {
     for (const a of [0, 1.6, 3.1, -1.6]) {
       const s = begin(), e = meet(s, kind, a); e.hp = e.maxHp = 900; const r = go(s, e), at = `${kind} from ${a}`; expect(r.kind, at).toBe('maul'); expect(r.beats, at).toBe(9); expect(r.on / 60, at).toBeGreaterThan(1.5); expect(r.on / 60, at).toBeLessThan(2.1);
       expect(r.lost, at).toBeGreaterThan(60); expect(r.far, at).toBeLessThan(1); expect(r.blows, at).toBe(0); expect(r.hurt, at).toBeLessThanOrEqual(0); expect(r.off, at).toBeGreaterThan(1.5); expect(s.comp.mode).toBe('ground');
@@ -111,7 +111,7 @@ describe('whoever is stunned', () => {
 });
 
 describe('his growl', () => {
-  it.each(['goblin', 'raider', 'orc', 'stalker', 'warden', 'thornshot', 'pothelm', 'warbraid', 'skullmother', 'champion'])('%s turns to him, its back to Bram, and strikes at nobody for a while', (kind) => {
+  it.each(['goblin', 'raider', 'orc', 'stalker', 'warden', 'thornshot', 'pothelm', 'warbraid', 'skullmother', 'champion', 'longbow'])('%s turns to him, its back to Bram, and strikes at nobody for a while', (kind) => {
     const s = begin('human'), e = kind === 'warden' ? warden(s) : make(s, kind), o = near(s, FIELD, 0, 0); put(e, o, 0); put(s.hero, near(s, o, 0, 2.6 + e.radius), Math.PI); put(s.comp, near(s, o, Math.PI, 3.4 + e.radius), 0); if (e instanceof Enemy) e.alarm(s, s.hero, false); e.target = s.hero; e.action = null; s.order = 'stay'; s.god = true;
     if (e instanceof Warden) Object.assign(e, { phase_: 1 }); tick(s, { ability: true }); let calm = 0, turned = 0; for (let i = 0; i < 150; i++) { tick(s); if (swings(e)) break; calm++; if (!turned && Math.abs(angDiff(yawTo(e.p, s.comp.p), e.yaw)) < 0.5) turned = i; }
     expect(e.target).toBe(s.comp); expect(calm / 60).toBeGreaterThan(2.3); expect(turned / 60).toBeGreaterThan(0); expect(turned / 60).toBeLessThan(1.7); const k = e.take(s, 20, 0, 0, s.hero, s.hero.p); expect(k.crit).toBe(true); expect(k.dmg).toBeGreaterThan(24);

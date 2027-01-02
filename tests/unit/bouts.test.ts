@@ -26,7 +26,7 @@ function bout(h: HeroId, kind: EnemyKind, gap = 3, alone = true): [Sim, Enemy] {
 const run = (s: Sim, sec: number, i: () => Partial<PlayerInput>, each?: () => boolean | void): string[] => { const o: string[] = []; for (let n = 0; n < sec * 60; n++) { s.tick({ ...emptyInput(), ...i() }); quiet(s); for (const e of s.drain()) if (e.t === 'sfx') o.push(e.id); if (each?.()) break; } return o; };
 /** Collects the names of what somebody starts to do. */
 const log = (of: () => { action: { name: string } | null }): [string[], () => void] => { const seen: string[] = []; let was: unknown = null; return [seen, () => { const a = of().action; if (a && a !== was) seen.push(a.name); was = a; }]; };
-const KINDS: EnemyKind[] = ['skitterer', 'stalker', 'crawler', 'goblin', 'raider', 'orc'], ALL: EnemyKind[] = [...KINDS, 'thornshot', 'pothelm', 'warbraid', 'skullmother', 'champion'], PAIRS: HeroId[] = ['kael', 'nyra', 'bram', 'elara'];
+const KINDS: EnemyKind[] = ['skitterer', 'stalker', 'crawler', 'goblin', 'raider', 'orc'], ALL: EnemyKind[] = [...KINDS, 'thornshot', 'pothelm', 'warbraid', 'skullmother', 'champion', 'longbow'], PAIRS: HeroId[] = ['kael', 'nyra', 'bram', 'elara'];
 const most = (l: string[]): number => { let b = 0, n = 0; l.forEach((x, i) => { n = i && l[i - 1] === x ? n + 1 : 1; b = Math.max(b, n); }); return b; };
 
 describe('what they do', () => {
@@ -110,7 +110,7 @@ describe('edges and channels', () => {
   it.each(ALL)('%s: goes round the mill race instead of walking into it', (kind) => {
     const [s, e] = bout('bram', kind); s.god = true; put(s.hero, -13, -26, -107); put(s.comp, 4, -23, -101); put(e, -5.5, -26, -107); Object.assign(e.home, { x: -5.5, y: -26, z: -107 }); e.alarm(s, s.hero, false); let low = 0, over = false;
     run(s, 14, () => ({ camYaw: yawTo(s.hero.p, e.p) }), () => { if (!over && e.p.z < -102) low = Math.min(low, e.p.y); over ||= e.p.x < -10.9 && e.p.y > -26.6; return over; });
-    expect(low).toBeGreaterThan(-26.9); if (!['goblin', 'thornshot', 'warbraid'].includes(kind)) expect(over).toBe(true); /* who shoots does not need to cross */
+    expect(low).toBeGreaterThan(-26.9); if (!['goblin', 'thornshot', 'warbraid', 'longbow'].includes(kind)) expect(over).toBe(true); /* who shoots does not need to cross */
   });
   it('whoever comes to stand with the middle just over the rim steps back onto firm ground and is not thrown in', () => {
     const [s, e] = bout('bram', 'skitterer'), fell: string[] = []; s.god = true; put(s.hero, -13.4, -26, -106); put(s.comp, 4, -23, -101);

@@ -4,7 +4,7 @@ import { STONES } from '../data/lessons.ts';
 import { DOORS, LIFT, WAYLIGHTS } from '../world/entities.ts';
 import { REGIONS, regionAt } from '../world/layout.ts';
 import { $, esc, html, make, on, text } from './dom.ts';
-import { emblem, icon } from './icons.ts';
+import { emblem, icon, weaponIcon } from './icons.ts';
 import { paperTile, seeded } from './paper.ts';
 import { drawSheet, knownCells, visited, type Sheet } from './survey.ts';
 import type { UI, View } from './ui.ts';
@@ -105,6 +105,7 @@ export class MapView implements View {
     if (this.level === 2 && near(LIFT.x, LIFT.z, 3)) put(icon('lift'), X(LIFT.x), Y(LIFT.z), 30 * k, INK, true);
     for (const l of WAYLIGHTS) if (lvl(l.p) === this.level && near(l.p[0], l.p[2]) && (!l.need || s.flags.has(l.need))) { const lit = s.flags.has('kindled_' + l.id); put(icon('waylight'), X(l.p[0]), Y(l.p[2]), 27 * k, lit ? '#a04c0c' : '#8a7452', true); }
     for (const q of STONES) if (lvl(q.p) === this.level && near(q.p[0], q.p[2]) && (!q.need || s.flags.has(q.need))) put(icon('pilgrim'), X(q.p[0]), Y(q.p[2]), 25 * k, s.training.stoneDone(q.id) ? '#2f6f62' : '#8a7452', true);
+    for (const l of s.spoils.lying) if (lvl([l.p.x, l.p.y, l.p.z]) === this.level) put(icon(weaponIcon(s.hero.def.id)), X(l.p.x), Y(l.p.z), 29 * k, '#8a3a12', true);
     for (const m of s.markers) if (m.level === this.level) put(icon(MARKS[m.icon] ?? 'pin'), X(m.x), Y(m.z) - (m.icon ? 0 : 11 * k), 29 * k, RUST);
     const o = s.objective().at, or = regionAt(o.x, o.y + 0.5, o.z); if (or.level === this.level && visited(s, or.id)) { const x = X(o.x), y = Y(o.z), r = 12 * k; for (const [q, f] of [[r + 3.5 * k, '#ecdcb4'], [r, '#b35a10'], [r * 0.42, '#ecdcb4']] as const) { g.beginPath(); g.moveTo(x, y - q); g.lineTo(x + q, y); g.lineTo(x, y + q); g.lineTo(x - q, y); g.closePath(); g.fillStyle = f; g.fill(); } }
     for (const a of [s.partner, s.actor]) { if (regionAt(a.p.x, a.p.y + 0.5, a.p.z).level !== this.level) continue; const big = a === s.actor, r = (big ? 19 : 14) * k, x = X(a.p.x) + (big || Math.hypot(s.actor.p.x - a.p.x, s.actor.p.z - a.p.z) * z > r * 2 ? 0 : 26 * k), y = Y(a.p.z), human = a === s.hero, col = human ? '#4a2a0c' : TEAL; g.save(); g.translate(x, y); g.rotate(Math.atan2(Math.sin(a.yaw), -Math.cos(a.yaw))); g.fillStyle = col; g.beginPath(); g.moveTo(0, -r - 11 * k); g.lineTo(8 * k, -r + 2 * k); g.lineTo(-8 * k, -r + 2 * k); g.closePath(); g.fill(); g.restore(); g.fillStyle = '#efe0ba'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.lineWidth = 2.4 * k; g.strokeStyle = col; g.stroke(); const i = stamp(emblem(human ? s.hero.def.id : s.comp.def.id), col, '#efe0ba'); if (i) g.drawImage(i, x - r * 0.78, y - r * 0.78, r * 1.56, r * 1.56); }

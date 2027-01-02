@@ -8,7 +8,7 @@ import { $, esc, make } from './dom.ts';
 import { emblem, icon, sealMark, weaponIcon } from './icons.ts';
 import { withGlyphs } from './glyphs.ts';
 import { LORE } from './lore.ts';
-import { SPOIL_IDS, SPOILS, type SpoilId } from '../data/spoils.ts';
+import { SPOIL_IDS, SPOILS, WHET, type SpoilId } from '../data/spoils.ts';
 import { docHtml, isStone } from './menus.ts';
 import { visited } from './survey.ts';
 import type { UI, View } from './ui.ts';
@@ -33,7 +33,7 @@ function pack(ui: UI, s: Sim, el: HTMLElement): View {
       const arm = id === 'weapon' ? '' : id.startsWith('spoil_') ? id.slice(6) as SpoilId : null, d = arm === null ? ITEMS[id] : null, n = d ? s.items[id] : 1, more = s.spoils.owned.length > 0, held = arm !== null && s.spoils.wield === arm, worn = (d?.kind === 'charm' && s.charms.includes(id)) || (more && held), t2 = !!s.items.weapon_t2, c = make('cell' + (worn ? ' worn' : '') + (arm ? ' sp-' + arm : ''), `${icon(d?.icon ?? weaponIcon(h.id))}${n > 1 || d?.kind === 'material' || d?.kind === 'consumable' ? `<b>${n}</b>` : ''}`), name = d?.name ?? s.spoils.title(arm ?? ''); c.setAttribute('aria-label', name); start ||= id;
       row.append(ui.act(c, id, {
         focus: () => {
-          if (!d) { const plus = (i: string): number => (i ? ITEMS['spoil_' + i].effect!.damage! : 0), dmg = 1 + s.bonus('damage') - plus(s.spoils.wield) + plus(arm!); detail(weaponIcon(h.id), name, arm ? 'Taken from an orc' : `${first(h.name)}'s own weapon`, arm ? `${SPOILS[arm].power} ${SPOILS[arm].story}` : t2 ? ITEMS.weapon_t2.text : h.style, `<dl class="figs"><div><dt>Strike</dt><dd>${Math.round(h.lights[0].dmg * dmg * (1 + (s.level - 1) * 0.05))}</dd></div><div><dt>Heavy</dt><dd>${Math.round(h.heavy.dmg * dmg * (1 + (s.level - 1) * 0.05))}</dd></div></dl>${more ? `<p class="act">${held ? `In ${first(h.name)}'s hands.` : 'Choose to fight with this one.'}</p>` : ''}`); return; }
+          if (!d) { const plus = (i: string): number => (i ? ITEMS['spoil_' + i].effect!.damage! + s.spoils.edge(i as SpoilId) * WHET : 0), dmg = 1 + s.bonus('damage') - plus(s.spoils.wield) + plus(arm!); detail(weaponIcon(h.id), name, arm ? 'Taken from an orc' : `${first(h.name)}'s own weapon`, arm ? `${SPOILS[arm].power} ${SPOILS[arm].story}` : t2 ? ITEMS.weapon_t2.text : h.style, `<dl class="figs"><div><dt>Strike</dt><dd>${Math.round(h.lights[0].dmg * dmg * (1 + (s.level - 1) * 0.05))}</dd></div><div><dt>Heavy</dt><dd>${Math.round(h.heavy.dmg * dmg * (1 + (s.level - 1) * 0.05))}</dd></div></dl>${more ? `<p class="act">${held ? `In ${first(h.name)}'s hands.` : 'Choose to fight with this one.'}</p>` : ''}`); return; }
           const a = d.kind === 'charm' ? (worn ? 'Worn. Choose to take it off.' : s.charms.length >= 2 ? `Choose to wear. ${ITEMS[s.charms[0]].name} comes off.` : 'Choose to wear.') : d.kind === 'consumable' ? (s.actor.hp >= s.actor.maxHp - 1 ? `${first(s.actor.def.name)} does not need one.` : `Choose to give one to ${first(s.actor.def.name)}.`) : id === 'mantle' || id === 'war_belt' ? `Worn by ${first(h.name)}.` : id === 'den_token' ? `Worn by ${s.comp.def.name}.` : '';
           detail(d.icon, d.name, { consumable: d.max ? `Supplies, ${n} of ${s.room(id)}` : 'Supplies', material: 'Material', charm: 'Charm', key: 'Keepsake', gear: 'Gear' }[d.kind], d.text, a ? `<p class="act">${esc(a)}</p>` : '');
         },

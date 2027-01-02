@@ -1,6 +1,7 @@
 import type { Actor } from './actor.ts';
 import { Archer } from './archer.ts';
 import { dist, distXZ, type Vec3 } from './math.ts';
+import { Raider } from './raider.ts';
 import type { Sim } from './sim.ts';
 
 /** What one of them has to do: show itself and be followed; wait out of sight; come out all at once; keep its head down. */
@@ -23,10 +24,11 @@ export class Gang {
   /** How often the trap has shut. */ sprung = 0; private t = 0; private again = 0.25; private was = 0; private lastShot = -9; private plan: Generator<void, Scheme | null> | null = null; private readonly roles = new Map<Archer, Role>();
 
   of(f: Archer): Role | null { return this.roles.get(f) ?? null; }
+  /** Seconds since the game they are playing now began. */ get age(): number { return this.t; }
   get size(): number { return this.roles.size; }
   /** For how long none of them has seen anybody. */ unseen = 0;
   /** Two at a time while the trap is shut, and never in the same breath. */
-  may(sim: Sim, f: Archer): boolean { let n = 0; for (const o of this.roles.keys()) if (o !== f && o.alive && o.action?.atk && o.action.t < o.action.atk.windup + o.action.atk.active) n++; return n < 2 && sim.time - this.lastShot > 0.42; }
+  may(sim: Sim, f: Archer): boolean { let n = 0; for (const o of this.roles.keys()) if (o !== f && o.alive && o.action?.atk && o.action.t < o.action.atk.windup + o.action.atk.active) n++; return n < (this.roles.size > 3 ? 3 : 2) && sim.time - this.lastShot > 0.34; }
   struck(sim: Sim): void { this.lastShot = sim.time; }
   reset(): void { this.phase = 'loose'; this.roles.clear(); this.plan = null; this.bait = this.den = this.prey = null; this.again = 0.25; this.t = 0; }
 
@@ -84,7 +86,8 @@ export class Gang {
   /** The whistle. */
   private spring(sim: Sim): void {
     const T = this.prey!, c = this.crew(), w = this.bait ?? c[0]; this.phase = 'spring'; this.t = 0; this.sprung++; sim.sfx('goblin_signal', w.p, 1); c.sort((a, b) => dist(a.p, T.p) - dist(b.p, T.p));
-    c.forEach((f, i) => { const r = this.roles.get(f)!; r.part = 'rush'; r.late = 0.18 + i * 0.3; r.blows = 0; r.side = i % 2 ? 1 : -1; r.knife = i < Math.ceil(c.length / 2) && distXZ(f.p, T.p) < 8; f.orders(sim); }); if (!w.action && w.stagger <= 0) { w.begin('whistle', 0.55); const r = this.roles.get(w); if (r) r.late = Math.max(r.late, 0.5); }
+    c.forEach((f, i) => { const r = this.roles.get(f)!; r.part = 'rush'; f.focus(T); r.late = 0.15 + i * 0.24; r.blows = 0; r.side = i % 2 ? 1 : -1; r.knife = i < Math.ceil(c.length / 2) && distXZ(f.p, T.p) < 8; f.orders(sim); }); if (!w.action && w.stagger <= 0) { w.begin('whistle', 0.55); const r = this.roles.get(w); if (r) r.late = Math.max(r.late, 0.5); }
+    for (const f of sim.foes) if (f instanceof Raider && f.engaged && distXZ(f.p, T.p) < 13) f.urge(T); // and the ones with the shields from the side
     if (!sim.temp.has('said_trap') && c.some((f) => distXZ(f.p, T.p) < 9)) { sim.temp.add('said_trap'); sim.story.bark('trap'); }
   }
   /** And nobody is there any more. */

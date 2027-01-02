@@ -7,11 +7,11 @@ import { Orc } from './orc.ts';
 import type { Physics } from './physics.ts';
 import { Raider } from './raider.ts';
 import type { Sim } from './sim.ts';
-import { Champion, PotHelm, Skullmother, Thornshot, Warbraid } from './warband.ts';
+import { Champion, Longbow, PotHelm, Skullmother, Thornshot, Warbraid } from './warband.ts';
 
 /** Whatever a place in the list of creatures calls for. */
 export const hatch = (s: Spawn, phys: Physics): Enemy => new (BORN[s.kind] ?? Enemy)(s, phys);
-const BORN: Partial<Record<EnemyKind, new (s: Spawn, phys: Physics) => Enemy>> = { goblin: Archer, raider: Raider, orc: Orc, thornshot: Thornshot, pothelm: PotHelm, warbraid: Warbraid, skullmother: Skullmother, champion: Champion };
+const BORN: Partial<Record<EnemyKind, new (s: Spawn, phys: Physics) => Enemy>> = { goblin: Archer, raider: Raider, orc: Orc, thornshot: Thornshot, pothelm: PotHelm, warbraid: Warbraid, skullmother: Skullmother, champion: Champion, longbow: Longbow };
 
 /** Seconds from the first sound of it to the first of them, and between two of them. */
 export const WARN = 1.9, GAP = 0.34;
@@ -22,7 +22,7 @@ const REST = 9, GONE = 25;
 /** Seconds after which those who fell in a room no longer count as the first of an ambush, for how long all has to be quiet before the next wave, and how long a beaten ambush keeps away. */
 const FRESH = 200, LULL = 1.6, AWAY = 900;
 /** They are in a hurry, and fewer things were eaten that day: what is left of their strength. */
-const HP: Record<EnemyKind, number> = { skitterer: 0.75, goblin: 0.8, raider: 0.75, stalker: 0.65, crawler: 0.6, orc: 0.5, thornshot: 0.75, pothelm: 0.75, warbraid: 0.58, skullmother: 0.6, champion: 0.65 };
+const HP: Record<EnemyKind, number> = { skitterer: 0.75, goblin: 0.8, raider: 0.75, stalker: 0.65, crawler: 0.6, orc: 0.55, longbow: 0.6, thornshot: 0.75, pothelm: 0.75, warbraid: 0.58, skullmother: 0.6, champion: 0.65 };
 /** Those that come down from above, and those the floor feels. */
 const DROPS: EnemyKind[] = ['skitterer', 'raider', 'orc', 'pothelm', 'skullmother', 'champion'], heavy = (k: EnemyKind): boolean => !!ENEMIES[k].big;
 
@@ -32,7 +32,7 @@ const DROPS: EnemyKind[] = ['skitterer', 'raider', 'orc', 'pothelm', 'skullmothe
  * nobody could see them. Deeper down a third wave follows. Each ambush is sprung once; it stays away as long as the rest of the room would.
  */
 export class Ambush {
-  /** The one going on, and which of its waves is due. */ on: AmbushDef | null = null; wave = 0; private stage: 'warn' | 'pour' | 'fight' | 'lull' = 'warn'; private t = 0; private left: EnemyKind[] = []; private of = 0; private n = 0; private look = 0; private turn = 0; private gone = 0;
+  /** The one going on, and which of its waves is due. */ on: AmbushDef | null = null; wave = 0; private stage: 'warn' | 'pour' | 'fight' | 'lull' = 'warn'; private t = 0; private left: EnemyKind[] = []; private of = 0; private n = 0; private look = 0; private turn = 0; private tries = 0; private gone = 0;
   get alive(): number { return this.mob.filter((f) => f.alive).length; }
   private mob: Enemy[] = [];
 
@@ -54,7 +54,7 @@ export class Ambush {
       case 'lull': // a breath, and not while somebody lies on the floor or has something to listen to
         if (!this.inside(d, sim.hero.p)) { if ((this.gone += dt) > GONE) this.end(); return; } this.gone = 0; if (this.t > 0 || this.busy(sim)) { if (this.t < -150) this.end(); return; } if (sim.hero.hp < sim.hero.maxHp * 0.45 && this.t > -REST) return; if ((w.need ?? []).some((f) => !sim.has(f)) || this.crowd(sim) > 2) return;
         this.stage = 'warn'; this.t = WARN; this.warn(sim, w); return;
-      case 'warn': if (this.t > 0) return; this.stage = 'pour'; this.left = [...w.who]; this.of = w.who.length; this.turn = Math.random() * 6.28; this.t = 0; return;
+      case 'warn': if (this.t > 0) return; this.stage = 'pour'; this.left = [...w.who]; this.tries = 0; this.of = w.who.length; this.turn = Math.random() * 6.28; this.t = 0; return;
       case 'pour': if (this.t > 0) return; this.t = GAP; this.come(sim, this.left.shift()!, this.of - this.left.length - 1); if (!this.left.length) this.stage = 'fight'; return;
       case 'fight': {
         const last = this.wave === d.waves.length - 1; for (const f of this.mob) if (f.alive && Math.min(distXZ(f.p, sim.hero.p), distXZ(f.p, sim.comp.p)) > 46) { f.dispose(); sim.foes.splice(sim.foes.indexOf(f), 1); f.hp = 0; f.mode = 'dead'; }
@@ -73,7 +73,7 @@ export class Ambush {
     for (let i = 0; i < 6; i++) { const a = i * 1.047; sim.fx('dust', { x: h.x + Math.sin(a) * 4.5, y: h.y + 3 + (i % 3), z: h.z + Math.cos(a) * 4.5 }, 0.8); }
   }
   private come(sim: Sim, kind: EnemyKind, i: number): void {
-    const roof = DROPS.includes(kind), at = (roof && this.under(sim, kind, i)) || null, p = at?.to ?? this.dark(sim, kind); if (!p) return;
+    const roof = DROPS.includes(kind), at = (roof && this.under(sim, kind, i)) || null, p = at?.to ?? this.dark(sim, kind); if (!p) { if (this.tries++ < 12) this.left.push(kind); return; } // no room just now: somebody else first
     const f = hatch({ id: `wave_${this.on!.id}_${this.n++}`, kind, p: [p.x, p.y, p.z], group: 'wave', guise: this.n % (kind === 'orc' ? 2 : 3) }, sim.phys); f.band = 'wave'; f.hp = f.maxHp = Math.round(f.maxHp * HP[kind]); f.yaw = f.prevYaw = yawTo(p, sim.hero.p); this.mob.push(f); sim.foes.push(f);
     if (at) { f.hold = FALL + 0.9 + i * 0.35; f.body.teleport(at.from.x, at.from.y, at.from.z); f.prev.x = f.p.x; f.prev.y = f.p.y; f.prev.z = f.p.z; f.descend(p, 0, FALL, 0.01); } else { f.hold = 0.8; f.alarm(sim, sim.hero, false); }
   }
@@ -91,7 +91,7 @@ export class Ambush {
     const nav = 'human' as const, h = sim.hero, a0 = Math.random() * 6.28; let best: Vec3 | null = null, bs = 1e9;
     for (let k = 0; k < 46; k++) {
       const r = 7 + 10 * Math.sqrt((k + 0.5) / 46), a = a0 + k * 2.39996, q = sim.nav.nearest(nav, { x: h.p.x + Math.cos(a) * r, y: h.p.y, z: h.p.z + Math.sin(a) * r }, 1); if (!q || distXZ(q, h.p) < 6.5 || !this.inside(this.on!, { x: q.x, y: q.y + 0.5, z: q.z }) || this.mob.some((f) => f.alive && dist(f.p, q) < 1.6)) continue;
-      const head = { x: q.x, y: q.y + 1.2, z: q.z }, seen = sim.party.some((m) => sim.phys.sees({ x: m.p.x, y: m.p.y + m.height * 0.9, z: m.p.z }, head)), behind = Math.abs(angDiff(yawTo(sim.actor.p, q), sim.camYaw)) > 1.7, s = (seen ? (behind ? 30 : 60) - distXZ(q, h.p) : 0) + Math.abs(distXZ(q, h.p) - 10) * 0.5; if (s >= bs || !sim.nav.path(nav, q, h.p).complete) continue; bs = s; best = q;
+      const head = { x: q.x, y: q.y + 1.2, z: q.z }, seen = sim.party.some((m) => sim.phys.sees({ x: m.p.x, y: m.p.y + m.height * 0.9, z: m.p.z }, head)), behind = Math.abs(angDiff(yawTo(sim.actor.p, q), sim.camYaw)) > 1.7, s = (seen ? (behind ? 30 : 60) - distXZ(q, h.p) : 0) + Math.abs(distXZ(q, h.p) - (kind === 'longbow' || kind === 'warbraid' ? 16 : 10)) * 0.5; if (s >= bs || !sim.nav.path(nav, q, h.p).complete) continue; bs = s; best = q;
     }
     return best;
   }

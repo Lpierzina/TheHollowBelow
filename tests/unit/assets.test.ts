@@ -7,7 +7,7 @@ import { bundleAssets } from '../../tools/bundleAssets.mjs';
 import { packGlb } from '../../tools/pack.mjs';
 import { ENEMIES } from '../../src/data/enemies.ts';
 
-const WARBAND = ['thornshot', 'pothelm', 'warbraid', 'skullmother', 'champion'] as const;
+const WARBAND = ['thornshot', 'pothelm', 'warbraid', 'skullmother', 'champion', 'longbow'] as const;
 const ROOT = path.resolve(import.meta.dirname, '../..'), A = path.join(ROOT, 'public/assets');
 interface Gltf { nodes: { name?: string }[]; bufferViews: { buffer: number; byteOffset?: number; byteLength: number; extensions?: { EXT_meshopt_compression?: { byteOffset: number; byteLength: number; byteStride: number; count: number; mode: string; filter?: string } } }[]; accessors: { bufferView: number; count: number; componentType: number; min?: number[]; max?: number[] }[]; meshes: { primitives: { attributes: Record<string, number>; indices: number }[] }[]; images?: { mimeType: string }[]; extensionsRequired?: string[] }
 const read = (b: Buffer): { j: Gltf; bin: Buffer } => { const n = b.readUInt32LE(12); return { j: JSON.parse(b.toString('utf8', 20, 20 + n)) as Gltf, bin: b.subarray(28 + n) }; };
@@ -22,7 +22,7 @@ describe('shipped assets', () => {
       const mul = (a: number[], b: number[]): number[] => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
       const go = (i: number, p: number[], q: number[]): void => { const o = j.nodes[i], t = turn(q, o.translation ?? [0, 0, 0]), at = [p[0] + t[0], p[1] + t[1], p[2] + t[2]], r = mul(q, o.rotation ?? [0, 0, 0, 1]); if (o.name === 'head') y = at[1]; for (const c of o.children ?? []) go(c, at, r); };
       const kids = new Set(j.nodes.flatMap((o) => o.children ?? [])); j.nodes.forEach((_, i) => { if (!kids.has(i)) go(i, [0, 0, 0], [0, 0, 0, 1]); }); return y; };
-    expect(WARBAND.map((n) => +crown(n).toFixed(3))).toEqual([1.427, 1.083, 1.793, 1.675, 1.481]); for (const n of WARBAND) expect(ENEMIES[n].height).toBeGreaterThan(crown(n));
+    expect(WARBAND.map((n) => +crown(n).toFixed(3))).toEqual([1.427, 1.083, 1.793, 1.675, 1.481, 1.978]); for (const n of WARBAND) expect(ENEMIES[n].height).toBeGreaterThan(crown(n));
   });
   it('has a mesh for every placed prop', () => { const names = new Set(walk(path.join(A, 'props')).filter((f) => f.endsWith('.glb')).flatMap((f) => read(readFileSync(f)).j.nodes.map((n) => n.name ?? ''))); const placed = JSON.parse(readFileSync(path.join(A, 'world/placed.json'), 'utf8')) as { prop: string }[]; for (const p of new Set(placed.map((q) => q.prop))) expect(names.has(p), p).toBe(true); });
   it('has every sound file its manifest lists', () => { const m = JSON.parse(readFileSync(path.join(A, 'audio/manifest.json'), 'utf8')) as { files: Record<string, { url: string }> }; for (const [k, f] of Object.entries(m.files)) expect(existsSync(path.join(A, 'audio', f.url)), k).toBe(true); expect(Object.keys(m.files).length).toBeGreaterThan(20); });

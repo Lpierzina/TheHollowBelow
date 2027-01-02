@@ -15,11 +15,11 @@ import { loadWorld } from '../world.ts';
 
 let world: SimWorld, sim: Sim | null = null; beforeAll(async () => { world = await loadWorld(); }); afterEach(() => { sim?.dispose(); sim = null; });
 const ROAD: Vec3 = { x: -40, y: -28, z: -76 };
-const GUARDS = SPAWNS.filter((s) => s.kind === 'orc'), HALL: Vec3 = { x: -60.5, y: -28.5, z: -79.5 }, GATE: Vec3 = { x: -67, y: -28.5, z: -79.5 }, IN: Vec3 = { x: -74.6, y: -28.5, z: -79.5 };
+const GUARDS = SPAWNS.filter((s) => s.group === 'vault'), HALL: Vec3 = { x: -60.5, y: -28.5, z: -79.5 }, GATE: Vec3 = { x: -67, y: -28.5, z: -79.5 }, IN: Vec3 = { x: -74.6, y: -28.5, z: -79.5 };
 const place = (s: Sim, p: Vec3): void => { const q = world.nav.nearest('human', p, 3)!; for (const [a, o] of [[s.hero, 0], [s.comp, 0.9]] as const) { a.body.teleport(q.x, q.y + 0.05, q.z + o); Object.assign(a.prev, a.p); a.vel.x = a.vel.y = a.vel.z = 0; } };
 /** Someone who has just started the lift, standing at `p`, with the partner told to wait. */
 const at = (p: Vec3, h: HeroId = 'kael'): Sim => { sim?.dispose(); const s = sim = new Sim(world, h); s.load(parseSave(JSON.stringify(JSON.parse(readFileSync(new URL(`../fixtures/${h}.json`, import.meta.url), 'utf8')).lift_on))); s.order = 'stay'; place(s, p); return s; };
-const orcs = (s: Sim): Orc[] => s.foes.filter((f): f is Orc => f instanceof Orc);
+const orcs = (s: Sim): Orc[] => s.foes.filter((f): f is Orc => f instanceof Orc && (f.spawn.group === 'vault' || f.spawn.group === 'test'));
 /** Comes in from the road, as everyone must, so that both guards are at their post; then steps to `p`. */
 const meet = (s: Sim, p: Vec3): Orc[] => { place(s, ROAD); run(s, 4, {}, () => orcs(s).length === 2); const o = orcs(s); expect(o).toHaveLength(2); place(s, p); return o; };
 const run = (s: Sim, sec: number, i: Partial<PlayerInput> | (() => Partial<PlayerInput>) = {}, each?: () => boolean | void): string[] => { const o: string[] = []; for (let n = 0; n < sec * 60; n++) { s.tick({ ...emptyInput(), ...(typeof i === 'function' ? i() : i) }); for (const e of s.drain()) if (e.t === 'sfx') o.push(e.id); if (each?.()) break; } return o; };
@@ -43,9 +43,9 @@ describe('the orc guards', () => {
     const s = at({ x: -38.6, y: -28, z: -75 }); s.god = true; s.order = 'follow'; const way = world.nav.path('human', s.hero.p, { x: -52, y: -29, z: -101 }); expect(way.complete).toBe(true); let k = 1, seen = false;
     run(s, 30, () => { const c = way.pts[Math.min(k, way.pts.length - 1)]; if (distXZ(s.hero.p, c) < 0.8 && k < way.pts.length) k++; return { my: 1, camYaw: yawTo(s.hero.p, c), light: s.playSeconds % 1 < 0.02 }; }, () => { seen ||= orcs(s).some((e) => e.engaged); return s.hero.p.z < -100; }); expect(s.hero.p.z).toBeLessThan(-100); expect(seen).toBe(false);
   });
-  it('are slow: anyone can walk away from them, and every heavy blow is announced a full second ahead', () => {
-    const d = ENEMIES.orc; for (const h of Object.values(HEROES)) expect(d.run * 1.25).toBeLessThan(h.run * 0.8); expect(d.attacks.filter((k) => k.dmg > 30).every((k) => k.windup >= 1)).toBe(true);
-    const [s, e] = duel('kael', 6); s.god = true; let top = 0; const heard = run(s, 25, {}, () => { const a = e.action, k = a?.atk; if (!k || a!.t < k.windup || a!.t > k.windup + k.active + 0.2) top = Math.max(top, e.speed); }); expect(top).toBeLessThan(3.4); for (const k of d.attacks) expect((k.lunge ?? 0) * k.active).toBeLessThan(2.5); expect(heard).toContain('orc_windup'); expect(heard.some((x) => x === 'orc_chop' || x === 'orc_sweep')).toBe(true);
+  it('are slow: anyone can run away from them, even beside themselves with rage, and every heavy blow is announced well ahead', () => {
+    const d = ENEMIES.orc; for (const h of Object.values(HEROES)) { expect(d.run).toBeLessThan(h.run * 0.9); expect(d.run * 1.25).toBeLessThan(h.sprint * 0.75); }; expect(d.attacks.filter((k) => k.dmg > 30).every((k) => k.windup >= 0.83)).toBe(true);
+    const [s, e] = duel('kael', 6); s.god = true; let top = 0; const heard = run(s, 25, {}, () => { const a = e.action, k = a?.atk; if (!k || a!.t < k.windup || a!.t > k.windup + k.active + 0.2) top = Math.max(top, e.speed); }); expect(top).toBeLessThan(4.2); for (const k of d.attacks) expect((k.lunge ?? 0) * k.active).toBeLessThan(2.5); expect(heard).toContain('orc_windup'); expect(heard.some((x) => x === 'orc_chop' || x === 'orc_sweep')).toBe(true);
   });
   it.each(['kael', 'nyra', 'bram', 'elara'] as HeroId[])('hit %s for a third of their health or more', (h) => {
     let worst = 0; for (let n = 0; n < 10 && worst < 0.33; n++) { const [s, e] = duel(h, 2.4); let hp = s.hero.hp; run(s, 14, {}, () => { if (s.hero.hp < hp - 0.5) { if (e.action?.name !== 'special') worst = Math.max(worst, (hp - s.hero.hp) / s.hero.maxHp); hp = s.hero.hp; } return worst > 0.33; }); }

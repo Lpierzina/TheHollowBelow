@@ -27,8 +27,8 @@ const TRIM = { sfx: 1, amb: 1.7, head: 1, music: 1 };
 const curve = (v: number): number => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0)) ** 1.5;
 const db = (v: number): number => 10 ** (v / 20);
 /** Throats that are like somebody else's, only bigger or smaller, and things that sound like other things. */
-const VOICES: Record<string, [string, number]> = { raider: ['goblin', 0.82], thornshot: ['goblin', 1.26], pothelm: ['goblin', 1.1], warbraid: ['orc', 1.2], skullmother: ['orc', 1.38], champion: ['orc', 1.28] };
-const LIKE: Record<string, [string, number]> = { stalker_shriek: ['stalker_alert', 0.74], warbraid_shoot: ['goblin_shoot', 0.66], pot_ring: ['clang', 1.16], axe_wall: ['knife_wall', 0.62], greatarrow_wall: ['arrow_wall', 0.74] };
+const VOICES: Record<string, [string, number]> = { raider: ['goblin', 0.82], thornshot: ['goblin', 1.26], pothelm: ['goblin', 1.1], warbraid: ['orc', 1.2], longbow: ['orc', 1.08], skullmother: ['orc', 1.38], champion: ['orc', 1.28] };
+const LIKE: Record<string, [string, number]> = { stalker_shriek: ['stalker_alert', 0.74], warbraid_shoot: ['goblin_shoot', 0.66], longbow_shoot: ['goblin_shoot', 0.58], pot_ring: ['clang', 1.16], axe_wall: ['knife_wall', 0.62], greatarrow_wall: ['arrow_wall', 0.74] };
 /** What to play for a sound that has no recording of its own, and how much higher. */
 export const borrowed = (id: string): readonly [string, number] | null => { if (LIKE[id]) return LIKE[id]; const cut = id.indexOf('_'), v = cut > 0 ? VOICES[id.slice(0, cut)] : undefined; return v ? [v[0] + id.slice(cut), v[1]] : null; };
 const DEV = import.meta.env?.DEV ?? false;

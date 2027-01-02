@@ -14,7 +14,7 @@ const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 
 const size = (o: Object3D): Box3 => { const b = new Box3(); o.updateMatrixWorld(true); const inv = o.matrixWorld.clone().invert(); o.traverse((n) => { const m = n as Mesh; if (!m.isMesh) return; m.geometry.computeBoundingBox(); b.union(m.geometry.boundingBox!.clone().applyMatrix4(T.copy(inv).multiply(m.matrixWorld))); }); return b; };
 
 /** Where a weapon is slung on a back: how high, and its lean to the side (degrees), away from whatever else is carried there. In the rest pose, in metres. */
-const SLUNG: Record<string, { y: number; lean: number; out?: number }> = { orc: { y: 1.5, lean: 40 }, skullmother: { y: 1.26, lean: 38 }, warbraid: { y: 1.34, lean: -38, out: 0.03 }, champion: { y: 1.12, lean: -38, out: 0.05 } };
+const SLUNG: Record<string, { y: number; lean: number; out?: number }> = { orc: { y: 1.5, lean: 40 }, skullmother: { y: 1.26, lean: 38 }, warbraid: { y: 1.34, lean: -38, out: 0.03 }, longbow: { y: 1.5, lean: -38, out: 0.05 }, champion: { y: 1.12, lean: -38, out: 0.05 } };
 const GAP = 0.055, backs = new Map<string, [number, number]>();
 /** How far back the body reaches between the shoulders and below them, hair and loose cloth aside. */
 function back(body: Object3D, kind: string, y: number): [number, number] {

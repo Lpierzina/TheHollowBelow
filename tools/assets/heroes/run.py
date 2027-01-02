@@ -11,7 +11,7 @@ def main():
         import gear; k = int(sys.argv[sys.argv.index('--size') + 1]) if '--size' in sys.argv else 1536; return gear.build(flat, sys.argv[sys.argv.index('--flat') + 1] if flat else (sys.argv[sys.argv.index('--out') + 1] if '--out' in sys.argv else f'{OUT}/{n}.glb'), (k,), False, n[7:])
     if n in ('gear', 'wargear'):
         import gear; k = int(sys.argv[sys.argv.index('--size') + 1]) if '--size' in sys.argv else 2048; return gear.build(flat, sys.argv[sys.argv.index('--flat') + 1] if flat else (sys.argv[sys.argv.index('--out') + 1] if '--out' in sys.argv else f'{OUT}/{n}.glb'), (k, k), n == 'wargear')
-    WB = ('thornshot', 'pothelm', 'warbraid', 'skullmother', 'champion')
+    WB = ('thornshot', 'pothelm', 'warbraid', 'skullmother', 'champion', 'longbow')
     d = getattr(__import__('warband'), n)(flat) if n in WB else getattr(__import__('npcs'), n)(flat) if n in ('elder', 'smith', 'merchant', 'miner') else importlib.import_module(n).build(flat); out = sys.argv[sys.argv.index('--flat') + 1] if flat else (sys.argv[sys.argv.index('--out') + 1] if '--out' in sys.argv else f'{OUT}/{n}.glb')
     if '--size' in sys.argv:
         k = int(sys.argv[sys.argv.index('--size') + 1])

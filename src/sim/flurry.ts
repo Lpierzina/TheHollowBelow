@@ -12,7 +12,7 @@ WAYS.rune = {
   cut: { anim: 'peck', ...none, dmg: 3, poise: 3, sfx: 'peck' }, last: { anim: 'peck', ...none, dmg: 3, poise: 3, sfx: 'peck' }, part: { anim: 'peck', ...none, dmg: 8, poise: 9, push: 1, sfx: 'rune_rake' },
 };
 /** Where somebody keeps its eyes: height, how far in front of the middle, and how close she can get to them. */
-const FACES: Record<string, { h: number; fwd: number; r: number }> = { skitterer: { h: 0.42, fwd: 0.2, r: 0.42 }, stalker: { h: 1.24, fwd: 0.5, r: 0.5 }, crawler: { h: 0.55, fwd: 0.6, r: 0.5 }, goblin: { h: 1.04, fwd: 0.05, r: 0.44 }, raider: { h: 1.04, fwd: 0.05, r: 0.46 }, orc: { h: 1.78, fwd: 0.1, r: 0.52 }, thornshot: { h: 1.4, fwd: 0.05, r: 0.44 }, pothelm: { h: 1.06, fwd: 0.05, r: 0.44 }, warbraid: { h: 1.76, fwd: 0.06, r: 0.48 }, skullmother: { h: 1.62, fwd: 0.06, r: 0.5 }, champion: { h: 1.45, fwd: 0.06, r: 0.48 }, warden: { h: 3.6, fwd: 0.34, r: 0.85 } };
+const FACES: Record<string, { h: number; fwd: number; r: number }> = { skitterer: { h: 0.42, fwd: 0.2, r: 0.42 }, stalker: { h: 1.24, fwd: 0.5, r: 0.5 }, crawler: { h: 0.55, fwd: 0.6, r: 0.5 }, goblin: { h: 1.04, fwd: 0.05, r: 0.44 }, raider: { h: 1.04, fwd: 0.05, r: 0.46 }, orc: { h: 1.78, fwd: 0.1, r: 0.52 }, thornshot: { h: 1.4, fwd: 0.05, r: 0.44 }, pothelm: { h: 1.06, fwd: 0.05, r: 0.44 }, warbraid: { h: 1.76, fwd: 0.06, r: 0.48 }, longbow: { h: 1.94, fwd: 0.06, r: 0.48 }, skullmother: { h: 1.62, fwd: 0.06, r: 0.5 }, champion: { h: 1.45, fwd: 0.06, r: 0.48 }, warden: { h: 3.6, fwd: 0.34, r: 0.85 } };
 /** Where she goes round the head, seen from the side that is turned away from her partner. */
 const TURNS = [0, 1.05, -0.6];
 

@@ -48,7 +48,7 @@ export abstract class Foe extends Actor {
 }
 
 /** Metres from one footfall to the next. */
-const STRIDE: Partial<Record<EnemyKind, number>> = { skitterer: 0.7, goblin: 0.7, raider: 0.7, pothelm: 0.66, thornshot: 0.9, crawler: 0.95, skullmother: 1.25, champion: 1.05, warbraid: 1.25 };
+const STRIDE: Partial<Record<EnemyKind, number>> = { skitterer: 0.7, goblin: 0.7, raider: 0.7, pothelm: 0.66, thornshot: 0.9, crawler: 0.95, skullmother: 1.25, champion: 1.05, warbraid: 1.25, longbow: 1.3 };
 /** What a blow must have to go straight through a guard: every hero's heavy strike does. */
 const THROUGH = 0.25;
 /** The deepest step down, in metres, that anything takes of its own accord. */
@@ -83,6 +83,19 @@ export class Enemy extends Foe {
     this.extra = { armor: this.armor, eyes: sp.hidden ? 0.15 : 0.5, build: quirk(sp.p, 2), hue: quirk(sp.p, 3), nerve: this.nerve, flip: 0, guise: sp.guise ?? Math.floor(quirk(sp.p, 4) * 2.999) };
   }
   get engaged(): boolean { return this.state === 'chase' && this.alive; }
+  /** Fights hand to hand and with others of its kind at its side, see `Pack`; or shoots, and then it waits for other shots and not for blows. */
+  get melee(): boolean { return false; } get far(): boolean { return false; }
+  /** Goes for this one and for nobody else for a while. */
+  focus(T: Actor): void { if (!this.alive || this.deaf) return; this.target = T; this.lockT = 2.5; this.lost = 0; }
+  /** That one first, and at once. */
+  urge(T: Actor): void { this.focus(T); for (let i = 0; i < this.cds.length; i++) this.cds[i] = Math.min(this.cds[i], 0.08); this.easeT = 0; }
+  private roundT = 0; private jamT = 0;
+  /** Round to the side of them where the other one is not. False when it stands there, or has nothing to do there, or there is no way. */
+  protected round(sim: Sim, dt: number, T: Actor, gap: number, R: number): boolean {
+    this.roundT -= dt; const p = sim.pack.of(this); if (p?.part !== 'flank' || gap > 9 || this.roundT > 0 || Math.abs(T.p.y - this.p.y) > 0.8) return false; const at = yawTo(T.p, this.p), d = angDiff(yawTo(T.p, p.front.p) + Math.PI + p.side * 0.4, at); if (Math.abs(d) < 0.5) { this.jamT = 0; return false; }
+    this.jamT = this.speed < this.def.run * 0.25 ? this.jamT + dt : 0; if (this.jamT > 0.7) { this.jamT = 0; this.roundT = 3; return false; }
+    const r = clamp((distXZ(this.p, T.p) - R) / 1.5, -1, 1); this.steer(sim, at + Math.sign(d) * (Math.PI / 2) * (1 + r * 0.55), this.def.run, dt, gap < 4 ? yawTo(this.p, T.p) : null); return true;
+  }
 
   update(sim: Sim, dt: number): void {
     const d = this.def;
@@ -164,7 +177,7 @@ export class Enemy extends Foe {
       if (this.cds.length > 1) this.cds[1] = Math.max(this.cds[1], 1.4);
       sim.enterCombat();
     }
-    if (spread) for (const f of sim.foes) if (f !== this && f instanceof Enemy && f.alive && f.state !== 'chase' && dist(f.p, this.p) < (f.spawn.group === this.spawn.group ? 16 : 7)) f.alarm(sim, who, false);
+    if (spread) for (const f of sim.foes) if (f !== this && f instanceof Enemy && f.alive && f.state !== 'chase' && dist(f.p, this.p) < (f.spawn.group === this.spawn.group ? (this.def.big && f.def.big ? 26 : 16) : 7)) f.alarm(sim, who, false);
   }
   private rapt = false;
   distractBy(sim: Sim, who: Actor, stun: number, rapt = false): void {
@@ -275,7 +288,7 @@ export class Enemy extends Foe {
     this.chatter(sim);
     const level = gap < 1 ? (this.flat = true) : this.level(sim, T.p, dt); // a gap in the floor between them: no rushing across, no waiting at the rim either
     if (los && this.reachable(T) && sim.mayAttack(this)) { const k = this.option(gap, off); if (k) { this.launch(sim, k, yaw); return; } }
-    const near = this.near;
+    if (los && level && this.round(sim, dt, T, gap, this.near + T.radius + this.radius + 1.1)) return; const near = this.near;
     if (level && (gap < near || ((!sim.mayAttack(this) || this.easeT > 0) && gap < 3.6 && los))) { // hold the ring and circle until an opening
       this.strafeT -= dt; if (this.strafeT <= 0) { this.strafeT = 1 + Math.random() * 1.8; this.strafe = Math.random() < 0.5 ? -1 : 1; this.pace = 0.5 + Math.random() * 0.6; }
       const want = near + (sim.mayAttack(this) ? (this.easeT > 0 ? 1.1 : -0.2) : 1.5), r = clamp((gap - want) * 1.2, -1, 1);

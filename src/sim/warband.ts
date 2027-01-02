@@ -5,6 +5,7 @@ import type { Projectile } from './combat.ts';
 import { Enemy } from './enemy.ts';
 import { angDiff, clamp, dist, distXZ, yawTo, type Vec3 } from './math.ts';
 import type { Physics } from './physics.ts';
+import { avenge } from './orc.ts';
 import { Raider } from './raider.ts';
 import type { Sim } from './sim.ts';
 
@@ -28,6 +29,8 @@ export class PotHelm extends Raider {
 abstract class Warrior extends Enemy {
   /** Seconds the one she means to change to has made sense already. */ protected swayT = 0; /** And for how long the second has been out. */ protected heavyT = 0; private boast = 4 + Math.random() * 7; private cried = -99;
   constructor(sp: Spawn, phys: Physics) { super(sp, phys); this.patience = 10; this.leash = 30; this.extra.other = 0; this.extra.gone = 0; }
+  override get melee(): boolean { return true; }
+  override die(sim: Sim): void { super.die(sim); avenge(sim, this); }
   /** The second of her weapons is out. */ get other(): boolean { return this.extra.other === 1; }
   protected override able(k: { anim: string; arm?: 0 | 1 }): boolean { return k.arm === undefined || k.arm === (this.other ? 1 : 0); }
   /** Puts one weapon away and takes out the other. */
@@ -44,39 +47,55 @@ abstract class Warrior extends Enemy {
   protected brag(sim: Sim, gap: number, dt: number): boolean { if ((this.boast -= dt) > 0 || gap < 3.2 || gap > 9 || sim.mayAttack(this)) return false; this.boast = 9 + Math.random() * 10; this.begin('taunt', 1.7); sim.sfx(this.kind + '_alert', this.p, 0.7); return true; }
 }
 
-/** Nearer than this she wants her knives, and how long they have to be out of reach before she takes the bow again. */
-const CLOSE = 3.5, FAR = 6.2, WHILE = 2.2;
+/** Nearer than this it has to be the knives, from where on they look for more room first, how long somebody has to be out of reach before the bow comes out again, and how often in a row they give way. */
+const CLOSE = 2.9, CROWD = 6.5, FAR = 4.6, WHILE = 1, YIELD = 2;
 /**
- * She shoots a bow as tall as she is, and what it throws is nearer a spear than an arrow. It takes her a long breath to draw, and she stands still for it.
- * Close to, she has a knife for each hand, and an iron ball in the end of her braid that goes round once like a flail, or over her head and down.
+ * Whoever shoots a bow as tall as an orc, with arrows that are nearer spears. It stands as far off as it can see, high up if there is a way, takes a long
+ * breath to draw and stands still for it. It does not shoot through its own people. When somebody comes too near it goes to look for more room, twice;
+ * after that there is a knife for each hand, until somebody else takes the front again.
  */
-export class Warbraid extends Warrior {
-  private shiftT = 0; private side = 1; private seekT = 0; private spot: Vec3 | null = null;
-  constructor(sp: Spawn, phys: Physics) { super(sp, phys); this.patience = 14; }
+export abstract class Bowman extends Warrior {
+  private shiftT = 0; private side = 1; private seekT = 0; private spot: Vec3 | null = null; /** Where it gives way to, and for how much longer. */ private off: Vec3 | null = null; private offT = 0; private backs = 0; /** Seconds it still hurries sideways, because one of its own stood in the way. */ private round_ = 0; private slowT = 0;
+  constructor(sp: Spawn, phys: Physics) { super(sp, phys); this.patience = 16; this.leash = 34; }
+  override get melee(): boolean { return this.other; } override get far(): boolean { return !this.other; }
+  /** Something it does with neither bow nor knives when somebody is at its throat. */ protected sudden(_sim: Sim, _gap: number, _off: number, _yaw: number): boolean { return false; }
+  /** Somebody else keeps them busy. */ private covered(sim: Sim, T: Actor): boolean { return sim.foes.some((f) => f !== this && f instanceof Enemy && f.engaged && f.melee && f.target === T && f.stagger <= 0 && distXZ(f.p, T.p) < 4); }
   protected override chase(sim: Sim, dt: number, visible: Actor | null): void {
     if (this.other) {
       super.chase(sim, dt, visible); const T = this.target; if (this.action || !T || this.state !== 'chase') { this.swayT = 0; return; }
-      const gap = this.gap(T); this.swayT = gap > FAR || !this.reachable(T) ? this.swayT + dt : Math.max(0, this.swayT - dt * 2); if (this.swayT > WHILE) this.change(sim, 0); else this.brag(sim, gap, dt); return;
+      const gap = this.gap(T); this.swayT = gap > FAR || !this.reachable(T) || (gap > 1.5 && this.covered(sim, T)) ? this.swayT + dt : Math.max(0, this.swayT - dt * 2); if (this.swayT > WHILE) { this.backs = 0; this.change(sim, 0); } else this.brag(sim, gap, dt); return;
     }
-    this.crouch = false; const T = this.quarry(sim, dt, visible); if (!T || this.astray(sim, T, dt)) return;
-    const d = this.def, gap = this.gap(T), yaw = yawTo(this.p, T.p), off = Math.abs(angDiff(yaw, this.yaw)), los = this.clear(sim, T), can = sim.mayAttack(this); this.look = T.chest(); this.chatter(sim); this.shiftT -= dt;
-    if (gap < CLOSE && los && this.reachable(T)) { // the ball first, if there is a moment for it, and then the knives
-      if (can && off < 0.7 && this.did.past.at(-1) !== 'attack3' && this.did.past.at(-1) !== 'attack4' && Math.random() < 0.5) { const k = this.option(gap, off); if (k && !k.proj) { this.launch(sim, k, yaw); return; } }
-      this.change(sim, 1); return;
+    this.crouch = false; const T = this.quarry(sim, dt, visible); if (!T || this.astray(sim, T, dt)) { this.off = null; return; }
+    const d = this.def, gap = this.gap(T), yaw = yawTo(this.p, T.p), off = Math.abs(angDiff(yaw, this.yaw)), los = this.clear(sim, T), can = sim.mayAttack(this), reach = d.attacks.reduce((m, k) => (k.proj ? Math.max(m, k.max) : m), 0); this.look = T.chest(); this.chatter(sim); this.shiftT -= dt;
+    const N = sim.party.reduce<Actor | null>((b, a) => (a.alive && sim.visibility(a) > 0 && this.reachable(a) && (!b || distXZ(a.p, this.p) < distXZ(b.p, this.p)) ? a : b), null), ng = N ? this.gap(N) : 99;
+    if (this.off) { if ((this.offT -= dt) <= 0 || (N && ng < 1.3) || this.go(sim, this.off, d.run, dt)) { this.off = null; this.path.clear(); this.shiftT = Math.min(this.shiftT, 0.1); } return; }
+    if (N && ng < CROWD && this.backs < YIELD && this.clear(sim, N)) { const to = this.vantage(sim, N, true); this.backs = to ? this.backs + 1 : YIELD; if (to) { this.off = to; this.offT = 4.5; this.spot = null; sim.sfx(this.kind + '_step', this.p, 0.8); return; } } else if (ng > 9) this.backs = 0;
+    if (N && ng < CLOSE && this.clear(sim, N)) { this.target = N; if (can && this.sudden(sim, ng, Math.abs(angDiff(yawTo(this.p, N.p), this.yaw)), yawTo(this.p, N.p))) return; this.change(sim, 1); return; }
+    if (los && gap < reach) {
+      this.spot = null; const shut = this.shiftT <= 0 && this.inTheWay(sim, T); if (shut) { this.shiftT = 0.25; this.round_ = 0.6; } this.round_ -= dt; if (this.round_ > 0 && this.speed < 0.8 && (this.slowT += dt) > 0.6) { this.slowT = 0; this.side = -this.side; }
+      if (can && off < 0.25 && this.shiftT <= 0) { const k = this.option(gap, off); if (k?.proj) { this.launch(sim, k, yaw); this.shiftT = k.windup + k.active + k.recover + 0.35 + Math.random() * 0.7; this.side = Math.random() < 0.5 ? -1 : 1; if (T === sim.actor) sim.hint('greatbow'); return; } }
+      if (this.brag(sim, gap, dt)) return; const r = clamp((gap - 13) / 3, -1, 1); // between two shots it does not stand where the last one came from
+      if (this.shiftT > 0) this.steer(sim, yaw + this.side * (Math.PI / 2) * (1 - r * 0.55), this.round_ > 0 ? d.run * 0.8 : d.walk * 1.6, dt, yaw); else { this.walkMove(0, 0, d.accel, dt); this.face(yaw, d.turn, dt); } return;
     }
-    if (los && gap < d.attacks[4].max) {
-      this.spot = null; if (can && off < 0.25 && this.shiftT <= 0) { const k = this.option(gap, off); if (k?.proj) { this.launch(sim, k, yaw); this.shiftT = k.windup + k.active + k.recover + 0.5 + Math.random() * 0.9; this.side = Math.random() < 0.5 ? -1 : 1; if (T === sim.actor) sim.hint('greatbow'); return; } }
-      if (this.brag(sim, gap, dt)) return; const r = clamp((gap - 9.5) / 3, -1, 1); // between two shots she does not stand where the last one came from
-      if (this.shiftT > 0) this.steer(sim, yaw + this.side * (Math.PI / 2) * (1 - r * 0.55), d.walk * 1.6, dt, yaw); else { this.walkMove(0, 0, d.accel, dt); this.face(yaw, d.turn, dt); } return;
-    }
-    if ((this.seekT -= dt) <= 0) { this.seekT = 2.2; this.spot = this.vantage(sim, T); } if (this.go(sim, this.spot ?? T.p, d.run * 0.85, dt)) { this.spot = null; this.seekT = Math.min(this.seekT, 0.4); this.walkMove(0, 0, d.accel, dt); this.face(yaw, d.turn, dt); }
+    if ((this.seekT -= dt) <= 0) { this.seekT = 2.4; this.spot = this.vantage(sim, T, false); } if (this.go(sim, this.spot ?? T.p, d.run * 0.85, dt)) { this.spot = null; this.seekT = Math.min(this.seekT, 0.4); this.walkMove(0, 0, d.accel, dt); this.face(yaw, d.turn, dt); }
   }
-  /** Somewhere not far off from which there is a clear line to them. */
-  private vantage(sim: Sim, T: Actor): Vec3 | null {
-    let best: Vec3 | null = null, bs = 1e9; const a0 = Math.random() * 6.28; for (let i = 0; i < 26; i++) { const r = 1.5 + 9 * Math.sqrt((i + 0.5) / 26), a = a0 + i * 2.39996, q = sim.nav.nearest(this.navKind, { x: this.p.x + Math.cos(a) * r, y: this.p.y, z: this.p.z + Math.sin(a) * r }, 0.8); if (!q) continue; const far = distXZ(q, T.p); if (far < 5 || far > 18 || !this.clear(sim, T, q)) continue; const s = distXZ(q, this.p) + Math.abs(far - 11) * 0.5; if (s < bs && sim.nav.path(this.navKind, this.p, q).complete) { bs = s; best = q; } }
-    return best;
+  /** One of their own stands where the arrow would go. */
+  private inTheWay(sim: Sim, T: Actor): boolean { const x = T.p.x - this.p.x, z = T.p.z - this.p.z, l = Math.hypot(x, z) || 1; return sim.foes.some((f) => { if (f === this || !f.alive || f.deaf) return false; const u = ((f.p.x - this.p.x) * x + (f.p.z - this.p.z) * z) / l; return u > 0.5 && u < l - 1 && Math.abs((f.p.x - this.p.x) * z - (f.p.z - this.p.z) * x) / l < f.radius * 0.85 + 0.05 && Math.abs(f.p.y + f.height * 0.6 - (this.p.y + this.height * 0.76 + (T.p.y + 1 - this.p.y - this.height * 0.76) * u / l)) < f.height * 0.6; }); }
+  /** Somewhere from which there is a clear line to them, better far than near and better above them than below; with `flee`, away from them too. */
+  private vantage(sim: Sim, T: Actor, flee: boolean): Vec3 | null {
+    const list: { p: Vec3; s: number }[] = [], a0 = Math.random() * 6.28, ux = this.p.x - T.p.x, uz = this.p.z - T.p.z, ul = Math.hypot(ux, uz) || 1; for (let i = 0; i < 30; i++) {
+      const r = (flee ? 4 : 1.5) + 11 * Math.sqrt((i + 0.5) / 30), a = a0 + i * 2.39996, q = sim.nav.nearest(this.navKind, { x: this.p.x + Math.cos(a) * r, y: this.p.y + [0, 0, 3, -2][i % 4], z: this.p.z + Math.sin(a) * r }, 1); if (!q || distXZ(q, this.home) > this.leash - 4) continue;
+      const far = distXZ(q, T.p), on = distXZ(q, this.p); if (far < (flee ? 9 : 5) || far > 22 || (flee && ((q.x - this.p.x) * ux + (q.z - this.p.z) * uz) / (ul * (on || 1)) < -0.25) || !this.clear(sim, T, q)) continue; list.push({ p: q, s: on * 0.7 + Math.abs(far - 15) * 0.6 - clamp(q.y - T.p.y, -2, 4) * 1.2 });
+    }
+    list.sort((a, b) => a.s - b.s); for (const c of list.slice(0, 4)) if (sim.nav.path(this.navKind, this.p, c.p).complete) return c.p; return null;
   }
 }
+/** The one with the iron ball in the end of her braid, which goes round once like a flail, or over her head and down. */
+export class Warbraid extends Bowman {
+  protected override sudden(sim: Sim, gap: number, off: number, yaw: number): boolean { if (off > 0.7 || this.did.past.at(-1) === 'attack3' || this.did.past.at(-1) === 'attack4' || Math.random() < 0.5) return false; const k = this.option(gap, off); if (!k || k.proj) return false; this.launch(sim, k, yaw); return true; }
+}
+/** The hunters of the clan. They stand where the floor is highest and wait for somebody to stand still. */
+export class Longbow extends Bowman {}
 
 /** How far off she runs her circles, and the seconds she keeps it up. */
 const RING = 4.5;

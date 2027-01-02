@@ -28,6 +28,7 @@ export class Archer extends Enemy {
   /** Hiding places it could not get to, and where it was a moment ago while running. */
   private readonly shun: Vec3[] = []; private ranAt: Vec3 = { x: 0, y: 0, z: 0 }; private ranT = 0;
   constructor(sp: Spawn, phys: Physics) { super(sp, phys); this.patience = 12; }
+  override get far(): boolean { return true; }
   protected get jeers(): Jeer[] { return JEERS; }
   /** Something to do after a shot other than running. */ protected pose(_sim: Sim, _T: Actor, _near: Actor | null): boolean { return false; }
 

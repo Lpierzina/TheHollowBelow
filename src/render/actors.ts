@@ -37,7 +37,7 @@ import { lit } from './lit.ts';
 import type { Quality } from './quality.ts';
 import { glb } from './world/world.ts';
 
-const HUMANS: Record<string, HumanStyle> = { kael: 'kael', nyra: 'nyra', bram: 'bram', elara: 'elara', elder: 'npc', smith: 'npc', merchant: 'npc', miner: 'npc', thornshot: 'thornshot', pothelm: 'pothelm', warbraid: 'warbraid', skullmother: 'skullmother', champion: 'champion' };
+const HUMANS: Record<string, HumanStyle> = { kael: 'kael', nyra: 'nyra', bram: 'bram', elara: 'elara', elder: 'npc', smith: 'npc', merchant: 'npc', miner: 'npc', thornshot: 'thornshot', pothelm: 'pothelm', warbraid: 'warbraid', longbow: 'longbow', skullmother: 'skullmother', champion: 'champion' };
 const BEASTS: Record<string, (r: Object3D) => Animator> = {
   fen: createFenAnimator, onyx: createOnyxAnimator, bristle: createBristleAnimator, rune: createRavenAnimator, skitterer: createSkittererAnimator, stalker: createStalkerAnimator, crawler: createCrawlerAnimator, goblin: createGoblinAnimator, raider: createRaiderAnimator, orc: createOrcAnimator, warden: createWardenAnimator,
 };
@@ -67,7 +67,7 @@ function smithTools(body: Object3D): [Object3D, Object3D] {
 /** Where she lays the hammer down, seen from her feet while she works: head on the anvil's face, handle towards her. */
 const ON_ANVIL = new Vector3(0.268, 0.822, 0.556);
 
-const ONE_OF_EACH = { elder: 1, smith: 1, merchant: 1, miner: 1, skitterer: 1, stalker: 1, crawler: 1, goblin: 1, raider: 1, orc: 1, warden: 1, thornshot: 1, pothelm: 1, warbraid: 1, skullmother: 1, champion: 1 };
+const ONE_OF_EACH = { elder: 1, smith: 1, merchant: 1, miner: 1, skitterer: 1, stalker: 1, crawler: 1, goblin: 1, raider: 1, orc: 1, warden: 1, thornshot: 1, pothelm: 1, warbraid: 1, longbow: 1, skullmother: 1, champion: 1 };
 /** What a better weapon has after its name. */
 const MADE = /_(t2|ember|red|storm|pit)$/;
 /** From where to where along the weapon it cuts, or hits. */
@@ -124,7 +124,7 @@ shadows(on: boolean): void { if (on === this.shade && (on || this.tick++ % 24)) 
 }
 
 /** Where the chest is in the rest pose: height, and how far forward. */
-const CHEST: Record<string, [number, number]> = { warden: [2.6, 0], orc: [1.38, -0.06], warbraid: [1.39, 0], skullmother: [1.3, 0], champion: [1.13, 0] };
+const CHEST: Record<string, [number, number]> = { warden: [2.6, 0], orc: [1.38, -0.06], warbraid: [1.39, 0], longbow: [1.53, 0], skullmother: [1.3, 0], champion: [1.13, 0] };
 /** Between the wolf's teeth, seen from his head; and where the small ones are bitten: bone and offset. */
 const MUZZLE = new Vector3(0, -0.055, 0.17), NECK: Record<string, [string, number, number, number]> = { goblin: ['neck', 0, 0.03, -0.05], raider: ['neck', 0, 0.03, -0.05], thornshot: ['neck', 0, 0.02, -0.05], pothelm: ['neck', 0, 0.02, -0.05], stalker: ['neck2', 0, 0.02, 0.03], skitterer: ['body', 0, 0.05, 0.08] };
 const Q = new Quaternion(), UP = new Vector3(0, 1, 0), P = new Vector3(), S = new Vector3(), N = new Vector3();

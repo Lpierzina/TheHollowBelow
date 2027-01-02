@@ -10,8 +10,8 @@ import { Warden } from './warden.ts';
 
 /** The ones big enough to be ridden, and where a rider's feet are on their backs: height above the floor, and distance behind the middle. */
 export const SEATS: Record<string, Record<string, { h: number; back: number }>> = {
-  onyx: { warden: { h: 1.95, back: 1.24 }, orc: { h: 0.32, back: 0.75 }, warbraid: { h: 0.28, back: 0.66 }, skullmother: { h: 0.16, back: 0.62 }, champion: { h: 0.08, back: 0.66 } },
-  nyra: { warden: { h: 1.7, back: 1.2 }, orc: { h: 0.5, back: 0.64 }, warbraid: { h: 0.42, back: 0.5 }, skullmother: { h: 0.3, back: 0.46 }, champion: { h: 0.2, back: 0.5 } },
+  onyx: { warden: { h: 1.95, back: 1.24 }, orc: { h: 0.32, back: 0.75 }, warbraid: { h: 0.28, back: 0.66 }, longbow: { h: 0.3, back: 0.66 }, skullmother: { h: 0.16, back: 0.62 }, champion: { h: 0.08, back: 0.66 } },
+  nyra: { warden: { h: 1.7, back: 1.2 }, orc: { h: 0.5, back: 0.64 }, warbraid: { h: 0.42, back: 0.5 }, longbow: { h: 0.46, back: 0.54 }, skullmother: { h: 0.3, back: 0.46 }, champion: { h: 0.2, back: 0.5 } },
 };
 export const big = (kind: string): boolean => kind in SEATS.onyx;
 /** What it may do to whom at this moment: bring down somebody who does not know, get onto a broad back, drag off somebody small, hang on to an arm, tear into somebody stunned, round it or all over it, or fly in its face. */

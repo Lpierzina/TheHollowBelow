@@ -22,6 +22,8 @@ export class Orc extends Enemy {
   private readonly post: number; private roared = -99; private struck = false; private grunt = 4 + Math.random() * 8; private wrench = 0; private rest = 0; private side = 1; private sideT = 0; private steady = 0; private rung = 0; private riled = false; private holdT = 3; private dropT = 0;
   constructor(sp: Spawn, phys: Physics) { super(sp, phys); this.patience = 6; this.leash = 15; this.post = this.yaw; this.extra.guise = sp.guise ?? 0; this.extra.clank = 0; }
 
+  override get melee(): boolean { return true; }
+  override urge(T: Actor): void { super.urge(T); this.rest = 0; this.guarding = false; }
   /** Nothing much stops it once the axe is on its way up. */
   private get heaving(): boolean { const k = this.action?.atk; return !!k && !this.pinned && this.action!.t < k.windup + k.active; }
   /** The blade has bitten into the floor and it is not coming out yet. */
@@ -70,6 +72,7 @@ export class Orc extends Enemy {
     // three on the flat of the axe is enough: the butt of it comes straight back
     if (this.riled && los && (can || !this.band) && gap < 2.4 && off < 0.9) { this.riled = false; this.rung = 0; const k = this.def.attacks[gap < 0.75 && this.cds[2] <= 0 ? 2 : 4]; this.strike(sim, k, yaw, 0.82); return; }
     if (los && can && this.rest <= 0 && this.reachable(T)) { const k = this.choose(gap, off); if (k) { this.strike(sim, k, yaw); return; } }
+    if (los && this.level(sim, T.p, dt) && this.round(sim, dt, T, gap, 3.3)) return;
     // close enough: it turns with whoever is in front of it and lets them come, or gives the other one room
     const hold = can ? 1.5 : 3.1;
     if (los && gap < hold && Math.abs(T.p.y - this.p.y) < 1.4) {
@@ -88,7 +91,7 @@ export class Orc extends Enemy {
   }
   private strike(sim: Sim, k: Move, yaw: number, quick = 1): void {
     const A = this.def.attacks, i = A.indexOf(k); this.cds[i] = k.cd * (0.85 + Math.random() * 0.4); for (let j = 0; j < A.length; j++) if (j !== i) this.cds[j] = Math.max(this.cds[j], 0.4);
-    this.did.note(k.anim); this.guarding = false; this.wrench = 0; const q = timed(k, quick); this.rest = q.windup + k.active + k.recover + (0.55 + Math.random() * 0.6) * (this.fury ? 0.4 : 1) * (this.band ? 2.6 : 1); this.attack(q, { dirX: Math.sin(yaw), dirZ: Math.cos(yaw) }); sim.sfx('orc_windup', this.p, 1);
+    this.did.note(k.anim); this.guarding = false; this.wrench = 0; const q = timed(k, quick); this.rest = q.windup + k.active + k.recover + (0.4 + Math.random() * 0.5) * (this.fury ? 0.4 : 1) * (this.band ? 2.6 : 1); this.attack(q, { dirX: Math.sin(yaw), dirZ: Math.cos(yaw) }); sim.sfx('orc_windup', this.p, 1);
     this.on = null; let r = Math.random() / (this.fury ? 1.8 : 1); for (const [n, p] of k.then ?? []) { r -= p; if (r < 0) { this.on = n; break; } }
   }
   /** Stood aside, or caught the blow: the answer is on its way already. */
@@ -125,6 +128,8 @@ export class Orc extends Enemy {
     return { dmg: r.dmg, crit: r.crit || crit, blocked: r.blocked || up };
   }
   override die(sim: Sim): void {
-    super.die(sim); this.guarding = false; this.extra.clank = 0; if (this.action) this.action.dur = 2; for (const f of sim.foes) if (f instanceof Orc && f !== this && f.spawn.group === this.spawn.group && dist(f.p, this.p) < 40) f.enrage(sim);
+    super.die(sim); this.guarding = false; this.extra.clank = 0; if (this.action) this.action.dur = 2; avenge(sim, this);
   }
 }
+/** Somebody of the clan has fallen: whoever stood guard with them, or sees it, is beside itself. */
+export function avenge(sim: Sim, x: Enemy): void { for (const f of sim.foes) if (f instanceof Orc && f !== x && dist(f.p, x.p) < (f.spawn.group === x.spawn.group ? 40 : 11)) f.enrage(sim); }

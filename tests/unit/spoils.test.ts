@@ -36,7 +36,7 @@ describe('plundered weapons', () => {
   });
 
   it('is on the back of the one who has it, and of nobody else', () => {
-    const s = at(); for (const i of SPOIL_IDS) { const e = foe(s, spawn(i).kind, near(s, -5), spawn(i).id); expect(s.spoils.carriedBy(e)).toBe(i); expect(s.spoils.carriedBy(foe(s, spawn(i).kind, near(s, 5)))).toBeNull(); } own(s, 'red'); expect(s.spoils.carriedBy(s.foes.find((f) => (f as Enemy).spawn.id === 'sm1')!)).toBeNull();
+    const s = at(); for (const i of SPOIL_IDS) { const e = foe(s, spawn(i).kind, near(s, -5), spawn(i).id); expect(s.spoils.carriedBy(e)).toBe(i); } expect(s.spoils.carriedBy(foe(s, 'orc', near(s, 5)))).toBeNull(); expect(s.spoils.carriedBy(foe(s, 'goblin', near(s, 4)))).toBeNull();
   });
 
   it.each(SPOIL_IDS)('%s falls where its carrier falls, can be walked to, and is taken with the interact button', (id) => {
@@ -81,9 +81,19 @@ describe('plundered weapons', () => {
     const s = at(); own(s, 'red', 'ember'); const e = foe(s, 'champion', near(s, -3), 'pc1'); e.hp = 0; s.slay(e); const l = { ...s.spoils.lying[0].p }, text = JSON.stringify(s.capture(1)); const t = (sim = new Sim(world, 'kael')); s.dispose(); t.load(parseSave(text)); expect(t.spoils.wield).toBe('red'); expect(t.spoils.owned).toEqual(['ember', 'red']); expect(t.spoils.lying.map((x) => x.id)).toEqual(['pit']); expect(dist(t.spoils.lying[0].p, l)).toBeLessThan(0.05); expect(t.spoils.near({ ...t.hero, p: l } as never)?.l.id).toBe('pit');
   });
 
-  it('a save from before there were any finds them where their carriers fell', () => {
-    const s = at(FIELD, 'nyra', (d) => { delete d.wield; delete d.lying; d.slain = { or2: 5, wb1: 9 }; }); expect(s.spoils.wield).toBe(''); expect(s.spoils.lying.map((l) => l.id)).toEqual(['ember', 'storm']); for (const l of s.spoils.lying) { expect(distXZ(l.p, fromA(spawn(l.id).p))).toBeLessThan(2.6); expect(world.nav.nearest('human', l.p, 0.5)).toBeTruthy(); }
-    const bad = parseSave(JSON.stringify({ ...s.capture(1), wield: 'pit', lying: [{ id: 'red', p: [NaN, 1, 2] }, { id: 'moon', p: [1, 2, 3] }, 7] })); expect(bad.wield).toBe(''); expect(bad.lying).toEqual([]);
+  it('whatever was missed is on the next orc, in a wave as well, and one in every pair has something', () => {
+    const s = at(FIELD, 'nyra', (d) => { delete d.wield; delete d.lying; d.slain = { or2: 5, wb1: 9, sm1: 9, pc1: 9 }; }); expect(s.spoils.lying).toEqual([]); const got: string[] = [];
+    for (let i = 0; i < 4; i++) { const pair = [foe(s, 'orc', near(s, -4), 'x' + i), foe(s, 'longbow', near(s, 4), 'y' + i)]; if (i % 2) for (const f of pair) f.band = 'wave'; const on = pair.map((f) => s.spoils.carriedBy(f)); expect(on.filter(Boolean), `${i}`).toHaveLength(1); for (const f of pair) { f.hp = 0; s.slay(f); } expect(s.spoils.lying).toHaveLength(1); const id = s.spoils.lying[0].id; expect(s.spoils.owns(id)).toBe(false); got.push(id); s.spoils.pick(id); for (const f of pair) f.dispose(); s.foes.length = 0; }
+    expect(got.sort()).toEqual([...SPOIL_IDS].sort());
+    const bad = parseSave(JSON.stringify({ ...at().capture(1), wield: 'pit', lying: [{ id: 'red', p: [NaN, 1, 2] }, { id: 'moon', p: [1, 2, 3] }, 7] })); expect(bad.wield).toBe(''); expect(bad.lying).toEqual([]);
+  });
+  it('the champion gives hers to nobody while she stands', () => { const s = at(); for (const i of ['ember', 'red', 'storm'] as const) s.items['spoil_' + i] = 4; expect(s.spoils.carriedBy(foe(s, 'orc', near(s, 4)))).toBeNull(); s.note('pc1'); expect(s.spoils.carriedBy(foe(s, 'orc', near(s, 6), 'late'))).toBe('pit'); });
+  it('another of the same kind makes the one in hand keener, three times, and a save keeps it', () => {
+    const s = at(); own(s, 'ember', 'red', 'storm', 'pit'); s.charms.length = 0; const was = s.bonus('damage'); for (let i = 1; i <= 3; i++) { s.items.spoil_ember = i; const e = foe(s, 'orc', near(s, 4), 'k' + i); s.items.spoil_red = s.items.spoil_storm = s.items.spoil_pit = 4; expect(s.spoils.carriedBy(e)).toBe('ember'); e.hp = 0; s.slay(e); s.spoils.pick('ember'); expect(s.items.spoil_ember).toBe(i + 1); }
+    expect(s.bonus('damage') - was).toBeCloseTo(0.18); expect(s.spoils.title()).toContain('+3'); expect(s.spoils.carriedBy(foe(s, 'orc', near(s, 5), 'last'))).toBeNull(); expect(parseSave(JSON.stringify(s.capture(0)))!.items.spoil_ember).toBe(4);
+  });
+  it('is picked up by walking over it, without a button, and the player is told where it fell', () => {
+    const s = at(); s.god = true; const e = foe(s, 'orc', near(s, -3.4)); e.hp = 0; s.slay(e); const l = s.spoils.lying[0]; let fell = '', got = ''; run(s, 1, (ev) => { for (const x of ev) if (x.t === 'toast') fell = x.sub ?? ''; }); expect(fell).toMatch(/Walk over it/); run(s, 6, (ev) => { for (const x of ev) if (x.t === 'toast') got = x.text; return !s.spoils.lying.length; }, () => ({ my: 0.8, camYaw: yawTo(s.hero.p, l.p) })); expect(s.spoils.lying).toHaveLength(0); expect(s.spoils.wield).toBe(l.id); expect(got).toBe(SPOILS[l.id].name.kael);
   });
 
   it('a defeat puts the fires out and leaves the weapon lying', () => { const s = at(); own(s, 'ember'); const e = foe(s, 'champion', near(s, -3), 'pc1'), o = foe(s, 'orc', near(s, 4)); blow(s, o, HEROES.kael.heavy); e.hp = 0; s.slay(e); s.respawn(); expect(s.spoils.fires.size).toBe(0); expect(s.spoils.lying.map((l) => l.id)).toEqual(['pit']); expect(s.spoils.wield).toBe('ember'); });

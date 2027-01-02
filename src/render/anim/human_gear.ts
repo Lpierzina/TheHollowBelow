@@ -31,7 +31,7 @@ export class HumanGear {
     if (style === 'elara') add('main', 'elara_staff');
     if (style === 'thornshot') { add('bow', 'thorn_bow'); add('arrow', 'thorn_arrow'); add('stab', 'thorn_arrow'); }
     if (style === 'pothelm') { add('main', 'pot_cleaver'); add('off', 'pot_lid'); }
-    if (style === 'warbraid') { add('bow', 'war_bow'); add('arrow', 'war_arrow'); add('knifeR', 'war_knife'); add('knifeL', 'war_knife'); }
+    if (style === 'warbraid' || style === 'longbow') { add('bow', 'war_bow'); add('arrow', 'war_arrow'); add('knifeR', 'war_knife'); add('knifeL', 'war_knife'); }
     if (style === 'skullmother') add('main', 'skull_maul');
     if (style === 'champion') { add('knifeR', 'pit_axe'); add('knifeL', 'pit_axe'); add('great', 'pit_great'); }
     this.war = warlike(style) ? style : ''; if (this.war) { this.strings(); return; }
@@ -63,7 +63,7 @@ export class HumanGear {
     const other = !!v.extra.other, gone = v.extra.gone ?? 0, dead = v.mode === 'dead', bow = def?.hands === 'bow', I = this.items;
     if (I.bow) { this.put('bow', dead && v.phase > 0.3 ? '' : other ? 'sock_back' : 'sock_hand_l'); this.put('arrow', bow && phase > 0.2 && phase < 1.02 ? 'sock_hand_r' : ''); }
     if (I.stab) this.put('stab', def?.name === 'attack4' && phase > 0.1 && phase < 2.6 ? 'sock_hand_r' : ''); if (I.main) this.put('main', 'sock_hand_r'); if (I.off) this.put('off', 'sock_hand_l');
-    if (this.war === 'warbraid') { this.put('knifeR', other ? 'sock_hand_r' : 'sock_hip_r'); this.put('knifeL', other ? 'sock_hand_l' : 'sock_hip_l'); }
+    if (this.war === 'warbraid' || this.war === 'longbow') { this.put('knifeR', other ? 'sock_hand_r' : 'sock_hip_r'); this.put('knifeL', other ? 'sock_hand_l' : 'sock_hip_l'); }
     if (this.war === 'champion') { this.put('knifeR', gone & 1 ? '' : other ? 'sock_hip_r' : 'sock_hand_r'); this.put('knifeL', gone & 2 ? '' : other ? 'sock_hip_l' : 'sock_hand_l'); this.put('great', other ? 'sock_hand_r' : 'sock_back'); }
     const a = I.arrow; if (a?.at) this.lay(a.node); if (this.cord) { if (a?.at && phase > 0.3) { const R = this.socks.sock_hand_r!; this.nock.setFromMatrixPosition(R.matrixWorld); I.bow.node.updateWorldMatrix(true, false); I.bow.node.worldToLocal(this.nock); this.bend(this.nock.z < this.cord.ends[0].z + 0.02 ? this.nock : null); } else this.bend(null); }
   }

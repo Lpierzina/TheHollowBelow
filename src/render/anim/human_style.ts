@@ -1,13 +1,13 @@
 /** Per-hero tuning and the mapping from action names to clips. */
 import type { HumanClip, HumanClipLibrary } from './human_clips.ts';
 
-/** Women of the other side. They are built like the adventurers and move with the same body. */
-export type WarStyle = 'thornshot' | 'pothelm' | 'warbraid' | 'skullmother' | 'champion';
+/** The women of the other side, and the hunters of the clan. They are built like the adventurers and move with the same body. */
+export type WarStyle = 'thornshot' | 'pothelm' | 'warbraid' | 'skullmother' | 'champion' | 'longbow';
 export type HumanStyle = 'kael' | 'nyra' | 'bram' | 'elara' | 'npc' | WarStyle;
 /** How each of them stands ready and carries what she has, and how with the other weapon; whose way she has of getting up a ledge. */
 export const WAR: Record<WarStyle, { ready: string; carry: string; other?: string; haul: string; /** The left hand holds something too. */ left: boolean }> = {
   thornshot: { ready: 'nyra_ready', carry: 'nyra_carry', haul: 'nyra', left: true }, pothelm: { ready: 'bram_ready', carry: 'bram_carry', haul: 'bram', left: true },
-  warbraid: { ready: 'kael_ready', carry: 'kael_carry', other: 'wb_twin', haul: 'kael', left: true }, skullmother: { ready: 'wb_great_ready', carry: 'wb_great_carry', haul: 'kael', left: false },
+  warbraid: { ready: 'kael_ready', carry: 'kael_carry', other: 'wb_twin', haul: 'kael', left: true }, longbow: { ready: 'kael_ready', carry: 'kael_carry', other: 'wb_twin', haul: 'kael', left: true }, skullmother: { ready: 'wb_great_ready', carry: 'wb_great_carry', haul: 'kael', left: false },
   champion: { ready: 'wb_twin_ready', carry: 'wb_twin_carry', other: 'wb_great', haul: 'bram', left: true },
 };
 export const warlike = (s: HumanStyle): s is WarStyle => s in WAR;
@@ -56,6 +56,7 @@ export const TUNING: Record<HumanStyle, StyleTuning> = {
   thornshot: { drop: 0.03, pitch: 0.05, stance: -0.012, arms: 0.04, sway: 1.45, carryR: 0.5, carryL: 0.6, lean: 1.3, idleSway: 0.9, give: { l: 0.4, r: 0.6, turn: 1.2, back: 1.5, dip: 1.2, stiff: 280 } },
   pothelm: { drop: 0.045, pitch: 0.05, stance: 0.03, arms: 0.1, sway: 1.3, carryR: 0.9, carryL: 0.9, lean: 1, idleSway: 0.7, give: { l: 0.9, r: 0.2, turn: 0.6, back: 0.9, dip: 1.4, stiff: 190 } },
   warbraid: { drop: 0.01, pitch: 0.02, stance: 0.01, arms: 0.07, sway: 1.3, carryR: 0.6, carryL: 0.6, lean: 0.8, idleSway: 0.5, give: { l: 0.7, r: 0.7, turn: 1, back: 0.7, dip: 1, stiff: 170 } },
+  longbow: { drop: 0.01, pitch: 0.02, stance: 0.01, arms: 0.07, sway: 0.95, carryR: 0.6, carryL: 0.6, lean: 0.8, idleSway: 0.5, give: { l: 0.7, r: 0.7, turn: 1, back: 0.7, dip: 1, stiff: 170 } },
   skullmother: { drop: 0.03, pitch: 0.06, stance: 0, arms: 0.05, sway: 1.35, carryR: 1.42, carryL: 0, lean: 1.3, idleSway: 0.75, give: { l: 1, r: 1, turn: 1.1, back: 1, dip: 1, stiff: 230 } },
   champion: { drop: 0.03, pitch: 0.05, stance: 0.03, arms: 0.14, sway: 1.25, carryR: 0.9, carryL: 0.85, lean: 0.8, idleSway: 0.5, give: { l: 0.8, r: 0.8, turn: 0.6, back: 0.5, dip: 1.3, stiff: 140 } },
   npc: { drop: 0, pitch: 0.01, stance: 0, arms: 0, sway: 1, carryR: 0, carryL: 0, lean: 0.8, idleSway: 0.35, give: { l: 0.6, r: 0.6, turn: 1, back: 1, dip: 0.8, stiff: 220 } },
@@ -87,6 +88,10 @@ const OWN: Record<HumanStyle, Record<string, Row>> = {
   warbraid: {
     ...BAND, attack1: ['kael_shoot', 'auto', 'bow', 1, 1, 14], attack2: ['kael_shoot', 'auto', 'bow', 1, 1, 22], attack3: ['wb_braid1', 'own', 'weapon', 1, 0, 22], attack4: ['wb_braid2', 'own', 'weapon', 1, 0, 22], attack5: ['wb_cross', 'auto', 'weapon', 1, 0, 28], attack6: ['nyra_light1', 'auto', 'weapon', 1, 0, 30], attack7: ['nyra_light2', 'auto', 'weapon', 1, 0, 30], attack8: ['nyra_dash', 'own', 'weapon', 1, 0, 26], attack9: ['wb_kick', 'own', 'weapon', 1, 0, 24],
     parry: ['nyra_guard', 'auto', 'weapon', 1, 0, 30, 'hold'], taunt: ['wb_braidup', 'own', 'auto', 1, 0, 12],
+  },
+  longbow: {
+    ...BAND, attack1: ['kael_shoot', 'auto', 'bow', 1, 1, 14], attack2: ['kael_shoot', 'auto', 'bow', 1, 1, 22], attack5: ['wb_cross', 'auto', 'weapon', 1, 0, 28], attack6: ['nyra_light1', 'auto', 'weapon', 1, 0, 30], attack7: ['nyra_light2', 'auto', 'weapon', 1, 0, 30], attack8: ['nyra_dash', 'own', 'weapon', 1, 0, 26], attack9: ['wb_kick', 'own', 'weapon', 1, 0, 24],
+    parry: ['nyra_guard', 'auto', 'weapon', 1, 0, 30, 'hold'], taunt: ['wb_howl', 'own', 'auto', 1, 0, 14],
   },
   skullmother: {
     ...BAND, attack1: ['wb_great1', 'own', 'weapon', 1, 0, 24], attack2: ['wb_great2', 'own', 'weapon', 1, 0, 22], attack3: ['wb_great3', 'own', 'weapon', 1, 0, 24], attack4: ['wb_great4', 'own', 'weapon', 1, 0, 26], attack5: ['wb_great5', 'auto', 'weapon', 1, 0, 30], attack6: ['wb_great6', 'own', 'weapon', 1, 0, 24], attack7: ['wb_great7', 'own', 'weapon', 1, 0, 24], attack8: ['wb_kick', 'own', 'weapon', 1, 0, 26],

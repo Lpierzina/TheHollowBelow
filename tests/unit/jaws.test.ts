@@ -79,7 +79,7 @@ describe('big ones', () => {
 });
 
 describe('whoever he holds is taken out of the world', () => {
-  it.each(['goblin', 'orc', 'pothelm', 'warbraid', 'skullmother', 'champion'])('%s: his jaws are empty, and he goes on', (kind) => {
+  it.each(['goblin', 'orc', 'pothelm', 'warbraid', 'skullmother', 'champion', 'longbow'])('%s: his jaws are empty, and he goes on', (kind) => {
     const s = begin(), e = make(s, kind), c = s.comp, o = near(s, FIELD, 0, 0); put(e, o, 0); put(s.hero, near(s, o, 0, 5)); (e as Enemy).alarm(s, s.hero, false); e.action = null; put(c, near(s, o, -1, 2.4), 2.14); for (let i = 0; i < 90 && !c.prowl!.ride?.on; i++) tick(s, { camYaw: yawTo(c.p, e.p), heavy: !!c.prowl!.opening && i % 2 === 0 }); expect(c.prowl!.ride?.on).toBe(true);
     e.dispose(); s.foes.length = 0; for (let i = 0; i < 120; i++) tick(s, { my: 1, camYaw: 0 }); expect(c.prowl!.ride).toBeNull(); expect(c.mode).toBe('ground'); expect(c.speed).toBeGreaterThan(2);
   });

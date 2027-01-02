@@ -66,9 +66,9 @@ type Arc = { tilt: number; back?: boolean; y?: number; round?: boolean; c?: RGB;
 const BONE: RGB = [0.5, 0.42, 0.34], GLOW: RGB = [0.75, 0.42, 0.12], STEEL: RGB = [0.62, 0.6, 0.55], STONE: RGB = [0.5, 0.42, 0.26];
 const FOE_ARCS: Record<string, Arc> = { 'skitterer:attack5': { tilt: 0.05, y: 0.3, round: true, c: GLOW }, 'crawler:attack3': { tilt: 0, y: 0.5, round: true, c: [0.16, 0.5, 0.46] }, 'goblin:attack4': { tilt: 0.12, back: true, y: 0.6, c: BONE }, 'raider:attack5': { tilt: 0.02, y: 0.3, c: BONE } };
 /** Those with red blood in them. */
-const BLEEDS = new Set(['goblin', 'raider', 'orc', 'thornshot', 'pothelm', 'warbraid', 'skullmother', 'champion']), BOWS: Record<string, string> = { goblin: 'bow', thornshot: 'sock_hand_l', warbraid: 'sock_hand_l' };
+const BLEEDS = new Set(['goblin', 'raider', 'orc', 'thornshot', 'pothelm', 'warbraid', 'longbow', 'skullmother', 'champion']), BOWS: Record<string, string> = { goblin: 'bow', thornshot: 'sock_hand_l', warbraid: 'sock_hand_l', longbow: 'sock_hand_l' };
 /** The others leave a streak where the edge itself went: colour, brightness, how long it hangs, and the speeds between which it shows. */
-const EDGE: Record<string, [RGB, number, number, number, number]> = { hero: [PALE, 1.05, 0.15, 5, 13], elara: [FROST, 1, 0.18, 4, 11], stalker: [BONE, 2, 0.16, 2.5, 7], orc: [STEEL, 1.25, 0.2, 4, 11], raider: [STEEL, 1.1, 0.13, 3, 9], thornshot: [STEEL, 0.9, 0.12, 3, 9], pothelm: [STEEL, 1.1, 0.13, 3, 9], warbraid: [STEEL, 1.15, 0.14, 3, 10], skullmother: [BONE, 1.5, 0.18, 4, 12], champion: [STEEL, 1.25, 0.18, 4, 11], warden: [STONE, 1, 0.26, 5, 13] };
+const EDGE: Record<string, [RGB, number, number, number, number]> = { hero: [PALE, 1.05, 0.15, 5, 13], elara: [FROST, 1, 0.18, 4, 11], stalker: [BONE, 2, 0.16, 2.5, 7], orc: [STEEL, 1.25, 0.2, 4, 11], raider: [STEEL, 1.1, 0.13, 3, 9], thornshot: [STEEL, 0.9, 0.12, 3, 9], pothelm: [STEEL, 1.1, 0.13, 3, 9], warbraid: [STEEL, 1.15, 0.14, 3, 10], longbow: [STEEL, 1.15, 0.14, 3, 10], skullmother: [BONE, 1.5, 0.18, 4, 12], champion: [STEEL, 1.25, 0.18, 4, 11], warden: [STONE, 1, 0.26, 5, 13] };
 /** Shoulders, elbows, waist, hips and knees of the Warden, in its own frame. */
 /** From the grip of a thrown axe to the middle of its head. */
 const HEAD = 0.34;
@@ -153,7 +153,7 @@ export class Effects {
       }
       case 'heal': b.burst({ n: 18, ...p, r: 0.55, v: 0.4, vy: 1.5, drag: 0.6, life: 1.1, size: 0.09, cell: 7, c: [1, 0.72, 0.3], c2: [0.5, 1, 0.4], add: true }); this.pool.flash(p, AMBER, 9, 0.7, 7); break;
       case 'stuck_arrow': case 'stuck_knife': { // stays in the wall for a while
-        const g = e.id === 'stuck_knife' ? 'knife' : e.kind === 'goblin' ? 'goblin' : 'arrow', m = new Mesh(this.geo[g], this.mats[g]), grand = e.kind === 'warbraid', d = V.set(e.dx ?? 0, e.dy ?? 0, e.dz ?? 1).normalize(), out = g === 'knife' ? 0.06 : grand ? 0.4 : 0.26;
+        const g = e.id === 'stuck_knife' ? 'knife' : e.kind === 'goblin' ? 'goblin' : 'arrow', m = new Mesh(this.geo[g], this.mats[g]), grand = e.kind === 'warbraid' || e.kind === 'longbow', d = V.set(e.dx ?? 0, e.dy ?? 0, e.dz ?? 1).normalize(), out = g === 'knife' ? 0.06 : grand ? 0.4 : 0.26;
         m.position.set(x - d.x * out, y - d.y * out, z - d.z * out); m.quaternion.setFromUnitVectors(Z, d); this.group.add(m); this.stuck.push({ m, t: 0, k: grand ? 1.5 : 1 }); break;
       }
       case 'rift': { // stone stands up where the blow runs along the floor, and sinks back in a moment later

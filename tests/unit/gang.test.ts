@@ -30,7 +30,7 @@ const chase = (s: Sim): (() => Partial<PlayerInput>) => { let way: Vec3[] = [], 
 const shooting = (f: Archer): boolean => !!f.action?.atk && f.action.t < f.action.atk.windup + f.action.atk.active;
 
 describe('goblins', () => {
-  it('there are half as many again as there were, and hardly one of them is alone', () => { const all = SPAWNS.filter((s) => s.kind === 'goblin' || s.kind === 'thornshot'); expect(all).toHaveLength(15); const mates = all.filter((g) => all.some((o) => o !== g && o.group === g.group)); expect(mates.length).toBeGreaterThanOrEqual(12); for (const g of mates) expect(Math.min(...all.filter((o) => o !== g && o.group === g.group).map((o) => Math.hypot(o.p[0] - g.p[0], o.p[2] - g.p[2])))).toBeLessThan(13); });
+  it('there are half as many again as there were, and hardly one of them is alone', () => { const all = SPAWNS.filter((s) => s.kind === 'goblin' || s.kind === 'thornshot'); expect(all).toHaveLength(24); const mates = all.filter((g) => all.some((o) => o !== g && o.group === g.group)); expect(mates.length).toBeGreaterThanOrEqual(18); for (const g of mates) expect(Math.min(...all.filter((o) => o !== g && o.group === g.group).map((o) => Math.hypot(o.p[0] - g.p[0], o.p[2] - g.p[2])))).toBeLessThan(13); });
 
   it.each(PLACES)('%s: whoever runs after the one that laughs at them runs into the others', (_n, ids, at) => {
     let traps = 0, close = 0, together = 0, gone = 0, scatters = 0; for (let k = 0; k < 5; k++) {

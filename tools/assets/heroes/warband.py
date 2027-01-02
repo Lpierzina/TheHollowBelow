@@ -1,4 +1,4 @@
-"""The women of the deep warbands: Thornshot and Pot-Helm (goblins), Warbraid, Skullmother and the Pit Champion (orcs).
+"""The deep warbands: Thornshot and Pot-Helm (goblins), Warbraid, Skullmother and the Pit Champion (orcs), and the longbow hunters of the same clan.
 
 They stand on the same skeleton and the same construction as the heroes, so they wear real cloth and move with the heroes' clips; what makes
 them goblins and orcs is sculpted here: long ears, tusks, green skins, war paint. SCALE brings each to her height in the game.
@@ -10,13 +10,13 @@ from wear import Env, plate, PI, noise3, uniform
 from bake import Build, FLAT
 from scipy.spatial import cKDTree
 
-NAMES = ('thornshot', 'pothelm', 'warbraid', 'skullmother', 'champion')
-SCALE = dict(thornshot=.865, pothelm=.90, warbraid=1.0, skullmother=.985, champion=1.02)
+NAMES = ('thornshot', 'pothelm', 'warbraid', 'skullmother', 'champion', 'longbow')
+SCALE = dict(thornshot=.865, pothelm=.90, warbraid=1.0, skullmother=.985, champion=1.02, longbow=1.02)
 QUAL = dict(quality=dict(color=84, normal=82, orm=74, emit=80))
 LEATHER, DARK, CLOTH, STEEL, BONE = ((.075, .040, .022), .6, 0), ((.028, .019, .014), .6, 0), ((.16, .12, .08), .9, 0), ((.20, .19, .18), .42, 1), ((.52, .45, .32), .6, 0)
 FLAT.update({'f_' + k: v for k, v in dict(skin=((.17, .21, .07), .5, 0), eye=((.6, .45, .1), .1, 0), vest=LEATHER, dark=DARK, strap=LEATHER, cloth=CLOTH, cloth2=((.22, .05, .03), .9, 0), boot=DARK, sole=((.015, .012, .01), .8, 0), iron=STEEL, brass=((.32, .20, .08), .4, 1), bone=BONE, horn=((.16, .11, .07), .55, 0), fur=((.10, .065, .04), .95, 0), twine=((.30, .22, .12), .9, 0),
                                   wood=((.14, .085, .045), .7, 0), pot=((.10, .095, .09), .4, 1), copper=((.30, .13, .06), .4, 1), feather=((.10, .16, .12), .9, 0), feather2=((.34, .10, .04), .9, 0), red=((.30, .03, .02), .8, 0), hide=LEATHER).items()})
-SKIN = {'thornshot': ('#76833f', '#8d5a3a', '#3a4322', '#7c453d'), 'pothelm': ('#7f7b3a', '#955a35', '#443f1d', '#7c4737'), 'warbraid': ('#6b8058', '#8d6650', '#34442f', '#6e4741'), 'skullmother': ('#74805f', '#8a5d4c', '#3a4230', '#6c3a38'), 'champion': ('#5b7549', '#86603f', '#2b3c25', '#5f4238')}
+SKIN = {'thornshot': ('#76833f', '#8d5a3a', '#3a4322', '#7c453d'), 'pothelm': ('#7f7b3a', '#955a35', '#443f1d', '#7c4737'), 'warbraid': ('#6b8058', '#8d6650', '#34442f', '#6e4741'), 'skullmother': ('#74805f', '#8a5d4c', '#3a4230', '#6c3a38'), 'champion': ('#5b7549', '#86603f', '#2b3c25', '#5f4238'), 'longbow': ('#5f6f42', '#7d5f3c', '#2e3a22', '#54402f')}
 
 
 # --- bodies -------------------------------------------------------------------------------------------------------------
@@ -188,9 +188,9 @@ def press(m, mask, z0):
 def warp(o, hi, sk): hi.a['paint'] = np.zeros(len(hi.v)) if 'paint' not in hi.a else hi.a['paint']
 
 
-def mohawk(o, hi):
+def mohawk(o, hi, tone=('thornshot', '#1a0d08', '#5a2412', '#b4521e', 4), plumes=('feather2', 'feather'), line=(40, 22, 6, -40, 3), brow=.0075):
     """Ragged crest from brow to nape, bound every few fingers with twine; the sides are shorn."""
-    B, b, J = o.B, o.b, o.J; rg = np.random.default_rng(12); sc = o.scalp(); cards = []; line = hair.hairline(40, 22, 6, -40, 3); az_el = [(0, e) for e in np.linspace(40, 90, 9)] + [(180, e) for e in np.linspace(84, -22, 17)]; cen = np.array([sc.at(a, e) for a, e in az_el]); nn = nrm(cen - sc.c); tg = nrm(np.gradient(cen, axis=0)); n = len(cen); H = np.interp(np.linspace(0, 1, n), [0, .12, .35, .6, .85, 1], [.070, .125, .150, .140, .115, .10])
+    B, b, J = o.B, o.b, o.J; rg = np.random.default_rng(12); sc = o.scalp(); cards = []; line = hair.hairline(*line); az_el = [(0, e) for e in np.linspace(40, 90, 9)] + [(180, e) for e in np.linspace(84, -22, 17)]; cen = np.array([sc.at(a, e) for a, e in az_el]); nn = nrm(cen - sc.c); tg = nrm(np.gradient(cen, axis=0)); n = len(cen); H = np.interp(np.linspace(0, 1, n), [0, .12, .35, .6, .85, 1], [.070, .125, .150, .140, .115, .10])
     for i in range(n):
         for j in range(8):
             x = (j - 3.5) / 3.5; sd = np.array([1., 0, 0]); p = cen[i] + sd * x * .020 + tg[i] * rg.uniform(-.012, .012); u = nrm(nn[i] + sd * x * .10 + tg[i] * (.30 + rg.uniform(-.12, .22)) + rg.normal(0, .06, 3)); L = H[i] * rg.uniform(.72, 1.12); q = [p - nn[i] * .004]
@@ -201,10 +201,10 @@ def mohawk(o, hi):
         c = cen[i] + nn[i] * H[i] * .30 + tg[i] * .008; a = np.linspace(0, 4 * 2 * PI, 60); tw.append(geo.tube(c + np.outer(np.cos(a) * .029, [1, 0, 0]) + np.outer(np.sin(a) * .036, tg[i]) + np.outer(np.linspace(-.009, .009, 60), nn[i]), .0027, 5))
     # feathers behind the left ear, rings in the ears
     p = sc.at(118, 30); nr = nrm(p - sc.c)
-    for i, (a, L_) in enumerate(((.35, .15), (.05, .18), (-.3, .13))): d = nrm(np.array([.55, .45 + a, -.75])); F = R.frame(d, z=nrm([.8, .1, .5])); b.add(f'feather{i}', feather(L_, .030, -.02, i).xf(F, p + nr * .006), o.m['feather2' if i == 1 else 'feather'], None, w='head', lo=feather(L_, .030, -.02, i).xf(F, p + nr * .006))
+    for i, (a, L_) in enumerate(((.35, .15), (.05, .18), (-.3, .13))): d = nrm(np.array([.55, .45 + a, -.75])); F = R.frame(d, z=nrm([.8, .1, .5])); b.add(f'feather{i}', feather(L_, .030, -.02, i).xf(F, p + nr * .006), o.m[plumes[0] if i == 1 else plumes[1]], None, w='head', lo=feather(L_, .030, -.02, i).xf(F, p + nr * .006))
     rings(o, ((1, .55), (1, .70), (-1, .62)))
-    bro, cur = hair.brows(B, hi, thick=.0075, height=-.0045, arch=.55, tint=.7, angle=.22); mask = lambda v: np.maximum(sstep(.034, .020, np.abs(v[:, 0])) * hair.scalp_mask(sc, hair.hairline(41, 41, 41, -34, 0), 4.)(v), hair.scalp_mask(sc, line, 9.)(v) * .42); head.paint_masks(B, hi, scalp=mask, brow=cur); hi.a['paint'] = np.zeros(len(hi.v))
-    tex = hair.atlas('thornshot', '#1a0d08', '#5a2412', '#b4521e', 4); mt = hair.hair_material('thornshot', tex); m1 = hair.merge(cards + [bro, hair.lash_cards(B, .15)]); return [(m1, hair.skin_w(B, m1), mt, 'hair')]
+    bro, cur = hair.brows(B, hi, thick=brow, height=-.0045, arch=.55, tint=.7, angle=.22); mask = lambda v: np.maximum(sstep(.034, .020, np.abs(v[:, 0])) * hair.scalp_mask(sc, hair.hairline(41, 41, 41, -34, 0), 4.)(v), hair.scalp_mask(sc, line, 9.)(v) * .42); head.paint_masks(B, hi, scalp=mask, brow=cur); hi.a['paint'] = np.zeros(len(hi.v))
+    tex = hair.atlas(*tone); mt = hair.hair_material(tone[0], tex); m1 = hair.merge(cards + [bro, hair.lash_cards(B, .15)]); return [(m1, hair.skin_w(B, m1), mt, 'hair')]
 
 
 def rings(o, spec, r=.0085, mat='brass'):
@@ -526,6 +526,41 @@ def sidehair(o, hi):
     bro, cur = hair.brows(B, hi, thick=.0105, height=-.0055, arch=.30, tint=.85, angle=.20); full = hair.hairline(40, 20, -2, -42, 4); mk = lambda v: np.maximum(hair.scalp_mask(sc, line)(v), hair.scalp_mask(sc, full, 9.)(v) * .50); head.paint_masks(B, hi, scalp=mk, brow=cur); v = hi.v; ey = B.eyes['r'][0]
     d = np.abs((v[:, 0] - ey[0]) - .30 * (v[:, 1] - ey[1])); hi.a['scar'] = sstep(.0030, .0008, d) * sstep(-.050, -.044, v[:, 1] - ey[1]) * sstep(.046, .040, v[:, 1] - ey[1]) * (v[:, 2] > J['head'][2]) * (np.abs(v[:, 1] - ey[1]) > .010); hi.a['paint'] = np.zeros(len(v))
     tex = hair.atlas('champion', '#1c0c08', '#54210f', '#8a3d1c', 27); mt = hair.hair_material('champion', tex); m1 = hair.merge(cards + pl + [bro, hair.lash_cards(B, .15)]); return [(m1, hair.skin_w(B, m1), mt, 'hair')]
+
+
+# --- the longbow hunters ------------------------------------------------------------------------------------------------
+def longbow(flat=False):
+    """Bare arms, a long hide coat slit for walking, a wolfskin over the bow shoulder, a strap of trophies, and a quiver that holds shafts as long as a leg."""
+    m = orc_mats(); o = Woman('longbow', .47, m, (.050, (.66, .44, -.60), .32, .0), coat=([.19, .19], [.19, .19]), fx=(.10, .095)); B, b, J, hp, ch, nk = o.B, o.b, o.J, o.hp, o.ch, o.nk
+    o.shorts('dark', .70, .05, 1100); ce = boots(o, .74, 'hide', (.22, .44), off=.011, wrinkle=1.1, slim=.15); o.torso(.0115, 2, 16); env, ty = o.env, o.ty
+    sh = settle(o, o.vest(arm=-.004, neck=.088, hip=-.05, crease=.0032), .005); b.add('jerkin', geo.shell(sh, .005, .015), m['vest'], 1700)
+    # a breastplate of hide scales, row over row, and a strap of bones and teeth from the left shoulder to the right hip
+    ce_ = Env(geo.bvh(o.core), [0, hp[1] - .1, hp[2] - .012], [0, nk[1], nk[2] - .02], [0, 0, 1.], smooth=(3, 4), convex=.45).clear(.002, 1, .9)
+    for i in range(5):
+        y = ch[1] + .145 - i * .070; w_ = 1.10 - .03 * i; b.add(f'scales{i}', plate(ce_, (-w_, w_), (ty(y - .088), ty(y)), .0130 + .0016 * (4 - i), .0045, lambda u, v, i=i: np.minimum(1 - np.abs(u) ** 9, v - .34 * np.abs(np.sin((u * 3.5 + .5 * (i % 2)) * PI)) ** 2.2 + .015), lambda u, v, i=i: .0060 * (1 - v) + .0030 * np.abs(np.cos((u * 3.5 + .5 * (i % 2)) * PI)) * (1 - v), n=(110, 18)), m['hide'], 620)
+    tr = geo.bvh(*[p.hi for p in b.parts if p.name.startswith(('scales', 'jerkin'))], o.core); cy = ch[1] + .02; ps = wear.hull_strap([p.hi for p in b.parts if p.name.startswith(('scales', 'jerkin'))] + [o.core], np.array([0, cy, hp[2]]), nrm(np.array([.66, .75, .04])), .050, .007, .004); b.add('baldric', ps[0], m['strap'], 420)
+    pc = ps[0].v; fr = pc[pc[:, 2] > hp[2] + .03]; k_ = np.argsort(fr[:, 0]); xs = np.linspace(fr[:, 0].min() + .05, fr[:, 0].max() - .05, 7); tg = []; ax = nrm(np.array([.75, -.66, 0]))
+    for i, x in enumerate(xs): q = fr[np.argsort(np.abs(fr[:, 0] - x))[:60]]; p = q[np.argmax(q[:, 2])].copy(); p[1] = q[:, 1].mean() - .012; L_ = .046 + .012 * (i % 3 == 1); c = geo.spline(np.array([p + [0, .006, .004], p + [.002, -L_ * .5, .012], p + [.006 * (1 if i % 2 else -1), -L_, .005]]), 12); tg.append(geo.tube(c, 1., 9, scale=np.interp(np.linspace(0, 1, 12), [0, .2, 1], [.0075, .0085, .0008])[:, None]))
+    b.add('trophies', geo.join(tg), m['bone'], 420)
+    # belt, the long coat in four tails, a second layer of cloth under it, quiver behind the right hip, knives at both
+    pa, N = o.belt([o.core, sh], hp[1] + .060, 'strap', .062, .010, .010, tris=420, bk=dict(w=.082, h=.078, r=.0065, mat='iron', tris=260)); HW = uniform(B, hips=1.); se = o.skirt_env([o.core], hp[1] + .060, .56, .16, rmax=.5); sw = wear.skirt_w(B, .05, .06, .95, .09, .45)
+    b.add('kilt', plate(se, (-PI, PI), (.0, .60), .006, .004, lambda u, v: 1 - v - .06 * (.5 + .5 * np.sin(u * 23)) - .05 * np.sin(u * 47), lambda u, v: -.006 * v + .005 * sstep(.05, .9, v) * np.cos(u * 21), n=(130, 26), close=True, inner=None), m['cloth'], 1200, w=sw)
+    for i, (a, h_, y1_) in enumerate(((.62, .56, .90), (-.62, .56, .86), (2.20, .92, 1.0), (-2.20, .92, .97))): b.add(f'tail{i}', plate(se, (a - h_, a + h_), (.0, y1_), .022 + .003 * (i % 2), .0055, lambda u, v, i=i: np.minimum(1 - np.abs(u) ** 5 - .01, 1 - v - .07 * (.5 + .5 * np.sin(u * 11 + i)) * (.4 + np.abs(u)) - .03 * np.sin(u * 31 + i)), lambda u, v: .014 * v + .008 * sstep(.1, .9, v) * np.cos(u * 7), n=(44, 50), inner=None), m['hide'], 560, w=sw)
+    quiver(o, [-.80, 0, -.62], pa, N, 7, .02, .58, .058, lean=(.16, .20), off=.064, over=.23)
+    for sd, k in (('l', 1), ('r', -1)):
+        so_, sF = {x[0]: x for x in R.sockets(B.h, **WSOCK)}['sock_hip_' + sd][2:4]; sc_ = wear.scabbard(.27, .046, .020, None, 3); [b.add(f'sheath_{q}_{sd}', sc_[q].xf(sF, so_ + sF @ np.array([0, .070, 0])), m[mt], tr_, w=HW) for q, mt, tr_ in (('body', 'dark', 190), ('fit', 'iron', 260), ('wrap', 'strap', 110))]; i = wear.at_angle(pa, N, [k, 0, .05]); p0 = pa[i] + N[i] * .006; p1 = so_ + sF @ np.array([0, .090, 0]) + [.008 * k, 0, 0]; q_ = geo.spline(np.array([p0 + [0, .012, 0], p0 + [.006 * k, -.02, 0], p1 + [.006 * k, .02, 0], p1]), 14); b.add(f'frog_{sd}', wear.strap(q_, np.tile([k, 0, 0.], (14, 1)), .030, .004), m['strap'], 90, w=HW)
+    # bare arms: a long laced bracer on the bow side, wraps on the other, an iron band round the upper arm
+    for sd in 'lr':
+        e = limb(o, sd, rmax=.12); b.add('bracer_' + sd, plate(e, (0, 2 * PI), (.14 if sd == 'l' else .44, .95), .0045, .0050, n=(44, 24), close=True), m['dark' if sd == 'l' else 'hide'], 380, w='forearm_' + sd)
+        if sd == 'l': b.add('armplate', plate(e, (-1.2, 1.2), (.20, .90), .0130, .0050, lambda u, v: np.minimum(1 - np.abs(u) ** 6, 1 - np.abs(v * 2 - 1) ** 7), lambda u, v: .006 * np.exp(-(u / .12) ** 2), n=(34, 30)), m['bone'], 320, w='forearm_l')
+        for t in (.30, .55, .80) if sd == 'l' else (.56, .80): p = e.p(np.arange(36) * 2 * PI / 36, np.full(36, t), .0105); b.add(f'armstrap{t}_{sd}', wear.strap(p, nrm(e.out(p)), .018, .0035, True), m['strap'], 130, w='forearm_' + sd)
+        c = ce[sd]; b.add('greave_' + sd, plate(c, (-.95, .95), (.20, .66), .0125, .0050, lambda u, v: np.minimum(1 - np.abs(u) ** 5, np.minimum(1 - v - .16 * np.abs(u) ** 2, v - .10 * np.abs(u) ** 2)), lambda u, v: .010 * np.exp(-(u / .14) ** 2), n=(36, 40)), m['bone' if sd == 'l' else 'dark'], 380, w='calf_' + sd)
+    ua = limb(o, 'r', 'upperarm', 'forearm', rmax=.14); p = ua.p(np.arange(40) * 2 * PI / 40, np.full(40, .52), .0045); b.add('armring', geo.sweep(p, geo.rrect(.034, .007, .003, 2), nrm(ua.out(p)), True), m['iron'], 260, w='upperarm_r')
+    sk = skin_of('longbow', age=.55, grime=.7, lip_amt=.35, makeup=0., paint='#d8d2bd'); hi = o.face(sk, head.eye_material('f_eye', '#b5951f', '#f0d04a', sclera='#d9cda8')); o.tusks('bone', .040, .0082, .66, .34, 'iron', ('r', .55)); o.bare(sk, 4800)
+    # the wolfskin: a roll round the neck and down over the bow shoulder
+    cw = geo.fuse(wear.cowl(nk + [0, -.034, .004], 2, .132, (.012, -.026), .066, (.046, .034), 3, grow=.018), .0040, 3); b.add('collar', cw, m['dark'], 800, w=lambda p: neckw(B, p, .2), auto=True); rg = np.random.default_rng(8); q = cw.v; N_ = geo.vnormals(cw); on = (N_[:, 1] > -.55) & (((q - nk) * [1, 0, 1] * N_).sum(1) > -.01); fc = tufts(o, q[on], N_[on], 'wolffur', ('#17130f', '#453c33', '#8c8172'), rg, 1500, 13, L=(.055, .105), w=.012, down=.85, lift=.55, strips=(1, 2, 2))
+    hr = mohawk(o, hi, ('longbow', '#0d0a08', '#231914', '#4a382a', 6), ('feather2', 'feather2'), (40, 26, 8, -40, 3), .0150); ey = B.eyes['l'][0]; v = hi.v; x = np.abs(v[:, 0]); hi.a['paint'] = (sstep(.0085, .0060, np.abs(v[:, 1] - ey[1] + .004)) * sstep(.060, .050, x) + sstep(.0040, .0028, np.abs(x - .030 - .10 * (ey[1] - v[:, 1]))) * (v[:, 1] < ey[1]) * (v[:, 1] > ey[1] - .062)).clip(0, 1) * (v[:, 2] > J['head'][2])
+    return o.done(hr + [(fc[0], neckw(B, fc[0].v, .2), fc[2], 'fur')], **WSOCK)
 
 
 def build(name, flat=False): return globals()[name](flat)

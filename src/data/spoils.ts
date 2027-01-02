@@ -34,3 +34,5 @@ export const FIRE = { time: 3, share: 0.5 };
 /** How much of each blow comes back as health. */
 export const DRINK = 0.07;
 export const PIT = { poise: 1.5, crack: 1.5, plus: 0.05 };
+/** What one more of the same kind adds to the damage of every blow. */
+export const WHET = 0.06;
