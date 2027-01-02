@@ -1,6 +1,6 @@
 import { Color, NoToneMapping, PCFShadowMap, PointLight, Vector3, WebGLRenderer } from 'three';
 import type { BufferGeometry, InstancedMesh, Light } from 'three';
-import { INTERACTS } from '../world/entities.ts';
+import { INTERACTS, type HeroId } from '../world/entities.ts';
 import type { Placed } from '../world/props.ts';
 import type { TerrainChunk } from '../world/terrain.ts';
 import { damp } from '../sim/math.ts';
@@ -8,6 +8,7 @@ import type { SimEvent } from '../sim/events.ts';
 import type { Physics } from '../sim/physics.ts';
 import type { Sim } from '../sim/sim.ts';
 import { ActorsView, CharacterLibrary } from './actors.ts';
+import { SpoilsView } from './spoils.ts';
 import { CameraRig, type LookInput } from './camera.ts';
 import { Dynamics } from './dynamics.ts';
 import { Effects } from './fx/fx.ts';
@@ -32,7 +33,7 @@ export class Stage {
   }
   async load(terrain: TerrainChunk[], placed: Placed[], phys: Physics, step: (label: string, f: number) => void): Promise<void> {
     await this.world.load(terrain, placed, step); const s = this.world.scene; this.dyn = new Dynamics(this.world, placed); this.fx = new Effects(this.q.particles, spriteSheet(), this.world.kit, 3); this.fx.shield = (a) => this.actors.shield(a); this.rig = new CameraRig(phys, this.w / this.h); this.hall = new Hall(this.world, this.chars, this.q); this.vista = new FungalVista(this.world); s.add(this.vista.disc);
-    const l = this.lantern; l.castShadow = this.q.lantern > 0; l.shadow.mapSize.set(this.q.lantern || 128, this.q.lantern || 128); l.shadow.bias = -0.003; l.shadow.normalBias = 0.06; l.shadow.radius = 2; l.shadow.camera.near = 0.12; l.shadow.autoUpdate = false; s.add(l, this.fill, this.actors.group, this.dyn.group, this.fx.group);
+    const l = this.lantern; l.castShadow = this.q.lantern > 0; l.shadow.mapSize.set(this.q.lantern || 128, this.q.lantern || 128); l.shadow.bias = -0.003; l.shadow.normalBias = 0.06; l.shadow.radius = 2; l.shadow.camera.near = 0.12; l.shadow.autoUpdate = false; s.add(l, this.fill, this.spoils.group, this.actors.group, this.dyn.group, this.fx.group);
     this.setOptions(this.opt); this.resize(this.w, this.h);
   }
   setOptions(o: StageOptions): void { this.opt = o; this.pipe.look.bright = o.brightness; if (this.rig) { this.rig.fov = o.fov; this.rig.shakeScale = o.shake; } if (o.quality !== this.q.name) { /* texture sizes and pools need a reload; the rest changes live */ this.q = QUALITY[o.quality]; this.pipe.setQuality(this.q); this.actors.setQuality(this.q); this.world.setQuality(this.q); this.lantern.castShadow = this.q.lantern > 0; } this.resize(this.w, this.h); }
@@ -44,7 +45,7 @@ export class Stage {
    * Everything in the world is drawn once, a single triangle of each, so that turning a corner later never stalls on something new.
    */
   async warm(): Promise<void> {
-    if (this.warmed === this.q.name) return; const g = this.gl, s = this.world.scene, undo: (() => void)[] = [], cut = new Set<BufferGeometry>(); this.world.sun.visible = true; this.actors.lineUp(true); this.fx.lineUp(true);
+    if (this.warmed === this.q.name) return; const g = this.gl, s = this.world.scene, undo: (() => void)[] = [], cut = new Set<BufferGeometry>(); this.world.sun.visible = true; this.actors.lineUp(true, this.hero ?? undefined); this.fx.lineUp(true); if (this.hero) this.spoils.lineUp(true, this.hero);
     s.traverse((o) => {
       if ((o as Light).isLight) return; if (!o.visible) { o.visible = true; undo.push(() => { o.visible = false; }); } if (o.frustumCulled) { o.frustumCulled = false; undo.push(() => { o.frustumCulled = true; }); }
       const m = o as InstancedMesh, geo = m.geometry as BufferGeometry | undefined; if (m.isInstancedMesh) { const n = m.count; m.count = Math.min(1, n); undo.push(() => { m.count = n; }); }
@@ -52,9 +53,9 @@ export class Stage {
     });
     const lamps = [this.world.sun, this.lantern].map((l) => l.shadow), auto = lamps.map((l) => l.autoUpdate);
     try { g.setRenderTarget(this.pipe.target); await g.compileAsync(s, this.rig.cam); for (const l of lamps) l.autoUpdate = l.needsUpdate = true; g.setRenderTarget(this.pipe.target); g.render(s, this.rig.cam); this.warmed = this.q.name; } catch { /* prepared on demand instead */ }
-    lamps.forEach((l, i) => { l.autoUpdate = auto[i]; l.needsUpdate = true; }); for (const f of undo) f(); this.actors.lineUp(false); this.fx.lineUp(false); g.setRenderTarget(null);
+    lamps.forEach((l, i) => { l.autoUpdate = auto[i]; l.needsUpdate = true; }); for (const f of undo) f(); this.actors.lineUp(false); this.fx.lineUp(false); if (this.hero) this.spoils.lineUp(false, this.hero); g.setRenderTarget(null);
   }
-  private warmed = '';
+  private warmed = ''; /** Who is being played: the plundered weapons are made for their hands. */ hero: HeroId | null = null; readonly spoils = new SpoilsView(this.chars);
   /** Size of the picture that is actually drawn. */
   get pixels(): { w: number; h: number } { const c = this.gl.domElement; return { w: c.width, h: c.height }; }
   /** Extra factor on the render scale, driven by measured frame time. */
@@ -74,7 +75,7 @@ export class Stage {
     this.actors.update(sim, alpha, g, { camPitch: rig.pitch }, { npcs: world.isVisible('stonehaven') || world.isVisible('camp') || this.frame < 3 });
     for (const p of this.actors.struck.splice(0)) { fx.parts.burst({ n: 14, x: p.x, y: p.y, z: p.z, v: 2.6, vy: 1.6, g: 9, life: 0.45, size: 0.02, cell: 2, stretch: 0.5, c: [1, 0.62, 0.22], add: true }); this.heard?.({ t: 'sfx', id: 'amb_hammer', x: p.x, y: p.y, z: p.z, vol: 0.7 }); }
     rig.update(sim, alpha, dt, look, fx.shake); const cam = rig.cam; this.actors.clearView(sim, cam.position, dt); CameraRig.at(a, alpha, this.v); world.update(cam, this.v, dt, rig.cut || this.frame < 3);
-    this.dyn.update(sim, g, fx.parts, cam.position); fx.update(sim, this.actors, g, alpha); this.ambient(sim, g, cam.position);
+    this.dyn.update(sim, g, fx.parts, cam.position); fx.update(sim, this.actors, g, alpha); this.spoils.update(sim, g, fx.parts, cam.position); this.spoils.aura(sim, this.actors, g, fx.parts, cam.position); this.ambient(sim, g, cam.position);
     this.light(sim, alpha, dt);
     // senses, wounds and grading
     const sense = sim.control === 'companion' ? sim.comp.senseAmt : 0; L.sense = sense; U.uSense.value = sense; U.uSenseTint.value.setRGB(...({ fen: [1.05, 0.92, 0.72], onyx: [0.8, 0.95, 1.2], bristle: [1.1, 0.86, 0.7], rune: [0.78, 0.9, 1.22] } as Record<string, [number, number, number]>)[sim.comp.def.id]);

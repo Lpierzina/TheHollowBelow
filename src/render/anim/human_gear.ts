@@ -21,10 +21,10 @@ export class HumanGear {
   private readonly staff: boolean; private readonly hips: Object3D | null; private tilt = 0; private readonly w = new Quaternion();
   private readonly p = new Vector3(); private readonly q = new Quaternion(); private readonly r = new Quaternion(); private readonly d = new Vector3(); private readonly up = new Vector3(0, 1, 0);
 
-  constructor(rig: HumanRig, style: HumanStyle, gear: Object3D, tier: number) {
+  constructor(rig: HumanRig, style: HumanStyle, gear: Object3D, tier: number, made = '') {
     this.staff = style === 'elara'; this.hips = rig.root.getObjectByName('hips') ?? null;
     for (const n of ['sock_hand_r', 'sock_hand_l', 'sock_back', 'sock_hip_l', 'sock_hip_r', 'sock_lantern']) this.socks[n] = rig.root.getObjectByName(n) ?? null;
-    const add = (key: string, name: string) => { const src = (tier > 1 ? gear.getObjectByName(name + '_t2') : null) ?? gear.getObjectByName(name); if (!src) return; const node = src.clone(); node.position.set(0, 0, 0); node.quaternion.identity(); this.items[key] = { node, at: '' }; };
+    const add = (key: string, name: string) => { const src = (made ? gear.getObjectByName(`${name}_${made}`) : null) ?? (tier > 1 ? gear.getObjectByName(name + '_t2') : null) ?? gear.getObjectByName(name); if (!src) return; const node = src.clone(); node.position.set(0, 0, 0); node.quaternion.identity(); this.items[key] = { node, at: '' }; };
     if (style === 'kael') { add('main', 'kael_sword'); add('bow', 'kael_bow'); add('arrow', 'kael_arrow'); }
     if (style === 'nyra') { add('main', 'nyra_blade'); add('off', 'nyra_blade'); add('knifeR', 'nyra_knife'); add('knifeL', 'nyra_knife'); }
     if (style === 'bram') { add('main', 'bram_hammer'); add('off', 'bram_shield'); }

@@ -39,7 +39,7 @@ export interface HumanAnimator extends Animator {
   /** Called on every foot plant with the world position and an intensity 0..1. */
   onStep: ((foot: 0 | 1, x: number, y: number, z: number, strength: number) => void) | null;
   /** Clones the weapons this hero uses out of the gear scene and keeps them on the right sockets. tier 2 uses `*_t2` nodes when present. */
-  equip(gear: Object3D, tier?: number): void;
+  equip(gear: Object3D, tier?: number, made?: string): void;
   /** A copy of something carried, for when it leaves the hand. */
   spare(key: string): Object3D | null;
   /** Diagnostics: contact weight 0..1 and lock mode (0 free, 1 planted, 2 stepping, 3 gait stance) of the left (0) / right (1) foot. */
@@ -137,7 +137,7 @@ class Impl implements HumanAnimator {
   }
 
   spare(key: string): Object3D | null { return this.gear?.copy(key) ?? null; }
-  equip(gear: Object3D, tier = 1): void { this.gear?.dispose(); this.gear = new HumanGear(this.rig, this.style, gear, tier); }
+  equip(gear: Object3D, tier = 1, made = ''): void { this.gear?.dispose(); this.gear = new HumanGear(this.rig, this.style, gear, tier, made); }
 
   footState(i: number): Foot { return this.feet[i]; }
 

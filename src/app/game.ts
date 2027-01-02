@@ -114,7 +114,7 @@ export class Game implements UIHost {
   private async enter(make: () => Sim, title: string): Promise<void> {
     if (this.busy) return; this.busy = true; this.input.setPlaying(false); this.ui.show('loading', title); this.mode = 'boot'; this.drop();
     try {
-      await frame(); const s = make(); s.difficulty = DIFFICULTY[this.settings.game.difficulty]; this.ui.progress('Lighting the lantern', 0.3); await this.stage.chars.load([s.hero.def.id, s.comp.def.id, 'elder', 'smith', 'merchant', 'miner', 'skitterer', 'stalker', 'crawler', 'goblin', 'orc', 'warden', 'thornshot', 'pothelm', 'warbraid', 'skullmother', 'champion']); this.ui.progress('Checking the ropes', 0.8); await this.audio.ready(); await this.stage.warm();
+      await frame(); const s = make(); s.difficulty = DIFFICULTY[this.settings.game.difficulty]; this.ui.progress('Lighting the lantern', 0.3); this.stage.hero = s.hero.def.id; await this.stage.chars.load([s.hero.def.id, s.comp.def.id, 'spoils_' + s.hero.def.id, 'elder', 'smith', 'merchant', 'miner', 'skitterer', 'stalker', 'crawler', 'goblin', 'orc', 'warden', 'thornshot', 'pothelm', 'warbraid', 'skullmother', 'champion']); this.ui.progress('Checking the ropes', 0.8); await this.audio.ready(); await this.stage.warm();
       this.sim = s; this.stage.rig.fixed = null; this.stage.rig.reset(s.actor.yaw); this.input.setPlaying(false); await frame(); this.stage.render(s, 1, 0, IDLE, true); this.ui.progress('Down we go', 1); await frame(); this.mode = 'play'; this.last = performance.now(); this.ui.show('play'); this.audio.unlock();
     } catch (e) { console.error(e); this.ui.fail('The way down is blocked', 'The expedition could not start. Reload the page and try again.'); } finally { this.busy = false; }
   }

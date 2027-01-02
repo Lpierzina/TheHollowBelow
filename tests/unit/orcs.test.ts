@@ -70,7 +70,7 @@ describe('the orc guards', () => {
 describe('the vault', () => {
   it('stays shut until both guards are down, then pays out once and for good', () => {
     let s = at(ROAD); s.god = true; const [a, b] = meet(s, GATE); run(s, 0.6); expect(world.nav.path('human', s.hero.p, IN).complete && !world.nav.path('human', s.hero.p, IN).blocked).toBeFalsy();
-    fell(s, a); expect(s.has('vault_key')).toBe(false); fell(s, b); expect(s.items.vault_key).toBe(1); run(s, 5); place(s, GATE); use(s, 'vault_unlock', 5); expect(s.has('vault_open')).toBe(true); expect(world.nav.path('human', s.hero.p, IN).blocked).toBeFalsy();
+    fell(s, a); expect(s.has('vault_key')).toBe(false); fell(s, b); expect(s.items.vault_key).toBe(1); run(s, 5); expect(s.spoils.lying.map((l) => l.id)).toEqual(['ember']); { const l = s.spoils.lying[0]; place(s, { x: l.p.x, y: l.p.y, z: l.p.z }); use(s, 'spoil_ember'); expect(s.spoils.wield).toBe('ember'); } place(s, GATE); use(s, 'vault_unlock', 5); expect(s.has('vault_open')).toBe(true); expect(world.nav.path('human', s.hero.p, IN).blocked).toBeFalsy();
     const was = { ...s.items }, hp = s.hero.maxHp, dmg = s.bonus('damage'), xp = s.xp; place(s, IN); use(s, 'vault_chest'); expect(s.items.war_belt).toBe(1); expect(s.hero.maxHp).toBeGreaterThanOrEqual(hp + 35); expect(s.bonus('damage')).toBeCloseTo(dmg + 0.15); expect(s.xp).toBeGreaterThan(xp);
     for (const [k, n] of Object.entries(RECIPES.weapon_t2.cost)) expect(s.items[k] - (was[k] ?? 0), k).toBeGreaterThanOrEqual(n); expect(s.items.draught).toBe(8); run(s, 1); expect(s.prompt?.id).not.toBe('vault_chest');
     // and all of it survives a reload

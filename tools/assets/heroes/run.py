@@ -7,6 +7,8 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../public/
 
 def main():
     n = sys.argv[1]; flat = '--flat' in sys.argv; blk.reset()
+    if n.startswith('spoils_'):
+        import gear; k = int(sys.argv[sys.argv.index('--size') + 1]) if '--size' in sys.argv else 1536; return gear.build(flat, sys.argv[sys.argv.index('--flat') + 1] if flat else (sys.argv[sys.argv.index('--out') + 1] if '--out' in sys.argv else f'{OUT}/{n}.glb'), (k,), False, n[7:])
     if n in ('gear', 'wargear'):
         import gear; k = int(sys.argv[sys.argv.index('--size') + 1]) if '--size' in sys.argv else 2048; return gear.build(flat, sys.argv[sys.argv.index('--flat') + 1] if flat else (sys.argv[sys.argv.index('--out') + 1] if '--out' in sys.argv else f'{OUT}/{n}.glb'), (k, k), n == 'wargear')
     WB = ('thornshot', 'pothelm', 'warbraid', 'skullmother', 'champion')

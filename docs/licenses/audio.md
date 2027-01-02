@@ -10,6 +10,7 @@ calculated in the browser by `src/audio/rooms.ts`.
 | `sfx_foley.mp3`, `sfx_combat.mp3`, `sfx_world.mp3`, `sfx_moves.mp3`, `sfx_ui.mp3` | `sfx_world.py` |
 | `sfx_life.mp3`, `sfx_goblin.mp3`, `sfx_orc.mp3`, `sfx_warden.mp3` | `sfx_life.py` |
 | `sfx_bouts.mp3` | `sfx_bouts.py` |
+| `sfx_spoils.mp3` | `sfx_spoils.py` |
 | `sfx_stones.mp3` | `sfx_world.py` (the pilgrims' stones and their echoes) |
 | `sfx_air.mp3`, `loops.mp3`, `water.mp3`, `bed_*.mp3` | `sfx_air.py` |
 | `mus_*.mp3`, `stg_*.mp3` | `score.py`, played by `instruments.py` |

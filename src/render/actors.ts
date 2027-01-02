@@ -13,6 +13,8 @@ import { travel } from '../sim/work.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { NpcView } from '../sim/story.ts';
 import { room } from './room.ts';
+import type { SpoilId } from '../data/spoils.ts';
+import type { HeroId } from '../world/entities.ts';
 import { createBristleAnimator } from './anim/bristle.ts';
 import { BLOWS, WORK, warlike } from './anim/human_style.ts';
 import { createCrawlerAnimator } from './anim/crawler.ts';
@@ -30,6 +32,7 @@ import { buffer } from './files.ts';
 import { createFur, FUR_PRESETS, type Fur } from './fur.ts';
 import { Hide } from './hide.ts';
 import { layered } from './layers.ts';
+import { sling, spoilNode } from './spoils.ts';
 import { lit } from './lit.ts';
 import type { Quality } from './quality.ts';
 import { glb } from './world/world.ts';
@@ -49,6 +52,7 @@ export class CharacterLibrary {
   }
   has(k: string): boolean { return this.src.has(WEARS[k] ?? k); }
   make(kind: string, q: Quality, tier = 1, hero = false): Model | null { const s = this.src.get(WEARS[kind] ?? kind); return s ? new Model(kind, s, this, q, tier, hero) : null; }
+  /** A plundered weapon made for a hero's hands, once `spoils_<hero>` has been loaded. */ spoil(h: HeroId, id: SpoilId): Object3D | null { return this.src.get('spoils_' + h)?.getObjectByName(spoilNode(h, id)) ?? null; }
   gearNode(name: string): Object3D | null { return this.gear?.getObjectByName(name) ?? null; }
 }
 
@@ -64,6 +68,8 @@ function smithTools(body: Object3D): [Object3D, Object3D] {
 const ON_ANVIL = new Vector3(0.268, 0.822, 0.556);
 
 const ONE_OF_EACH = { elder: 1, smith: 1, merchant: 1, miner: 1, skitterer: 1, stalker: 1, crawler: 1, goblin: 1, raider: 1, orc: 1, warden: 1, thornshot: 1, pothelm: 1, warbraid: 1, skullmother: 1, champion: 1 };
+/** What a better weapon has after its name. */
+const MADE = /_(t2|ember|red|storm|pit)$/;
 /** From where to where along the weapon it cuts, or hits. */
 const EDGES: Record<string, [number, number]> = { kael_sword: [0.3, 0.92], nyra_blade: [0.14, 0.56], bram_hammer: [0.42, 0.82], elara_staff: [0.45, 0.95], thorn_arrow: [0.3, 0.62], pot_cleaver: [0.1, 0.355], war_knife: [0.07, 0.315], skull_maul: [0.72, 0.96], pit_axe: [0.22, 0.43], pit_great: [0.56, 0.985] };
 /** The loader gives every part of a body a skeleton of its own, of the same bones: one for all of them goes to the card once a frame, not once for each part. */
@@ -81,17 +87,25 @@ export class Model {
   constructor(kind: string, src: Object3D, lib: CharacterLibrary, q: Quality, tier: number, hero: boolean) {
     this.kind = kind; this.view = restView(kind); this.root = new Group(); const body = cloneSkinned(src); oneSkeleton(body); body.name = kind; this.root.name = `actor:${kind}`; const style = HUMANS[kind], gear = new Set<Object3D>();
     // instances glow, flash and dissolve on their own, so each owns its materials
-    const mats = new Map<Material, Material>(); const own = (o: Object3D): void => o.traverse((n) => { const m = n as Mesh; if (!m.isMesh || (n as unknown as { isInstancedMesh?: boolean }).isInstancedMesh) return; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; const f = (x: Material) => { let c = mats.get(x); if (!c) { c = x.clone(); mats.set(x, c); } return c; }; m.material = Array.isArray(m.material) ? m.material.map(f) : f(m.material); });
+    const mats = this.mats; const own = this.own = (o: Object3D): void => o.traverse((n) => { const m = n as Mesh; if (!m.isMesh || (n as unknown as { isInstancedMesh?: boolean }).isInstancedMesh) return; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; const f = (x: Material) => { let c = mats.get(x); if (!c) { c = x.clone(); mats.set(x, c); } return c; }; m.material = Array.isArray(m.material) ? m.material.map(f) : f(m.material); });
     own(body); this.root.add(body);
     if (kind === 'warden') this.near.value = 4.2; if (kind === 'smith') { this.tools = smithTools(body); own(this.tools[0]); own(this.tools[1]); }
     if (style) {
-      const a = createHumanAnimator(body, style, lib.clips!); this.human = a; this.anim = a; const kit = warlike(style) ? lib.arms : style === 'npc' ? null : lib.gear; if (kit) { const g = kit.clone(true); g.traverse((n) => gear.add(n)); own(g); a.equip(g, tier); }
+      const a = createHumanAnimator(body, style, lib.clips!); this.human = a; this.anim = a; const kit = warlike(style) ? lib.arms : style === 'npc' ? null : lib.gear; if (kit) { const g = kit.clone(true); g.traverse((n) => gear.add(n)); own(g); a.equip(g, tier); this.kit = g; }
     } else this.anim = BEASTS[kind](body);
-    const seen = new Set<Material>(); const patch = (o: Object3D): void => o.traverse((n) => { const m = n as Mesh; if (!m.isMesh) return; for (const x of Array.isArray(m.material) ? m.material : [m.material]) { if (seen.has(x) || !(x as MeshStandardMaterial).isMeshStandardMaterial) continue; seen.add(x); layered(x, m.geometry); lit(x, { rim: hero ? 0.55 : 0.4, flash: this.flash, lift: kind === 'bristle' ? this.lift : undefined, ghost: hero ? undefined : this.ghost, dissolve: this.dissolve, nearFade: this.near, solid: this.solid }); } });
+    const seen = this.seen; const patch = (o: Object3D): void => o.traverse((n) => { const m = n as Mesh; if (!m.isMesh) return; for (const x of Array.isArray(m.material) ? m.material : [m.material]) { if (seen.has(x) || !(x as MeshStandardMaterial).isMeshStandardMaterial) continue; seen.add(x); layered(x, m.geometry); lit(x, { rim: hero ? 0.55 : 0.4, flash: this.flash, lift: kind === 'bristle' ? this.lift : undefined, ghost: hero ? undefined : this.ghost, dissolve: this.dissolve, nearFade: this.near, solid: this.solid }); } });
     const preset = FUR_PRESETS[kind as keyof typeof FUR_PRESETS]; if (preset) { const ms: SkinnedMesh[] = []; body.traverse((n) => { const s = n as SkinnedMesh; if (s.isSkinnedMesh && s.geometry.getAttribute('_fur')) ms.push(s); }); for (const s of ms) this.fur.push(createFur(s, { ...preset, shells: q.fur })); }
-    patch(body); for (const m of mats.values()) if (!seen.has(m) && (m as MeshStandardMaterial).isMeshStandardMaterial) lit(m, { rim: 0.35, flash: this.flash, ghost: hero ? undefined : this.ghost, dissolve: this.dissolve, nearFade: this.near, solid: this.solid });
+    patch(body); this.pal = hero; this.polish();
     if (!style) this.hide = Hide.of(kind, [...seen].filter((x) => (x as MeshStandardMaterial).isMeshStandardMaterial));
   }
+  private readonly mats = new Map<Material, Material>(); private readonly seen = new Set<Material>(); private readonly own: (o: Object3D) => void; private readonly kit: Object3D | null = null; private readonly pal: boolean;
+  /** Gear gets its light here, whenever some is added. */
+  private polish(): void { for (const m of this.mats.values()) if (!this.seen.has(m) && (m as MeshStandardMaterial).isMeshStandardMaterial) { this.seen.add(m); lit(m, { rim: 0.35, flash: this.flash, ghost: this.pal ? undefined : this.ghost, dissolve: this.dissolve, nearFade: this.near, solid: this.solid }); } }
+  /** Puts another weapon into the hero's hands: one that an orc had, or ('') the hero's own. */
+  arm(lib: CharacterLibrary, tier: number, id: SpoilId | ''): void { if (!this.kit || !this.human) return; const h = this.kind as HeroId, src = id ? lib.spoil(h, id) : null; if (src && !this.kit.getObjectByName(src.name)) { const o = src.clone(true); this.own(o); this.kit.add(o); this.polish(); } this.human.equip(this.kit, tier, src ? id : ''); }
+  /** What it has taken from somebody, on its back; null once it has it no longer. */
+  slung: Group | null = null; private has = '';
+  carry(lib: CharacterLibrary, h: HeroId, id: SpoilId | null): void { const k = id ?? ''; if (k === this.has) return; this.has = k; this.slung?.removeFromParent(); this.slung = null; const src = id && lib.spoil(h, id); if (!src) return; this.slung = sling(this.root, this.kind, src, h === 'nyra'); if (this.slung) { this.own(this.slung); this.polish(); this.slung.traverse((n) => { const m = (n as Mesh).material as MeshStandardMaterial | undefined; if (m?.isMeshStandardMaterial) m.emissiveIntensity = 2.6; }); } }
   /** Coat and wounds, for those who have them. */ private readonly hide: Hide | null = null;
   /** How strongly it lights up when it is hit: a hail of small blows must not turn it into a lamp. */ soft = 1;
   update(dt: number): void { const v = this.view; this.root.position.set(v.x, v.y, v.z); this.root.rotation.set(0, v.yaw, 0); if (this.kind === 'rune') { /* the raven animator owns pitch and roll */ } this.flash.value = Math.max(0, 1 - v.hurt / 0.16) * (this.kind === 'warden' ? 0.22 : v.action === 'dragged' ? 0.2 : v.action === 'gripped' ? 0.4 : 0.58) * this.soft; this.hide?.update(dt, v); this.anim.update(dt, v); }
@@ -116,7 +130,7 @@ const MUZZLE = new Vector3(0, -0.055, 0.17), NECK: Record<string, [string, numbe
 const Q = new Quaternion(), UP = new Vector3(0, 1, 0), P = new Vector3(), S = new Vector3(), N = new Vector3();
 /** Mirrors simulated actors into the scene, interpolated between ticks. */
 export class ActorsView {
-  readonly group = new Group(); private readonly lib: CharacterLibrary; private q: Quality; private readonly models = new Map<number | string, Model>(); private readonly blobs: InstancedMesh; private tier = 0;
+  readonly group = new Group(); private readonly lib: CharacterLibrary; private q: Quality; private readonly models = new Map<number | string, Model>(); private readonly blobs: InstancedMesh; private held = '';
   constructor(lib: CharacterLibrary, q: Quality) {
     this.lib = lib; this.q = q; this.group.name = 'actors'; const g = new PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2);
     const m = new MeshBasicMaterial({ color: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vB; varying float vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vB = position.xz * 2.0; vO = instanceMatrix[3][3];').replace('#include <project_vertex>', 'mat4 im = instanceMatrix; im[3][3] = 1.0; vec4 mvPosition = modelViewMatrix * im * vec4(transformed, 1.0); gl_Position = projectionMatrix * mvPosition;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vB; varying float vO;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\n float r = length(vB); gl_FragColor = vec4(0.0, 0.0, 0.0, pow(max(1.0 - r, 0.0), 1.5) * vO);'); };
@@ -141,8 +155,8 @@ export class ActorsView {
   }
   private readonly grips = new Map<number, Float32Array>(); private readonly at = { x: 0, y: 0, z: 0 };
   update(sim: Sim, alpha: number, dt: number, input: { camPitch: number }, show: { npcs: boolean }): void {
-    this.alpha = alpha; const live = new Set<number | string>(), tier = sim.items.weapon_t2 ? 2 : 1, near = sim.actor.p; let nb = 0;
-    if (tier !== this.tier) { this.tier = tier; const m = this.models.get(sim.hero.uid); if (m) { m.dispose(); this.models.delete(sim.hero.uid); } }
+    this.alpha = alpha; const live = new Set<number | string>(), tier = sim.items.weapon_t2 ? 2 : 1, hid = sim.hero.def.id, near = sim.actor.p; let nb = 0;
+    { const m = this.models.get(sim.hero.uid), k = `${sim.hero.uid}:${tier}:${sim.spoils.wield}`; if (m && k !== this.held) { this.held = k; m.arm(this.lib, tier, sim.spoils.wield); } }
     const blob = (x: number, y: number, z: number, r: number, o: number, n: { x: number; y: number; z: number }): void => { if (nb >= 24 || o < 0.02) return; const M = new Matrix4().compose(P.set(x, y + 0.025, z), Q.setFromUnitVectors(UP, N.set(n.x, n.y, n.z)), S.set(r * 2, 1, r * 2)); M.elements[15] = o; this.blobs.setMatrixAt(nb++, M); };
     const under = (a: Hero | Companion): Actor | null => (a.prowl?.ride?.on && (a.prowl.ride.kind === 'back' || a.prowl.ride.kind === 'crawl') ? a.prowl.ride.foe : null), ha = under(sim.hero), ca = under(sim.comp); // whoever carries somebody moves first
     const r = sim.comp.prowl?.ride, prey = r?.on && (r.kind === 'drag' || r.kind === 'arm') ? r.foe : null, T = this.teeth; if (prey && T.uid !== prey.uid) { T.uid = prey.uid; T.arm = r!.kind === 'arm'; T.hold = T.left = 0; } T.hold = prey ? Math.min(1, T.hold + dt / (T.arm ? 0.16 : 0.1)) : 0; if (prey) T.left = 1; else if (T.left > 0) T.left = Math.max(0, T.left - dt / 0.26); else T.uid = -1;
@@ -154,7 +168,7 @@ export class ActorsView {
       if (a instanceof Hero) m.shadows(sim.region.level === 0); if (a instanceof Hero) { v.extra.lantern = sim.lantern ? 1 : 0; const m_ = a === sim.actor ? sim.aim : null; v.extra.aimPitch = m_ && m_.far > 1.2 ? Math.atan2(m_.y - a.p.y - a.height * 0.8, Math.hypot(m_.x - a.p.x, m_.z - a.p.z)) : sim.control === 'human' ? input.camPitch : 0; v.extra.ready = a.ready ? 1 : 0; m.dissolve.value = Math.max(a === sim.actor ? 0 : a.veil * 0.62, 1 - a.solid); this.converse(v, a, sim, dt); }
       if (a instanceof Companion) { v.extra.carry = a.carrying ? 1 : 0; if (a.def.stalk) m.dark(a.extra.stalk ?? 0); }
       if (a instanceof Enemy && a.kind !== 'warden') m.root.children[0].scale.setScalar(0.93 + 0.14 * (a.extra.build ?? 0.5));   // no two the same size
-      if (a instanceof Enemy) m.dissolve.value = a.state === 'dead' ? Math.max(0, (a.deadT - 3.2) / 2.6) : 0; if (a instanceof Echo) { m.ghost.value = 1; m.dissolve.value = 1 - a.form; }
+      if (a instanceof Enemy) m.dissolve.value = a.state === 'dead' ? Math.max(0, (a.deadT - 3.2) / 2.6) : 0; if (a instanceof Enemy) m.carry(this.lib, hid, sim.spoils.carriedBy(a)); if (a instanceof Echo) { m.ghost.value = 1; m.dissolve.value = 1 - a.form; }
       if (prey && a === prey && T.arm) { // what is in his teeth, as its own body sees it
         const k = 1 / (m.root.children[0].scale.x * m.root.scale.x || 1), x = T.at.x - v.x, z = T.at.z - v.z, c = Math.cos(v.yaw), s = Math.sin(v.yaw); v.extra.gw = T.hold * T.hold * (3 - 2 * T.hold); v.extra.gx = (x * c - z * s) * k; v.extra.gy = (T.at.y - v.y) * k; v.extra.gz = (x * s + z * c) * k;
         if (m.human) { const g = this.grips.get(a.uid) ?? this.grips.set(a.uid, new Float32Array(11)).get(a.uid)!; g[3] = 0; g[4] = T.at.x; g[5] = T.at.y; g[6] = T.at.z; g[7] = v.extra.gw; g[8] = T.at.x; g[9] = T.at.y; g[10] = T.at.z; v.grip = g; }
@@ -237,8 +251,8 @@ export class ActorsView {
   /** One of every villager and creature, kept out of sight for good: while it exists its shaders and textures stay on the graphics card, and the first one met costs nothing. */
   private readonly stock = new Map<string, Model>();
   /** Puts the stock into the scene, or takes it out again. */
-  lineUp(on: boolean): void { for (const k of Object.keys(ONE_OF_EACH)) { let m = this.stock.get(k); if (!m && on) { const n = this.lib.make(k, this.q, 1, false); if (!n) continue; m = n; this.stock.set(k, m); } if (on) this.group.add(m!.root); else m?.root.removeFromParent(); } }
-  clear(): void { for (const m of this.models.values()) m.dispose(); this.models.clear(); this.blobs.count = 0; }
+  lineUp(on: boolean, h?: HeroId): void { for (const k of Object.keys(ONE_OF_EACH)) { let m = this.stock.get(k); if (!m && on) { const n = this.lib.make(k, this.q, 1, false); if (!n) continue; m = n; this.stock.set(k, m); } if (on && h) m!.carry(this.lib, h, 'ember'); if (on) this.group.add(m!.root); else m?.root.removeFromParent(); } }
+  clear(): void { for (const m of this.models.values()) m.dispose(); this.models.clear(); this.held = ''; this.blobs.count = 0; }
   /** Bram's shield or the Champion's axe as they carry it, for the flight. */
   shield(a: Actor): Object3D | null { return this.models.get(a.uid)?.human?.spare(a.kind === 'champion' ? 'knifeR' : 'off') ?? null; }
   /** World position of a named node of an actor, or null. */
@@ -251,7 +265,7 @@ export class ActorsView {
     if (a.kind === 'stalker' || a.kind === 'warden') { // claws, and the hammer it has for a hand
       const w = a.kind === 'warden', u = m.bone((w ? 'farm_' : 'hand_') + side), v = m.bone((w ? 'hand_' : 'fing2_') + side); if (!u || !v || (w && side === 'l')) return false; v.updateWorldMatrix(true, false); near.setFromMatrixPosition(u.matrixWorld); tip.setFromMatrixPosition(v.matrixWorld); const x = tip.x - near.x, y = tip.y - near.y, z = tip.z - near.z, f = w ? 0.45 : 0.7; tip.x += x * f; tip.y += y * f; tip.z += z * f; const n = w ? 0.45 : 0.1; near.x += x * n; near.y += y * n; near.z += z * n; return true;
     }
-    const o = m.bone('sock_hand_' + side)?.children.find((c) => EDGES[c.name.replace('_t2', '')]); if (!o) return false; const [n, l] = EDGES[o.name.replace('_t2', '')]; o.updateWorldMatrix(true, false); near.set(0, n, 0).applyMatrix4(o.matrixWorld); tip.set(0, l, 0).applyMatrix4(o.matrixWorld); return true;
+    const o = m.bone('sock_hand_' + side)?.children.find((c) => EDGES[c.name.replace(MADE, '')]); if (!o) return false; const [n, l] = EDGES[o.name.replace(MADE, '')]; o.updateWorldMatrix(true, false); near.set(0, n, 0).applyMatrix4(o.matrixWorld); tip.set(0, l, 0).applyMatrix4(o.matrixWorld); return true;
   }
 }
 void Bone; void BufferGeometry; void Float32BufferAttribute;

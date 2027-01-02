@@ -33,8 +33,9 @@ describe('the flurry', () => {
   it.each(KINDS)('%s: nine pecks from three sides and a rake to finish, from wherever she comes', (kind) => {
     for (const a of [0, 1.6, 3.1, -1.6]) {
       const { s, e } = face('companion', kind, a), c = s.comp, label = `${kind} from ${a}`, hp = e.hp, mine = c.hp; let was = false, end = 0, on = 0, struck = 0, far = 0; const spots: number[] = [], steps: number[] = []; let last = e.hp, blows = 0;
+      let due: unknown = null; // a blow that was on its way when she came still lands
       for (let i = 0; i < 360; i++) {
-        tick(s, { camYaw: yawTo(c.p, e.p), heavy: !was && !!c.prowl!.opening && i % 2 === 0 }); const r = c.prowl!.ride; if (r) { was = true; if (r.on) { on++; spots.push(yawTo(e.p, c.p)); far = Math.max(far, distXZ(c.p, e.p) - e.radius); if (e.action?.atk) blows++; } } else if (was && !end) end = i;
+        tick(s, { camYaw: yawTo(c.p, e.p), heavy: !was && !!c.prowl!.opening && i % 2 === 0 }); const r = c.prowl!.ride; if (r) { was = true; if (r.on) { on++; spots.push(yawTo(e.p, c.p)); far = Math.max(far, distXZ(c.p, e.p) - e.radius); if (on === 1) due = e.action; if (e.action?.atk && e.action !== due) blows++; } } else if (was && !end) end = i;
         if (e.hp < last) { struck++; steps.push(last - e.hp); last = e.hp; } if (end && i > end + 40) break;
       }
       expect(was, label).toBe(true); expect(struck, label).toBe(PECKS * BOUTS + 1); expect(hp - e.hp, label).toBeGreaterThan(15); expect(hp - e.hp, label).toBeLessThan(110); expect(Math.max(...steps.slice(0, 9)), 'each of them is small').toBeLessThan(11); expect(on / 60, label).toBeGreaterThan(2.1); expect(on / 60, label).toBeLessThan(2.9);

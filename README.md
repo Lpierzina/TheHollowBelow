@@ -149,6 +149,18 @@ or wait until they strike themselves, or let your partner go round behind them.
 *Skullmother* is the fastest of the orcs. She runs rings round you with a two-handed maul and leaps in from where you are not looking.
 The *Pit Champion* is the shortest and the strongest. She throws her hand axes and goes to fetch them again. Keep her away from them and she takes the great axe from her back. She waits in the workshop, on the way to the relic, and she does not share a fight: she cheers the others on until they are down, and then it is her turn. Strike her sooner and she comes sooner.
 
+**Plundered weapons.** Four of the orcs carry something on their backs that was never made for them, and it glows, so you see it from afar. Bring that orc down and the weapon flies loose and stays standing in the floor in a shaft of light until you pick it up with the interact button.
+It always suits whoever you play: a sword for Kael, twin blades for Nyra, a hammer for Bram, a staff for Elara. Sixteen weapons in all, four for each, and every one of them strikes harder than your own and can do something of its own:
+
+| Glow | Who has it | What it does |
+| --- | --- | --- |
+| Orange, black iron | the vault guard in the chasm (off the way) | heavy strikes set enemies on fire |
+| Red, horn and bone | Skullmother | gives you back a little health with every blow |
+| Blue, jagged steel | Warbraid | every fourth blow sends lightning on to the next enemies |
+| Gold | the Pit Champion | the heaviest: breaks guards and shells sooner, and staggers |
+
+You keep them all. Choose the one to fight with in the inventory, under Gear; your own weapon stays there too. What Hesta does at the forge counts for every one of them.
+
 **Ambushes.** The first ones in a big room are not all there are. When most of them are down, something scratches in the roof or a whistle goes, and a second wave drops from above or comes out of the dark: two seconds to turn round. In the chasm a third follows it,
 and the workshop has one more in store when the old machine runs again, with an orc. Whoever beats an ambush finds a healing draught. It comes only once, and it gives somebody who is badly hurt a few seconds to drink something first.
 

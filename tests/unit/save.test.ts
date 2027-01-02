@@ -11,7 +11,7 @@ const base = (): SaveData => structuredClone(fixtures('kael').camp_secured);
 const parse = (d: unknown): SaveData => parseSave(JSON.stringify(d));
 
 describe('save files', () => {
-  it.each(['kael', 'nyra', 'bram', 'elara'])('reads every stage saved by %s without changing it', (h) => { for (const [k, d] of Object.entries(fixtures(h))) expect(parse(d), k).toEqual(d); });
+  it.each(['kael', 'nyra', 'bram', 'elara'])('reads every stage saved by %s without changing it', (h) => { for (const [k, d] of Object.entries(fixtures(h))) expect(parse(d), k).toEqual({ wield: '', lying: [], ...(d as object) }); }); // these are from before there were plundered weapons
   it('upgrades version 1, which had one charm and no markers', () => { const { charms: _c, wind: _w, markers: _m, ...d } = base(); void _c; void _w; void _m; const s = parse({ ...d, v: 1, charm: 'charm_iron' }); expect(s.v).toBe(SAVE_VERSION); expect(s.wind).toBe(false); expect(s.markers).toEqual([]); });
   it('refuses text that is not a save, and saves from a newer game', () => { for (const t of ['', 'null', '[]', '{"v":"3"}', '{"v":0}', '{bad']) expect(() => parseSave(t)).toThrow(SaveError); expect(() => parse({ ...base(), v: SAVE_VERSION + 1 })).toThrow(/newer/); });
   it('refuses an unknown adventurer', () => { expect(() => parse({ ...base(), hero: 'gandalf' })).toThrow(SaveError); });

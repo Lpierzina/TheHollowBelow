@@ -137,6 +137,8 @@ export const BARKS: Record<string, { who: string; text: string }> = {
   chasm_crossed: { who: '{h}', text: 'Pilgrims walked here once. In pairs, by the look of the steps.' },
   seen_workshop: { who: '{h}', text: 'This is older than the mountain\'s name.' },
   stone: { who: '{h}', text: 'Light, and nothing in it. So this is how the pilgrims learned, {c}. Our turn.' },
+  spoil_seen: { who: '{h}', text: 'Look at its back, {c}. That weapon glows, and it was never made for an orc.' },
+  spoil_taken: { who: '{h}', text: 'Whoever carried this before got as far as here. It can come the rest of the way with us.' },
   stones_all: { who: '{h}', text: 'That was the last of the stones. Whoever set them walked in twos as well.' },
 };
 /** Contextual teaching, shown once as a small prompt. {action} tokens become device glyphs. */
@@ -152,6 +154,7 @@ export const HINTS: Record<string, string> = {
   takedown: '{heavy} while it has not noticed {c}: one pounce brings it down. Crystal takes more than one', spring: 'Get behind it, then {heavy}: {c} leaps onto its back, tears at it and springs away. {jump} lets go sooner', duo: 'While it is after {c}, {heavy} from the side or behind: {h} leaps onto its back, stabs and flips away. {ability} has {c} draw its eye', drag: '{heavy} close to a small enemy: {c} takes it by the neck, hauls it away from {h} and shakes it. {jump} lets go sooner', arm: '{heavy} close to one of the big ones: {c} hangs on to its weapon arm while {h} strikes. {jump} lets go sooner', rage: 'Stunned enemies are {c}\'s: {heavy}, and he flies at them tooth and claw. The big ones he crawls all over. {jump} lets go sooner', raging: 'Stun an enemy and {c} is all over it. Strike on while it cannot strike back', growl: '{ability}: {c} growls, and every enemy near turns round to him. Strike them from behind', pinned: '{c} has it by the arm. Strike while it is held fast', brink: 'Run at the edge, or {jump}, to leap down',
   shield: 'What strikes a raider\'s shield only rings. {heavy} beats it down, or go round it while {c} holds its eye',
   greatbow: 'A long draw, and she stands quite still for it: step out of the line before she looses. Close in and she has to put the bow away',
+  spoil: 'Every weapon you take stays yours. Choose the one to fight with under Gear in your pack',
   axes: 'She has thrown an axe and wants it back. Stand by it, or strike while she bends down for it',
   guarded: 'It guards itself. A heavy strike with {heavy} breaks through', counter: 'Stop a blow on your guard, then {light} at once to strike back', chain: '{light} out of a sprint or a roll strikes on the run. {heavy} right after a quick strike sweeps wide',
   stone: 'A pilgrim stone. {interact} calls up an echo of an enemy to practise on. Nothing it does can hurt you',

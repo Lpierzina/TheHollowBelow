@@ -71,3 +71,13 @@ describe('falling is always over at some point', () => {
     (s as unknown as { safePos: { h: Vec3 } }).safePos.h = { x: -9, y: -27.9, z: -108 }; const r = fall('hero', { x: -9, y: -27.9, z: -108 }, 5); expect(r.falls).toBeGreaterThan(1); expect(r.last).toBeLessThan(2.5); expect(s.hero.p.y).toBeGreaterThan(-27); expect(s.hero.body.grounded).toBe(true);
   });
 });
+
+describe('under the floor', () => {
+  it.each(['hero', 'comp'] as const)('the %s is back on it before anybody has missed him', (who) => {
+    const a = s[who], tick = (): void => { s.cine = null; s.dialogue = null; (s as unknown as { spawnT: number }).spawnT = 1e9; s.tick({ ...emptyInput() }); s.drain(); }; for (const f of s.foes) f.dispose(); s.foes.length = 0;
+    for (const [x, z] of [[-46.1, -157.2], [-50, -155], [0, -156]]) {
+      const q = s.nav.nearest('human', { x, y: z === -156 ? -33 : -30.5, z }, 2)!; for (const b of [s.hero, s.comp]) { b.body.teleport(q.x, q.y + 0.06, q.z); b.vel.x = b.vel.y = b.vel.z = 0; } for (let i = 0; i < 90; i++) tick();
+      const top = a.p.y; a.body.teleport(a.p.x, top - 1.2, a.p.z); a.vel.y = -1; let n = 0; while (n < 300 && a.p.y < top - 0.4) { tick(); n++; } expect(n, `${x}, ${z}: seconds below`).toBeLessThan(60); for (let i = 0; i < 60; i++) tick(); expect(Math.abs(a.p.y - top)).toBeLessThan(0.5);
+    }
+  });
+});
