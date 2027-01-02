@@ -29,7 +29,7 @@ export class PartnerAI {
     if (lead.mode === 'downed') { this.status = 'help'; this.goTo(sim, me, lead.p, it, 1.3, true, dt); return it; }
     const foe = this.pickFoe(sim, me, lead);
     if (foe || sim.order === 'stay') { this.pace = me.speed; this.head = null; }
-    if (foe) { this.status = 'fight'; this.fight(sim, me, lead, foe, it, dt); this.safe(sim, me, it); return it; }
+    this.heat = false; if (foe) { this.status = 'fight'; this.fight(sim, me, lead, foe, it, dt); this.safe(sim, me, it); return it; }
     if (me instanceof Companion) this.curiosity(sim, me);
     if (sim.order === 'stay') { this.status = 'stay'; if (me instanceof Companion && me.flying) it.dodgeHeld = true; return it; }
     this.follow(sim, me, lead, it, dt); this.safe(sim, me, it);
@@ -99,19 +99,38 @@ export class PartnerAI {
         for (let d = 0.4; d < 5.5; d += 0.3) { if (free >= 0 && d + 0.9 > free) break; const g = sim.phys.ground(p.x + sx * d, h, p.z + sz * d, 0.5, 0.9); if (Number.isFinite(g)) { h = g; continue; } const q = sim.phys.ground(p.x + sx * (d + 0.9), h, p.z + sz * (d + 0.9), 0.3, 8.5), s = d + Math.abs(o) * 2; if (Number.isFinite(q) && q < h - 0.9 && sim.nav.nearest('small', { x: p.x + sx * (d + 0.9), y: q, z: p.z + sz * (d + 0.9) }, 0.7) && s < best) { best = s; this.edge = y + o; } break; } } }
     if (this.edge === null) return false; it.mx = Math.sin(this.edge); it.mz = Math.cos(this.edge); it.face = null; this.over = true; return true;
   }
+  /** Steering straight at or round somebody, not along a path. */ private heat = false;
+  /** Floor to stand on, and not under water that carries everything away. */
+  private firm(sim: Sim, x: number, y: number, z: number, drop: number): boolean { const g = sim.phys.ground(x, y, z, 1, drop); return Number.isFinite(g) && !sim.swept({ x, y: g, z }); }
+  /** Whether a lunge that way would end in the water or over the edge. */
+  private plunge(sim: Sim, me: Actor, yaw: number, far: number): boolean { const s = Math.sin(yaw), c = Math.cos(yaw); for (let d = 0.6; d <= far; d += 0.5) if (!this.firm(sim, me.p.x + s * d, me.p.y, me.p.z + c * d, 1 + d * 0.3)) return sim.phys.cast(me.p.x, me.p.y + 0.5, me.p.z, s, 0, c, d) < 0; return false; }
+  private leaping = false;
+  /** For `Actor.abyss`: no step off an edge. On a path, a ledge with a floor below is a way down; a slope that runs out into the abyss or the water never is. */
+  abyss(sim: Sim, me: Actor): ((x: number, z: number) => boolean) | null {
+    if (this.leaping || me.mode !== 'ground' || (me instanceof Companion && me.def.flies)) return null;
+    if (!this.heat && JUMP_LINKS.some((l) => Math.hypot(me.p.x - l.a[0], me.p.z - l.a[2]) < 3 || Math.hypot(me.p.x - l.b[0], me.p.z - l.b[2]) < 3)) return null;
+    return (x, z) => {
+      const y0 = me.p.y, a = sim.phys.ground(x, y0, z, 1, 2.6); if (Number.isFinite(a) && a > y0 - 0.12) return false; if (!Number.isFinite(a) || sim.swept({ x, y: a, z }) || (this.heat && a < y0 - 0.9)) return true;
+      const l = Math.hypot(x - me.p.x, z - me.p.z) || 1, ux = (x - me.p.x) / l, uz = (z - me.p.z) / l; let y = a; for (let d = 0.35; d < 1.3; d += 0.35) { const g = sim.phys.ground(x + ux * d, y, z + uz * d, 1, 2.6); if (!Number.isFinite(g)) return sim.phys.cast(x, y + 0.5, z, ux, 0, uz, d) < 0; if (sim.swept({ x: x + ux * d, y: g, z: z + uz * d })) return true; y = g; } return false;
+    };
+  }
   private edge: number | null = null; private edgeT = 0; private over = false;
   /** Do not walk off ledges the path did not ask for. */
   private safe(sim: Sim, me: Hero | Companion, it: Intent): void {
-    if (this.over) { this.over = false; return; } if (me.mode !== 'ground' || (me instanceof Companion && me.def.flies)) return; const l = Math.hypot(it.mx, it.mz); if (l < 0.05 || it.jump) return;
-    const probe = (x: number, z: number) => Number.isFinite(sim.phys.ground(me.p.x + x, me.p.y, me.p.z + z, 1, 2.6)); const nx = it.mx / l, nz = it.mz / l;
-    if (probe(nx * 0.75, nz * 0.75)) return;
-    for (const l2 of JUMP_LINKS) if (Math.hypot(me.p.x - l2.a[0], me.p.z - l2.a[2]) < 3 || Math.hypot(me.p.x - l2.b[0], me.p.z - l2.b[2]) < 3) return;
+    this.leaping = this.over || !!it.jump; if (this.over) { this.over = false; return; } if (me.mode !== 'ground' || (me instanceof Companion && me.def.flies)) return;
+    if ((it.heavy || it.light) && it.face !== null && !me.prowl?.opening && !(me instanceof Hero && me.def.lights[0].proj) && this.plunge(sim, me, it.face, it.heavy ? 3.4 : 1.7)) it.heavy = it.light = false;
+    const l = Math.hypot(it.mx, it.mz); if (l < 0.05 || it.jump) return;
+    const low = this.heat ? 0.9 : 2.6; // on a path a ledge is a way down; in a fight it is where the slope to the abyss begins
+    const probe = (x: number, z: number) => this.firm(sim, me.p.x + x, me.p.y, me.p.z + z, low); const nx = it.mx / l, nz = it.mz / l;
+    const far = 0.35 + me.speed * 0.17; // in the heat of a fight nobody stops dead at an edge
+    if (probe(nx * 0.75, nz * 0.75) && (!this.heat || far < 0.8 || this.firm(sim, me.p.x + nx * far, me.p.y, me.p.z + nz * far, low + 0.3))) return;
+    if (!this.heat) for (const l2 of JUMP_LINKS) if (Math.hypot(me.p.x - l2.a[0], me.p.z - l2.a[2]) < 3 || Math.hypot(me.p.x - l2.b[0], me.p.z - l2.b[2]) < 3) return;
     for (const a of [0.7, -0.7, 1.4, -1.4]) { const x = nx * Math.cos(a) - nz * Math.sin(a), z = nx * Math.sin(a) + nz * Math.cos(a); if (probe(x * 0.75, z * 0.75)) { it.mx = x * l; it.mz = z * l; return; } }
     it.mx = it.mz = 0; it.dodge = false;
   }
   /** A direction near the wanted one with floor for the whole length of a roll, or null. */
-  private wayOut(sim: Sim, me: Actor, want: number): number | null {
-    for (const o of [0, 0.7, -0.7, 1.4, -1.4]) { const s = Math.sin(want + o), c = Math.cos(want + o); let y = me.p.y, ok = true; for (let d = 0.8; d < 5.7 && ok; d += 0.8) { const g = sim.phys.ground(me.p.x + s * d, y, me.p.z + c * d, 1, 1.6); if (Number.isFinite(g)) y = g; else ok = sim.phys.cast(me.p.x, me.p.y + 1, me.p.z, s, 0, c, d) >= 0; } if (ok) return want + o; }
+  private wayOut(sim: Sim, me: Actor, want: number, far = 5.7): number | null {
+    for (const o of [0, 0.7, -0.7, 1.4, -1.4]) { const s = Math.sin(want + o), c = Math.cos(want + o); let y = me.p.y, ok = true; for (let d = 0.8; d < far && ok; d += 0.8) { const g = sim.phys.ground(me.p.x + s * d, y, me.p.z + c * d, 1, 1.6); if (Number.isFinite(g) && !sim.swept({ x: me.p.x + s * d, y: g, z: me.p.z + c * d })) y = g; else ok = sim.phys.cast(me.p.x, me.p.y + 1, me.p.z, s, 0, c, d) >= 0; } if (ok) return want + o; }
     return null;
   }
   private pickFoe(sim: Sim, me: Actor, lead: Actor): Foe | null {
@@ -132,7 +151,7 @@ export class PartnerAI {
       if (this.react > 0 && this.how === 'step' && gap < reach) { const y = this.wayOut(sim, me, yaw + Math.PI + this.strafe * 0.5) ?? yaw + Math.PI; it.mx = Math.sin(y); it.mz = Math.cos(y); return; }
       if (this.react <= 0 && gap < reach && (this.how === 'guard' || this.how === 'late')) { this.holdT = this.how === 'late' ? 0.5 : 0.75; it.guard = true; return; }
       if (this.react <= 0 && gap < reach && this.dodgeCd <= 0 && this.how !== 'step') { const s = boss && a!.name !== 'charge' ? 0 : this.strafe * 1.35, y = yaw + Math.PI + (a!.name === 'charge' || a!.name === 'beam' ? this.strafe * (Math.PI / 2) : s * 0.6); this.dodgeCd = 1.1;
-        const r = hero ? (me as Hero).def.roll : null, out = r ? this.wayOut(sim, me, r.kind === 'ram' && !boss ? yaw : y) : y; if (out === null || (r && (me as Hero).stamina < r.cost + 2)) { it.guard = true; return; } it.mx = Math.sin(out); it.mz = Math.cos(out); it.dodge = true; return; }
+        const r = hero ? (me as Hero).def.roll : null, out = r ? this.wayOut(sim, me, r.kind === 'ram' && !boss ? yaw : y) : bird ? y : this.wayOut(sim, me, y, 4); if (out === null || (r && (me as Hero).stamina < r.cost + 2)) { it.guard = hero; return; } it.mx = Math.sin(out); it.mz = Math.cos(out); it.dodge = true; return; }
     }
     if (hero && a?.atk && a.t < a.atk.windup + a.atk.active && gap < 4 && f.target === me && this.dodgeCd > 0.4) it.guard = true;
     // ---- the boss is the player's fight: harass, keep moving, stay out of its reach while the player works the conduit
@@ -154,8 +173,8 @@ export class PartnerAI {
     const err = gap - want, los = d < 11 && Math.abs(f.p.y - me.p.y) < 1.2 && (d < 2.5 || boss || sim.phys.sees(me.chest(), f.chest()));
     if (Math.abs(err) > 0.35) {
       if (err > 0 && !los) { if (!this.goTo(sim, me, f.p, it, 0.5, err > 5, dt)) this.down(sim, me, f.p, it, dt); it.face = null; }
-      else { const y = yaw + (err > 0 ? 0 : Math.PI) + this.strafe * (err > 0 ? 0.28 : 0.75); it.mx = Math.sin(y); it.mz = Math.cos(y); it.sprint = (err > 4 || (boss && err < -3)) && (!hero || (me as Hero).stamina > 35); if (it.sprint) it.face = null; }
-    } else { const y = yaw + (this.strafe * Math.PI) / 2; it.mx = Math.sin(y) * 0.55; it.mz = Math.cos(y) * 0.55; }
+      else { this.heat = true; const y = yaw + (err > 0 ? 0 : Math.PI) + this.strafe * (err > 0 ? 0.28 : 0.75); it.mx = Math.sin(y); it.mz = Math.cos(y); it.sprint = (err > 4 || (boss && err < -3)) && (!hero || (me as Hero).stamina > 35); if (it.sprint) it.face = null; }
+    } else { this.heat = true; const y = yaw + (this.strafe * Math.PI) / 2; it.mx = Math.sin(y) * 0.55; it.mz = Math.cos(y) * 0.55; }
     if (boss) { const nx = me.p.x + it.mx * 1.6, nz = me.p.z + it.mz * 1.6; if (Math.hypot(nx - ARENA.c[0], nz - ARENA.c[2]) > ARENA.r - 1.5) { const y = yawTo(me.p, { x: ARENA.c[0], y: 0, z: ARENA.c[2] }) + this.strafe * 0.9; it.mx = Math.sin(y); it.mz = Math.cos(y); } }
     if (this.atkCd <= 0 && sim.order !== 'stay' || (this.atkCd <= 0 && gap < 2)) {
       if (ranged ? d < 15 && sim.phys.sees(me.chest(), f.chest()) : gap < (hero ? 1.5 : 1.2)) { const loose = hero && sim.comp.prowl instanceof Fury && sim.comp.prowl.cd <= 0; /* one good blow, and the badger has something to do */ if (Math.random() < (opening ? (loose && f.lured ? 0.75 : 0.4) : loose ? 0.32 : 0.14)) it.heavy = true; else it.light = true; this.atkCd = (hero ? 0.62 : 0.9) + Math.random() * (opening ? 0.2 : 1.1) + (ranged && !f.harried ? 0.5 : 0); }

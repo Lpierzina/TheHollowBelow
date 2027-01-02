@@ -121,6 +121,8 @@ export abstract class Actor {
   beginTick(): void { copy(this.prev, this.p); this.prevYaw = this.yaw; this.hurt += 1 / 60; }
   face(yaw: number, rate: number, dt: number): void { this.yaw = turnTo(this.yaw, yaw, rate * dt); }
 
+  /** Set for whoever the game itself leads: says whether a step to there would end over an edge or in racing water. The last word on it, after every lunge, drag and leftover speed. */
+  abyss: ((x: number, z: number) => boolean) | null = null;
   /** Ground and air integration with acceleration, gravity, slopes and knock-back. */
   walkMove(wx: number, wz: number, accel: number, dt: number, gravity = 15): void {
     const v = this.vel, g = this.body.grounded, a = accel * (g ? 1 : 0.32) * dt;
@@ -128,6 +130,7 @@ export abstract class Actor {
     if (l > a) { v.x += (dx / l) * a; v.z += (dz / l) * a; } else { v.x = wx; v.z = wz; }
     if (g && v.y <= 0) v.y = -1.2; else v.y = Math.max(v.y - gravity * dt, -26);
     this.body.setSnap(v.y <= 0 && (g || this.airT < 0.05));
+    if (this.abyss && g && v.y <= 0) { const sx = v.x + this.push.x, sz = v.z + this.push.z, sp = Math.hypot(sx, sz); if (sp > 0.15) { const d = 0.3 + sp * 0.06; if (this.abyss(this.p.x + (sx / sp) * d, this.p.z + (sz / sp) * d)) v.x = v.z = this.push.x = this.push.z = 0; } }
     const bx = this.p.x, bz = this.p.z;
     this.body.move((v.x + this.push.x) * dt, v.y * dt, (v.z + this.push.z) * dt);
     const k = Math.exp(-9 * dt); this.push.x *= k; this.push.z *= k;

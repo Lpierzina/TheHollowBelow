@@ -208,6 +208,9 @@ before, and the game drops a roll asked for more than 0.2 s before landing. The 
 - `tests/unit/ambush.test.ts`: every wave comes in full, in all six rooms, the third one in the chasm included.
 - `tests/unit/agile.test.ts`: Nyra and Elara break off a blow to get away, at three different moments of it; a light knock does not hold them and a heavy one does; a near miss gives back breath and one sharper blow, once; their strong attacks do a quarter more while the companion is at it. Kael and Bram are as they were.
 
+- `tests/unit/edges.test.ts`: six half minutes of fighting on the very edge of the mill race and of the chasm, led by the game. The scripted player's browser run found the fault: whoever the game leads did look for edges, but took the floor under the racing water for ground and never looked where a lunge or a dodge ends, and was washed away or fell up to twenty times in one chapter. In this test it was 82 falls at the race and 5 at the chasm, and is two at most at each now. The player's own steps are not held back by this.
+- `ready` no longer counts the small table of bone positions every creature owns as a picture prepared too late; with 14 more goblins about, ten new ones come into view at once in the grotto.
+
 ### Plundered weapons (0.17)
 
 - `tests/unit/spoils.test.ts`: every carrier drops what it has, once, on firm ground that can be walked to; picking up, choosing and the way back to one's own weapon; what each of the four does, that it does not work on its own, and that it stays within bounds; saves, damaged saves and saves from before 0.17.

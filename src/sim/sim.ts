@@ -333,6 +333,7 @@ export class Sim {
     // ---- partners
     const none = idle(); none.aimYaw = input.camYaw; const mine = locked ? none : this.intent(input, this.actor); const lead = this.actor, mate = this.partner;
     const theirs = hold || this.fadeT > 0 || this.temp.has('riding') ? idle() : (mate === h ? this.aiHero : this.aiComp).think(this, mate, lead, dt); if (this.temp.has('riding') && mate.mode === 'fly') theirs.dodgeHeld = true; if (locked && !hold) theirs.light = theirs.heavy = false;
+    lead.abyss = null; mate.abyss = this.temp.has('riding') ? null : (mate === h ? this.aiHero : this.aiComp).abyss(this, mate);
     if (this.windT > 0) { this.windT -= dt; if (this.windT <= 0) { this.revive(h, 0.4); this.emit({ t: 'toast', text: this.story.fill('{c} pulled you back'), sub: 'Once between waylights' }); } }
     if (this.heroDownT > 0) { this.heroDownT -= dt; if (this.heroDownT <= 0) this.revive(h, 0.4); }
     h.update(this, this.control === 'human' ? mine : theirs, dt); c.update(this, this.control === 'human' ? theirs : mine, dt);
@@ -376,7 +377,7 @@ export class Sim {
     this.strand.set(a, t > 3 ? 0 : t); return t > 3;
   }
   /** Whether somebody here would be carried off at once: down in the mill race, or over the edge. The paths reach a little way in, for creatures climbing out. */
-  private swept(p: Vec3): boolean { return FALL_LIMITS.some((f) => p.x > f.box[0] - 0.2 && p.x < f.box[2] + 0.2 && p.z > f.box[1] - 0.2 && p.z < f.box[3] + 0.2 && p.y < f.y + 0.35); }
+  swept(p: Vec3): boolean { return FALL_LIMITS.some((f) => p.x > f.box[0] - 0.2 && p.x < f.box[2] + 0.2 && p.z > f.box[1] - 0.2 && p.z < f.box[3] + 0.2 && p.y < f.y + 0.35); }
   /** Gone through the floor: that is close overhead, and nothing is below, whatever the feet may believe. */
   private under(a: Actor, dt: number): boolean {
     if ((a.mode !== 'air' && a.mode !== 'ground') || this.temp.has('riding') || this.liftMoving || Math.floor(this.time * 5) === Math.floor((this.time - dt) * 5) || Number.isFinite(this.phys.ground(a.p.x, a.p.y, a.p.z, 0.3, 8))) return false;

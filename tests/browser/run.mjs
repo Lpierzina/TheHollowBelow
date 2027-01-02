@@ -81,7 +81,7 @@ const suites = {
   /** Walking into a new part of the world must not make the game stop to prepare shaders, textures or meshes: all of it belongs behind the loading screen. */
   async ready(t) {
     await use(t, 'elara', 'gate2_open'); const late = await t.page.evaluate(() => {
-      const g = window.__hb, s = g.sim, st = g.stage, i = st.gl.info, now = () => [i.programs.length, i.memory.geometries, i.memory.textures], was = st.skip; g.paused = true; s.god = true; st.skip = false; const out = []; let a = null;
+      const g = window.__hb, s = g.sim, st = g.stage, i = st.gl.info, bones = () => { const all = new Set(); for (const m of st.actors.models.values()) m.root.traverse((o) => { const b = o.skeleton?.boneTexture; if (b && st.gl.properties.get(b).__webglInit) all.add(b); }); return all.size; } /* every creature has a small table of its own for its bones: that is no picture come too late */, now = () => [i.programs.length, i.memory.geometries, i.memory.textures - bones()], was = st.skip; g.paused = true; s.god = true; st.skip = false; const out = []; let a = null;
       for (const [n, x, y, z] of [['upper works', 9.5, -6, -46], ['entrance', 0, -2, 4], ['village', 4, 0, 34], ['collapsed', 44, -8, -42], ['camp', 60, -10, -52], ['grotto', 5, -23, -98], ['lift', -38, -28, -66], ['chasm', -52, -28.5, -104], ['workshop', -10, -33, -157], ['warden', -52, -32, -190]]) {
         for (const h of [s.hero, s.comp]) { h.body.teleport(x, y + 0.1, z); Object.assign(h.prev, h.p); } g.pilot({}, 0); s.cine = null; s.dialogue = null; st.render(s, 1, 1 / 60, { dx: 0, dy: 0, busy: true, zoom: 0 }); const b = now(); if (a) out.push([n, ...b.map((v, k) => v - a[k])]); a = b;
       } st.skip = was; g.paused = false; return out; });
