@@ -89,7 +89,7 @@ describe('the pilgrim stones', () => {
 describe('what an echo is', () => {
   const at = (id: string): StoneDef => STONES.find((q) => q.id === id)!;
   it('strikes without doing any harm, and says so with a sound of its own', () => {
-    const s = begin('kael', at('stone_hall')), T = s.training; for (const d of ['string', 'heavy'] as Deed[]) s.flags.add('knows_' + d); touch(s, at('stone_hall')); T.lesson!.i = 2; (T as unknown as { summon(): void }).summon(); let touched = 0;
+    const s = begin('kael', at('stone_hall')), T = s.training; for (const d of ['string', 'heavy'] as Deed[]) s.flags.add('knows_' + d); touch(s, at('stone_hall')); T.lesson!.i = 2; (T as unknown as { summon(): void }).summon(); let touched = 0; s.hero.hp = s.hero.maxHp;
     for (let i = 0; i < 14 / DT && !touched; i++) { const e = T.echo; for (const v of tick(s, e && !e.deaf && distXZ(e.p, s.hero.p) > 1.5 ? { my: 1, camYaw: yawTo(s.hero.p, e.p) } : {})) if (v.t === 'sfx' && v.id === 'echo_touch') touched++; }
     expect(touched).toBeGreaterThan(0); expect(s.hero.hp).toBe(s.hero.maxHp); expect(s.hero.stagger).toBeLessThanOrEqual(0); expect(s.stats.falls ?? 0).toBe(0);
   }, 30000);
