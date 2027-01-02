@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { gaitReport, type Beast } from '../../tools/check/gait.ts';
 import { layerReport } from '../../tools/check/layers.ts';
 import { bytes, loadBare } from '../../tools/check/skin.ts';
+import { ENEMIES } from '../../src/data/enemies.ts';
 import { BLOWS, WORK } from '../../src/render/anim/human_style.ts';
 import { createHumanAnimator } from '../../src/render/anim/human.ts';
 import { restView } from '../../src/render/anim/types.ts';
@@ -12,6 +13,17 @@ import { emptyInput } from '../../src/sim/input.ts';
 import { DT, Sim, type SimWorld } from '../../src/sim/sim.ts';
 import type { HeroId } from '../../src/world/entities.ts';
 import { loadWorld } from '../world.ts';
+
+describe('the women of the warband', () => {
+  it.each(['thornshot', 'pothelm', 'warbraid', 'skullmother', 'champion', 'longbow'] as const)('%s is all there through each of her attacks, with either weapon', async (who) => {
+    const body = await loadBare(`chars/${who}.glb`), clips = decodeHumanClips(bytes('anim/human.bin')), q = new Vector3();
+    for (const other of [0, 1]) for (const k of ENEMIES[who].attacks) {
+      const anim = createHumanAnimator(body, who, clips), v = restView(who); v.extra.other = other; for (let i = 0; i < 20; i++) anim.update(1 / 60, v);
+const all = (at: string): void => { body.updateMatrixWorld(true); body.traverse((b) => { b.getWorldPosition(q); if (!(q.length() < 4) || !b.matrixWorld.elements.every(Number.isFinite)) throw new Error(`${who} ${k.anim} ${other}, ${at}: ${b.name} at ${q.toArray()}`); }); };
+      v.action = k.anim; for (let t = 0; t < k.windup + k.active + (k.recover ?? 0.3); t += 1 / 60) { v.phase = t < k.windup ? t / k.windup : t < k.windup + k.active ? 1 + (t - k.windup) / k.active : 2 + (t - k.windup - k.active) / (k.recover ?? 0.3); anim.update(1 / 60, v); all(v.phase.toFixed(2)); }
+    }
+  }, 60_000);
+});
 
 describe('clothing', () => {
   /** Largest share of the outer clothing, in percent, that something hidden may show through. */
