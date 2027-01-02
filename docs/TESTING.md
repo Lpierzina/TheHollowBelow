@@ -15,7 +15,7 @@ Machine: a 4-core Linux container **without a graphics card**. Chromium drew eve
 | ... `menus` | Mouse capture refused by the browser, settings, credits, map and marks, journal, inventory, world paused behind menus, rebinding, settings kept across a reload, four window sizes, lost focus, F3 opening and closing the performance display | passed |
 | ... `ready` | The first look at ten regions after loading: at most 2 shaders, 12 models and 12 textures may still have to be prepared in one frame | passed; the version before fails it |
 | ... `hosting` | A stand-in for Shadw.cloud's limits (100 requests in 10 seconds, its file types, headers and caching): a first visit, five quick reloads, and a host that refuses or cuts off every asset download once | passed: 28 requests for a visit, 23 for five quick reloads, none refused |
-| `npm run test:chapter` | The whole chapter in the page of the production build, once per pair, with save, leave, Continue at every stage and the secrets | 4 of 4 pairs passed, 0 defeats, 10.1 to 11.5 minutes of play |
+| `npm run test:chapter` | The whole chapter in the page of the production build, once per pair, with save, leave, Continue at every stage and the secrets | 4 of 4 pairs passed, 0 defeats, 9.3 to 11.7 minutes of play |
 
 The raw picture was searched for broken pixels (negative, infinite or absurdly bright), which bloom turns into a coloured burst, in 42 views
 of the title and all regions at the high preset: none found. Before the fix of 27 December, 40 of the 42 had some.
@@ -202,6 +202,7 @@ before, and the game drops a roll asked for more than 0.2 s before landing. The 
 - `tests/unit/spoils.test.ts`: every carrier drops what it has, once, on firm ground that can be walked to; picking up, choosing and the way back to one's own weapon; what each of the four does, that it does not work on its own, and that it stays within bounds; saves, damaged saves and saves from before 0.17.
 - The scripted player picks up what has been dropped, as anybody would, and plays on with it.
 - Every weapon was looked at in the game itself, on the back of the one who carries it, in the floor and in the hand.
+- Seen from behind, Skullmother's and Thornshot's belts stood away from the back. Both now wear something under them: a laced hide wrap and a long shirt.
 - The scripted player once found Bristle under the floor beside a pillar. 758 fights staged on that very spot did not bring it about again, so the cause is not known. What is fixed is the rest of it: until now somebody who got under a floor could be taken for standing there, and stayed.
   Now hero and companion are back on top within half a second, and a test puts both of them down there in three places.
 

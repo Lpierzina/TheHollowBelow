@@ -142,6 +142,8 @@ def thornshot(flat=False):
         y = ch[1] + .012 + i * .027
         for s in (1, -1): q = np.c_[np.linspace(-.034, .034, 8) * s, np.linspace(y, y + .024, 8), np.full(8, .4)]; q, n_, _ = geo.project(q, tr, np.array([0, 0, -1.]), .6, .0035 + .0008 * s); lc.append(geo.tube(q, .0018, 5))
     b.add('lacing', geo.join(lc), m['twine'], 420)
+    # the long shirt under it, tucked into the belt, knotted up a little in front
+    gp = Env(geo.bvh(o.core), [0, hp[1] - .1, hp[2] - .012], [0, nk[1], nk[2] - .02], [0, 0, 1.], smooth=(2, 3), convex=.35).clear(.002); b.add('shirttail', plate(gp, (-PI, PI), (ty(hp[1] + .046), ty(ch[1] - .060)), .0048, .0035, lambda u, v: .84 + .24 * sstep(.10, .42, np.abs(u)) - v, lambda u, v: .0022 * np.sin(u * 31 + 3 * v) * np.sin(v * PI), n=(130, 30), close=True, inner=None), m['cloth'], 1100)
     # belt slung low, the quiver on her right hip, mini skirt of two ragged layers
     pa, N = o.belt([o.core], hp[1] + .030, 'strap', .036, .006, .006, tilt=(.10, 1, .05), tris=340, bk=dict(w=.046, h=.046, r=.0038, mat='brass', tris=200)); HW = uniform(B, hips=1.); se = o.skirt_env([o.core], hp[1] + .045, .26, .16); sw = wear.skirt_w(B, .03, .05, .95, .09, .55)
     jag = lambda u, v, k, a: 1 - v - a * (.5 + .5 * np.sin(u * k)) ** 1.5 - .05 * np.sin(u * k * 2.7 + 1)
@@ -408,13 +410,16 @@ def warhair(o, hi, cw):
 def skullmother(flat=False):
     m = orc_mats(); o = Woman('skullmother', .47, m, (.050, (.62, .46, -.62), .30, .0), coat=([.15, .15], [.15, .15]), chains=lambda B: [pchain('hair', B.J['head'] + np.array([[0, .050, -.115], [0, -.120, -.175], [0, -.300, -.190], [0, -.470, -.185]]), 'head')], fx=(.085, .085)); B, b, J, hp, ch, nk = o.B, o.b, o.J, o.hp, o.ch, o.nk
     o.shorts('dark', .20, .04, 900); ce = boots(o, .62, None, (.14, .34), off=.008, wrinkle=1.1, slim=.35); o.torso(.0095, 2, 16); env, ty = o.env, o.ty
-    # chest wrap of hide with a bone-laced front, crossed straps to the shoulders; the belly is bare but for paint
+    # chest wrap of hide with a bone-laced front, crossed straps to the shoulders
     sh = settle(o, o.vest(arm=-.022, neck=.108, hip=ch[1] - hp[1] - .055, crease=.0026), .004); b.add('wrap', geo.shell(sh, .0045, .015), m['vest'], 1500); ce_ = Env(geo.bvh(sh), [0, hp[1] - .1, hp[2] - .012], [0, nk[1], nk[2] - .02], [0, 0, 1.], smooth=(2, 2), convex=.35).clear(.002)
     for i, y in enumerate((ch[1] - .040, ch[1] - .008)): p_ = ce_.p(np.arange(90) * 2 * PI / 90, np.full(90, ty(y)) + .006 * np.sin(np.arange(90) * .35 + i), .007); b.add(f'band{i}', wear.strap(p_, nrm(ce_.out(p_)), .034, .005, True), m['hide'], 420)
     tg = []; 
     for i in range(4): y = ch[1] + .030 + i * .030; p_ = ce_.p(np.array([0.]), np.array([ty(y)]), .010)[0]; tg.append(geo.tube(np.array([[-.032, .003, 0], [-.010, 0, .002], [.012, 0, .002], [.032, -.003, 0]]), .0056, 8, scale=np.array([1.35, .8, .8, 1.35])[:, None]).xf(t=p_))
     b.add('toggles', geo.join(tg), m['bone'], 260); lc = [geo.tube(ce_.p(np.linspace(-.24, .24, 9) * s, np.linspace(ty(ch[1] + .022 + i * .030), ty(ch[1] + .046 + i * .030), 9), .0055), .0020, 5) for i in range(4) for s in (1, -1)]; b.add('lacing', geo.join(lc), m['twine'], 420)
     # waist: wide girdle with a small skull, hide panels front and back, short fur at the sides
+    # under the belt a broad laced wrap: up to the chest wrap
+    gp = Env(geo.bvh(o.core), [0, hp[1] - .1, hp[2] - .012], [0, nk[1], nk[2] - .02], [0, 0, 1.], smooth=(2, 3), convex=.35).clear(.002); b.add('girdle', plate(gp, (-PI, PI), (ty(hp[1] + .032), ty(ch[1] - .030)), .0050, .0045, None, lambda u, v: .002 * np.sin(v * 19 + u * 3) * np.sin(v * PI), n=(120, 34), close=True), m['hide'], 1100)
+    b.add('backlace', geo.join([geo.tube(gp.p(PI + np.linspace(-.20, .20, 9) * s, np.linspace(ty(y), ty(y + .026), 9), .0120), .0026, 5) for y in np.linspace(hp[1] + .085, ch[1] - .100, 5) for s in (1, -1)]), m['twine'], 420)
     pa, N = o.belt([o.core], hp[1] + .038, 'strap', .052, .008, .006, tilt=(0, 1, .06), tris=420); HW = uniform(B, hips=1.); se = o.skirt_env([o.core], hp[1] + .045, .46, .13, rmax=.5); sw = wear.skirt_w(B, .05, .06, .95, .08, .45)
     for i, (a, h_, y1_) in enumerate(((0, .44, .92), (PI, .66, .92))): b.add(f'skirt{i}', plate(se, (a - h_, a + h_), (.0, y1_), .009, .005, lambda u, v: np.minimum(1 - np.abs(u) * (1 + .25 * v) - .01, 1 - v - .12 * (.5 + .5 * np.sin(u * 13 + 1)) - .04 * np.sin(u * 33)), lambda u, v: .014 * v + .006 * sstep(.1, .9, v) * np.cos(u * 8), n=(46, 50), inner=None), m['red'], 560, w=sw)
     b.add('hipwrap', plate(se, (-PI, PI), (.0, .30), .005, .005, lambda u, v: 1 - v - .12 * (.5 + .5 * np.sin(u * 27)), lambda u, v: .008 * v, n=(130, 16), close=True, inner=None), m['hide'], 760, w=sw); F, og = o.hang([0, 0, 1.], pa, N, .006); k0 = skull(.120); b.add('beltskull', k0.xf(R.axis_rot([1, 0, 0], .95), og + [0, .004, .012]), m['bone'], 620, w=HW, auto=True)
