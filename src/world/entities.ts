@@ -302,7 +302,7 @@ export const SPAWNS: Spawn[] = [
   // the orcs of the deep go in pairs: one who holds the front and one who comes from behind, or who stands far off with a bow as tall as a man
   sp('or3', 'orc', [55.7, -19, -94], 'gr_o', { once: true, yaw: 0 }), sp('lb1', 'longbow', [63.6, -14.5, -85.2], 'gr_o', { once: true, yaw: 220 }),
   sp('or4', 'orc', [-6.9, -25.9, -97.9], 'ww_e', { once: true, yaw: 40, guise: 1 }), sp('lb2', 'longbow', [-18.6, -25.9, -100], 'ww_e', { once: true, yaw: 90 }),
-  sp('or5', 'orc', [-55, -30.5, -150.8], 'ch_o', { once: true, yaw: 20 }), sp('lb3', 'longbow', [-60, -30.4, -150.7], 'ch_o', { once: true, yaw: 20 }),
+  sp('or5', 'orc', [-56.5, -30.45, -151.5], 'ch_o', { once: true, yaw: 20 }), sp('lb3', 'longbow', [-60, -30.4, -150.7], 'ch_o', { once: true, yaw: 20 }),
   sp('or6', 'orc', [-1, -33, -166], 'wk_e', { once: true, yaw: 0, guise: 1 }), sp('lb4', 'longbow', [-14.5, -32.9, -162.9], 'wk_e', { once: true, yaw: 45 }),
 ];
 /** One wave of an ambush: who comes, in this order, and what the adventurer has to say to it. */

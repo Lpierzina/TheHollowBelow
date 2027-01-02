@@ -10,6 +10,8 @@ import { Warden } from './warden.ts';
 
 export interface Projectile { id: number; kind: string; p: Vec3; prev: Vec3; v: Vec3; owner: Actor; k: AttackDef; mult: number; life: number; g: number; home: Actor | null; hits: Set<Actor>; dead: number; /** Sent by the player's own aim: where on the body it lands counts. `up` is the height it was meant for. */ aimed?: boolean; up?: number; /** Drawn all the way. */ full?: boolean; /** On its way home to the arm it came from. */ back?: boolean; /** Metres since the floor last stood up. */ gone?: number; /** A thrown axe that has struck something: below 0 it is still falling, from 0 on it lies or sticks where it is, until somebody comes for it; `flat` when that is on the floor and not in a wall. */ rest?: number; flat?: boolean }
 export interface HitOpts { poise?: number; push?: number; env?: boolean; from?: Vec3; armorBreak?: number; kind?: string; light?: boolean }
+/** How much more a strong blow does while the partner is at it too. */
+const JOINT = 1.25;
 
 /** Hit detection, damage rules and projectiles. */
 export class Combat {
@@ -41,12 +43,17 @@ export class Combat {
   private missed(t: Actor, k: AttackDef): boolean { if (!(t instanceof Enemy) || !t.evades(k)) return false; this.sim.fx('dodge', t.chest(), 0.7, t.kind); this.sim.sfx('foe_miss', t.p, 0.6); return true; }
   /** A blow was knocked aside: whoever struck it is thrown off balance for a moment. */
   rebound(a: Actor): void { const s = this.sim; if (a.foe || !a.alive || !a.action?.atk) return; a.stagger = 0.26; a.begin('hit', 0.3); a.push.x -= Math.sin(a.yaw) * 3; a.push.z -= Math.cos(a.yaw) * 3; if (a === s.actor) { s.emit({ t: 'hitstop', time: 0.06 }); s.emit({ t: 'rumble', strong: 0.5, weak: 0.4, time: 0.15 }); } }
+  /** Nyra's and Elara's strong blows bite deeper into whoever has the partner on top of it or at its eyes at that moment. */
+  private jointly(src: Actor, t: Foe, k: AttackDef): number {
+    if (!(src instanceof Hero) || !src.def.roll.nimble || (k !== src.def.heavy && k !== src.def.swing && k !== src.def.signature)) return 1; const r = this.sim.comp.prowl?.ride; return r?.on && r.foe === t ? JOINT : 1;
+  }
   private apply(src: Actor, t: Actor, k: AttackDef, dmg: number, a: Action | null, from: Vec3 = src.p): void {
     const s = this.sim;
     if (t instanceof Foe) {
       const cat = src instanceof Companion ? src.def.stalk : undefined, blind = !!a?.takedown && t instanceof Enemy && (!t.engaged || t.uid === a.aimY), small = blind && frail(t as Enemy); // never knew what hit it: looking up while the cat is in the air already is too late
       if (blind && !small) dmg *= 3; else if (cat && t.engaged && t.target !== src && !(t instanceof Warden)) dmg *= cat.flank; // while it minds somebody else
-      const was = t.dazed, minds = t.target === s.comp, shut = t.guarding; const r = small ? { dmg: t.hp + dmg * 0.5, crit: true, blocked: false } : t.take(s, dmg, (k.poise ?? 8) * (a?.mult && a.mult > 1.5 ? 2 : 1) * s.spoils.weight(src, k), s.spoils.crack(src, k), src, from); if (a?.head && !r.blocked) r.crit = true; const at = this.contact(src, t, k);
+      const both = this.jointly(src, t, k); dmg *= both;
+      const was = t.dazed, minds = t.target === s.comp, shut = t.guarding; const r = small ? { dmg: t.hp + dmg * 0.5, crit: true, blocked: false } : t.take(s, dmg, (k.poise ?? 8) * (a?.mult && a.mult > 1.5 ? 2 : 1) * both * s.spoils.weight(src, k), s.spoils.crack(src, k), src, from); if (a?.head && !r.blocked) r.crit = true; const at = this.contact(src, t, k);
       if (k.anim === 'worry' && src instanceof Companion && src.prowl?.ride?.kind === 'drag') r.dmg = Math.min(r.dmg, Math.max(0, t.hp - 1)); // not dead before he has done with it
       t.hp -= r.dmg; if (!(r.blocked && t.guarding)) { t.sting = Math.max(t.hurt < 0.12 ? t.sting : 0, t instanceof Foe ? clamp(r.dmg / 11, 0.18, 1) : 1); t.hurt = 0; } if (r.dmg > 0.5 && !t.echo) s.stats.damage += r.dmg;
       const yaw = yawTo(from, t.p), P = (k.push ?? 2) * (t instanceof Warden ? 0 : t.radius > 0.6 ? 0.35 : 1); t.push.x += Math.sin(yaw) * P; t.push.z += Math.cos(yaw) * P;
@@ -65,7 +72,7 @@ export class Combat {
   /** Damage to the player's party, with guards, dodges and downed states. */
   hurt(t: Actor, dmg: number, src: Actor | null, o: HitOpts = {}): void {
     const s = this.sim; if (!t.alive || s.cine || s.god) return;
-    if (t.iframes > 0 && !o.env) { if (t === s.actor) s.fx('dodge', t.chest(), 0.6); s.training.dodged(t, src); return; }
+    if (t.iframes > 0 && !o.env) { if (t === s.actor) s.fx('dodge', t.chest(), 0.6); s.training.dodged(t, src); if (t instanceof Hero && src) t.slipped(s); return; }
     const from = o.from ?? src?.p ?? t.p, yaw = yawTo(t.p, from); let poise = o.poise ?? 10;
     if (t instanceof Companion && !o.env && t.slips(s, from)) { s.fx('dodge', t.chest(), 0.7); s.sfx('foe_miss', t.p, 0.5); return; }
     dmg *= s.difficulty; if (t !== s.actor && !o.env) dmg *= 0.42;

@@ -25,9 +25,9 @@ const none = { windup: 0, active: 9, recover: 0 };
 export interface Way { hold: number; beats: number[]; cut: AttackDef; last: AttackDef; part: AttackDef; again: number; cost: number }
 export const WAYS: Record<string, Way> = {
   // four rakes, and a kick of both hind legs in parting
-  onyx: { hold: 1.62, beats: [0.2, 0.55, 0.9, 1.25], again: 7, cost: 16, cut: { anim: 'maul', ...none, dmg: 12, poise: 7, push: 0, sfx: 'swipe_cat' }, last: { anim: 'maul', ...none, dmg: 12, poise: 7, push: 0, sfx: 'swipe_cat' }, part: { anim: 'maul', ...none, dmg: 20, poise: 34, push: 2.5, sfx: 'pounce' } },
+  onyx: { hold: 1.62, beats: [0.2, 0.55, 0.9, 1.25], again: 7, cost: 16, cut: { anim: 'maul', ...none, dmg: 15, poise: 8, push: 0, sfx: 'swipe_cat' }, last: { anim: 'maul', ...none, dmg: 15, poise: 8, push: 0, sfx: 'swipe_cat' }, part: { anim: 'maul', ...none, dmg: 25, poise: 42, push: 2.5, sfx: 'pounce' } },
   // both blades with the landing, right, left, both once more, and over backwards
-  nyra: { hold: 1.5, beats: [0.05, 0.52, 0.86, 1.24], again: 8, cost: 22, cut: { anim: 'maul', ...none, dmg: 14, poise: 8, push: 0, sfx: 'swing_dagger' }, last: { anim: 'maul', ...none, dmg: 26, poise: 26, push: 0, armorBreak: 0.2, sfx: 'swing_heavy' }, part: { anim: 'maul', ...none, dmg: 6, poise: 14, push: 2, sfx: 'swing_dagger' } },
+  nyra: { hold: 1.5, beats: [0.05, 0.52, 0.86, 1.24], again: 8, cost: 22, cut: { anim: 'maul', ...none, dmg: 17, poise: 10, push: 0, sfx: 'swing_dagger' }, last: { anim: 'maul', ...none, dmg: 33, poise: 34, push: 0, armorBreak: 0.2, sfx: 'swing_heavy' }, part: { anim: 'maul', ...none, dmg: 9, poise: 18, push: 2, sfx: 'swing_dagger' } },
 };
 
 /** Small and soft enough to go down in one pounce. */

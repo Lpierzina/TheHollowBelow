@@ -25,6 +25,8 @@ export interface RollDef {
   kind: 'roll' | 'dive' | 'ram' | 'blink'; name: string; text: string;
   /** Seconds from start to finish, top speed (m/s; for a blink the reach in metres), seconds during which nothing can touch them, stamina. */
   time: number; speed: number; iframes: number; cost: number;
+  /** Light on her feet: gets out of a blow she has begun and out of a light knock, has the roll remembered for longer, and is sharper for a moment when something went through where she had just been. */
+  nimble?: boolean;
   /** What the charge does to whoever stands in the way. `windup` and `active` say when. */
   ram?: AttackDef;
 }
@@ -92,15 +94,15 @@ export const HEROES: Record<HeroId, HeroDef> = {
       A({ anim: 'light5', windup: 0.13, active: 0.11, recover: 0.2, dmg: 10, poise: 8, range: 2.05, arc: 180, lunge: 2.6, push: 1.8, sfx: 'swing_dagger' }),
       A({ anim: 'light6', windup: 0.21, active: 0.16, recover: 0.34, dmg: 20, poise: 17, range: 2.3, arc: 90, lunge: 6, push: 2.6, armorBreak: 0.08, sfx: 'swing_dagger' }),
     ],
-    heavy: A({ anim: 'heavy', windup: 0.36, active: 0.16, recover: 0.42, dmg: 32, poise: 26, range: 2.5, arc: 100, lunge: 8, push: 3.4, stamina: 20, armorBreak: 0.25, sfx: 'swing_heavy', shake: 0.2 }),
-    swing: A({ anim: 'heavy2', windup: 0.3, active: 0.34, recover: 0.4, dmg: 17, poise: 15, range: 2.3, arc: 360, lunge: 3, push: 2.6, stamina: 20, armorBreak: 0.12, beats: [0, 0.5], sfx: 'swing_dagger', shake: 0.15 }),
+    heavy: A({ anim: 'heavy', windup: 0.32, active: 0.16, recover: 0.4, dmg: 40, poise: 34, range: 2.5, arc: 100, lunge: 8, push: 3.4, stamina: 20, armorBreak: 0.25, sfx: 'swing_heavy', shake: 0.2 }),
+    swing: A({ anim: 'heavy2', windup: 0.27, active: 0.34, recover: 0.38, dmg: 21, poise: 19, range: 2.3, arc: 360, lunge: 3, push: 2.6, stamina: 20, armorBreak: 0.12, beats: [0, 0.5], sfx: 'swing_dagger', shake: 0.15 }),
     dash: A({ anim: 'dash', windup: 0.12, active: 0.2, recover: 0.32, dmg: 17, poise: 12, range: 2.1, arc: 200, lunge: 10.5, push: 2, stamina: 7, sfx: 'swing_dagger' }),
     riposte: A({ anim: 'riposte', windup: 0.16, active: 0.16, recover: 0.34, dmg: 14, poise: 14, range: 2.2, arc: 90, lunge: 6, push: 2, armorBreak: 0.12, beats: [0, 0.5], sfx: 'swing_dagger', shake: 0.15 }),
-    signature: A({ anim: 'shoot', windup: 0.24, active: 0.08, recover: 0.3, dmg: 13, poise: 9, proj: 'knife', count: 3, spread: 0.12, speed: 27, focus: 1, armorBreak: 0.08, sfx: 'knives' }),
+    signature: A({ anim: 'shoot', windup: 0.22, active: 0.08, recover: 0.28, dmg: 17, poise: 12, proj: 'knife', count: 3, spread: 0.12, speed: 27, focus: 1, armorBreak: 0.08, sfx: 'knives' }),
     shot: A({ anim: 'shoot', windup: 0.22, active: 0.07, recover: 0.26, dmg: 13, poise: 8, proj: 'knife', speed: 27, stamina: 8, draw: 0.5, gain: 0.6, armorBreak: 0.05, sfx: 'knives' }),
     signatureName: 'Fan of knives', signatureText: 'Throw three knives in a tight fan.',
     guard: { kind: 'veil', block: 0.35, drain: 26, arc: 360, name: 'Shadow veil', text: 'Fade from sight while stamina lasts. Strikes from the veil hit for triple damage, thrown knives half as hard again.' },
-    roll: { kind: 'dive', name: 'Diving roll', text: 'Throws herself flat through the air and rolls out of the landing. The longest of the leaps aside.', time: 0.76, speed: 9.2, iframes: 0.5, cost: 18 },
+    roll: { kind: 'dive', name: 'Diving roll', text: 'Throws herself flat through the air and rolls out of the landing. The longest of the leaps aside, and she can break off a blow to do it. Whoever strikes at where she was is open to a harder blow.', time: 0.76, speed: 9.2, iframes: 0.62, cost: 13, nimble: true },
     weapon: 'nyra_blade', weaponName: 'Twin duskfangs', weaponT2: 'Twin nightglass fangs',
     style: 'Fast twin blades and ambush', blurb: 'She learned silence from a panther. The panther learned patience from her.',
     traits: ['Quick twin-blade chains', 'Quiet, with triple damage from hiding', 'Leaps on the backs of giants while Onyx holds their eye'],
@@ -145,15 +147,15 @@ export const HEROES: Record<HeroId, HeroDef> = {
       A({ anim: 'light5', windup: 0.2, active: 0.06, recover: 0.24, dmg: 12, poise: 9, proj: 'bolt', speed: 28, sfx: 'bolt' }),
       A({ anim: 'light6', windup: 0.34, active: 0.1, recover: 0.4, dmg: 8, poise: 9, proj: 'bolt', count: 3, spread: 0.15, speed: 23, sfx: 'bolt' }),
     ],
-    heavy: A({ anim: 'heavy', windup: 0.46, active: 0.18, recover: 0.46, dmg: 30, poise: 34, range: 4.6, arc: 86, push: 6, stamina: 22, armorBreak: 0.3, sfx: 'frost', shake: 0.2 }),
-    swing: A({ anim: 'heavy2', windup: 0.44, active: 0.2, recover: 0.48, dmg: 26, poise: 38, range: 3.4, arc: 360, push: 7, stamina: 22, armorBreak: 0.25, sfx: 'frost', shake: 0.25 }),
+    heavy: A({ anim: 'heavy', windup: 0.42, active: 0.18, recover: 0.44, dmg: 38, poise: 42, range: 5, arc: 86, push: 6, stamina: 22, armorBreak: 0.3, sfx: 'frost', shake: 0.2 }),
+    swing: A({ anim: 'heavy2', windup: 0.4, active: 0.2, recover: 0.46, dmg: 33, poise: 46, range: 3.6, arc: 360, push: 7, stamina: 22, armorBreak: 0.25, sfx: 'frost', shake: 0.25 }),
     dash: A({ anim: 'dash', windup: 0.18, active: 0.16, recover: 0.34, dmg: 15, poise: 24, range: 2.4, arc: 170, lunge: 5, push: 6, stamina: 7, sfx: 'swing_staff' }),
     riposte: A({ anim: 'riposte', windup: 0.15, active: 0.12, recover: 0.36, dmg: 17, poise: 45, blast: 2.8, push: 9, armorBreak: 0.1, sfx: 'barrier_burst', shake: 0.25 }),
-    signature: A({ anim: 'cast', windup: 0.52, active: 0.1, recover: 0.42, dmg: 38, poise: 44, proj: 'ember', speed: 20, blast: 2.8, focus: 1, armorBreak: 0.45, sfx: 'ember', shake: 0.4 }),
+    signature: A({ anim: 'cast', windup: 0.48, active: 0.1, recover: 0.4, dmg: 47, poise: 54, proj: 'ember', speed: 22, blast: 3.1, focus: 1, armorBreak: 0.45, sfx: 'ember', shake: 0.4 }),
     shot: A({ anim: 'shoot', windup: 0.24, active: 0.06, recover: 0.26, dmg: 14, poise: 10, proj: 'bolt', speed: 30, stamina: 6, draw: 0.8, gain: 1.2, armorBreak: 0.05, sfx: 'bolt' }),
     signatureName: 'Ember lance', signatureText: 'Hurl a lance of old fire that bursts on impact.',
     guard: { kind: 'barrier', block: 0.85, drain: 13, arc: 360, name: 'Moonveil barrier', text: 'A shell of light that absorbs blows from every side.' },
-    roll: { kind: 'blink', name: 'Blink', text: 'Is not there any more, and is a few strides on. Passes through creatures, never through stone.', time: 0.52, speed: 5.4, iframes: 0.42, cost: 22 },
+    roll: { kind: 'blink', name: 'Blink', text: 'Is not there any more, and is a few strides on. Passes through creatures, never through stone. She can break off a spell to do it, and the next one strikes harder if something just missed her.', time: 0.52, speed: 5.4, iframes: 0.52, cost: 15, nimble: true },
     weapon: 'elara_staff', weaponName: 'Wayfarer staff', weaponT2: 'Staff of the first moon',
     style: 'Ranged elemental magic', blurb: 'She reads what the old people left behind. Rune finds where they hid it.',
     traits: ['Attacks from range', 'Frost cone and ember lance', 'Reads ancient runes'],

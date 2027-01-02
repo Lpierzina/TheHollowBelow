@@ -9,6 +9,8 @@ import { Prowl } from './prowl.ts';
 import type { Sim } from './sim.ts';
 
 const STAND = 1.76, CROUCH = 1.25;
+/** Light feet: seconds a wish to roll is remembered, and how much harder the blow after a near miss is. */
+const EAGER = 0.34, SHARP = 1.4;
 /** Where the rungs are off the wall, and how far below the head of a ladder the feet are when it is time to climb off it. */
 const RUNG = LADDER.out, HEAD = 1.15;
 
@@ -22,7 +24,7 @@ export class Hero extends Actor {
   /** Which of the two quick strings this is, and what was done before it. */
   private string = 0; private last = 0; private opened = 0;
   /** Seconds left in which a blow that was just stopped can be answered, and seconds since a roll during which a strike carries on out of it. */
-  counterT = 0; private rolledT = 0;
+  counterT = 0; private rolledT = 0; /** Seconds in which the next blow is a sharper one, because something has just gone through where she was. */ sharpT = 0;
   /** 0 visible .. 1 veiled (Nyra). */
   veil = 0; private ambush = 0;
   private coyote = 0; private jumpBuf = 0; private rollBuf = 0; private stepD = 0;
@@ -44,13 +46,15 @@ export class Hero extends Actor {
 
   update(sim: Sim, it: Intent, dt: number): void {
     const d = this.def, regen = d.staminaRegen * (1 + sim.bonus('stamina'));
-    this.iframes = Math.max(0, this.iframes - dt); this.comboT -= dt; this.queueT -= dt; this.jumpBuf -= dt; this.rollBuf -= dt; this.staminaWait -= dt; this.ambush -= dt; this.counterT -= dt; this.rolledT -= dt;
+    this.iframes = Math.max(0, this.iframes - dt); this.comboT -= dt; this.queueT -= dt; this.jumpBuf -= dt; this.rollBuf -= dt; this.staminaWait -= dt; this.ambush -= dt; this.counterT -= dt; this.rolledT -= dt; this.sharpT -= dt;
     const e = this.extra; e.jolt = Math.max(0, (e.jolt ?? 0) - dt / 0.3); e.tired = clamp((e.tired ?? 0) + (Math.max(1 - this.stamina / (this.maxStamina * 0.4), this.hp < this.maxHp * 0.3 ? 0.7 : 0) - (e.tired ?? 0)) * Math.min(1, dt * 2.5), 0, 1);
     this.coyote = this.body.grounded && this.slideT === 0 ? 0.12 : this.coyote - dt;
     if (this.prowl) { this.prowl.watch(sim, it, dt); if (this.prowl.ride) { this.stagger = 0; this.errand = null; this.queued = null; this.crouch = this.setCrouch(false, sim); this.prowl.hold(sim, it, dt); return; } if (this.flip) { this.flying(sim, dt); return; } }
     this.mantleCd -= dt; if (this.haul) { this.pull(sim, it, dt); this.recover(regen, dt); return; } if (this.mode === 'climb') { this.climbLadder(sim, it, dt); this.recover(regen, dt); return; }
     if (this.action?.name !== 'dodge') this.solid = 1; this.sights(sim, it);
     if (this.mode === 'downed' || this.mode === 'dead') { this.guarding = false; this.errand = null; if (this.action) this.action.t += dt; /* or they never get past the first moment of falling */ this.walkMove(0, 0, 30, dt); return; }
+    if (d.roll.nimble && it.dodge) this.rollBuf = EAGER;
+    if (this.stagger > 0 && d.roll.nimble && this.action?.name === 'hit' && this.stagger < 0.24 && this.rollBuf > 0 && this.stamina > 4 && this.body.grounded) { this.stagger = 0; this.action = null; } // a light knock does not hold her
     if (this.stagger > 0) { this.stagger -= dt; this.guarding = false; this.errand = null; this.walkMove(0, 0, 22, dt); this.recover(regen * 0.5, dt); return; }
     if (this.errand || this.action?.job) { this.guarding = false; this.queued = null; this.crouch = this.setCrouch(false, sim); const a = this.action; if (this.errand) this.approach(dt, d.run); else if (this.labour(dt)) a!.done?.(); this.recover(regen, dt); return; }
 
@@ -58,9 +62,9 @@ export class Hero extends Actor {
     if (it.light) { this.queued = this.ready && this.counterT <= 0 ? 'shot' : 'light'; this.queueT = 0.35; }
     if (it.heavy) { this.queued = 'heavy'; this.queueT = 0.35; }
     if (it.signature) { this.queued = 'signature'; this.queueT = 0.35; }
-    if (it.jump) this.jumpBuf = 0.14; if (it.dodge) this.rollBuf = 0.2;
+    if (it.jump) this.jumpBuf = 0.14; if (it.dodge) this.rollBuf = d.roll.nimble ? EAGER : 0.2;
     const a = this.action, wish = Math.hypot(it.mx, it.mz);
-    const cancel = !a || a.soft || (a.atk === d.shot && this.rollBuf > 0 && !a.fired) || (a.atk && a.t > a.atk.windup + a.atk.active + a.atk.recover * 0.35);
+    const cancel = !a || a.soft || (a.atk === d.shot && this.rollBuf > 0 && !a.fired) || (!!d.roll.nimble && !!a.atk && this.rollBuf > 0) || (a.atk && a.t > a.atk.windup + a.atk.active + a.atk.recover * 0.35);
     if (this.rollBuf > 0 && cancel && this.body.grounded && this.stamina > 4) this.evade(sim, it, wish);
     else if (this.queued && this.queueT > 0 && cancel && (this.body.grounded || this.queued === 'light')) this.swing(sim, it);
     if (d.roll.kind === 'blink' && this.action?.name === 'dodge') { this.blink(sim, it, dt); this.recover(regen, dt); return; }
@@ -268,7 +272,7 @@ export class Hero extends Actor {
     } else if (q === 'shot' && d.shot) { k = d.shot; this.combo = -1; if (!this.spend(k.stamina ?? 8, 0.5)) return; if (d.guard.kind === 'veil' && this.ambush > 0) mult = 1.5;
     } else if (q === 'heavy') { k = this.comboT > 0 && this.combo >= 0 ? d.swing : d.heavy; this.combo = -1; if (!this.spend(k.stamina ?? 20)) return; }
     else { k = d.signature; this.combo = -1; if (this.focus < 1) { sim.sfx('denied', this.p, 0.5); sim.emit({ t: 'toast', text: 'Not enough focus', sub: 'Land hits or rest to restore it' }); return; } this.focus--; }
-    this.counterT = this.rolledT = 0;
+    this.counterT = this.rolledT = 0; if (this.sharpT > 0) { mult *= SHARP; this.sharpT = 0; }
     if (stealth && !k.proj) { mult = d.guard.kind === 'veil' ? (k === d.riposte ? 2.2 : 3) : 1.8; }
     this.ambush = 0;
     const aimed = !!k.proj && !!sim.aim && sim.actor === this, tgt = aimed ? null : sim.pickTarget(this, it.aimYaw, it.mx, it.mz, k.proj ? 26 : 5.5);
@@ -306,5 +310,7 @@ export class Hero extends Actor {
   /** A blow landed on the guard. `side` is where it came from, -1 right to 1 left; `clean` when it was turned aside at the last moment. */
   held(side: number, clean: boolean): void { this.extra.jolt = 1; this.extra.joltX = side; this.counterT = clean ? 1.1 : 0.6; if (clean && this.def.guard.kind === 'parry') this.begin('parry', 0.32, { soft: true }); }
   /** Called on every landed hit. */
+  /** Something went through where she had just been: her breath comes back, and the next blow is a sharper one. */
+  slipped(sim: Sim): void { if (!this.def.roll.nimble || this.action?.name !== 'dodge' || this.sharpT > 0) return; this.sharpT = 1.8; this.stamina = Math.min(this.maxStamina, this.stamina + 10); this.focusMeter += 1; sim.sfx('focus', this.p, 0.45); }
   onHit(sim: Sim): void { this.focusMeter += 1 + sim.bonus('focus'); if (this.focusMeter >= 5) { this.focusMeter = 0; if (this.focus < 3) { this.focus++; sim.sfx('focus', this.p, 0.4); } } }
 }

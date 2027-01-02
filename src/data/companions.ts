@@ -46,9 +46,9 @@ export const COMPANIONS: Record<CompanionId, CompanionDef> = {
   onyx: {
     id: 'onyx', name: 'Onyx', species: 'Black panther', hero: 'nyra', hp: 85, walk: 1.5, run: 5, sprint: 9.4, accel: 24, turn: [8.5, 4.2], brake: 19, jump: 7.4, leapSpeed: 10.6, reach: 1.5, radius: 0.33, height: 0.82, noise: 0.25, nose: 0.78, climbs: true,
     light: { anim: 'claw', windup: 0.14, active: 0.12, recover: 0.22, dmg: 15, poise: 10, range: 1.85, arc: 130, lunge: 5, push: 1.6, sfx: 'swipe_cat' },
-    heavy: { anim: 'pounce', windup: 0.36, active: 0.26, recover: 0.4, dmg: 34, poise: 44, range: 2.1, arc: 120, lunge: 13, push: 5, stamina: 26, sfx: 'pounce' },
+    heavy: { anim: 'pounce', windup: 0.36, active: 0.26, recover: 0.4, dmg: 40, poise: 50, range: 2.1, arc: 120, lunge: 13, push: 5, stamina: 26, sfx: 'pounce' },
     light2: { anim: 'rake', windup: 0.2, active: 0.26, recover: 0.24, dmg: 9, poise: 8, range: 1.85, arc: 130, lunge: 4, push: 1.4, beats: [0, 0.5], sfx: 'swipe_cat' },
-    heavy2: { anim: 'whirl', windup: 0.3, active: 0.24, recover: 0.38, dmg: 27, poise: 38, range: 2.1, arc: 300, lunge: 4, push: 5, stamina: 26, sfx: 'swipe_cat' },
+    heavy2: { anim: 'whirl', windup: 0.3, active: 0.24, recover: 0.38, dmg: 32, poise: 44, range: 2.1, arc: 300, lunge: 4, push: 5, stamina: 26, sfx: 'swipe_cat' },
     distract: { anim: 'howl', delay: 0.32, time: 1.7, radius: 8, stun: 1.8, cooldown: 9, name: 'Panther roar', sfx: 'roar_cat' },
     sense: { name: 'Night eyes', text: 'Darkness opens. Climbable faces and high paths stand out in silver.' },
     stalk: { pace: 2.7, seen: 0.36, reach: 6.2, flank: 1.35 },
@@ -70,9 +70,9 @@ export const COMPANIONS: Record<CompanionId, CompanionDef> = {
   rune: {
     id: 'rune', name: 'Rune', species: 'Raven', hero: 'elara', hp: 60, walk: 1.1, run: 2.4, sprint: 3, accel: 20, jump: 4, leapSpeed: 3, reach: 0, radius: 0.2, height: 0.42, noise: 0.15, nose: 0, flies: true,
     light: { anim: 'peck', windup: 0.14, active: 0.12, recover: 0.22, dmg: 9, poise: 8, range: 1.5, arc: 140, lunge: 4, push: 1, sfx: 'peck' },
-    heavy: { anim: 'dive', windup: 0.24, active: 0.32, recover: 0.36, dmg: 20, poise: 30, range: 1.7, arc: 160, lunge: 13, push: 3, stamina: 24, sfx: 'dive' },
+    heavy: { anim: 'dive', windup: 0.24, active: 0.32, recover: 0.36, dmg: 26, poise: 36, range: 1.7, arc: 160, lunge: 13, push: 3, stamina: 24, sfx: 'dive' },
     light2: { anim: 'talons', windup: 0.16, active: 0.24, recover: 0.24, dmg: 6, poise: 5, range: 1.5, arc: 140, lunge: 3, push: 0.8, beats: [0, 0.5], sfx: 'peck' },
-    heavy2: { anim: 'gust', windup: 0.34, active: 0.2, recover: 0.4, dmg: 10, poise: 38, range: 3.2, arc: 110, push: 8, stamina: 24, sfx: 'gust' },
+    heavy2: { anim: 'gust', windup: 0.34, active: 0.2, recover: 0.4, dmg: 14, poise: 44, range: 3.2, arc: 110, push: 8, stamina: 24, sfx: 'gust' },
     distract: { anim: 'caw', time: 0.8, radius: 12, stun: 1.7, cooldown: 8, name: 'Mocking call', sfx: 'caw' },
     sense: { name: 'Raven sight', text: 'From above, mechanisms, glyphs and anything that glitters shine through the gloom.' },
     abilities: [{ name: 'Flight', text: 'Cross any gap and slip through high openings.' }, { name: 'Light-fingered', text: 'Carry small objects and work delicate switches.' }, { name: 'Flurry', text: 'Ten quick pecks in the face. It thinks of nothing else, and Elara strikes as often as she likes.' }, { name: 'Mocking call', text: 'Turn every head in the room.' }, { name: 'Clever bird', text: 'Scouts ahead, counts what lies in wait, fetches what glitters and shows the way.' }],

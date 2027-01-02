@@ -24,7 +24,7 @@ const files = walk(join(root, 'src')).filter((p) => !p.includes(join('src', 'aud
 for (const [p, s] of text) if (p.startsWith('src/sim')) for (const m of s.matchAll(/\b(?:fire|shoot|spawn|launch)\w*\(\s*'([a-z]+)'/g)) projectiles.add(m[1]);
 
 /** What a non-literal piece of a composed id can be. */
-const WHO: Record<string, string[]> = { 'src/sim/archer.ts': ['goblin', 'thornshot'], 'src/sim/raider.ts': ['raider', 'pothelm'], 'src/sim/warband.ts': ['warbraid', 'skullmother', 'champion'] }; // these files are about these creatures only
+const WHO: Record<string, string[]> = { 'src/sim/archer.ts': ['goblin', 'thornshot'], 'src/sim/raider.ts': ['raider', 'pothelm'], 'src/sim/warband.ts': ['warbraid', 'longbow', 'skullmother', 'champion'] }; // these files are about these creatures only
 const FAMILY: [RegExp, (file: string) => Iterable<string>][] = [
   [/^this\.def\.big \?/, () => kinds.filter((k) => ENEMY_DATA.ENEMIES[k].big)],
   [/^'door_' \+/, () => DOORS.map((d) => d.sound)], [/^'(guard|block)_' \+/, () => heroes.map((h) => h.guard.kind)], [/^'ready_' \+/, () => heroes.map((h) => h.id)],

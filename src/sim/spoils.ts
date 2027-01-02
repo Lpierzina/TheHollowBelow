@@ -14,6 +14,8 @@ export interface Lying { id: SpoilId; p: Vec3; from: Vec3; /** Seconds since it 
 export const FLIGHT = 0.75;
 /** How often one weapon can be made better, and how near the hero has to step to one to take it along without being asked. */
 export const KEENEST = 3, UNDERFOOT = 0.85;
+/** As far from the hero as this a weapon has been left behind. */
+const LEFT = 32;
 const HEAVY = new Set(['heavy', 'heavy2', 'cast']);
 
 /**
@@ -36,10 +38,11 @@ export class Spoils {
   /** What somebody has on its back that the hero could use. */
   carriedBy(f: Actor): SpoilId | null { return f instanceof Enemy && f.alive && !f.echo ? this.load_(f) : null; }
   private load_(f: Enemy): SpoilId | null {
-    if (!big(f.kind) || f.band === 'swarm') return null; let id = this.given.get(f.uid); if (id === undefined) this.given.set(f.uid, (id = this.share(f))); return id && this.free(id, f) ? id : null;
+    if (!big(f.kind) || f.band === 'swarm') return null; let id = this.given.get(f.uid); if (id === undefined) { this.given.set(f.uid, (id = this.share(f))); if (id) this.lying = this.lying.filter((l) => l.id !== id); } // picked up where somebody had left it
+    return id && this.free(id, f) ? id : null;
   }
-  /** Nobody else carries it, it does not lie about, and it is still of use. */
-  private free(id: SpoilId, f: Enemy): boolean { return this.edge(id) < KEENEST && !this.lying.some((l) => l.id === id) && !this.sim.foes.some((o) => o !== f && o.alive && this.given.get(o.uid) === id); }
+  /** Nobody else carries it, it does not lie about near by, and it is still of use. What the hero has left behind somewhere, some orc finds and carries off. */
+  private free(id: SpoilId, f: Enemy): boolean { return this.edge(id) < KEENEST && !this.lying.some((l) => l.id === id && (distXZ(l.p, this.sim.hero.p) < LEFT || distXZ(l.p, f.p) < LEFT)) && !this.sim.foes.some((o) => o !== f && o.alive && this.given.get(o.uid) === id); }
   /**
    * One in every pair or band of orcs has something. Each weapon has an orc it belongs to; whatever has been missed, or belonged to somebody who was beaten
    * before it was there to be had, turns up on the next back, and so nobody goes without. After that they carry a second of the same kind, to whet the first one with.
