@@ -296,13 +296,13 @@ export const SPAWNS: Spawn[] = [
   sp('wb1', 'warbraid', [-58.5, -29.1, -131.5], 'ch_a', { need: ['chasm_bridge'], once: true, yaw: 0 }), sp('sm1', 'skullmother', [-3, -26, -101], 'ww_e', { once: true, yaw: 40 }), sp('pc1', 'champion', [5.4, -33, -163.4], 'wk_e', { once: true, yaw: 0 }),
   // half as many goblins again, each where others of them are within a whistle
   sp('go16', 'goblin', [-12.1, -6, -26.9], 'uw_g'), sp('ra13', 'raider', [20, -6, -44], 'uw_h'), sp('go17', 'goblin', [10.4, -6, -26.2], 'uw_i'),
-  sp('ra14', 'raider', [58, -17.3, -100], 'gr_e'), sp('go18', 'goblin', [36, -19.1, -102], 'gr_h'), sp('go19', 'goblin', [50, -18.9, -107], 'gr_h'),
+  sp('ra14', 'raider', [58, -17.3, -100], 'gr_e'), sp('go18', 'goblin', [36.9, -18.77, -100.6], 'gr_h'), sp('go19', 'goblin', [50, -18.9, -107], 'gr_h'),
   sp('ra15', 'raider', [3, -25.9, -115.8], 'ww_c'), sp('go20', 'goblin', [-18, -25.9, -112], 'ww_c'), sp('go21', 'thornshot', [3.6, -25.9, -104], 'ww_d'), sp('go22', 'goblin', [-44.7, -28.4, -82.4], 'li_c'),
   sp('ra16', 'pothelm', [-47.1, -29.2, -130.9], 'ch_a', { need: ['chasm_bridge'] }), sp('go23', 'goblin', [-50, -30.5, -157], 'ch_e'), sp('go24', 'goblin', [-9, -32.9, -153], 'wk_d'), sp('ra17', 'raider', [2.6, -32.9, -155.6], 'wk_d'),
   // the orcs of the deep go in pairs: one who holds the front and one who comes from behind, or who stands far off with a bow as tall as a man
   sp('or3', 'orc', [55.7, -19, -94], 'gr_o', { once: true, yaw: 0 }), sp('lb1', 'longbow', [63.6, -14.5, -85.2], 'gr_o', { once: true, yaw: 220 }),
   sp('or4', 'orc', [-6.9, -25.9, -97.9], 'ww_e', { once: true, yaw: 40, guise: 1 }), sp('lb2', 'longbow', [-18.6, -25.9, -100], 'ww_e', { once: true, yaw: 90 }),
-  sp('or5', 'orc', [-56.5, -30.45, -151.5], 'ch_o', { once: true, yaw: 20 }), sp('lb3', 'longbow', [-60, -30.4, -150.7], 'ch_o', { once: true, yaw: 20 }),
+  sp('or5', 'orc', [-57, -30.46, -153], 'ch_o', { once: true, yaw: 20 }), sp('lb3', 'longbow', [-60, -30.4, -150.7], 'ch_o', { once: true, yaw: 20 }),
   sp('or6', 'orc', [-1, -33, -166], 'wk_e', { once: true, yaw: 0, guise: 1 }), sp('lb4', 'longbow', [-14.5, -32.9, -162.9], 'wk_e', { once: true, yaw: 45 }),
 ];
 /** One wave of an ambush: who comes, in this order, and what the adventurer has to say to it. */
