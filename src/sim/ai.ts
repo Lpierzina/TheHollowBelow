@@ -73,12 +73,18 @@ export class PartnerAI {
     if (dy > 0.5) it.jumpHeld = true; else if (dy < -0.7) it.dodgeHeld = true;
   }
   /** Walks a navmesh path. Returns false when the way is closed or does not exist. */
+  private astrayT = 0;
+  /** Somewhere no path leads, a corner behind a bench for instance: out of it the way one came in, towards the nearest one, and after some seconds of trying simply there. */
+  private regain(sim: Sim, me: Hero | Companion, it: Intent, dt: number): void {
+    const k = me instanceof Hero ? 'human' as const : 'small' as const, n = me.mode === 'ground' && me.body.grounded && !this.path.pts.length ? sim.nav.nearest(k, me.p, 5) : null; if (!n || Math.abs(n.y - me.p.y) > 1.2 || sim.swept(n)) { this.astrayT = 0; return; }
+    if ((this.astrayT += dt) > 4) { this.astrayT = 0; me.body.teleport(n.x, n.y + 0.08, n.z); me.vel.x = me.vel.z = 0; this.path.clear(); return; } const y = yawTo(me.p, n) + (this.astrayT > 1.5 ? Math.sin(this.astrayT * 2.5) : 0); it.mx = Math.sin(y) * 0.7; it.mz = Math.cos(y) * 0.7;
+  }
   goTo(sim: Sim, me: Hero | Companion, to: Vec3, it: Intent, stop: number, fast: boolean, dt: number): boolean {
     const kind = me instanceof Hero ? 'human' as const : 'small' as const, bird = me instanceof Companion && me.def.flies;
     if (distXZ(me.p, to) < stop && Math.abs(me.p.y - to.y) < 1.6) { this.stuck = 0; return true; }
     let from: Vec3 = me.p;
     if (me instanceof Companion && me.flying) { const g = sim.phys.ground(me.p.x, me.p.y, me.p.z, 0.2, 14); if (Number.isFinite(g)) from = { x: me.p.x, y: g, z: me.p.z }; }
-    const c = this.path.update(sim.nav, kind, from, to, dt); if (!c) return false;
+    const c = this.path.update(sim.nav, kind, from, to, dt); if (!c) { if (!bird) this.regain(sim, me, it, dt); return false; } this.astrayT = 0;
     if (this.path.blocked || !this.path.complete) return false;
     const y = Math.atan2(c.x - me.p.x, c.z - me.p.z), d = Math.hypot(c.x - me.p.x, c.z - me.p.z), end = this.path.i >= this.path.pts.length - 1;
     if (bird) { this.flyTo(me as Companion, { x: c.x, y: c.y + 1.25, z: c.z }, it, fast); }

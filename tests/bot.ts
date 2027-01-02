@@ -57,7 +57,7 @@ export class Bot {
       if (distXZ(a.p, to) < near && Math.abs(a.p.y - to.y) < 1.9) return;
       const f = o.fight === false ? null : this.threat(); if (f && dist(f.p, a.p) < 6.5) { this.fight(f); continue; }
       if (n++ > (o.max ?? 120) / DT) throw new BotError(`could not reach ${to.x.toFixed(1)},${to.y.toFixed(1)},${to.z.toFixed(1)} from ${a.p.x.toFixed(1)},${a.p.y.toFixed(1)},${a.p.z.toFixed(1)} as ${a.kind} (${a.mode}; blocked ${this.path.blocked}; complete ${this.path.complete})`);
-      const c = this.path.update(s.nav, k, a.p, to, DT); if (!c) { this.tick(); continue; }
+      const c = this.path.update(s.nav, k, a.p, to, DT); if (!c) { const q = s.nav.nearest(k, a.p, 5); if (q) this.move(yawTo(a.p, q) + Math.sin(this.ticks / 40), { my: 1 }); else this.tick(); continue; } // no path from a corner behind a bench: out of it first
       let jump = false, yaw = yawTo(a.p, c); const probe = s.phys.ground(a.p.x + Math.sin(yaw) * 0.6, a.p.y, a.p.z + Math.cos(yaw) * 0.6, 0.8, 1.6);
       if (!Number.isFinite(probe) && a.body.grounded) jump = true; if (still > 20) { jump = still === 21 || this.ticks % 30 === 0; if (still > 48) yaw += this.side * 0.9; if (still > 70) { still = 0; this.side *= -1; } }
       for (const l of JUMP_LINKS) for (const [u, v] of [[l.a, l.b], [l.b, l.a]]) { const lx = v[0] - u[0], lz = v[2] - u[2], L = Math.hypot(lx, lz), al = ((a.p.x - u[0]) * lx + (a.p.z - u[2]) * lz) / L; if (Math.abs(a.p.y - u[1]) < 0.9 && al > -0.5 && al < 0.6 && Math.abs(a.p.x - u[0]) < 2.4 && (Math.sin(yaw) * lx + Math.cos(yaw) * lz) / L > 0.5 && a.body.grounded) { jump = this.ticks % 4 === 0; } }
