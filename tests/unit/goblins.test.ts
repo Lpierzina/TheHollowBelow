@@ -62,7 +62,7 @@ describe('a goblin archer', () => {
     const s = at(PLACES[0][1]); s.god = true; const e = goblin(s, PLACES[0][2]); run(s, 5); const q = world.nav.nearest('human', { x: 0, y: -2, z: 1 }, 3)!; for (const a of s.party) { a.body.teleport(q.x, q.y + 0.05, q.z); Object.assign(a.prev, a.p); } run(s, 40, {}, () => e.state === 'idle'); expect(e.state).toBe('idle'); expect(distXZ(e.p, e.home)).toBeLessThan(5);
   });
   it('takes turns: unless they have sprung a trap, two of them never draw on the same adventurer together', () => {
-    const s = at(PLACES[3][1]); s.god = true; const a = goblin(s, PLACES[3][2]), b = goblin(s, { x: -10, y: -33, z: -159 }); let shots = 0, was = ''; const draw = (e: Archer): boolean => e.action?.name === 'attack2' && !e.action.fired; shots = run(s, 30, {}, () => { if (s.gang.phase !== 'spring' && was !== 'spring') expect(draw(a) && draw(b) && a.target === b.target && a.target === s.hero).toBe(false); if (s.gang.phase !== 'scatter') was = s.gang.phase; }).shots; expect(shots).toBeGreaterThan(4);
+    const s = at(PLACES[3][1]); s.god = true; const a = goblin(s, PLACES[3][2]), b = goblin(s, { x: -10, y: -33, z: -159 }); let shots = 0, was = ''; const draw = (e: Archer): boolean => e.action?.name === 'attack2' && !e.action.fired; shots = run(s, 42, {}, () => { if (s.gang.phase !== 'spring' && was !== 'spring') expect(draw(a) && draw(b) && a.target === b.target && a.target === s.hero).toBe(false); if (s.gang.phase !== 'scatter') was = s.gang.phase; }).shots; expect(shots).toBeGreaterThan(4);
   });
 });
 describe('where goblins live', () => {

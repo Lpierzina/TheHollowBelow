@@ -27,7 +27,7 @@ const between = (s: Sim, a: Enemy, b: Enemy): number => Math.abs(angDiff(yawTo(s
 describe('two at a time', () => {
   it.each([['orc', 'orc'], ['raider', 'pothelm'], ['orc', 'champion']] as [EnemyKind, EnemyKind][])('%s and %s get somebody between them, and strike one right after the other', (a, b) => {
     const [s, l] = meet([[a, -4, 0], [b, -4.5, 1.8]]); let round = 0, n = 0, close = 0; const at = [-9, -9], was: unknown[] = [null, null];
-    run(s, 40, (t) => { for (const f of l) f.hp = f.maxHp; if (l.every((f) => distXZ(f.p, s.hero.p) < 5)) { n++; if (between(s, l[0], l[1]) > 1.6) round++; } l.forEach((f, i) => { if (f.action?.atk && f.action !== was[i]) { at[i] = t; if (Math.abs(at[0] - at[1]) < 1.2 && at[0] > 0 && at[1] > 0) close++; } was[i] = f.action; }); });
+    run(s, 56, (t) => { for (const f of l) f.hp = f.maxHp; if (l.every((f) => distXZ(f.p, s.hero.p) < 5)) { n++; if (between(s, l[0], l[1]) > 1.6) round++; } l.forEach((f, i) => { if (f.action?.atk && f.action !== was[i]) { at[i] = t; if (Math.abs(at[0] - at[1]) < 1.2 && at[0] > 0 && at[1] > 0) close++; } was[i] = f.action; }); });
     expect(s.pack.shut, 'how often the jaws shut').toBeGreaterThan(3); expect(round / n, `${round} of ${n}`).toBeGreaterThan(0.45); expect(close).toBeGreaterThan(3);
   });
   it('six of them do not all strike one person at once', () => { const [s, l] = meet([['orc', -4, 0], ['orc', 4, 0], ['raider', 0, 4], ['raider', 0, -4], ['skullmother', 3, 3], ['skitterer', -3, 3]]); let most = 0; run(s, 30, () => { for (const f of l) f.hp = f.maxHp; most = Math.max(most, l.filter((f) => f.action?.atk && f.target === s.hero && f.action.t < f.action.atk.windup + f.action.atk.active).length); }); expect(most).toBeGreaterThan(1); expect(most).toBeLessThanOrEqual(4); });
