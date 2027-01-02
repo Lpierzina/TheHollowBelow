@@ -6,6 +6,8 @@ let ready: Promise<void> | null = null;
 export const initNav = (): Promise<void> => (ready ??= init());
 
 interface Block { id: string; x: number; y: number; z: number; hx: number; hy: number; hz: number; cs: number; sn: number }
+/** The other way, for gates that can be walked round, from behind them on: the passage behind the return gate is open at its upper end; and past the rubble there are passages that belong to another companion, and beside them the gate. */
+const ROUND: Record<string, Vec3[]> = { gate3: [{ x: 24, y: -6, z: -32.4 }, { x: 9.5, y: -6, z: -46 }, { x: 38, y: -7.6, z: -35.3 }] }; for (const c of ['f', 'b']) ROUND['shut_collapse_' + c] = [{ x: 38, y: -7.6, z: -35.3 }];
 export interface PathResult { pts: Vec3[]; /** Path reaches the goal. */ complete: boolean; /** First closed door or dig plug on the way, if any. */ blocked: string | null }
 
 /** Path queries over the baked navigation meshes. Doors are tested against the path instead of re-cutting the mesh. */
@@ -32,7 +34,13 @@ export class Nav {
   connected(k: 'human' | 'small', p: Vec3): boolean {
     return !!this.meshes[k].q.findNearestPoly({ x: p.x, y: p.y - 3, z: p.z }, { halfExtents: { x: 2.2, y: 4, z: 2.2 }, filter: this.filter }).nearestRef;
   }
+  /** The way from here to there. The shortest one may lead through a gate that is still shut although there is another way round: then that one. */
   path(k: 'human' | 'small', a: Vec3, b: Vec3): PathResult {
+    const r = this.straight(k, a, b), via = r.complete && r.blocked ? ROUND[r.blocked] : undefined; if (!via) return r;
+    const go = (l: Vec3[]): PathResult | null => { const pts: Vec3[] = []; for (let i = 0; i + 1 < l.length; i++) { const q = this.straight(k, l[i], l[i + 1]); if (!q.complete || q.blocked) return null; pts.push(...(i ? q.pts.slice(1) : q.pts)); } return { pts, complete: true, blocked: null }; };
+    return go([a, ...via, b]) ?? go([a, ...[...via].reverse(), b]) ?? r;
+  }
+  private straight(k: 'human' | 'small', a: Vec3, b: Vec3): PathResult {
     const r = this.meshes[k].q.computePath(a, b, { halfExtents: { x: 1.4, y: 2, z: 1.4 }, filter: this.filter, maxPathPolys: 512, maxStraightPathPoints: 256 });
     if (!r.success || !r.path.length) return { pts: [], complete: false, blocked: null };
     const pts = r.path.map((p) => ({ x: p.x, y: p.y, z: p.z })), e = pts[pts.length - 1];

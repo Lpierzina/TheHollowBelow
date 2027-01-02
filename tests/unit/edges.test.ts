@@ -33,11 +33,8 @@ describe.each(PLACES)('fighting beside %s', (_, spots) => {
 });
 
 describe('the passage behind the return gate', () => {
-  it.each(['hero', 'comp'] as const)('does not keep the %s before the gate is open', (who) => {
-    const s = (sim = new Sim(world, 'kael')); s.load(parseSave(JSON.stringify(JSON.parse(readFileSync(new URL('../fixtures/kael.json', import.meta.url), 'utf8')).gate2_open))!); const a = who === 'hero' ? s.hero : s.comp; for (let i = 0; i < 120; i++) { s.tick(emptyInput()); s.drain(); }
-    s.cine = null; s.dialogue = null; a.body.teleport(58.3, -9.75, -37.7); Object.assign(a.prev, a.p); for (let i = 0; i < 90; i++) { s.cine = null; s.dialogue = null; s.tick(emptyInput()); s.drain(); } expect(world.nav.path('small', a.p, { x: 60, y: -10, z: -50 }).blocked).toBeNull(); expect(s.hero.alive).toBe(true);
-  });
-  it('is open ground once it is', () => {
-    const s = (sim = new Sim(world, 'kael')); s.load(parseSave(JSON.stringify(JSON.parse(readFileSync(new URL('../fixtures/kael.json', import.meta.url), 'utf8')).quest_complete))!); s.hero.body.teleport(58.3, -9.75, -37.7); s.comp.body.teleport(58.3, -9.75, -36.7); for (const a of s.party) Object.assign(a.prev, a.p); const was = { ...s.hero.p }; for (let i = 0; i < 120; i++) { s.tick(emptyInput()); s.drain(); } expect(Math.hypot(s.hero.p.x - was.x, s.hero.p.z - was.z)).toBeLessThan(0.6);
-  });
+  const inside = { x: 58.3, y: -9.75, z: -37.7 }, camp = { x: 60, y: -10, z: -50 }, load = (at: string): Sim => { const s = (sim = new Sim(world, 'kael')); s.load(parseSave(JSON.stringify(JSON.parse(readFileSync(new URL('../fixtures/kael.json', import.meta.url), 'utf8'))[at]))!); for (let i = 0; i < 60; i++) { s.cine = null; s.dialogue = null; s.tick(emptyInput()); s.drain(); } return s; };
+  it('is left again the way one came, by either of them, as long as the gate is shut', () => { const s = load('gate2_open'); for (const k of ['human', 'small'] as const) for (const [a, b] of [[inside, camp], [camp, inside]] as const) { const r = s.nav.path(k, a, b); expect(r.complete && !r.blocked, k).toBe(true); expect(r.pts.length).toBeGreaterThan(20); } });
+  it('before the way to the camp is open there is none, and nobody is carried through the gate', () => { const s = load('gate1_open'); expect(s.nav.path('human', inside, camp).blocked).toBeTruthy(); for (const a of s.party) { a.body.teleport(inside.x, inside.y, inside.z + (a === s.comp ? 1 : 0)); Object.assign(a.prev, a.p); } for (let i = 0; i < 300; i++) { s.cine = null; s.dialogue = null; s.tick(emptyInput()); s.drain(); } expect(Math.hypot(s.hero.p.x - inside.x, s.hero.p.z - inside.z)).toBeLessThan(0.8); });
+  it('is the short way once it is open', () => { const r = load('quest_complete').nav.path('human', inside, camp); expect(r.blocked).toBeNull(); expect(r.pts.length).toBeLessThan(12); });
 });
