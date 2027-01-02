@@ -66,6 +66,7 @@ export class Bot {
   }
   /** Steers straight through authored waypoints, using jump, climb, dig and flight as the species allows. */
   route(id: RouteId, from = 0): void {
+    for (let n = 0; n < 900 && (this.s.defeatT > 0 || this.s.inputLocked); n++) { this.tick(); if (this.s.inputLocked && this.s.defeatT <= 0) this.settle(); } // beaten a moment ago: first wake at the light
     const s = this.s, pts = ROUTES[id][s.comp.def.id].map(fromA), dead = this.deaths, from0 = { ...s.hero.p }; this.as('companion'); const c = s.comp; if (from === 0 && !c.def.flies && dist(c.p, pts[0]) > 2.5 && s.nav.path('small', c.p, pts[0]).complete) this.go(pts[0], 0.9, { max: 40 });
     if (from === 0 && c.def.flies && distXZ(s.hero.p, pts[0]) > 11) { const g = s.phys.ground(pts[0].x, pts[0].y, pts[0].z, 0, 16), q = Number.isFinite(g) ? s.nav.nearest('human', { x: pts[0].x, y: g, z: pts[0].z }, 3) : null, w = q && s.nav.path('human', s.hero.p, q); if (q && w!.complete && !w!.blocked) { this.as('human'); this.go(q, 3); this.recall(); this.as('companion'); } } // driven off in a fight: both go back there first, and do not fly at the wall in between
     if (from === 0 && c.def.flies && dist(c.p, s.hero.p) > 5 && dist(c.p, pts[0]) > 6) { this.as('human'); this.recall(); for (let n = 0; n < 12 / DT && dist(c.p, s.hero.p) > 4; n++) this.tick(); this.as('companion'); } // left behind in a fight: called back first, as anybody would

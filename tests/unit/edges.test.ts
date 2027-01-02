@@ -38,3 +38,12 @@ describe('the passage behind the return gate', () => {
   it('before the way to the camp is open there is none, and nobody is carried through the gate', () => { const s = load('gate1_open'); expect(s.nav.path('human', inside, camp).blocked).toBeTruthy(); for (const a of s.party) { a.body.teleport(inside.x, inside.y, inside.z + (a === s.comp ? 1 : 0)); Object.assign(a.prev, a.p); } for (let i = 0; i < 300; i++) { s.cine = null; s.dialogue = null; s.tick(emptyInput()); s.drain(); } expect(Math.hypot(s.hero.p.x - inside.x, s.hero.p.z - inside.z)).toBeLessThan(0.8); });
   it('is the short way once it is open', () => { const r = load('quest_complete').nav.path('human', inside, camp); expect(r.blocked).toBeNull(); expect(r.pts.length).toBeLessThan(12); });
 });
+
+describe('left behind in a fight', () => {
+  it.each(['elara', 'kael', 'bram'] as HeroId[])('%s: the companion breaks off and comes after', (h) => {
+    const s = (sim = new Sim(world, h)); s.load(parseSave(JSON.stringify(JSON.parse(readFileSync(new URL(`../fixtures/${h}.json`, import.meta.url), 'utf8')).quest_complete))!); s.god = true; for (const a of AMBUSHES) s.note(a.id); for (const f of s.foes) f.dispose(); s.foes.length = 0;
+    const put = (a: typeof s.hero | typeof s.comp, x: number, z: number): void => { const q = world.nav.nearest('human', { x, y: -6, z }, 3)!; a.body.teleport(q.x, q.y + 0.1, q.z); Object.assign(a.prev, a.p); }; put(s.hero, 22, -44); put(s.comp, -18, -36);
+    for (let k = 0; k < 2; k++) { const q = world.nav.nearest('human', { x: -20 - k * 2, y: -6, z: -37 }, 3)!, e = hatch({ id: 't' + k, kind: 'orc', p: [q.x, q.y, q.z], group: 't', yaw: 0 }, world.phys) as Enemy; s.foes.push(e); e.alarm(s, s.comp, false); }
+    let near = false; for (let i = 0; i < 60 * 20 && !near; i++) { s.cine = null; s.dialogue = null; (s as unknown as { spawnT: number }).spawnT = 1e9; for (const f of s.foes) (f as Enemy).hp = (f as Enemy).maxHp; s.tick(emptyInput()); s.drain(); near = Math.hypot(s.comp.p.x - s.hero.p.x, s.comp.p.z - s.hero.p.z) < 13; } expect(near).toBe(true);
+  });
+});

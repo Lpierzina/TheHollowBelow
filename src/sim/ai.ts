@@ -133,9 +133,11 @@ export class PartnerAI {
     for (const o of [0, 0.7, -0.7, 1.4, -1.4]) { const s = Math.sin(want + o), c = Math.cos(want + o); let y = me.p.y, ok = true; for (let d = 0.8; d < far && ok; d += 0.8) { const g = sim.phys.ground(me.p.x + s * d, y, me.p.z + c * d, 1, 1.6); if (Number.isFinite(g) && !sim.swept({ x: me.p.x + s * d, y: g, z: me.p.z + c * d })) y = g; else ok = sim.phys.cast(me.p.x, me.p.y + 1, me.p.z, s, 0, c, d) >= 0; } if (ok) return want + o; }
     return null;
   }
+  /** Their friend has gone on without them: no more fighting of one's own, after them. */ private behind = false;
   private pickFoe(sim: Sim, me: Actor, lead: Actor): Foe | null {
+    const apart = distXZ(me.p, lead.p); this.behind = sim.order !== 'stay' && apart > (this.behind ? 11 : 19);
     let best: Foe | null = null, bs = 1e9; const leash = sim.order === 'stay' ? 6 : 13, rage = me instanceof Companion && me.prowl instanceof Fury ? me.prowl : null;
-    for (const f of sim.foes) { if (!f.alive || !f.engaged || sim.training.off(f)) continue; const d = dist(f.p, me.p), dl = dist(f.p, lead.p); if (d > leash && !(f instanceof Warden)) continue; if (dl > 20 && d > 6) continue; const s = d + (f.target === lead ? -2 : 0) + (rage?.ready(f) ? -7 : 0) + (f.uid === sim.lockId ? -4 : 0) + (f.harried ? -6 : 0) + (f.caught ? (f.caught.how === 'arm' ? -8 : 6) : 0); // whoever is held fast is there for the taking; whoever is being dragged off is somebody else's affair
+    for (const f of sim.foes) { if (!f.alive || !f.engaged || sim.training.off(f)) continue; const d = dist(f.p, me.p), dl = dist(f.p, lead.p); if (d > leash && !(f instanceof Warden)) continue; if ((dl > 20 && d > 6) || (this.behind && dl > 12 && !(f instanceof Warden))) continue; const s = d + (f.target === lead ? -2 : 0) + (rage?.ready(f) ? -7 : 0) + (f.uid === sim.lockId ? -4 : 0) + (f.harried ? -6 : 0) + (f.caught ? (f.caught.how === 'arm' ? -8 : 6) : 0); // whoever is held fast is there for the taking; whoever is being dragged off is somebody else's affair
       if (s < bs) { bs = s; best = f; } }
     return best;
   }
