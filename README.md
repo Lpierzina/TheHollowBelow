@@ -79,6 +79,7 @@ Each pair gets through the mine by its own routes and opens the Warden's core in
 Everyone rolls in their own way. Kael tumbles low and is up again at once. Nyra dives flat and rolls out of the landing. Bram rams with his
 shield shoulder, which hurts and staggers whoever is in the way, and rolls on. Elara blinks a few strides ahead, through creatures but never
 through walls or over an edge.
+Nyra and Elara are the light-footed ones: they can break off a blow to get out of the way, shake off a light knock, and do it often. Let something go through where they have just been, and their breath comes back and the next blow is a sharper one. Their strong attacks bite deeper into whoever has Onyx on its back or Rune at its eyes.
 
 **Learning the moves.** Seven pilgrim stones stand on the way down. Touch one and it calls up an echo: an enemy made of light, which fights slowly, hurts nobody and comes back as often as it is struck down. A card shows what the stone wants to see from your own pair, with the buttons
 for it, and who of the two should do it. The stones begin with a strike, a heavy blow and a roll, and end with fighting as two. Each remembers how far you got, heals both of you when it is done, and can be used again. The notes at the foot of the screen come back at the right moment, a few times at
@@ -136,8 +137,8 @@ the Warden.
 
 **Goblin archers** shoot from a distance (one long draw, two quick arrows, or three at once), run, hide behind whatever is near and come back for more. The arrowhead flares just before the
 string goes: roll, raise a guard or step behind something. Any hit spoils their aim, and one that is chased hard enough runs out of breath.
-There are fifteen of them, most of them in twos and threes, and together they are clever. They squat behind things and put one eye past the edge. One comes out into the open, waves, sings, or turns its back and slaps it, and runs as soon as anybody comes, round the corner to where the others wait. Then there is a whistle,
-they are everywhere at once for four seconds, and gone again. Do not run after the one that laughs: go round, or pick off whoever peeks. When one of them falls in the middle of it, the rest run.
+There are forty-one goblins of all kinds, quicker on their feet than they used to be, most of them in threes and fours, and together they are clever. They squat behind things and put one eye past the edge. One comes out into the open, waves, sings, or turns its back and slaps it, and runs as soon as anybody comes, round the corner to where the others wait. Then there is a whistle,
+they are everywhere at once for four seconds, and gone again. Do not run after the one that laughs: go round, or pick off whoever peeks. The ones with the shields wait beside the trap and come with the whistle. When one of them falls in the middle of it, the rest run.
 
 **Goblin raiders** are the ones who come up close: round shield, cleaver, iron cap. What strikes the shield rings and does next to nothing, and whoever goes on hammering on it gets it in the face. Break it with a heavy blow, and they stand there dazed;
 or wait until they strike themselves, or let your partner go round behind them.
@@ -149,14 +150,18 @@ or wait until they strike themselves, or let your partner go round behind them.
 *Skullmother* is the fastest of the orcs. She runs rings round you with a two-handed maul and leaps in from where you are not looking.
 The *Pit Champion* is the shortest and the strongest. She throws her hand axes and goes to fetch them again. Keep her away from them and she takes the great axe from her back. She waits in the workshop, on the way to the relic, and she does not share a fight: she cheers the others on until they are down, and then it is her turn. Strike her sooner and she comes sooner.
 
-**Plundered weapons.** Four of the orcs carry something on their backs that was never made for them, and it glows, so you see it from afar. Bring that orc down and the weapon flies loose and stays standing in the floor in a shaft of light until you pick it up with the interact button.
+*Longbow* orcs stand as far off as they can see and shoot, two in a row if you hold still. They look for a clear line past their own people, give way when somebody runs at them, and draw a knife only when there is nowhere left to go. Get round a corner, or get to them while somebody else has their eye.
+
+**Orcs hunt in pairs.** One stands in front of you and the other walks round behind, and the second axe comes right after the first. Stagger one and the other one hurries to help it; hurt the one in front and they change places; bring one down and the other loses its temper. Keep both of them on the same side of you, and use the moment between: they wait for each other, they do not all strike at once.
+
+**Plundered weapons.** Of every pair of orcs, wherever they come from, one carries something on its back that was never made for it, and it glows, so you see it from afar. Bring that orc down and the weapon flies loose and stands in the floor in a shaft of light, with a mark on the screen that says what it is and how far off. Walk over it to take it. What you have missed, or left behind, some other orc carries later on. Find one you already have and it makes yours keener, up to three times.
 It always suits whoever you play: a sword for Kael, twin blades for Nyra, a hammer for Bram, a staff for Elara. Sixteen weapons in all, four for each, and every one of them strikes harder than your own and can do something of its own:
 
 | Glow | Who has it | What it does |
 | --- | --- | --- |
-| Orange, black iron | the vault guard in the chasm (off the way) | heavy strikes set enemies on fire |
-| Red, horn and bone | Skullmother | gives you back a little health with every blow |
-| Blue, jagged steel | Warbraid | every fourth blow sends lightning on to the next enemies |
+| Orange, black iron | the vault guard in the chasm, or the next orc | heavy strikes set enemies on fire |
+| Red, horn and bone | Skullmother, or the next orc | gives you back a little health with every blow |
+| Blue, jagged steel | Warbraid, or the next orc | every fourth blow sends lightning on to the next enemies |
 | Gold | the Pit Champion | the heaviest: breaks guards and shells sooner, and staggers |
 
 You keep them all. Choose the one to fight with in the inventory, under Gear; your own weapon stays there too. What Hesta does at the forge counts for every one of them.

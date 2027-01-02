@@ -36,7 +36,7 @@ The look of each roll was checked in still frames of the running game, from behi
 
 The goblin checks place an archer in five rooms and watch it for 45 seconds each: it shoots, gets out of sight, comes back and shoots again; it never
 draws without a clear line and always gives about a second of warning; its arrow hurts, hurts less through a guard and misses someone who rolls; a blow
-spoils its aim; it can be run down; two of them take turns; every one of the fifteen stands on open ground with cover in reach. In 70 further measured
+spoils its aim; it can be run down; two of them take turns; every one of the archers stands on open ground with cover in reach. In 70 further measured
 fights the longest pause between two shots was 15 seconds. Their look was checked in still frames of the running game.
 
 The orc checks cover both guards standing at their post, ignoring travellers on the road, being slower than every adventurer, and taking a third or more of
@@ -196,6 +196,17 @@ before, and the game drops a roll asked for more than 0.2 s before landing. The 
 - On the Warden he used to be out of sight for two of his two and a half seconds, and was stone grey on stone. Now he keeps to the side from which he is watched, with a pale light round his edges, and leaps off towards the player. A test follows him from both sides.
 - Faults that turned up on the way, all gone: the crawler shot round the hall with him on its belly, pushed by his own body. A flash meant for single blows turned whoever he was on pink for two seconds. His growl came so often that the Warden fought with
   fewer kinds of attack (4 to 7 in 100 seconds instead of 6 or 7; now 6 or 7 again). And, since 0.8, whoever Fen let go of beside a ledge could slide over it (9 of 120 drags; now none).
+
+### Pairs of orcs, longbows, quicker goblins, larger waves, and weapons that are found (0.18)
+
+- A playtester came back without a single plundered weapon. The reason: only four particular orcs carried one, those in the ambushes and in the Warden fight never did, one of the four stood off the way, and in a save where they had already been beaten there was nothing left to find.
+  Now one of every pair of orcs has one, whatever brought them, and what was missed or left behind turns up on a later one. In the last run of the scripted player all four came home with three or four of the four kinds.
+- `tests/unit/spoils.test.ts`: the same with a save in which the named carriers are gone; one per pair; walking over it is enough; a second one makes the first keener, three times at most; something left more than 32 m behind is carried by the next orc, and is never in two places.
+- `tests/unit/pack.test.ts`: two of them get somebody between them, and their blows come within 1.2 seconds of each other; who is badly hurt gives up the front; the other one comes to help; alone they fight as before; with six of them about, never more than four blows are under way at one person at once.
+  The longbows keep more than 7.5 m away while nobody comes, do not shoot through their own, give way, and take knives only when cornered. Every one of them has a long view and an orc of the same band near by.
+- `tests/unit/gang.test.ts`, `pack.test.ts`: 41 goblins instead of 27; 14 to 16 % faster, still slower than a sprint; the shields wait beside the trap and come with the whistle.
+- `tests/unit/ambush.test.ts`: every wave comes in full, in all six rooms, the third one in the chasm included.
+- `tests/unit/agile.test.ts`: Nyra and Elara break off a blow to get away, at three different moments of it; a light knock does not hold them and a heavy one does; a near miss gives back breath and one sharper blow, once; their strong attacks do a quarter more while the companion is at it. Kael and Bram are as they were.
 
 ### Plundered weapons (0.17)
 

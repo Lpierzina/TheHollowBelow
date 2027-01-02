@@ -38,7 +38,7 @@ describe('the flurry', () => {
         tick(s, { camYaw: yawTo(c.p, e.p), heavy: !was && !!c.prowl!.opening && i % 2 === 0 }); const r = c.prowl!.ride; if (r) { was = true; if (r.on) { on++; spots.push(yawTo(e.p, c.p)); far = Math.max(far, distXZ(c.p, e.p) - e.radius); if (on === 1) due = e.action; if (e.action?.atk && e.action !== due) blows++; } } else if (was && !end) end = i;
         if (e.hp < last) { struck++; steps.push(last - e.hp); last = e.hp; } if (end && i > end + 40) break;
       }
-      expect(was, label).toBe(true); expect(struck, label).toBe(PECKS * BOUTS + 1); expect(hp - e.hp, label).toBeGreaterThan(15); expect(hp - e.hp, label).toBeLessThan(145); expect(Math.max(...steps.slice(0, 9)), 'each of them is small').toBeLessThan(11); expect(on / 60, label).toBeGreaterThan(2.1); expect(on / 60, label).toBeLessThan(2.9);
+      expect(was, label).toBe(true); expect(struck, label).toBe(PECKS * BOUTS + 1); expect(hp - e.hp, label).toBeGreaterThan(15); expect(hp - e.hp, label).toBeLessThan(145); expect(Math.max(...steps.slice(0, 9)), 'each of them is small').toBeLessThan(13); expect(on / 60, label).toBeGreaterThan(2.1); expect(on / 60, label).toBeLessThan(2.9);
       expect(far, label).toBeLessThan(kind === 'warden' ? 2.2 : 1.3); expect(blows, `${label}: it does not get a blow in`).toBe(0); expect(c.hp, label).toBeGreaterThanOrEqual(mine); const round = spots.reduce((m, y) => Math.max(m, Math.abs(angDiff(y, spots[0]))), 0); expect(round, `${label}: from more than one side`).toBeGreaterThan(0.5); expect(c.mode, label).toBe('fly'); expect(distXZ(c.p, e.p) - e.radius, label).toBeGreaterThan(kind === 'orc' ? 0.1 : 0.6); /* it comes after her */
     }
   });
