@@ -5,7 +5,9 @@ import { MeshoptDecoder } from 'meshoptimizer';
 import { describe, expect, it } from 'vitest';
 import { bundleAssets } from '../../tools/bundleAssets.mjs';
 import { packGlb } from '../../tools/pack.mjs';
+import { ENEMIES } from '../../src/data/enemies.ts';
 
+const WARBAND = ['thornshot', 'pothelm', 'warbraid', 'skullmother', 'champion'] as const;
 const ROOT = path.resolve(import.meta.dirname, '../..'), A = path.join(ROOT, 'public/assets');
 interface Gltf { nodes: { name?: string }[]; bufferViews: { buffer: number; byteOffset?: number; byteLength: number; extensions?: { EXT_meshopt_compression?: { byteOffset: number; byteLength: number; byteStride: number; count: number; mode: string; filter?: string } } }[]; accessors: { bufferView: number; count: number; componentType: number; min?: number[]; max?: number[] }[]; meshes: { primitives: { attributes: Record<string, number>; indices: number }[] }[]; images?: { mimeType: string }[]; extensionsRequired?: string[] }
 const read = (b: Buffer): { j: Gltf; bin: Buffer } => { const n = b.readUInt32LE(12); return { j: JSON.parse(b.toString('utf8', 20, 20 + n)) as Gltf, bin: b.subarray(28 + n) }; };
@@ -13,6 +15,15 @@ const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = 
 
 describe('shipped assets', () => {
   it('has a model for every character in the chapter', () => { for (const c of ['kael', 'nyra', 'bram', 'elara', 'fen', 'onyx', 'bristle', 'rune', 'elder', 'smith', 'merchant', 'miner', 'skitterer', 'stalker', 'crawler', 'goblin', 'orc', 'warden', 'gear']) expect(existsSync(path.join(A, `chars/${c}.glb`)), c).toBe(true); });
+  it('has everybody at the height the rules give them', () => {
+    // where the head bone sits at rest: hair, feathers and horns do not count. A model baked without its last step would be too tall
+    const crown = (n: string): number => { const { j } = read(readFileSync(path.join(A, `chars/${n}.glb`))) as unknown as { j: { nodes: { name?: string; children?: number[]; translation?: number[]; rotation?: number[] }[] } }; let y = NaN;
+      const turn = (q: number[], v: number[]): number[] => { const [x, b, z, w] = q, t = [2 * (b * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]), 2 * (x * v[1] - b * v[0])]; return [v[0] + w * t[0] + b * t[2] - z * t[1], v[1] + w * t[1] + z * t[0] - x * t[2], v[2] + w * t[2] + x * t[1] - b * t[0]]; };
+      const mul = (a: number[], b: number[]): number[] => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
+      const go = (i: number, p: number[], q: number[]): void => { const o = j.nodes[i], t = turn(q, o.translation ?? [0, 0, 0]), at = [p[0] + t[0], p[1] + t[1], p[2] + t[2]], r = mul(q, o.rotation ?? [0, 0, 0, 1]); if (o.name === 'head') y = at[1]; for (const c of o.children ?? []) go(c, at, r); };
+      const kids = new Set(j.nodes.flatMap((o) => o.children ?? [])); j.nodes.forEach((_, i) => { if (!kids.has(i)) go(i, [0, 0, 0], [0, 0, 0, 1]); }); return y; };
+    expect(WARBAND.map((n) => +crown(n).toFixed(3))).toEqual([1.427, 1.083, 1.793, 1.675, 1.481]); for (const n of WARBAND) expect(ENEMIES[n].height).toBeGreaterThan(crown(n));
+  });
   it('has a mesh for every placed prop', () => { const names = new Set(walk(path.join(A, 'props')).filter((f) => f.endsWith('.glb')).flatMap((f) => read(readFileSync(f)).j.nodes.map((n) => n.name ?? ''))); const placed = JSON.parse(readFileSync(path.join(A, 'world/placed.json'), 'utf8')) as { prop: string }[]; for (const p of new Set(placed.map((q) => q.prop))) expect(names.has(p), p).toBe(true); });
   it('has every sound file its manifest lists', () => { const m = JSON.parse(readFileSync(path.join(A, 'audio/manifest.json'), 'utf8')) as { files: Record<string, { url: string }> }; for (const [k, f] of Object.entries(m.files)) expect(existsSync(path.join(A, 'audio', f.url)), k).toBe(true); expect(Object.keys(m.files).length).toBeGreaterThan(20); });
   it('names a licence for every kind of asset', () => { const t = readFileSync(path.join(ROOT, 'docs/ASSET_LICENSES.md'), 'utf8'); for (const f of new Set(walk(A).map((p) => path.relative(A, p).split(path.sep)[0]))) expect(t, f).toContain(`public/assets/${f}`); });
