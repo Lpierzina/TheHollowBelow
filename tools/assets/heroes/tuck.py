@@ -53,6 +53,23 @@ def fit(name):
     unstain(g, views, name + '_body', g.acc(A['TEXCOORD_0']), C); write(path, g, views); print('  largest shift', np.round(s.max(), 3), 'm')
 
 
+def resize(path, k):
+    """Bring a finished character to another height: positions, bones and bind poses alike."""
+    g = Glb(path); views = blobs(g); seen = set()
+    for m in g.j['meshes']:
+        for p in m['primitives']:
+            i = p['attributes']['POSITION']
+            if i in seen: continue
+            seen.add(i); P = (g.acc(i) * k).astype('<f4'); put(g, views, i, P); g.j['accessors'][i]['min'], g.j['accessors'][i]['max'] = P.min(0).tolist(), P.max(0).tolist()
+    for s in g.j['skins']:
+        i = s['inverseBindMatrices']
+        if i in seen: continue
+        seen.add(i); B = g.acc(i).copy(); B[:, 12:15] *= k; put(g, views, i, B.astype('<f4'))
+    for n in g.nodes:
+        if 'translation' in n: n['translation'] = [x * k for x in n['translation']]
+    write(path, g, views); print('resized by', k)
+
+
 def blobs(g): return [bytearray(g.b[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']]) for v in g.j['bufferViews']]
 
 

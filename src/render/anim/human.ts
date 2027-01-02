@@ -19,7 +19,7 @@ import { BONES, C_CONTACT_L, C_FINGERS, C_HANDDIST, C_LOCK, C_LOOK, C_TWOHAND, C
 import { HumanGear } from './human_gear.ts';
 import { approach, clamp, clamp01, damp, len2, len3, mix, qbetween, qcopy, qexpmul, qinvmul, qlog, qmul, qmulinv, qnlerp, qrot, qscale, qypr, smooth01, wrapPi, type Arr } from './human_math.ts';
 import { HumanRig } from './human_rig.ts';
-import { TALKS, TUNING, buildActions, type ActionDef, type ActionTable, type HandUse, type HumanStyle, type StyleTuning } from './human_style.ts';
+import { TALKS, TUNING, WAR, buildActions, warlike, type ActionDef, type ActionTable, type HandUse, type HumanStyle, type StyleTuning, type WarStyle } from './human_style.ts';
 import { addEyelids } from './eyelids.ts';
 import type { ActorView, Animator } from './types.ts';
 import { LADDER } from '../../world/entities.ts';
@@ -125,14 +125,15 @@ class Impl implements HumanAnimator {
 
   constructor(readonly root: Object3D, readonly style: HumanStyle, lib: HumanClipLibrary) {
     this.rig = new HumanRig(root); this.cloth = createClothSim(root); this.tune = TUNING[style]; this.actions = buildActions(style, lib);
-    const hero = style === 'npc' ? 'kael' : style, k = lib.clips;
-    this.c = { idle: k.idle, walk: k.walk, run: k.run, sprint: k.sprint, crouch: k.crouch_walk, crouchIdle: k.crouch_idle, back: k.back, left: k.strafe_l, right: k.strafe_r, sway: k.sway, ready: k[hero + '_ready'], carry: k[hero + '_carry'], lantern: k.lantern, draw: style === 'kael' || style === 'nyra' ? k.draw_hip : k.draw_back };
+    const k = lib.clips, war = (this.war = warlike(style) ? WAR[style] : null), stance = war ?? { ready: `${style === 'npc' ? 'kael' : style}_ready`, carry: `${style === 'npc' ? 'kael' : style}_carry` };
+    this.c = { idle: k.idle, walk: k.walk, run: k.run, sprint: k.sprint, crouch: k.crouch_walk, crouchIdle: k.crouch_idle, back: k.back, left: k.strafe_l, right: k.strafe_r, sway: k.sway, ready: k[stance.ready], carry: k[stance.carry], lantern: k.lantern, draw: style === 'kael' || style === 'nyra' ? k.draw_hip : k.draw_back };
     this.idles = style === 'npc' ? [k.idle, k.idle_folded, k.idle_shift, k.idle_hips] : [k.idle, k.idle_shift]; this.lib = lib;
     const pose = (c: HumanClip) => { const p = new Float64Array(STRIDE); sample(p, c, 0); return p; };
     this.ready = pose(this.c.ready); this.carry = pose(this.c.carry); this.lantern = pose(this.c.lantern);
+    if (war?.other) this.other = { clip: k[war.other + '_ready'], ready: [this.ready, pose(k[war.other + '_ready'])], carry: [this.carry, pose(k[war.other + '_carry'])], w: 0 }; if (this.other) { this.ready = new Float64Array(this.ready); this.carry = new Float64Array(this.carry); }
     let h = 7; for (const ch of root.uuid) h = (h * 31 + ch.charCodeAt(0)) % 9973; this.seed = h / 9973; this.idleT = this.seed * 6; this.breath = this.seed * 6; this.idleA = this.idleB = Math.floor(this.seed * this.idles.length);
     addEyelids(root); root.traverse((o) => { const d = (o as { morphTargetDictionary?: Record<string, number> }).morphTargetDictionary; if (d) for (const n in d) if (/blink|eyes?_?clos/i.test(n)) this.blink.push({ mesh: o as never, i: d[n] }); });
-    this.armed = style === 'elara'; this.armedW = this.armed ? 1 : 0;
+    this.armed = style === 'elara' || !!war; this.armedW = this.armed ? 1 : 0;
   }
 
   spare(key: string): Object3D | null { return this.gear?.copy(key) ?? null; }
@@ -143,7 +144,7 @@ class Impl implements HumanAnimator {
   reset(): void {
     this.first = true; this.cloth.reset(); this.gear?.reset();
     for (const f of this.feet) { f.mode = 0; f.ox = f.oz = f.oyaw = 0; f.valid = false; }
-    this.sm = this.slow = this.leanP = this.leanR = this.hipG = this.imp = this.impV = this.shiftX = this.shiftZ = this.lookY = this.lookP = 0; this.lastX = NaN; this.combat = this.exert = this.readyW = this.give = this.giveV = this.lastJolt = this.spent = 0; this.drawT = -1; this.armed = this.style === 'elara'; this.def = null; this.base = 0; this.lastHurt = 99;
+    this.sm = this.slow = this.leanP = this.leanR = this.hipG = this.imp = this.impV = this.shiftX = this.shiftZ = this.lookY = this.lookP = 0; this.lastX = NaN; this.combat = this.exert = this.readyW = this.give = this.giveV = this.lastJolt = this.spent = 0; this.drawT = -1; this.armed = this.style === 'elara' || !!this.war; this.def = null; this.base = 0; this.lastHurt = 99;
   }
 
   // --- base layer --------------------------------------------------------------------------------------------------------
@@ -167,7 +168,7 @@ class Impl implements HumanAnimator {
     if (i > 1e-3) {
       const calm = i * (1 - cr) * (1 - this.readyW), rd = i * (1 - cr) * this.readyW, k = this.idleMix;
       if (calm > 1e-3) { if (k < 1) addSample(L, this.idles[this.idleA], this.idleT, calm * (1 - k)); if (k > 0) addSample(L, this.idles[this.idleB], this.idleT, calm * k); }
-      if (rd > 1e-3) addSample(L, c.ready, 0, rd); if (i * cr > 1e-3) addSample(L, c.crouchIdle, 0, i * cr);
+      if (rd > 1e-3) { const o = this.other?.w ?? 0; if (o < 1) addSample(L, c.ready, 0, rd * (1 - o)); if (o > 0) addSample(L, this.other!.clip, 0, rd * o); } if (i * cr > 1e-3) addSample(L, c.crouchIdle, 0, i * cr);
     }
     endBlend(L); let sum = 0; sum = m * (fw + fr + fs + fc + bk + s) + i; if (sum > 0) for (let j = HIPS; j < STRIDE; j++) L[j] /= sum;
     L[HIPS + 1] -= 0.15 * cr * m * s;
@@ -175,7 +176,12 @@ class Impl implements HumanAnimator {
     if (psi) this.turnLower(L, psi);
     const run = smooth01((this.sm - 1.6) / 2.4), up = this.readyW * (1 - run) * 0.7 * m * (1 - cr);
     if (up > 0.01) for (let j = 1; j < 14; j++) qnlerp(L, j * 4, L, j * 4, this.ready, j * 4, j < 6 ? up * 0.6 : up);
+    if (this.war && up > 0.01) { const w = up / 0.7; L[C_TWOHAND] = mix(L[C_TWOHAND], this.ready[C_TWOHAND], w); L[C_HANDDIST] = mix(L[C_HANDDIST], this.ready[C_HANDDIST], w); } // both fists stay on the haft while she goes round somebody
     this.runW = run;
+  }
+  /** What she is, if she is one of the other side; and how she stands with her other weapon. */ private readonly war: (typeof WAR)[WarStyle] | null; private readonly other: { clip: HumanClip; ready: [Float64Array, Float64Array]; carry: [Float64Array, Float64Array]; w: number } | null = null;
+  private changeOver(dt: number, want: number): void {
+    const o = this.other!; if (o.w === want) return; o.w = this.first ? want : slew(o.w, want, dt * 1.4); for (const [to, [a, b]] of [[this.ready, o.ready], [this.carry, o.carry]] as const) { for (let j = 0; j < HIPS; j += 4) qnlerp(to, j, a, j, b, j, o.w); for (let j = HIPS; j < STRIDE; j++) to[j] = mix(a[j], b[j], o.w); }
   }
   private runW = 0; private wRun = 0; private wSprint = 0;
 
@@ -265,7 +271,7 @@ class Impl implements HumanAnimator {
     let def: ActionDef | null = null, phase = v.phase; const act = v.action, mantle = act === 'mantle', off = act === 'leap_on' || act === 'stab_on' || (act === 'vault_off' && v.mode === 'air'), base = mantle || off || act === 'dodge' ? 0 : v.mode === 'air' ? 1 : v.mode === 'climb' ? 2 : 0;
     if (v.mode === 'dead') { def = this.actions.dead; this.deadT = this.def === def ? this.deadT + dt : 0; phase = this.deadT; }
     else if (v.mode === 'downed' && act !== 'revive') { def = this.actions.get('downed')!; if (act !== 'downed') phase = 1; }
-    else if (act) def = this.actions.get(act) ?? null;
+    else if (act) def = this.actions.get(act === 'hop' ? (v.extra.way ? (v.extra.way > 0 ? 'hop_l' : 'hop_r') : 'hop_b') : act) ?? null;
     if (def && base === 1 && def.name === 'jump') { if (phase > 0.97) def = null; else phase = 0.45 + phase * 0.55; }
     if (def && base === 1 && def.name === 'land') def = null;
     if (!def && v.guard && base === 0 && v.mode === 'ground') def = this.actions.get(v.extra.ready ? 'aim' : v.extra.stance === 1 ? 'guard2' : 'guard') ?? null;
@@ -276,8 +282,8 @@ class Impl implements HumanAnimator {
     const fighting = !!def && (def.hands === 'weapon' || def.hands === 'bow' || def.hands === 'knives');
     if (fighting || v.alert > 0.35) this.combat = 4; else this.combat = Math.max(0, this.combat - dt); if (v.mode !== 'ground' && v.mode !== 'air' && !off) this.combat = 0;
     this.readyW = approach(this.readyW, this.combat > 0 && this.style !== 'npc' ? 1 : 0, 6, dt); this.crouchW = approach(this.crouchW, v.crouch ? 1 : 0, 9, dt); this.aimW = approach(this.aimW, def ? def.aim : 0, 12, dt);
-    this.updateArmed(dt, def, fighting, base === 2);
-    const leftBusy = (!!def && def.left && !(def.hands === 'auto' && def.name === 'jump') && !v.grip) || (this.workT = v.grip ? 0.9 : Math.max(0, this.workT - dt)) > 0 || (this.armed && (this.style === 'nyra' || this.style === 'bram')) || v.mode === 'downed' || v.mode === 'dead' || base === 2;
+    if (this.other) this.changeOver(dt, v.extra.other ? 1 : 0); this.updateArmed(dt, def, fighting, base === 2);
+    const leftBusy = (!!def && def.left && !(def.hands === 'auto' && def.name === 'jump') && !v.grip) || (this.workT = v.grip ? 0.9 : Math.max(0, this.workT - dt)) > 0 || (this.armed && (this.style === 'nyra' || this.style === 'bram' || !!this.war)) || v.mode === 'downed' || v.mode === 'dead' || base === 2;
     this.lanternInHand = !!v.extra.lantern && !leftBusy; this.lanternW = approach(this.lanternW, this.lanternInHand ? 1 : 0, 10, dt);
     this.idleT += dt; this.updateIdles(dt, v);
 
@@ -365,15 +371,22 @@ class Impl implements HumanAnimator {
     rig.write(F);
     this.faceUpdate(dt, v, act);
     this.gear?.update(dt, this, def, phase, v);
-    if (this.cloth.active) { const w = this.wind; w.windX = v.extra.windX ?? 0; w.windZ = v.extra.windZ ?? 0; w.groundY = v.extra.groundY ?? (base === 0 && !off && !(mantle && phase < 0.8) ? v.y : undefined); this.cloth.update(real, w); }
+    if (this.cloth.active) { const w = this.wind; w.windX = v.extra.windX ?? 0; w.windZ = v.extra.windZ ?? 0; w.groundY = v.extra.groundY ?? (base === 0 && !off && !(mantle && phase < 0.8) ? v.y : undefined); if (this.style === 'warbraid') this.whip(w, def, phase, cy, sy); this.cloth.update(real, w); }
 
     this.def = def; this.base = base; this.phase = phase; this.lastHurt = v.hurt; this.lastX = v.x; this.lastY = v.y; this.lastZ = v.z; this.first = false;
   }
 
+  /** Her braid goes where she throws it: round on a spin, back over the head and down in front on the other. */
+  private whip(w: ClothOpts, def: ActionDef | null, phase: number, cy: number, sy: number): void {
+    const a = (w.fling ??= [0, 0, 0]); a[0] = a[1] = a[2] = 0; if (def?.name !== 'attack3' && def?.name !== 'attack4') return; const up = def.name === 'attack4', { D } = this.rig, t = this.v; let x = 0, y = 0, z = 0;
+    if (up) { if (phase < 0.45 || phase > 2.45) return; if (phase < 0.85) { y = 46; z = -26; } else { const g = Math.min(1, (phase - 0.85) / 0.75) * 2.35, k = phase > 2 ? 60 : 210; y = Math.cos(g) * k; z = Math.sin(g) * k; } }
+    else { if (phase < 0.75 || phase > 2.15) return; const k = phase < 1 ? 30 : phase < 2 ? 105 : 40; qrot(t, 0, D, 12, 0, -0.12, -1); x = t[0] * k; y = t[1] * k; z = t[2] * k; }
+    a[0] = x * cy + z * sy; a[1] = y; a[2] = -x * sy + z * cy;
+  }
   // --- pieces --------------------------------------------------------------------------------------------------------------
   private updateArmed(dt: number, def: ActionDef | null, fighting: boolean, rungs: boolean): void {
     this.hands = def ? def.hands : rungs ? 'free' : 'auto'; const free = this.hands === 'free';
-    const want = this.style === 'npc' ? fighting : free ? false : this.style === 'elara' ? true : this.combat > 0;
+    const want = this.style === 'npc' ? fighting : free ? false : this.style === 'elara' || this.war ? true : this.combat > 0;
     if (fighting || free) { this.armed = want; this.drawT = -1; } else if (this.drawT < 0 && want !== this.armed) { this.drawT = 0; this.drawTo = want; }
     if (this.drawT >= 0) { this.drawT += dt; if (this.drawT > 0.25) this.armed = this.drawTo; if (this.drawT >= 0.5) this.drawT = -1; }
     this.armedW += ((this.armed ? 1 : 0) - this.armedW) * damp(9, dt);
@@ -387,7 +400,7 @@ class Impl implements HumanAnimator {
   /** Weapon carry on the arms while no action owns them. */
   private overlayArms(w: number, base: number): void {
     if (!w || base === 2 || this.armedW < 0.01) return; const { T, tune } = this, idle = (1 - this.moveW) * (1 - this.readyW) + this.moveW, k = this.armedW * (base === 1 ? 0.35 : idle) * (1 - this.readyW * (1 - this.runW) * 0.75);
-    const r = tune.carryR * k * (1 - this.runW * 0.3), l = tune.carryL * k * (1 - this.runW * 0.3);
+    const r = Math.min(1, (this.style === 'champion' && this.other!.w > 0.5 ? 1.42 : tune.carryR) * k * (1 - this.runW * 0.3)), l = tune.carryL * k * (1 - this.runW * 0.3);
     if (r > 0.01) for (let j = 10; j < 14; j++) qnlerp(T, j * 4, T, j * 4, this.carry, j * 4, r);
     if (l > 0.01) for (let j = 6; j < 10; j++) qnlerp(T, j * 4, T, j * 4, this.carry, j * 4, l);
   }
@@ -586,7 +599,7 @@ class Impl implements HumanAnimator {
   }
 
   private faceUpdate(dt: number, v: ActorView, act: string): void {
-    let j = 0; if (act === 'talk' || v.extra.speak) j = clamp01(Math.sin(this.time * 17) * 0.5 + Math.sin(this.time * 9.3) * 0.5) * (Math.sin(this.time * 1.9 + this.seed * 9) > -0.55 ? 0.6 : 0); else if (act === 'cheer') j = 0.7; else if (v.hurt < 0.35 || (act === 'stagger' || act === 'stagger2')) j = 0.45; else if (this.exert > 0.6) j = 0.2;
+    let j = 0; if (act === 'talk' || v.extra.speak) j = clamp01(Math.sin(this.time * 17) * 0.5 + Math.sin(this.time * 9.3) * 0.5) * (Math.sin(this.time * 1.9 + this.seed * 9) > -0.55 ? 0.6 : 0); else if (act === 'cheer') j = 0.7; else if (v.hurt < 0.35 || (act === 'stagger' || act === 'stagger2')) j = 0.45; else if (this.exert > 0.6) j = 0.2; if (v.kind === 'thornshot') j = 0; /* her scarf is tied over it */
     this.jaw += (j - this.jaw) * damp(18, dt); this.rig.face(this.eyeY, this.eyeP, this.jaw);
     if (!this.blink.length) return;
     // lids: shut within 70 ms, open again within 150; every few seconds, sometimes twice, and with most big glances. Between blinks the upper lid follows the gaze
@@ -597,7 +610,7 @@ class Impl implements HumanAnimator {
 
   private fingers(def: ActionDef | null, base: number): void {
     const F = this.F, w = this.armedW * (def && (def.hands !== 'auto' || base === 2) ? 0 : 1); if (w < 0.01) return;
-    const left = this.style === 'nyra' || this.style === 'bram'; for (let i = 0; i < 6; i++) if (i > 2 || left) F[C_FINGERS + i] = mix(F[C_FINGERS + i], 1, w);
+    const left = this.style === 'nyra' || this.style === 'bram' || (!!this.war?.left && !(this.style === 'champion' && this.other!.w > 0.5)); for (let i = 0; i < 6; i++) if (i > 2 || left) F[C_FINGERS + i] = mix(F[C_FINGERS + i], 1, w);
   }
 }
 

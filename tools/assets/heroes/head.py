@@ -51,7 +51,7 @@ def eye_material(name, iris, inner, limbal='#0c0f12', sclera='#cfc4b6', r_iris=.
 
 def head_mesh(h, sculpt=None, ycut=None):
     """(hi, lo, lo weights): head, face and neck. The mouth cavity stays so that the jaw can open."""
-    W = h['W']; nm = R.DEFORM; hw = W[:, [nm.index(b) for b in ('head', 'jaw', 'neck', 'eye_l', 'eye_r')]].sum(1); y0 = ycut if ycut is not None else h['J']['neck'][1] - .06; v = h['v']
+    W = h['W']; nm = R.DEFORM; hw = W[:, [nm.index(b) for b in ('head', 'jaw', 'neck', 'eye_l', 'eye_r')]].sum(1); y0 = ycut if ycut is not None else h['J']['neck'][1] - .06; v = h.get('v0', h['v'])
     def keep(f): c = v[f].mean(1); return (hw[f].min(1) > .02) & (c[:, 1] > y0) & (np.abs(c[:, 0]) < .115)
     lo = body_sub(h, keep); src = lo.a['src'].astype(int)
     if sculpt is not None: lo.v = lo.v + sculpt(h, lo.v, src)
@@ -97,8 +97,8 @@ def region_masks(h):
     return m
 
 
-def skin_material(name, base, blood, shadow, stubble=0., stub_col='#2a211b', age=.2, lips='#9a5a4c', freckles=0., grime=.25, lip_amt=.6, makeup=0.):
-    """Layered stylised skin: broad temperature zones, blotches, pores, wrinkles, stubble (attr stub), lips, painted eye sockets."""
+def skin_material(name, base, blood, shadow, stubble=0., stub_col='#2a211b', age=.2, lips='#9a5a4c', freckles=0., grime=.25, lip_amt=.6, makeup=0., paint=None):
+    """Layered stylised skin: broad temperature zones, blotches, pores, wrinkles, stubble (attr stub), lips, painted eye sockets. paint: colour of war paint (attr paint)."""
     g = mats.G(name); b, bl, sh = mats.srgb(base), mats.srgb(blood), mats.srgb(shadow); a = g.attr; big, mid, fine = g.noise(16, 4, .6), g.noise(60, 4, .6), g.noise(420, 3, .6)
     col = g.mix(b, tuple(min(1, x * 1.22) for x in b), big.step(.35, .70) * .6); col = g.mix(col, bl, (a('nose') * .55 + a('chek2') * .45 + a('cheek') * .30 + a('ear') * .60 + a('chin') * .15 + a('flush') * .5).clamp() * (.45 + mid * .5))
     col = g.mix(col, tuple(x * .82 for x in b), mid.step(.55, .75) * .25); col = g.mix(col, sh, (a('bag') * .42 + a('fold') * .45 + a('sock') * .5).clamp())
@@ -115,6 +115,7 @@ def skin_material(name, base, blood, shadow, stubble=0., stub_col='#2a211b', age
     bw = a('browp'); col = g.mix(col, mats.srgb(stub_col), bw * (.55 + g.noise(1., 3, .6, v=g.scale(g.pos(), (700., 300., 300.))) * .5)); cap = a('scalp'); cap = (cap * 2.2 - g.noise(1., 3, .7, v=g.scale(g.pos(), (520., 520., 130.))) * 1.1 * (1. - cap)).clamp(); col = g.mix(col, tuple(x * .8 for x in mats.srgb(stub_col)), cap * .97); r = r + cap * .1
     sc = a('scar'); col = g.mix(col, tuple(min(1, x * 1.5 + .04) for x in b), sc * .38); h = h - sc * .0009
     cav = a('cav'); col = g.mix(col, tuple(x * .30 for x in sh), (cav * .85).clamp()); dn = g.noise(26, 4, .65).step(.52, .72); col = g.mix(col, (.060, .042, .030), dn * grime * .55); r = r + dn * grime * .15
+    if paint: pt = (a('paint') * 1.5 - g.noise(150, 4, .7).step(.30, .75) * .62).clamp(); col = g.mix(col, mats.srgb(paint), pt * .92); r = r + pt * .12; h = h + pt * .00018
     return g.out(col, r.clamp(), 0., h)
 
 

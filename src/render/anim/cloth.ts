@@ -1,5 +1,5 @@
 /**
- * Spring-bone simulation for cloak_*, coat_* and hair* chains.
+ * Spring-bone simulation for cloak_*, coat_*, hair* and braid* chains.
  *
  * Particles live in world space (so root motion produces inertia for free) and are integrated in small sub-steps; every chain is
  * re-projected from its anchor outwards, which makes it inextensible and unconditionally stable. Forces: gravity, air drag against the
@@ -16,6 +16,7 @@ export interface ClothOpts {
   windX?: number; windY?: number; windZ?: number;
   /** World height of the floor under the character. */
   groundY?: number;
+  /** What throws a braid about, m/s², world space. */ fling?: [number, number, number];
 }
 export interface ClothSim {
   readonly active: boolean;
@@ -30,8 +31,14 @@ const KINDS: [RegExp, Kind][] = [
   // front flaps lie on the thighs: they may lift with a knee but not flip over
   [/^coat_f/, { stiff: 110, drag: 1.4, damp: 11, gravity: 12, cone: 0.62, bend: 0.4, radius: 0.015, gap: 0.02, sink: -1, wide: false }],
   [/^coat_/, { stiff: 70, drag: 2.0, damp: 7, gravity: 9, cone: 0.9, bend: 0.55, radius: 0.015, gap: 0.02, sink: -1, wide: false }],
+  // a rope of hair with an iron ball at the end of it
+  [/^braid/, { stiff: 60, drag: 1, damp: 10, gravity: 20, cone: 0.75, bend: 0.5, radius: 0.03, gap: 0.04, sink: -1, wide: false }],
+  [/^hair_/, { stiff: 60, drag: 1.4, damp: 5, gravity: 9, cone: 0.95, bend: 0.6, radius: 0.02, gap: 0.02, sink: -1, wide: false }],
   [/^hair/, { stiff: 150, drag: 2.0, damp: 7, gravity: 7, cone: 0.7, bend: 0.5, radius: 0.02, gap: 0.03, sink: -1, wide: false }],
 ];
+
+/** The same braid while she throws it. */
+const FLUNG: Kind = { ...KINDS.find((k) => k[0].test('braid'))![1], stiff: 6, damp: 2.6, cone: 2.6, bend: 0.75 };
 
 interface Chain {
   name: string; kind: Kind; parent: Object3D; bones: Object3D[]; n: number;
@@ -64,7 +71,7 @@ const H = 1 / 75, MAX_STEPS = 7, TELEPORT = 1.2, VMAX = 11, SETTLE = 90, PAIRS =
 
 export function createClothSim(root: Object3D): ClothSim {
   const groups = new Map<string, Object3D[]>();
-  root.traverse((b) => { const m = /^((?:cloak|coat)_[a-z_]+|hair)(\d)$/.exec(b.name); if (m) { const l = groups.get(m[1]) ?? []; l[Number(m[2]) - 1] = b; groups.set(m[1], l); } });
+  root.traverse((b) => { const m = /^((?:cloak|coat)_[a-z_]+|hair(?:_[lr])?|braid)(\d)$/.exec(b.name); if (m) { const l = groups.get(m[1]) ?? []; l[Number(m[2]) - 1] = b; groups.set(m[1], l); } });
   const chains: Chain[] = [];
   for (const [name, list] of groups) {
     const bones = list.filter(Boolean), n = bones.length; if (!n || !bones[0].parent) continue;
@@ -73,7 +80,7 @@ export function createClothSim(root: Object3D): ClothSim {
   }
   const g = (n: string) => root.getObjectByName(n), scaleOf = new Vector3();
   const garments: Garment[] = [];
-  for (const prefix of ['coat_', 'cloak_', 'hair']) {
+  for (const prefix of ['coat_', 'cloak_', 'hair', 'braid']) {
     const own = chains.filter((c) => c.name.startsWith(prefix)); if (!own.length) continue; const body = bodyUnder(root, prefix), parts = body?.parts ?? [], kind = own[0].kind, by = (n: string) => own.find((c) => c.name === n);
     const G: Garment = { chains: own, body, bones: parts.map((p) => g(p.bone)!), m: new Float64Array(parts.length * 12), spots: [], links: [], layers: [], kind, turn: new Quaternion() }; garments.push(G); if (body) { const m = body.inverse.get(own[0].parent.name); if (m) G.turn.setFromRotationMatrix(new Matrix4().extractRotation(m)); }
     // where every particle is in the pose the character was modelled in
@@ -110,7 +117,7 @@ export function createClothSim(root: Object3D): ClothSim {
   const pq = new Quaternion(), wq = new Quaternion(), dq = new Quaternion(), lq = new Quaternion(), pp = new Vector3(), ps = new Vector3(), v = new Vector3(), d = new Vector3();
   let fresh = true; const none: ClothOpts = {};
   /** scale, time, ground height, wind: kept in a typed array so that updating them never boxes numbers. */
-  const st = new Float64Array(6); st[0] = 1; const s3 = new Float64Array(3);
+  const st = new Float64Array(6), pull = new Float64Array(3); st[0] = 1; const s3 = new Float64Array(3);
 
   /** World anchor and the rest-shape particle positions of a chain, given the current parent pose. */
   function shape(c: Chain): void {
@@ -173,7 +180,8 @@ export function createClothSim(root: Object3D): ClothSim {
 
   /** One sub-step of a chain; `left` is the share of the frame still to come. */
   function fly(c: Chain, h: number, left: number, span: number): void {
-    const { p, vel, rest, old, n } = c, K = c.kind, scale = st[0], mx = c.move[0], my = c.move[1], mz = c.move[2], ux = st[3], wy = st[4], uz = st[5], time = st[1]; old.set(p);
+    const on = c.name === 'braid' ? 1 : 0, gx = pull[0] * on, gy = pull[1] * on, gz = pull[2] * on, flung = gx * gx + gy * gy + gz * gz > 1;
+    const { p, vel, rest, old, n } = c, K = flung ? FLUNG : c.kind, scale = st[0], mx = c.move[0], my = c.move[1], mz = c.move[2], ux = st[3], wy = st[4], uz = st[5], time = st[1]; old.set(p);
     p[0] = rest[0] - mx * left; p[1] = rest[1] - my * left; p[2] = rest[2] - mz * left; // the anchor glides through the frame
     const dr = Math.exp(-K.drag * h), dm = 1 - Math.exp(-K.damp * h), avx = mx / span, avy = my / span, avz = mz / span;
     // turbulence grows with the relative air speed
@@ -183,7 +191,7 @@ export function createClothSim(root: Object3D): ClothSim {
       const k = i * 3, j = k - 3; if (i <= c.under) { p[k] = rest[k] - mx * left; p[k + 1] = rest[k + 1] - my * left; p[k + 2] = rest[k + 2] - mz * left; vel[k] = avx; vel[k + 1] = avy; vel[k + 2] = avz; continue; }
       const L = c.len[i - 1] * scale, ks = K.stiff * (i === 1 ? 2.2 : i === 2 ? 1.2 : 0.8) * h * h, s1 = ks / (1 + ks);
       vel[k] += (vel[j] - vel[k]) * dm; vel[k + 1] += (vel[j + 1] - vel[k + 1]) * dm; vel[k + 2] += (vel[j + 2] - vel[k + 2]) * dm;
-      p[k] += (wx + (vel[k] - wx) * dr) * h; p[k + 1] += (wy + (vel[k + 1] - wy) * dr - K.gravity * h) * h; p[k + 2] += (wz + (vel[k + 2] - wz) * dr) * h;
+      p[k] += (wx + (vel[k] - wx) * dr + gx * h) * h; p[k + 1] += (wy + (vel[k + 1] - wy) * dr + (gy - K.gravity) * h) * h; p[k + 2] += (wz + (vel[k + 2] - wz) * dr + gz * h) * h;
       // rest direction of this segment, carried by the parent pose
       const rx = rest[k] - rest[j], ry = rest[k + 1] - rest[j + 1], rz = rest[k + 2] - rest[j + 2];
       p[k] += (p[j] + rx - p[k]) * s1; p[k + 1] += (p[j + 1] + ry - p[k + 1]) * s1; p[k + 2] += (p[j + 2] + rz - p[k + 2]) * s1;
@@ -207,7 +215,7 @@ export function createClothSim(root: Object3D): ClothSim {
     for (let k = c.under * 3 + 3; k <= n * 3; k += 3) {
       let x = (free[k] - old[k]) / h, y = (free[k + 1] - old[k + 1]) / h, z = (free[k + 2] - old[k + 2]) / h; const cx = p[k] - free[k], cy = p[k + 1] - free[k + 1], cz = p[k + 2] - free[k + 2], l = cx * cx + cy * cy + cz * cz;
       if (l > 1e-10) { const q = (x * cx + y * cy + z * cz) / l; if (q < 0) { x -= cx * q; y -= cy * q; z -= cz * q; } x *= 0.96; y *= 0.96; z *= 0.96; }
-      const u = Math.sqrt(x * x + y * y + z * z), m = u > VMAX ? VMAX / u : 1; vel[k] = x * m; vel[k + 1] = y * m; vel[k + 2] = z * m;
+      const u = Math.sqrt(x * x + y * y + z * z), most = c.name === 'braid' ? VMAX * 1.9 : VMAX, m = u > most ? most / u : 1; vel[k] = x * m; vel[k + 1] = y * m; vel[k + 2] = z * m;
     }
   }
 
@@ -222,7 +230,7 @@ export function createClothSim(root: Object3D): ClothSim {
     for (const G of garments) for (let i = 0; i < G.bones.length; i++) { // columns divided by scale squared: a point in the world turns into metres of the unscaled bone
       const b = G.bones[i], o = i * 12, m = G.m; if (G === garments[0]) b.updateWorldMatrix(true, false); const e = b.matrixWorld.elements, k = 1 / (scale * scale); for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) m[o + c * 3 + r] = e[c * 4 + r] * k; m[o + 9] = e[12]; m[o + 10] = e[13]; m[o + 11] = e[14];
     }
-    st[2] = opts.groundY ?? -1e9; st[3] = opts.windX ?? 0; st[4] = opts.windY ?? 0; st[5] = opts.windZ ?? 0; st[1] = (st[1] + dt) % 1000;
+    st[2] = opts.groundY ?? -1e9; st[3] = opts.windX ?? 0; st[4] = opts.windY ?? 0; st[5] = opts.windZ ?? 0; for (let i = 0; i < 3; i++) pull[i] = opts.fling?.[i] ?? 0; st[1] = (st[1] + dt) % 1000;
     // a long frame (stall, tab switch) is simulated as a short one
     let steps = Math.min(MAX_STEPS, Math.ceil(dt / H)), h = Math.min(dt, MAX_STEPS * H) / steps;
     const skip = 1 - Math.min(1, (h * steps) / dt); // share of a long frame that is not simulated: the cloth is simply carried along

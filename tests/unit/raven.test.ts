@@ -16,7 +16,7 @@ import { rock } from '../../src/world/sdf.ts';
 import { loadWorld } from '../world.ts';
 
 let world: SimWorld, sim: Sim | null = null; beforeAll(async () => { world = await loadWorld(); }); afterEach(() => { sim?.dispose(); sim = null; });
-const FIELD: Vec3 = { x: ARENA.c[0], y: ARENA.c[1], z: ARENA.c[2] }, KINDS = ['goblin', 'raider', 'skitterer', 'stalker', 'crawler', 'orc', 'warden'];
+const FIELD: Vec3 = { x: ARENA.c[0], y: ARENA.c[1], z: ARENA.c[2] }, KINDS = ['goblin', 'raider', 'skitterer', 'stalker', 'crawler', 'orc', 'warden', 'thornshot', 'pothelm', 'warbraid', 'skullmother', 'champion'];
 const at = (flag: string, on: 'human' | 'companion' = 'human'): Sim => { sim?.dispose(); const s = (sim = new Sim(world, 'elara')); s.load(parseSave(JSON.stringify(JSON.parse(readFileSync(new URL('../fixtures/elara.json', import.meta.url), 'utf8'))[flag]))!); for (const a of AMBUSHES) s.note(a.id); s.order = 'follow'; s.switchTo(on, true); tick(s); for (const f of s.foes) f.dispose(); s.foes.length = 0; return s; };
 const tick = (s: Sim, i: Partial<PlayerInput> = {}): SimEvent[] => { s.cine = null; s.dialogue = null; (s as unknown as { spawnT: number }).spawnT = 1e9; s.tick({ ...emptyInput(), ...i }); return s.drain(); };
 const put = (a: Sim['comp'] | Sim['hero'] | Foe, p: Vec3, yaw = 0): void => { a.body.teleport(p.x, p.y + 0.05, p.z); a.vel.x = a.vel.y = a.vel.z = 0; a.yaw = a.prevYaw = yaw; Object.assign(a.prev, a.p); };

@@ -1,5 +1,5 @@
 import { ENEMIES, type Defence, type EnemyDef, type Move } from '../data/enemies.ts';
-import type { Spawn } from '../world/entities.ts';
+import type { EnemyKind, Spawn } from '../world/entities.ts';
 import { Actor, type Action } from './actor.ts';
 import { angDiff, clamp, copy, dist, distXZ, fromA, v3, yawTo, type Vec3 } from './math.ts';
 import { inReach, quirk, Repertoire, timed } from './moves.ts';
@@ -47,6 +47,8 @@ export abstract class Foe extends Actor {
   /** Cannot be hurt just now. */ get deaf(): boolean { return false; }
 }
 
+/** Metres from one footfall to the next. */
+const STRIDE: Partial<Record<EnemyKind, number>> = { skitterer: 0.7, goblin: 0.7, raider: 0.7, pothelm: 0.66, thornshot: 0.9, crawler: 0.95, skullmother: 1.25, champion: 1.05, warbraid: 1.25 };
 /** What a blow must have to go straight through a guard: every hero's heavy strike does. */
 const THROUGH = 0.25;
 /** The deepest step down, in metres, that anything takes of its own accord. */
@@ -121,13 +123,13 @@ export class Enemy extends Foe {
   descend(to: Vec3, coil: number, dur: number, rise: number): void { this.waiting = this.guarding = false; this.stagger = 0; this.look = null; this.descent = { from: { ...this.p }, to: { ...to }, t: -coil, dur, rise }; this.coil = coil; this.begin('leap', coil + dur); }
   private arrive(sim: Sim, dt: number): void {
     const w = this.descent!, p = this.p, x0 = p.x, y0 = p.y, z0 = p.z, was = w.t; w.t += dt; this.stagger = 0; if (this.action?.name !== 'leap') this.begin('leap', this.coil + w.dur); this.action!.t = Math.min(this.coil + w.t, this.action!.dur * 0.999); this.face(yawTo(w.from, w.to), 6, dt);
-    if (w.t < 0) { this.walkMove(0, 0, 20, dt); return; } if (was < 0) { w.from = { ...p }; sim.sfx(this.kind === 'orc' ? 'orc_leap' : this.kind === 'skitterer' ? 'skitterer_leap' : this.kind + '_alert', p, 0.9); }
+    if (w.t < 0) { this.walkMove(0, 0, 20, dt); return; } if (was < 0) { w.from = { ...p }; sim.sfx(this.def.big ? this.kind + '_leap' : this.kind === 'skitterer' ? 'skitterer_leap' : this.kind + '_alert', p, 0.9); }
     const u = Math.min(1, w.t / w.dur), h = Math.max(0, w.from.y - w.to.y), a = 2 * w.rise + 2 * Math.sqrt(w.rise * (w.rise + h)); this.body.setSnap(false); this.body.teleport(w.from.x + (w.to.x - w.from.x) * u, w.from.y + a * u - (a + h) * u * u, w.from.z + (w.to.z - w.from.z) * u);
     this.mode = 'air'; this.body.grounded = false; this.vel.x = (p.x - x0) / dt; this.vel.y = (p.y - y0) / dt; this.vel.z = (p.z - z0) / dt; if (u < 1) return;
     this.descent = null; this.mode = 'ground'; this.body.grounded = true; this.body.setSnap(true); this.vel.x = this.vel.y = this.vel.z = 0; this.airT = 0; copy(this.safe, w.to); this.landed(sim);
   }
   /** Down among them, and it knows what it came for. */
-  protected landed(sim: Sim): void { copy(this.home, this.p); copy(this.safe, this.p); this.led = true; this.pitT = 0; /* no way leads back up to where it came from: it belongs down here now */ this.state = 'chase'; this.target = sim.hero; this.alert = 1; this.seen = 1.2; this.lost = 0; this.begin('land', 0.42); sim.fx('dust', this.p, 0.7); sim.sfx(this.kind === 'orc' ? 'orc_land' : this.kind === 'skitterer' ? 'skitter_hop' : 'goblin_tumble', this.p, 0.9); }
+  protected landed(sim: Sim): void { copy(this.home, this.p); copy(this.safe, this.p); this.led = true; this.pitT = 0; /* no way leads back up to where it came from: it belongs down here now */ this.state = 'chase'; this.target = sim.hero; this.alert = 1; this.seen = 1.2; this.lost = 0; this.begin('land', 0.42); sim.fx('dust', this.p, 0.7); sim.sfx(this.def.big ? this.kind + '_land' : this.kind === 'skitterer' ? 'skitter_hop' : 'goblin_tumble', this.p, 0.9); }
   /** Up there it only watches them. */
   protected lookOn(sim: Sim, dt: number): void { this.state = 'idle'; this.alert = 0.15; this.seen = 0; this.look = sim.hero.chest(); this.walkMove(0, 0, this.def.accel, dt); if (this.action && (this.action.t += dt) >= this.action.dur) this.action = null; }
   /** Visibility of an actor, 0..1 per second scale. */
@@ -238,7 +240,7 @@ export class Enemy extends Foe {
     const l = Math.hypot(ax, az) || 1; ax /= l; az /= l;
     const g = sim.phys.ground(this.p.x + ax * ahead, this.p.y, this.p.z + az * ahead, 1.1, DROP); if (!Number.isFinite(g) && this.body.grounded) speed = 0;
     this.walkMove(ax * speed, az * speed, this.def.accel, dt); this.face(face ?? Math.atan2(ax, az), this.def.turn, dt);
-    this.stepD += this.speed * dt; if (this.stepD > (this.kind === 'skitterer' || this.kind === 'goblin' || this.kind === 'raider' ? 0.7 : this.kind === 'crawler' ? 0.95 : 1.4)) { this.stepD = 0; sim.sfx(this.kind + '_step', this.p, 0.45); }
+    this.stepD += this.speed * dt; if (this.stepD > (STRIDE[this.spawn.kind] ?? 1.4)) { this.stepD = 0; sim.sfx(this.kind + '_step', this.p, 0.45); }
   }
   // ---- fighting
   private pickTarget(sim: Sim, visible: Actor | null, dt: number): void {
@@ -265,6 +267,7 @@ export class Enemy extends Foe {
   protected astray(sim: Sim, T: Actor, dt: number): boolean {
     if (!this.lostTrack(T)) return false; this.guarding = false; this.look = this.spoor; if (this.go(sim, this.spoor, this.def.walk * 1.7, dt)) { this.walkMove(0, 0, 12, dt); this.yaw += Math.sin(sim.time * 1.9 + this.uid) * dt * 1.8; } return true;
   }
+  /** How close it stands when it waits for an opening. */ protected get near(): number { return this.def.attacks[0].max * 0.8; }
   protected chase(sim: Sim, dt: number, visible: Actor | null): void {
     this.crouch = false; const T = this.quarry(sim, dt, visible); if (!T || this.astray(sim, T, dt)) return;
     const d = this.def, flat = distXZ(this.p, T.p), gap = flat - T.radius - this.radius * 0.6, yaw = yawTo(this.p, T.p), off = Math.abs(angDiff(yaw, this.yaw)), los = sim.phys.sees(this.eye(), T.chest());
@@ -272,7 +275,7 @@ export class Enemy extends Foe {
     this.chatter(sim);
     const level = gap < 1 ? (this.flat = true) : this.level(sim, T.p, dt); // a gap in the floor between them: no rushing across, no waiting at the rim either
     if (los && this.reachable(T) && sim.mayAttack(this)) { const k = this.option(gap, off); if (k) { this.launch(sim, k, yaw); return; } }
-    const near = d.attacks[0].max * 0.8;
+    const near = this.near;
     if (level && (gap < near || ((!sim.mayAttack(this) || this.easeT > 0) && gap < 3.6 && los))) { // hold the ring and circle until an opening
       this.strafeT -= dt; if (this.strafeT <= 0) { this.strafeT = 1 + Math.random() * 1.8; this.strafe = Math.random() < 0.5 ? -1 : 1; this.pace = 0.5 + Math.random() * 0.6; }
       const want = near + (sim.mayAttack(this) ? (this.easeT > 0 ? 1.1 : -0.2) : 1.5), r = clamp((gap - want) * 1.2, -1, 1);
@@ -283,9 +286,11 @@ export class Enemy extends Foe {
     if (los && flat < 9 && Math.abs(T.p.y - this.p.y) < 0.8 && level) this.steer(sim, yaw + (this.kind === 'crawler' ? 0 : (this.extra.build - 0.5) * 1.3 * clamp((gap - 1.6) / 4, 0, 1)), d.run, dt);
     else if (this.go(sim, T.p, d.run, dt) || (this.path.blocked && !los)) { this.walkMove(0, 0, d.accel, dt); this.face(yaw, d.turn, dt); }
   }
+  /** Whether it has in hand what a move takes. */
+  protected able(_k: { anim: string; arm?: 0 | 1 }): boolean { return true; }
   /** Something it can do from here, preferably not what it did last. */
   protected option(gap: number, off: number, not = ''): Move | null {
-    const A = this.def.attacks, n = this.nerve, worn = this.did.worn, fits = (k: Move): boolean => k.anim !== not && inReach(k, gap, off) && (this.flat || !!k.proj || !((k.lunge ?? 0) > 2)) && (!k.wide || off > 0.6 || Math.random() < 0.35); let can = A.filter((k, i) => this.cds[i] <= 0 && fits(k));
+    const A = this.def.attacks, n = this.nerve, worn = this.did.worn, fits = (k: Move): boolean => k.anim !== not && this.able(k) && inReach(k, gap, off) && (this.flat || !!k.proj || !((k.lunge ?? 0) > 2)) && (!k.wide || off > 0.6 || Math.random() < 0.35); let can = A.filter((k, i) => this.cds[i] <= 0 && fits(k));
     if (worn && can.length && can.every((k) => k.anim === worn)) { const other = A.filter((k) => k.anim !== worn && fits(k)); if (other.length) can = other; } // rather something it has only just done than the same a third time
     const id = this.did.pick(can.map((k) => ({ id: k.anim, w: (k.w ?? 1) * (k.proj ? 0.6 + 0.8 * n : (k.lunge ?? 0) > 6 ? 1.4 - 0.8 * n : k.wide && off > 0.9 ? 3 : 1) }))); return can.find((k) => k.anim === id) ?? null;
   }
@@ -301,12 +306,12 @@ export class Enemy extends Foe {
   }
   /** Any move that reaches `T` now, whether or not it has rested from it. */
   private option0(sim: Sim, T: Actor, not: string): Move | null {
-    if (!sim.mayAttack(this)) return null; const gap = distXZ(this.p, T.p) - T.radius - this.radius * 0.6, off = Math.abs(angDiff(yawTo(this.p, T.p), this.yaw)), can = this.def.attacks.filter((k) => k.anim !== not && inReach(k, gap, off, 0.3));
+    if (!sim.mayAttack(this)) return null; const gap = distXZ(this.p, T.p) - T.radius - this.radius * 0.6, off = Math.abs(angDiff(yawTo(this.p, T.p), this.yaw)), can = this.def.attacks.filter((k) => k.anim !== not && this.able(k) && inReach(k, gap, off, 0.3));
     const id = this.did.pick(can.map((k) => ({ id: k.anim, w: k.w ?? 1 }))); return can.find((k) => k.anim === id) ?? null;
   }
   /** Goes straight on to a named move if it would still reach. */
   protected follow(sim: Sim, name: string, quick: number): boolean {
-    const T = this.target, k = this.def.attacks.find((m) => m.anim === name); if (!T?.alive || !k || !this.reachable(T) || !sim.mayAttack(this) || !sim.phys.sees({ x: this.p.x, y: this.p.y + this.height * 0.8, z: this.p.z }, T.chest())) return false;
+    const T = this.target, k = this.def.attacks.find((m) => m.anim === name); if (!T?.alive || !k || !this.able(k) || !this.reachable(T) || !sim.mayAttack(this) || !sim.phys.sees({ x: this.p.x, y: this.p.y + this.height * 0.8, z: this.p.z }, T.chest())) return false;
     const yaw = yawTo(this.p, T.p), gap = distXZ(this.p, T.p) - T.radius - this.radius * 0.6; if (!inReach(k, gap, Math.abs(angDiff(yaw, this.yaw)) * (k.wide ? 1 : 0.6), 0.6)) return false;
     this.action = null; this.launch(sim, k, yaw, quick); return true;
   }
@@ -321,13 +326,13 @@ export class Enemy extends Foe {
       if ((k.arc ?? 360) < 300 && Math.abs(angDiff(to, Math.atan2(b.dirX, b.dirZ))) > 0.9) continue; if (this.consider(sim, p, p.p, false, (k.armorBreak ?? 0) >= THROUGH)) return;
     }
     for (const q of sim.combat.projectiles) {
-      if (q.owner.foe || q.dead > 0 || this.weighed.has(q)) continue; const dx = this.p.x - q.p.x, dz = this.p.z - q.p.z, d = Math.hypot(dx, dz), v = Math.hypot(q.v.x, q.v.z) || 1, along = (dx * q.v.x + dz * q.v.z) / v;
+      if (q.owner.foe || q.dead > 0 || q.rest !== undefined || this.weighed.has(q)) continue; const dx = this.p.x - q.p.x, dz = this.p.z - q.p.z, d = Math.hypot(dx, dz), v = Math.hypot(q.v.x, q.v.z) || 1, along = (dx * q.v.x + dz * q.v.z) / v;
       if (along <= 0 || along / v > 0.34 || Math.abs(dx * q.v.z - dz * q.v.x) / v > this.radius + 0.6 || Math.abs(q.p.y - this.p.y) > 2.4) continue; this.weighed.add(q); if (d > 0.8 && this.faces(q.p) && this.consider(sim, q.owner, q.p, true, false)) return;
     }
   }
   private faces(at: Vec3): boolean { return Math.abs(angDiff(yawTo(this.p, at), this.yaw)) < 1.45; }
   private consider(sim: Sim, who: Actor, at: Vec3, shot: boolean, heavy: boolean): boolean {
-    const D = this.def.defend!, can = D.filter((d, i) => this.wards[i] <= 0 && ((shot ? d.shot : d.p) ?? 0) > 0).map((d) => ({ id: d.anim, w: (shot ? d.shot! : d.p) * (heavy && d.kind !== 'hop' ? 0.35 : 1) }));
+    const D = this.def.defend!, can = D.filter((d, i) => this.wards[i] <= 0 && this.able(d) && ((shot ? d.shot : d.p) ?? 0) > 0).map((d) => ({ id: d.anim, w: (shot ? d.shot! : d.p) * (heavy && d.kind !== 'hop' ? 0.35 : 1) }));
     // the wary, and those who have just been hit again and again, look after themselves more; nobody does it every time
     const P = this.care * can.reduce((s, c) => s + c.w, 0) * (0.8 + 0.5 * this.nerve) * (1 + 0.35 * Math.min(2, this.battered)) * (who === sim.actor ? 1 : 0.55) * clamp(0.55 + 0.45 * sim.difficulty, 0.7, 1.25); if (Math.random() > Math.min(0.6, P)) return false;
     const id = this.evaded.pick(can), d = D.find((x) => x.anim === id); return !!d && this.ward(sim, d, at);
@@ -363,7 +368,7 @@ export class Enemy extends Foe {
       const active = a.t >= k.windup && a.t < k.windup + k.active, T = this.target;
       if (a.t < k.windup * 0.8 && T) { const y = yawTo(this.p, T.p); this.face(y, this.def.turn * (k.charge ? 1.6 : 0.8), dt); a.dirX = Math.sin(this.yaw); a.dirZ = Math.cos(this.yaw); }
       if (active || (k.lunge && !k.charge && a.t > k.windup * 0.86 && a.t < k.windup)) { wx = a.dirX * (k.lunge ?? 0); wz = a.dirZ * (k.lunge ?? 0); if ((T && !k.charge && distXZ(this.p, T.p) < T.radius + this.radius + 0.25) || this.brink(sim, a.dirX, a.dirZ)) wx = wz = 0; }
-      if (this.strikes(a)) { sim.sfx(k.sfx, this.p, 0.9); if (k.proj) sim.shoot(this, k, a); if (k.blast && !k.proj) sim.blast(this, this.p, k, a); if ((this.kind === 'skitterer' && a.name === 'attack2') || (this.kind === 'raider' && a.name === 'attack3')) { this.vel.y = 3; this.body.grounded = false; } }
+      if (this.strikes(a)) { sim.sfx(k.sfx, this.p, 0.9); if (k.proj) sim.shoot(this, k, a); if (k.blast && !k.proj) sim.blast(this, this.p, k, a); if ((this.kind === 'skitterer' && a.name === 'attack2') || ((this.kind === 'raider' || this.kind === 'pothelm') && a.name === 'attack3')) { this.vel.y = 3; this.body.grounded = false; } }
       if (k.range && active) sim.melee(this, k, a);
       if (this.next && this.phase > 2.3) { const n = this.next; this.next = null; if (this.follow(sim, n, 0.8)) return; }
       const bx = this.p.x, bz = this.p.z;

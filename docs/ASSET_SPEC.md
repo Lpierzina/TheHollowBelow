@@ -49,6 +49,8 @@ Fur length 0..1 per vertex in custom attribute `_FUR` (arrives as `_fur` in thre
 | `public/assets/chars/gear.glb` | Named nodes, handle/grip at origin along +Y: `kael_sword kael_bow kael_arrow nyra_blade nyra_knife bram_hammer bram_shield elara_staff lantern lantern_compact` plus upgraded `*_t2` weapon variants |
 | `public/assets/chars/{fen,onyx,bristle,rune}.glb` | Companions |
 | `public/assets/chars/{skitterer,stalker,crawler,goblin,orc,warden}.glb` | Enemies. The goblin carries its bow, string, quiver and a nocked arrow as bones, the orc its battle axe. The same goblin model is the raider: shield, cleaver, cap and shoulder piece are bones too (`shield blade cap pauld`), and the animator hides whichever kit is not worn. Coats, stripes, scars and wounds are painted on at runtime by `src/render/hide.ts`, three coats for each kind (two for the orc) |
+| `public/assets/chars/{thornshot,pothelm,warbraid,skullmother,champion}.glb` | The five women of the goblins and orcs. They are human models on the human skeleton (`src/render/anim/human_style.ts` gives each her own stance and gait), with simulated braids, hair and cloth |
+| `public/assets/chars/wargear.glb` | Their weapons: `thorn_bow thorn_arrow pot_cleaver pot_lid war_bow war_arrow war_knife skull_maul pit_axe pit_great` |
 | `public/assets/anim/human.glb` or `.json` | Human clip library |
 | `public/assets/props/*.glb` | Prop kits; every prop is a named top-level node |
 | `public/assets/tex/{name}_{albedo,nrm,orm}.webp` | Tiling material sets |

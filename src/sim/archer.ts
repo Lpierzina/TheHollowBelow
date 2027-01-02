@@ -7,8 +7,9 @@ import type { Physics } from './physics.ts';
 import type { Sim } from './sim.ts';
 
 export type Tactic = 'shoot' | 'flee' | 'hide' | 'jeer';
-/** How it mocks whoever is after it, and how long that takes. */
-const JEERS: [string, number, string][] = [['taunt', 1.5, 'goblin_taunt'], ['moon', 2, 'goblin_rude'], ['beckon', 1.7, 'goblin_laugh']];
+/** A way of mocking whoever is after it, how long that takes, and what it sounds like. */
+export type Jeer = [string, number, string];
+const JEERS: Jeer[] = [['taunt', 1.5, '_taunt'], ['moon', 2, '_rude'], ['beckon', 1.7, '_laugh']];
 const GOLDEN = 2.39996;
 
 /**
@@ -27,13 +28,15 @@ export class Archer extends Enemy {
   /** Hiding places it could not get to, and where it was a moment ago while running. */
   private readonly shun: Vec3[] = []; private ranAt: Vec3 = { x: 0, y: 0, z: 0 }; private ranT = 0;
   constructor(sp: Spawn, phys: Physics) { super(sp, phys); this.patience = 12; }
+  protected get jeers(): Jeer[] { return JEERS; }
+  /** Something to do after a shot other than running. */ protected pose(_sim: Sim, _T: Actor, _near: Actor | null): boolean { return false; }
 
   protected override chase(sim: Sim, dt: number, visible: Actor | null): void {
     const T = this.quarry(sim, dt, visible), role = sim.gang.of(this); if (this.tactic !== 'hide' || !T) this.peek = null; this.extra.peek = damp(this.extra.peek ?? 0, this.peek && this.peek.t > 0 ? this.peek.side : 0, 11, dt); if (T && role?.part !== 'lurk' && this.astray(sim, T, dt)) return; this.crouch = false; this.winded -= dt; this.think -= dt; this.care = this.winded > 0 ? 0.45 : 1; // out of breath it is no longer so nimble
     if (!T) { this.tactic = 'shoot'; this.spot = null; this.flights = 0; this.winded = 0; return; }
     this.look = T.chest(); this.chatter(sim);
     const near = this.nearest(sim); if (role && this.play(sim, dt, T, near, visible, role)) return;
-    if (this.loosed) { this.loosed = false; this.flights = 0; this.run(sim, T); }
+    if (this.loosed) { this.loosed = false; this.flights = 0; if (!this.pose(sim, T, near)) this.run(sim, T); }
     else if (this.scared) { this.scared = false; if (this.tactic !== 'flee') this.run(sim, T); }
     switch (this.tactic) {
       case 'shoot': this.aim(sim, dt, T, near); break;
@@ -55,7 +58,7 @@ export class Archer extends Enemy {
   private play(sim: Sim, dt: number, T: Actor, near: Actor | null, visible: Actor | null, r: Role): boolean {
     const hit = this.scared, shot = this.loosed; switch (r.part) {
       case 'bait': {
-        this.scared = this.loosed = false; if (!r.led && (hit || (this.tactic === 'jeer' && distXZ(T.p, this.p) < 6.2) || (near && distXZ(near.p, this.p) < 4))) { r.led = true; r.ledT = 0; this.spot = null; this.path.clear(); sim.sfx('goblin_laugh', this.p, 1); }
+        this.scared = this.loosed = false; if (!r.led && (hit || (this.tactic === 'jeer' && distXZ(T.p, this.p) < 6.2) || (near && distXZ(near.p, this.p) < 4))) { r.led = true; r.ledT = 0; this.spot = null; this.path.clear(); sim.sfx(this.kind + '_laugh', this.p, 1); }
         if (r.led) { // after me, after me
           if (!r.post) { r.post = this.cover(sim, T) ?? { ...this.home }; } if (this.tactic !== 'hide') { this.tactic = 'flee'; if (this.go(sim, r.post, this.def.run, dt)) this.squat(r.post); else if (this.exposed(sim, T, this.p) && distXZ(T.p, this.p) > 7.5 && distXZ(this.p, r.post) > 3) this.look = T.chest(); return true; }
           this.lie(sim, dt, T, visible, true); return true;
@@ -86,13 +89,13 @@ export class Archer extends Enemy {
     if (this.cheek >= 2 && flat > 5 && flat < 14 && sim.mayAttack(this)) { const k = this.option(flat, 0); if (k?.proj) { this.cheek = 0; this.jeerT = 0.5; this.launch(sim, k, yaw); return; } }
     this.mock(sim); if (T === sim.actor || flat < 12) sim.gang.mocked(sim, this);
   }
-  private mock(sim: Sim): void { const j = JEERS[(this.cheek + this.uid + Math.floor(Math.random() * 2)) % JEERS.length]; this.cheek++; this.begin(j[0], j[1]); sim.sfx(j[2], this.p, 1); this.jeerT = 0.35 + Math.random() * 0.8; }
+  protected mock(sim: Sim): void { const J = this.jeers, j = J[(this.cheek + this.uid + Math.floor(Math.random() * 2)) % J.length]; this.cheek++; this.begin(j[0], j[1]); sim.sfx(this.kind + j[2], this.p, 1); this.jeerT = 0.35 + Math.random() * 0.8; }
   /** Out of sight, with a look round the edge every now and then. True when it can be seen where it sits. */
   private lie(sim: Sim, dt: number, T: Actor, visible: Actor | null, keen: boolean): boolean {
     this.crouch = true; this.slow += dt; const yaw = yawTo(this.p, T.p), p = this.peek; this.hushT -= dt;
     if (p) {
       p.t += dt; const out = p.t > 0 && p.t < p.long, to = out ? p.at : p.home, d = distXZ(this.p, to); if (d > 0.06) this.steer(sim, yawTo(this.p, to), Math.min(2.2, d * 7), dt, yaw); else this.walkMove(0, 0, this.def.accel, dt); this.face(yaw, this.def.turn, dt);
-      if (out && p.t > 0.45 && distXZ(T.p, this.p) < 14 && Math.abs(angDiff(yawTo(T.p, this.p), T === sim.actor ? sim.camYaw : T.yaw)) < 0.16 && this.clear(sim, this.p, T)) { p.t = p.long; if (this.hushT <= 0) { this.hushT = 5; sim.sfx('goblin_curious', this.p, 0.6); } } // they are looking straight at it
+      if (out && p.t > 0.45 && distXZ(T.p, this.p) < 14 && Math.abs(angDiff(yawTo(T.p, this.p), T === sim.actor ? sim.camYaw : T.yaw)) < 0.16 && this.clear(sim, this.p, T)) { p.t = p.long; if (this.hushT <= 0) { this.hushT = 5; sim.sfx(this.kind + '_curious', this.p, 0.6); } } // they are looking straight at it
       if (p.t > p.long + 0.4) { this.peek = null; this.peekT = (keen ? 0.9 : 1.3) + Math.random() * 1.6; } return false;
     }
     this.walkMove(0, 0, this.def.accel, dt); this.face(yaw, this.def.turn * 0.6, dt); if ((this.peekT -= dt) <= 0 && this.slow > 0.3) { this.peek = this.edge(sim, T); if (!this.peek) this.peekT = 1.4; } return !!visible && this.slow > 0.5;
@@ -109,7 +112,7 @@ export class Archer extends Enemy {
   // ---- alone
   /** Whoever is close enough to be frightening. */
   private nearest(sim: Sim): Actor | null { let b: Actor | null = null, d = 1e9; for (const a of sim.party) if (a.alive && sim.visibility(a) > 0 && Math.abs(a.p.y - this.p.y) < 2.4) { const q = distXZ(a.p, this.p); if (q < d) { d = q; b = a; } } return d < 4.4 ? b : null; }
-  private clear(sim: Sim, from: Vec3, T: Actor): boolean { return sim.phys.sees({ x: from.x, y: from.y + this.height * 0.8, z: from.z }, T.chest()); }
+  protected clear(sim: Sim, from: Vec3, T: Actor): boolean { return sim.phys.sees({ x: from.x, y: from.y + this.height * 0.8, z: from.z }, T.chest()); }
 
   private aim(sim: Sim, dt: number, T: Actor, near: Actor | null): void {
     const d = this.def, shot = d.attacks[1], flat = distXZ(this.p, T.p), yaw = yawTo(this.p, T.p), los = this.clear(sim, this.p, T);
@@ -133,7 +136,7 @@ export class Archer extends Enemy {
   private run(sim: Sim, from: Actor): void {
     const to = this.flights >= 2 ? null : this.cover(sim, from); this.flights++; this.path.clear(); this.slow = 0;
     if (!to) { this.tactic = 'shoot'; this.spot = null; this.winded = 3.2; this.flights = 0; return; }
-    this.tactic = 'flee'; this.spot = to; this.t = 6; this.ranT = 0; this.ranAt = { ...this.p }; if (Math.random() < 0.6) sim.sfx('goblin_flee', this.p, 0.9);
+    this.tactic = 'flee'; this.spot = to; this.t = 6; this.ranT = 0; this.ranAt = { ...this.p }; if (Math.random() < 0.6) sim.sfx(this.kind + '_flee', this.p, 0.9);
   }
   private flee(sim: Sim, dt: number, T: Actor): void {
     this.t -= dt; this.slow = this.speed < 0.8 ? this.slow + dt : 0;
@@ -186,19 +189,19 @@ export class Archer extends Enemy {
   private brave(a: object): boolean { if (this.shotOf !== a) { this.shotOf = a; this.dare = Math.random() < 0.42 - 0.5 * this.nerve; } return this.dare; }
   private shotOf: object | null = null; private dare = false;
   protected override act(sim: Sim, dt: number): void {
-    const a = this.action!, k = a.atk; if (!k || k.proj) this.crouch = false; if (!k && this.target && JEERS.some((j) => j[0] === a.name) && distXZ(this.target.p, this.p) < 5.6) { this.action = null; this.jeerT = 0; return; } // here they come
+    const a = this.action!, k = a.atk; if (!k || k.proj) this.crouch = false; if (!k && this.target && this.jeers.some((j) => j[0] === a.name) && distXZ(this.target.p, this.p) < 5.6) { this.action = null; this.jeerT = 0; return; } // here they come
     // someone is nearly on top of it and the arrow is not away yet: all but the bold ones think again
     if (k?.proj && !a.fired && a.t < k.windup * 0.85 && this.winded <= 0 && !this.brave(a)) { const n = this.nearest(sim); if (n && distXZ(n.p, this.p) < 2.6 + this.nerve * 1.6) { this.action = null; this.run(sim, n); return; } }
     if (!k && this.target && this.stagger <= 0) { const y = yawTo(this.p, this.target.p), u = a.t / a.dur; if (a.name === 'moon') this.face(u > 0.04 && u < 0.72 ? y + Math.PI : y, 11, dt); else if (a.name === 'taunt' || a.name === 'beckon' || a.name === 'whistle') this.face(y, 9, dt); }
     if (a.name === 'attack7' && !a.fired && this.target) { const y = yawTo(this.p, this.target.p); a.dirX = Math.sin(y); a.dirZ = Math.cos(y); this.face(y, 9, dt); }
     super.act(sim, dt);
-    if (a.name === 'attack7' && k && !a.fired && a.t >= k.windup * 0.8 && a.t - dt < k.windup * 0.8 && this.body.grounded) { const s = this.extra.flip ? 1 : -1; for (const q of [s, -s]) { const x = Math.cos(this.yaw) * q, z = -Math.sin(this.yaw) * q; if (sim.phys.cast(this.p.x, this.p.y + 0.5, this.p.z, x, 0, z, 1.9) >= 0 || !Number.isFinite(sim.phys.ground(this.p.x + x * 1.5, this.p.y, this.p.z + z * 1.5, 0.7, 0.8))) continue; this.push.x += x * 5.5; this.push.z += z * 5.5; break; } this.vel.y = 3.6; this.body.grounded = false; sim.sfx('goblin_tumble', this.p, 0.5); } // up and sideways, and the string goes in the air
+    if (a.name === 'attack7' && k && !a.fired && a.t >= k.windup * 0.8 && a.t - dt < k.windup * 0.8 && this.body.grounded) { const s = this.extra.flip ? 1 : -1; for (const q of [s, -s]) { const x = Math.cos(this.yaw) * q, z = -Math.sin(this.yaw) * q; if (sim.phys.cast(this.p.x, this.p.y + 0.5, this.p.z, x, 0, z, 1.9) >= 0 || !Number.isFinite(sim.phys.ground(this.p.x + x * 1.5, this.p.y, this.p.z + z * 1.5, 0.7, 0.8))) continue; this.push.x += x * 5.5; this.push.z += z * 5.5; break; } this.vel.y = 3.6; this.body.grounded = false; sim.sfx(this.kind + '_tumble', this.p, 0.5); } // up and sideways, and the string goes in the air
     if (a.atk?.proj && a.fired && this.action !== a) this.loosed = true;
   }
   protected override launch(...o: Parameters<Enemy['launch']>): void { super.launch(...o); o[0].gang.struck(o[0]); }
   override take(...o: Parameters<Enemy['take']>): ReturnType<Enemy['take']> {
     const a = this.action, drawing = !!a?.atk?.proj && !a.fired, r = super.take(...o); this.scared = this.winded <= 0;
-    if (JEERS.some((j) => j[0] === a?.name) && this.action === a) this.action = null; // that wiped the grin off its face
+    if (this.jeers.some((j) => j[0] === a?.name) && this.action === a) this.action = null; // that wiped the grin off its face
     if (drawing && this.action === a && this.stagger <= 0) this.begin('hit', 0.32); // any blow spoils its aim
     return r;
   }

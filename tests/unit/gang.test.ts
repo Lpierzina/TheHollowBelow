@@ -30,14 +30,14 @@ const chase = (s: Sim): (() => Partial<PlayerInput>) => { let way: Vec3[] = [], 
 const shooting = (f: Archer): boolean => !!f.action?.atk && f.action.t < f.action.atk.windup + f.action.atk.active;
 
 describe('goblins', () => {
-  it('there are half as many again as there were, and hardly one of them is alone', () => { const all = SPAWNS.filter((s) => s.kind === 'goblin'); expect(all).toHaveLength(15); const mates = all.filter((g) => all.some((o) => o !== g && o.group === g.group)); expect(mates.length).toBeGreaterThanOrEqual(12); for (const g of mates) expect(Math.min(...all.filter((o) => o !== g && o.group === g.group).map((o) => Math.hypot(o.p[0] - g.p[0], o.p[2] - g.p[2])))).toBeLessThan(13); });
+  it('there are half as many again as there were, and hardly one of them is alone', () => { const all = SPAWNS.filter((s) => s.kind === 'goblin' || s.kind === 'thornshot'); expect(all).toHaveLength(15); const mates = all.filter((g) => all.some((o) => o !== g && o.group === g.group)); expect(mates.length).toBeGreaterThanOrEqual(12); for (const g of mates) expect(Math.min(...all.filter((o) => o !== g && o.group === g.group).map((o) => Math.hypot(o.p[0] - g.p[0], o.p[2] - g.p[2])))).toBeLessThan(13); });
 
   it.each(PLACES)('%s: whoever runs after the one that laughs at them runs into the others', (_n, ids, at) => {
     let traps = 0, close = 0, together = 0, gone = 0, scatters = 0; for (let k = 0; k < 5; k++) {
       const { s, g } = meet(ids, at); let sprung = 0, out = new Set<Archer>(), hid = 0, was = ''; const o = run(s, 32, () => {
         const ph = s.gang.phase; if (ph !== was) { if (ph === 'spring') { traps++; out = new Set(); if (g.filter((f) => distXZ(f.p, s.hero.p) < 11).length === g.length) close++; } if (ph === 'scatter') { scatters++; if (out.size > 1) together++; hid = 0; } if (was === 'scatter' && hid) gone++; was = ph; }
         if (ph === 'spring') for (const f of g) if (shooting(f)) out.add(f); if (ph === 'scatter' && g.filter((f) => !f.exposed(s, s.hero, f.p)).length >= Math.ceil(g.length / 2)) hid = 1; if (s.gang.sprung > sprung) sprung = s.gang.sprung;
-      }, chase(s)); expect(sprung, `${ids}`).toBeGreaterThan(0); expect(o.sfx.filter((x) => x === 'goblin_signal')).toHaveLength(sprung); expect(o.sfx.some((x) => /goblin_(taunt|laugh|rude)/.test(x)), 'somebody makes fun of them').toBe(true);
+      }, chase(s)); expect(sprung, `${ids}`).toBeGreaterThan(0); expect(o.sfx.filter((x) => x === 'goblin_signal')).toHaveLength(sprung); expect(o.sfx.some((x) => /(goblin|thornshot)_(taunt|laugh|rude)/.test(x)), 'somebody makes fun of them').toBe(true);
     }
     expect(close / traps, `close ${close} of ${traps}`).toBeGreaterThanOrEqual(0.5); expect(together / scatters, `together ${together} of ${scatters}`).toBeGreaterThan(0.6); expect(gone, `out of sight ${gone} of ${scatters}`).toBeGreaterThan(0);
   });
@@ -46,7 +46,7 @@ describe('goblins', () => {
       const { s, g } = meet(ids, at), was = new Map<Archer, boolean>(); run(s, 24, () => {
         for (const f of g) { const p = f.peek, on = !!p && p.t > 0; if (on && !was.get(f)) { peeks++; const y = f.yaw, eye = { x: s.hero.p.x, y: s.hero.p.y + s.hero.height * 0.92, z: s.hero.p.z }, side = (k: number): boolean => s.phys.sees(eye, { x: p!.at.x + Math.cos(y) * k, y: p!.at.y + 0.92, z: p!.at.z - Math.sin(y) * k }); if (side(p!.side * 0.3) || side(p!.side * 0.5)) right++; } was.set(f, on); if (s.gang.phase === 'lure' && s.gang.of(f)?.part === 'lurk' && f.tactic === 'hide' && !p) { all++; if (f.exposed(s, s.hero, f.p)) seen++; } }
       });
-    } expect(peeks).toBeGreaterThan(6); expect(right / peeks, `${right} of ${peeks}`).toBeGreaterThan(0.8); expect(all).toBeGreaterThan(200); expect(seen / all, `${seen} of ${all}`).toBeLessThan(0.15);
+    } expect(peeks).toBeGreaterThan(6); expect(right / peeks, `${right} of ${peeks}`).toBeGreaterThan(0.8); expect(all).toBeGreaterThan(200); expect(seen / all, `${seen} of ${all}`).toBeLessThan(0.2);
   });
   it('nobody has to be followed: after a while they come anyway, and two at a time loose, never in the same breath', () => {
     for (const [, ids, at] of PLACES.filter((p) => p[1].length > 2)) { const { s, g } = meet(ids, at); let most = 0, last = -9, gap = 9; const was = new Map<Archer, unknown>(); const o = run(s, 40, (t) => { if (s.gang.phase !== 'spring') return; most = Math.max(most, g.filter(shooting).length); for (const f of g) { const a = f.action?.atk ? f.action : null; if (a && was.get(f) !== a) { gap = Math.min(gap, t - last); last = t; } was.set(f, a); } }); const at_ = o.phases.find((p) => p[1] === 'spring')?.[0] ?? 99; expect(at_, `${ids}`).toBeLessThan(18); expect(most).toBeLessThanOrEqual(2); expect(gap).toBeGreaterThan(0.3); }

@@ -62,6 +62,7 @@ class Env:
                     if r == r and not (r <= Rr[j, i]): Rr[j, i] = r
         bad = np.isnan(Rr)
         if bad.any(): ii = ndi.distance_transform_edt(bad, return_distances=False, return_indices=True); Rr = Rr[ii[0], ii[1]]
+        s.raw = Rr.copy()
         if convex:  # bridge concavities around the axis (taut leather / plate)
             for j in range(nt):
                 P = np.stack([Rr[j] * np.cos(th), Rr[j] * np.sin(th)], 1)
@@ -73,6 +74,9 @@ class Env:
         s.R = ndi.gaussian_filter(Rr, (smooth[0], smooth[1]), mode=('nearest', 'wrap')) + gap
     def r(s, th, t):
         g = np.concatenate([s.R, s.R[:, :1]], 1); return ndi.map_coordinates(np.pad(g, ((1, 1), (0, 0)), 'edge'), [np.clip(np.asarray(t, float), 0, 1) * (s.nt - 1) + 1, (np.asarray(th, float) % (2 * PI)) / (2 * PI) * s.na], order=1, mode='nearest')
+    def clear(s, gap=.003, k=3, soft=1.1):
+        """Smoothing may not cut into what is worn underneath: nowhere closer than `gap` to it."""
+        s.R = ndi.gaussian_filter(np.maximum(s.R, ndi.maximum_filter(s.raw, k, mode=('nearest', 'wrap')) + gap), soft, mode=('nearest', 'wrap')); return s
     def flare(s, fn): t = np.linspace(0, 1, s.nt)[:, None]; th = np.arange(s.na)[None] * 2 * PI / s.na; s.R = s.R + fn(th, t); return s
     def monotone(s, slope=0.):
         """Never let the radius shrink with t (hanging cloth), growing at least `slope` per metre."""

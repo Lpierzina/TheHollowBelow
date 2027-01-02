@@ -14,7 +14,7 @@ import type { Sim } from '../sim/sim.ts';
 import type { NpcView } from '../sim/story.ts';
 import { room } from './room.ts';
 import { createBristleAnimator } from './anim/bristle.ts';
-import { BLOWS, WORK } from './anim/human_style.ts';
+import { BLOWS, WORK, warlike } from './anim/human_style.ts';
 import { createCrawlerAnimator } from './anim/crawler.ts';
 import { createFenAnimator } from './anim/fen.ts';
 import { createGoblinAnimator, createRaiderAnimator } from './anim/goblin.ts';
@@ -34,7 +34,7 @@ import { lit } from './lit.ts';
 import type { Quality } from './quality.ts';
 import { glb } from './world/world.ts';
 
-const HUMANS: Record<string, HumanStyle> = { kael: 'kael', nyra: 'nyra', bram: 'bram', elara: 'elara', elder: 'npc', smith: 'npc', merchant: 'npc', miner: 'npc' };
+const HUMANS: Record<string, HumanStyle> = { kael: 'kael', nyra: 'nyra', bram: 'bram', elara: 'elara', elder: 'npc', smith: 'npc', merchant: 'npc', miner: 'npc', thornshot: 'thornshot', pothelm: 'pothelm', warbraid: 'warbraid', skullmother: 'skullmother', champion: 'champion' };
 const BEASTS: Record<string, (r: Object3D) => Animator> = {
   fen: createFenAnimator, onyx: createOnyxAnimator, bristle: createBristleAnimator, rune: createRavenAnimator, skitterer: createSkittererAnimator, stalker: createStalkerAnimator, crawler: createCrawlerAnimator, goblin: createGoblinAnimator, raider: createRaiderAnimator, orc: createOrcAnimator, warden: createWardenAnimator,
 };
@@ -42,10 +42,10 @@ const BEASTS: Record<string, (r: Object3D) => Animator> = {
 const WEARS: Record<string, string> = { raider: 'goblin' };
 /** Loaded character sources, shared by every instance. */
 export class CharacterLibrary {
-  private readonly src = new Map<string, Object3D>(); private readonly wait = new Map<string, Promise<void>>(); clips: HumanClipLibrary | null = null; gear: Object3D | null = null;
+  private readonly src = new Map<string, Object3D>(); private readonly wait = new Map<string, Promise<void>>(); clips: HumanClipLibrary | null = null; gear: Object3D | null = null; /** What the women of the other side fight with. */ arms: Object3D | null = null;
   async load(kinds: Iterable<string>): Promise<void> {
     const jobs = [...new Set([...kinds].map((k) => WEARS[k] ?? k))].map((k) => { let w = this.wait.get(k); if (!w) { w = glb(`chars/${k}.glb`).then((g) => { this.src.set(k, g.scene); }, (e) => { console.error(`character ${k} missing`, e); }); this.wait.set(k, w); } return w; });
-    let c = this.wait.get('#clips'); if (!c) { c = Promise.all([buffer('anim/human.bin').then((b) => { this.clips = decodeHumanClips(b); }), glb('chars/gear.glb').then((g) => { this.gear = g.scene; }, (e) => { console.error('gear missing', e); })]).then(() => undefined); this.wait.set('#clips', c); } await Promise.all([...jobs, c]);
+    let c = this.wait.get('#clips'); if (!c) { c = Promise.all([buffer('anim/human.bin').then((b) => { this.clips = decodeHumanClips(b); }), glb('chars/gear.glb').then((g) => { this.gear = g.scene; }, (e) => { console.error('gear missing', e); }), glb('chars/wargear.glb').then((g) => { this.arms = g.scene; }, (e) => { console.error('wargear missing', e); })]).then(() => undefined); this.wait.set('#clips', c); } await Promise.all([...jobs, c]);
   }
   has(k: string): boolean { return this.src.has(WEARS[k] ?? k); }
   make(kind: string, q: Quality, tier = 1, hero = false): Model | null { const s = this.src.get(WEARS[kind] ?? kind); return s ? new Model(kind, s, this, q, tier, hero) : null; }
@@ -63,9 +63,9 @@ function smithTools(body: Object3D): [Object3D, Object3D] {
 /** Where she lays the hammer down, seen from her feet while she works: head on the anvil's face, handle towards her. */
 const ON_ANVIL = new Vector3(0.268, 0.822, 0.556);
 
-const ONE_OF_EACH = { elder: 1, smith: 1, merchant: 1, miner: 1, skitterer: 1, stalker: 1, crawler: 1, goblin: 1, raider: 1, orc: 1, warden: 1 };
+const ONE_OF_EACH = { elder: 1, smith: 1, merchant: 1, miner: 1, skitterer: 1, stalker: 1, crawler: 1, goblin: 1, raider: 1, orc: 1, warden: 1, thornshot: 1, pothelm: 1, warbraid: 1, skullmother: 1, champion: 1 };
 /** From where to where along the weapon it cuts, or hits. */
-const EDGES: Record<string, [number, number]> = { kael_sword: [0.3, 0.92], nyra_blade: [0.14, 0.56], bram_hammer: [0.42, 0.82], elara_staff: [0.45, 0.95] };
+const EDGES: Record<string, [number, number]> = { kael_sword: [0.3, 0.92], nyra_blade: [0.14, 0.56], bram_hammer: [0.42, 0.82], elara_staff: [0.45, 0.95], thorn_arrow: [0.3, 0.62], pot_cleaver: [0.1, 0.355], war_knife: [0.07, 0.315], skull_maul: [0.72, 0.96], pit_axe: [0.22, 0.43], pit_great: [0.56, 0.985] };
 /** The loader gives every part of a body a skeleton of its own, of the same bones: one for all of them goes to the card once a frame, not once for each part. */
 function oneSkeleton(body: Object3D): void {
   const all: SkinnedMesh['skeleton'][] = [];
@@ -85,7 +85,7 @@ export class Model {
     own(body); this.root.add(body);
     if (kind === 'warden') this.near.value = 4.2; if (kind === 'smith') { this.tools = smithTools(body); own(this.tools[0]); own(this.tools[1]); }
     if (style) {
-      const a = createHumanAnimator(body, style, lib.clips!); this.human = a; this.anim = a; if (lib.gear && style !== 'npc') { const g = lib.gear.clone(true); g.traverse((n) => gear.add(n)); own(g); a.equip(g, tier); }
+      const a = createHumanAnimator(body, style, lib.clips!); this.human = a; this.anim = a; const kit = warlike(style) ? lib.arms : style === 'npc' ? null : lib.gear; if (kit) { const g = kit.clone(true); g.traverse((n) => gear.add(n)); own(g); a.equip(g, tier); }
     } else this.anim = BEASTS[kind](body);
     const seen = new Set<Material>(); const patch = (o: Object3D): void => o.traverse((n) => { const m = n as Mesh; if (!m.isMesh) return; for (const x of Array.isArray(m.material) ? m.material : [m.material]) { if (seen.has(x) || !(x as MeshStandardMaterial).isMeshStandardMaterial) continue; seen.add(x); layered(x, m.geometry); lit(x, { rim: hero ? 0.55 : 0.4, flash: this.flash, lift: kind === 'bristle' ? this.lift : undefined, ghost: hero ? undefined : this.ghost, dissolve: this.dissolve, nearFade: this.near, solid: this.solid }); } });
     const preset = FUR_PRESETS[kind as keyof typeof FUR_PRESETS]; if (preset) { const ms: SkinnedMesh[] = []; body.traverse((n) => { const s = n as SkinnedMesh; if (s.isSkinnedMesh && s.geometry.getAttribute('_fur')) ms.push(s); }); for (const s of ms) this.fur.push(createFur(s, { ...preset, shells: q.fur })); }
@@ -110,9 +110,9 @@ shadows(on: boolean): void { if (on === this.shade && (on || this.tick++ % 24)) 
 }
 
 /** Where the chest is in the rest pose: height, and how far forward. */
-const CHEST: Record<string, [number, number]> = { warden: [2.6, 0], orc: [1.38, -0.06] };
+const CHEST: Record<string, [number, number]> = { warden: [2.6, 0], orc: [1.38, -0.06], warbraid: [1.39, 0], skullmother: [1.3, 0], champion: [1.13, 0] };
 /** Between the wolf's teeth, seen from his head; and where the small ones are bitten: bone and offset. */
-const MUZZLE = new Vector3(0, -0.055, 0.17), NECK: Record<string, [string, number, number, number]> = { goblin: ['neck', 0, 0.03, -0.05], raider: ['neck', 0, 0.03, -0.05], stalker: ['neck2', 0, 0.02, 0.03], skitterer: ['body', 0, 0.05, 0.08] };
+const MUZZLE = new Vector3(0, -0.055, 0.17), NECK: Record<string, [string, number, number, number]> = { goblin: ['neck', 0, 0.03, -0.05], raider: ['neck', 0, 0.03, -0.05], thornshot: ['neck', 0, 0.02, -0.05], pothelm: ['neck', 0, 0.02, -0.05], stalker: ['neck2', 0, 0.02, 0.03], skitterer: ['body', 0, 0.05, 0.08] };
 const Q = new Quaternion(), UP = new Vector3(0, 1, 0), P = new Vector3(), S = new Vector3(), N = new Vector3();
 /** Mirrors simulated actors into the scene, interpolated between ticks. */
 export class ActorsView {
@@ -157,11 +157,12 @@ export class ActorsView {
       if (a instanceof Enemy) m.dissolve.value = a.state === 'dead' ? Math.max(0, (a.deadT - 3.2) / 2.6) : 0; if (a instanceof Echo) { m.ghost.value = 1; m.dissolve.value = 1 - a.form; }
       if (prey && a === prey && T.arm) { // what is in his teeth, as its own body sees it
         const k = 1 / (m.root.children[0].scale.x * m.root.scale.x || 1), x = T.at.x - v.x, z = T.at.z - v.z, c = Math.cos(v.yaw), s = Math.sin(v.yaw); v.extra.gw = T.hold * T.hold * (3 - 2 * T.hold); v.extra.gx = (x * c - z * s) * k; v.extra.gy = (T.at.y - v.y) * k; v.extra.gz = (x * s + z * c) * k;
+        if (m.human) { const g = this.grips.get(a.uid) ?? this.grips.set(a.uid, new Float32Array(11)).get(a.uid)!; g[3] = 0; g[4] = T.at.x; g[5] = T.at.y; g[6] = T.at.z; g[7] = v.extra.gw; g[8] = T.at.x; g[9] = T.at.y; g[10] = T.at.z; v.grip = g; }
       }
       m.root.visible = !(a instanceof Hero) || a.solid > 0.01; m.update(d > 34 && !pal ? dt : dt); if (pal && a.prowl) { if (a.prowl.sits) this.seat(a, m, a === sim.hero ? ha : ca, dt, a === sim.hero ? 0 : 1, !!ha || !!ca); else if (a instanceof Companion && a.def.fury) this.swarm(a, m, ca, dt); } if (a instanceof Companion && a.def.flies) this.shoulder(a, m, dt);
       if (prey && a === sim.comp) { const b = m.bone('head'); if (b) { b.updateWorldMatrix(true, false); T.at.copy(MUZZLE).applyMatrix4(b.matrixWorld); } }
       if (a.uid === T.uid && !T.arm && T.left > 0) this.dangle(m, T, !!prey);
-      const g = a.body.grounded ? v.y : sim.phys.ground(v.x, v.y, v.z, 0.3, 6), hgt = Number.isFinite(g) ? v.y - g : 9, w = a.kind === 'warden' ? 2.4 : a.kind === 'crawler' ? 1.3 : a.kind === 'stalker' || a.kind === 'orc' ? 0.95 : a instanceof Hero ? 0.52 : a.kind === 'rune' ? 0.3 : 0.62; if (hgt < 5) blob(v.x, Number.isFinite(g) ? g : v.y, v.z, w * (1 + hgt * 0.15), 0.62 * Math.max(0, 1 - hgt / 5) * (1 - m.dissolve.value), a.groundN);
+      const g = a.body.grounded ? v.y : sim.phys.ground(v.x, v.y, v.z, 0.3, 6), hgt = Number.isFinite(g) ? v.y - g : 9, w = a.kind === 'warden' ? 2.4 : a.kind === 'crawler' ? 1.3 : a.kind === 'stalker' || a.kind === 'orc' ? 0.95 : a instanceof Enemy && a.def.big ? 0.72 : a instanceof Hero ? 0.52 : a.kind === 'rune' ? 0.3 : 0.62; if (hgt < 5) blob(v.x, Number.isFinite(g) ? g : v.y, v.z, w * (1 + hgt * 0.15), 0.62 * Math.max(0, 1 - hgt / 5) * (1 - m.dissolve.value), a.groundN);
     }
     if (show.npcs) for (const n of sim.npcs()) { const d = Math.hypot(n.p.x - near.x, n.p.z - near.z); if (d > 60) continue; const m = this.ensure('npc:' + n.id, n.kind, 1, false); if (!m) continue; live.add('npc:' + n.id); this.npc(m, n, sim, dt); m.update(dt); blob(n.p.x, n.p.y, n.p.z, 0.5, 0.55, { x: 0, y: 1, z: 0 }); }
     this.blobs.count = nb; this.blobs.instanceMatrix.needsUpdate = true; for (const [k, m] of this.models) if (!live.has(k)) { m.dispose(); this.models.delete(k); }
@@ -238,8 +239,8 @@ export class ActorsView {
   /** Puts the stock into the scene, or takes it out again. */
   lineUp(on: boolean): void { for (const k of Object.keys(ONE_OF_EACH)) { let m = this.stock.get(k); if (!m && on) { const n = this.lib.make(k, this.q, 1, false); if (!n) continue; m = n; this.stock.set(k, m); } if (on) this.group.add(m!.root); else m?.root.removeFromParent(); } }
   clear(): void { for (const m of this.models.values()) m.dispose(); this.models.clear(); this.blobs.count = 0; }
-  /** Bram's shield as he carries it, for the flight. */
-  shield(a: Actor): Object3D | null { return this.models.get(a.uid)?.human?.spare('off') ?? null; }
+  /** Bram's shield or the Champion's axe as they carry it, for the flight. */
+  shield(a: Actor): Object3D | null { return this.models.get(a.uid)?.human?.spare(a.kind === 'champion' ? 'knifeR' : 'off') ?? null; }
   /** World position of a named node of an actor, or null. */
   node(a: Actor, name: string, out: Vector3): Vector3 | null { const o = this.models.get(a.uid)?.bone(name); if (!o) return null; o.updateWorldMatrix(true, false); return out.setFromMatrixPosition(o.matrixWorld); }
   /** Where the edge that does the damage is: its near end and its point. `side` is the hand. False when that hand holds nothing of the kind. */

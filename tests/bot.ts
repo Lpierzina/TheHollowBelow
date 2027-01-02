@@ -42,12 +42,14 @@ export class Bot {
     if (!s.phys.sees(a.chest(), f.chest()) && a.mode !== 'fly') { const c = this.path.update(s.nav, hero ? 'human' : 'small', a.p, f.p, DT); if (c) { i.camYaw = yawTo(a.p, c); i.my = 1; i.mx = 0; } }
     this.tick(i);
   }
-  clear(max = 60): void { let n = 0; for (;;) { const f = this.threat(); if (!f || f.kind === 'warden') return; this.fight(f); if (n++ > max / DT) throw new BotError(`fight never ended: ${f.name} hp ${f.hp.toFixed(0)}`); if (this.s.inputLocked) this.settle(); } }
+  /** Fights until it is quiet; defeated, it comes back from the waylight to where it stood, as anybody would. */
+  clear(max = 60): void { let n = 0, dead = this.deaths; const at = { ...this.s.actor.p }; for (;;) { const f = this.threat(); if (this.deaths !== dead) { dead = this.deaths; n = 0; this.settle(); this.go(at, 1.5); continue; } if (!f || f.kind === 'warden') return; this.fight(f); if (n++ > max / DT) throw new BotError(`fight never ended: ${f.name} hp ${f.hp.toFixed(0)}`); if (this.s.inputLocked) this.settle(); } }
 
   /** Walks the controlled character along the navigation mesh. */
   go(to: Vec3, near = 0.9, o: { fight?: boolean; max?: number; sprint?: boolean } = {}): void {
-    const s = this.s; let n = 0, still = 0, last = { ...s.actor.p }; this.path.clear();
+    const s = this.s; let n = 0, still = 0, last = { ...s.actor.p }, dead = this.deaths; this.path.clear();
     for (;;) {
+      if (this.deaths !== dead) { dead = this.deaths; n = 0; if (dead > 8) throw new BotError('defeated over and over'); }
       if (s.inputLocked) { this.settle(); this.path.clear(); } const a = s.actor, k = a === s.hero ? 'human' as const : 'small' as const;
       if (distXZ(a.p, to) < near && Math.abs(a.p.y - to.y) < 1.9) return;
       const f = o.fight === false ? null : this.threat(); if (f && dist(f.p, a.p) < 6.5) { this.fight(f); continue; }
@@ -61,11 +63,11 @@ export class Bot {
   }
   /** Steers straight through authored waypoints, using jump, climb, dig and flight as the species allows. */
   route(id: RouteId, from = 0): void {
-    const s = this.s, pts = ROUTES[id][s.comp.def.id].map(fromA); this.as('companion'); const c = s.comp; if (from === 0 && !c.def.flies && dist(c.p, pts[0]) > 2.5 && s.nav.path('small', c.p, pts[0]).complete) this.go(pts[0], 0.9, { max: 40 });
+    const s = this.s, pts = ROUTES[id][s.comp.def.id].map(fromA), dead = this.deaths, from0 = { ...s.hero.p }; this.as('companion'); const c = s.comp; if (from === 0 && !c.def.flies && dist(c.p, pts[0]) > 2.5 && s.nav.path('small', c.p, pts[0]).complete) this.go(pts[0], 0.9, { max: 40 });
     if (from === 0 && c.def.flies && dist(c.p, s.hero.p) > 5 && dist(c.p, pts[0]) > 6) { this.as('human'); this.recall(); for (let n = 0; n < 12 / DT && dist(c.p, s.hero.p) > 4; n++) this.tick(); this.as('companion'); } // left behind in a fight: called back first, as anybody would
     for (let i = from; i < pts.length; i++) { const p = pts[i]; let n = 0, still = 0, last = { ...c.p }, leave = 0;
       for (;;) {
-        if (s.inputLocked) this.settle(); if (s.control !== 'companion') { this.wait(1); this.as('companion'); }
+        if (s.inputLocked) this.settle(); if (this.deaths !== dead) { this.as('human'); this.go(from0, 1.5); this.recall(); return this.route(id); } if (s.control !== 'companion') { this.wait(1); this.as('companion'); }
         const air = c.mode === 'fly', d = distXZ(c.p, p), dy = p.y - c.p.y; if (d < (c.def.flies ? 1 : i === pts.length - 1 ? 0.8 : 0.75) && Math.abs(dy) < (c.def.flies ? 1.1 : 1.6)) break;
         const q = pts[i + 1]; if (q && c.body.grounded && dist(c.p, q) < dist(p, q) * 0.85) break;
         if (n === Math.round(6 / DT) && !air && Math.abs(dy) < 1.6 && s.nav.path('small', c.p, p).complete) { n++; this.go(p, 0.7, { max: 15 }); continue; } // something is in the way: walk round it, as anybody would

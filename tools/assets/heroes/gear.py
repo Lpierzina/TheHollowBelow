@@ -222,10 +222,13 @@ def lantern(k, small):
     y = np.linspace(0, 1, 22); r_ = .0150 * np.sin(np.clip(y, 0, 1) ** .62 * PI) ** .9 * (1 - y * .25) + .0004; fl = geo.lathe(np.c_[r_, -.199 + y * .062], 18); fl.v[:, 0] += .003 * np.sin((fl.v[:, 1] + .199) * 60); fl.a['core'] = 1 - np.clip((fl.v[:, 1] + .199) / .062, 0, 1); k.add(b(fl), 'flame', 260, .8, child='flame'); gl = geo.lathe(np.c_[[Rr - .006, Rr - .001, Rr + .0005, Rr - .001, Rr - .006], [-.232, -.205, -.167, -.128, -.104]], 24 if not small else 20); k.glass.append((k.items and ('lantern' + ('_compact' if small else '')), b(gl)))
 
 
-def build(flat=False, out=None, sizes=(2048, 2048)):
+def build(flat=False, out=None, sizes=(2048, 2048), war=False):
     k = Kit(); k.glass = []
-    for t2 in (False, True): [f(k, t2) for f in (sword, bow, arrow, nblade, nknife, hammer, shield, staff)]
-    lantern(k, False); lantern(k, True); names = list(k.items); sets = {'gear': [n for n in names if not n.endswith('_t2')], 'gear_t2': [n for n in names if n.endswith('_t2')]}; objs = []; roots = {}
+    if war: import wargear; wargear.fill(k); names = list(k.items); sets = {'wargear': names}
+    else:
+        for t2 in (False, True): [f(k, t2) for f in (sword, bow, arrow, nblade, nknife, hammer, shield, staff)]
+        lantern(k, False); lantern(k, True); names = list(k.items); sets = {'gear': [n for n in names if not n.endswith('_t2')], 'gear_t2': [n for n in names if n.endswith('_t2')]}
+    objs = []; roots = {}
     for n in names: e = bpy.data.objects.new(n, None); bpy.context.scene.collection.objects.link(e); roots[n] = e; objs.append(e)
     cnt = {n: 0 for n in names}
     for (sn, ns), size in zip(sets.items(), sizes):

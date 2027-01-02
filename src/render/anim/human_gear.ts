@@ -2,10 +2,10 @@
  * Keeps weapons and the lantern on the right sockets while the animator runs. Works on the named nodes of gear.glb; missing nodes are
  * simply skipped. The lantern hangs upright from the hand on a damped pendulum, the arrow is laid from the string hand over the bow grip.
  */
-import { Quaternion, Vector3, type Object3D } from 'three';
+import { Mesh, Quaternion, Vector3, type Object3D } from 'three';
 import { approach, smooth01 } from './human_math.ts';
 import type { HumanRig } from './human_rig.ts';
-import type { ActionDef, HumanStyle } from './human_style.ts';
+import { warlike, type ActionDef, type HumanStyle } from './human_style.ts';
 import type { ActorView } from './types.ts';
 
 const smooth = (a: number, b: number, x: number): number => smooth01((x - a) / (b - a));
@@ -29,6 +29,12 @@ export class HumanGear {
     if (style === 'nyra') { add('main', 'nyra_blade'); add('off', 'nyra_blade'); add('knifeR', 'nyra_knife'); add('knifeL', 'nyra_knife'); }
     if (style === 'bram') { add('main', 'bram_hammer'); add('off', 'bram_shield'); }
     if (style === 'elara') add('main', 'elara_staff');
+    if (style === 'thornshot') { add('bow', 'thorn_bow'); add('arrow', 'thorn_arrow'); add('stab', 'thorn_arrow'); }
+    if (style === 'pothelm') { add('main', 'pot_cleaver'); add('off', 'pot_lid'); }
+    if (style === 'warbraid') { add('bow', 'war_bow'); add('arrow', 'war_arrow'); add('knifeR', 'war_knife'); add('knifeL', 'war_knife'); }
+    if (style === 'skullmother') add('main', 'skull_maul');
+    if (style === 'champion') { add('knifeR', 'pit_axe'); add('knifeL', 'pit_axe'); add('great', 'pit_great'); }
+    this.war = warlike(style) ? style : ''; if (this.war) { this.strings(); return; }
     add('lantern', gear.getObjectByName('lantern') ? 'lantern' : 'lantern_compact');
   }
 
@@ -42,7 +48,30 @@ export class HumanGear {
   reset(): void { this.fresh = true; }
   dispose(): void { for (const k in this.items) this.items[k].node.removeFromParent(); }
 
+  /** One of the other side, by name. */ private readonly war: string; private cord: { ends: [Vector3, Vector3]; halves: [Mesh, Mesh]; len: number } | null = null;
+  /** The string of her bow comes in two halves, so that it bends where the arrow sits on it. */
+  private strings(): void {
+    const b = this.items.bow?.node, one = b?.children.find((c) => c.name.includes('_string')); if (!b || !one) return; let m: Mesh | null = null; one.traverse((o) => { if ((o as Mesh).isMesh) m = o as Mesh; }); if (!m) return; const g = (m as Mesh).geometry; g.computeBoundingBox();
+    const box = g.boundingBox!, z = (box.min.z + box.max.z) / 2, x = (box.min.x + box.max.x) / 2, halves = [0, 1].map(() => { const h = new Mesh(g, (m as Mesh).material); h.castShadow = false; h.frustumCulled = false; b.add(h); return h; }) as [Mesh, Mesh]; one.removeFromParent(); this.cord = { ends: [new Vector3(x, box.min.y, z), new Vector3(x, box.max.y, z)], halves, len: box.max.y - box.min.y }; this.bend(null);
+  }
+  private bend(at: Vector3 | null): void {
+    const c = this.cord!, mid = at ?? this.p.addVectors(c.ends[0], c.ends[1]).multiplyScalar(0.5); for (let i = 0; i < 2; i++) { const h = c.halves[i], e = c.ends[i], l = mid.distanceTo(e); h.scale.set(1, l / c.len, 1); h.quaternion.setFromUnitVectors(this.up, this.d.subVectors(mid, e).divideScalar(l || 1)); h.position.copy(e).sub(this.w3.copy(e).setY(c.ends[0].y).multiply(h.scale).applyQuaternion(h.quaternion)); }
+  }
+  private readonly w3 = new Vector3(); private readonly nock = new Vector3();
+  /** What the women of the other side have in their hands, on their backs and at their hips. `other`: the second weapon is out. `gone`: thrown, and not fetched yet (1 right, 2 left). */
+  private arms(def: ActionDef | null, phase: number, v: ActorView): void {
+    const other = !!v.extra.other, gone = v.extra.gone ?? 0, dead = v.mode === 'dead', bow = def?.hands === 'bow', I = this.items;
+    if (I.bow) { this.put('bow', dead && v.phase > 0.3 ? '' : other ? 'sock_back' : 'sock_hand_l'); this.put('arrow', bow && phase > 0.2 && phase < 1.02 ? 'sock_hand_r' : ''); }
+    if (I.stab) this.put('stab', def?.name === 'attack4' && phase > 0.1 && phase < 2.6 ? 'sock_hand_r' : ''); if (I.main) this.put('main', 'sock_hand_r'); if (I.off) this.put('off', 'sock_hand_l');
+    if (this.war === 'warbraid') { this.put('knifeR', other ? 'sock_hand_r' : 'sock_hip_r'); this.put('knifeL', other ? 'sock_hand_l' : 'sock_hip_l'); }
+    if (this.war === 'champion') { this.put('knifeR', gone & 1 ? '' : other ? 'sock_hip_r' : 'sock_hand_r'); this.put('knifeL', gone & 2 ? '' : other ? 'sock_hip_l' : 'sock_hand_l'); this.put('great', other ? 'sock_hand_r' : 'sock_back'); }
+    const a = I.arrow; if (a?.at) this.lay(a.node); if (this.cord) { if (a?.at && phase > 0.3) { const R = this.socks.sock_hand_r!; this.nock.setFromMatrixPosition(R.matrixWorld); I.bow.node.updateWorldMatrix(true, false); I.bow.node.worldToLocal(this.nock); this.bend(this.nock.z < this.cord.ends[0].z + 0.02 ? this.nock : null); } else this.bend(null); }
+  }
+  /** From the string hand over the grip of the bow. */
+  private lay(arrow: Object3D): void { const R = this.socks.sock_hand_r!, L = this.socks.sock_hand_l!; R.updateWorldMatrix(true, false); L.updateWorldMatrix(true, false); this.p.setFromMatrixPosition(L.matrixWorld); this.d.setFromMatrixPosition(R.matrixWorld); this.p.sub(this.d).normalize(); this.q.setFromUnitVectors(this.up, this.p); this.unparent(arrow, R); }
+
   update(dt: number, s: State, def: ActionDef | null, phase: number, v: ActorView): void {
+    if (this.war) { this.arms(def, phase, v); return; }
     const bow = def?.hands === 'bow', knives = def?.hands === 'knives', armed = s.armed && !bow && !knives;
     const shield = !!this.items.off && !!this.socks.sock_hand_l && !this.items.knifeR; // bram
     this.put('main', armed ? 'sock_hand_r' : shield || (!this.items.bow && !this.items.off) ? 'sock_back' : 'sock_hip_l');
@@ -51,7 +80,7 @@ export class HumanGear {
     this.put('arrow', bow && (def!.hold || (phase > 0.2 && phase < 1.02)) ? 'sock_hand_r' : '');
     const kn = knives && (def!.hold || phase < 1.35); this.put('knifeR', kn ? 'sock_hand_r' : ''); this.put('knifeL', kn ? 'sock_hand_l' : '');
     this.put('lantern', !v.extra.lantern ? '' : s.lanternInHand ? 'sock_hand_l' : 'sock_lantern');
-    const a = this.items.arrow; if (a && a.at) { const R = this.socks.sock_hand_r!, L = this.socks.sock_hand_l!; R.updateWorldMatrix(true, false); L.updateWorldMatrix(true, false); this.p.setFromMatrixPosition(L.matrixWorld); this.d.setFromMatrixPosition(R.matrixWorld); this.p.sub(this.d).normalize(); this.q.setFromUnitVectors(this.up, this.p); this.unparent(a.node, R); }
+    const a = this.items.arrow; if (a && a.at) this.lay(a.node);
     if (this.staff) this.clear(dt, s); this.pendulum(dt, s);
   }
 

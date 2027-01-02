@@ -142,6 +142,13 @@ they are everywhere at once for four seconds, and gone again. Do not run after t
 **Goblin raiders** are the ones who come up close: round shield, cleaver, iron cap. What strikes the shield rings and does next to nothing, and whoever goes on hammering on it gets it in the face. Break it with a heavy blow, and they stand there dazed;
 or wait until they strike themselves, or let your partner go round behind them.
 
+**Five women to remember.** They look like nobody else down there, and they fight like nobody else.
+*Thornshot* is the tall goblin with the red mohawk and the scarf over her face. She shoots, and then she struts, waves and laughs until somebody is annoyed enough to run into the next arrow.
+*Pot-Helm* is the short one under the cooking pot. Her shield is the lid, and it rings like one; she butts with the pot, too.
+*Warbraid* stands off and sends arrows as long as a spear, slow to draw and hard enough to throw you back. Come close and she takes two knives, and swings the iron ball in her braid all the way round her: duck out, or stay out.
+*Skullmother* is the fastest of the orcs. She runs rings round you with a two-handed maul and leaps in from where you are not looking.
+The *Pit Champion* is the shortest and the strongest. She throws her hand axes and goes to fetch them again. Keep her away from them and she takes the great axe from her back. She waits in the workshop, on the way to the relic, and she does not share a fight: she cheers the others on until they are down, and then it is her turn. Strike her sooner and she comes sooner.
+
 **Ambushes.** The first ones in a big room are not all there are. When most of them are down, something scratches in the roof or a whistle goes, and a second wave drops from above or comes out of the dark: two seconds to turn round. In the chasm a third follows it,
 and the workshop has one more in store when the old machine runs again, with an orc. Whoever beats an ambush finds a healing draught. It comes only once, and it gives somebody who is badly hurt a few seconds to drink something first.
 

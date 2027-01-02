@@ -52,18 +52,20 @@ export class Fury extends Prowl {
       let bs = 1e9; for (const way of [1, -1]) { let d = (((t.at[exit] - s0) * way) % t.len + t.len) % t.len; while (d < want - t.len / 2) d += t.len; if (Math.abs(d - want) < bs) { bs = Math.abs(d - want); run = d * way; } }
       let d = side ? side.step * (hi - s0 > s0 - lo ? 1 : -1) : run / n; this.stops = [s0]; for (let i = 0, s = s0; i < n; i++) { if (s + d > hi + 0.2 || s + d < lo - 0.2) d = -d; this.stops.push((s += d)); }
       this.place_(f, s0, P, N); to = { ...P };
-    } else { this.a0 = yawTo(f.p, p); this.side = Math.random() < 0.5 ? 1 : -1; this.place = 0; this.dart = 9; this.blocked = 0; to = this.by(f, this.a0); }
+    } else { this.a0 = yawTo(f.p, p); this.side = Math.random() < 0.5 ? 1 : -1; this.place = 0; this.dart = 9; this.blocked = 0; to = this.beside(sim, f, this.a0); }
     const time = clamp(dist(p, to) / 10, 0.16, 0.5); me.stamina -= w.cost; this.ride = { foe: f, kind, t: 0, on: false, from: { ...p }, time, beat: 0, first: 1 }; this.cd = w.again * (f.kind === 'warden' ? 2 : 1) * (sim.actor === me ? 1 : 1.25); /* the boss has to have its turn as well */
     me.action = null; me.begin('rush', time); me.body.setSnap(false); sim.hintDone('rage'); sim.sfx('leap', p, 0.5); sim.sfx('bristle_fury', p, 1);
   }
   /** Beside somebody small, near enough to bite. */
   private by(f: Foe, a: number): Vec3 { const d = f.radius + 0.46; return { x: f.p.x + Math.sin(a) * d, y: f.p.y, z: f.p.z + Math.cos(a) * d }; }
+  /** The same with his feet on the floor, which on a slope is not as high there as where the other one stands. */
+  private beside(sim: Sim, f: Foe, a: number): Vec3 { const q = this.by(f, a), y = sim.phys.ground(q.x, f.p.y, q.z, 1, 1); if (Number.isFinite(y)) q.y = y + 0.03; return q; }
 
   override hold(sim: Sim, it: Intent, dt: number): void {
     if (!sim.foes.includes(this.ride!.foe)) { this.cancel(); return; }
     const me = this.me, r = this.ride!, f = r.foe, p = me.p, e = me.extra, crawl = r.kind === 'crawl', w = crawl ? this.way : MAUL, x0 = p.x, y0 = p.y, z0 = p.z; r.t += dt; me.iframes = Math.max(me.iframes, 0.1); me.push.x = me.push.z = 0; me.crouch = false; if (me.action) me.action.t = Math.min(r.t, me.action.dur * 0.999);
     if (!r.on) {
-      if (!f.alive || f.deaf) { this.leave(sim, it); return; } const u = clamp(r.t / r.time, 0, 1); let to: Vec3; if (crawl) { this.place_(f, this.stops[0], P, N); to = P; } else to = this.by(f, this.a0);
+      if (!f.alive || f.deaf) { this.leave(sim, it); return; } const u = clamp(r.t / r.time, 0, 1); let to: Vec3; if (crawl) { this.place_(f, this.stops[0], P, N); to = P; } else to = this.beside(sim, f, this.a0);
       const rise = Math.max(0, to.y - r.from.y), up = 1 - (1 - u) * (1 - u); me.body.teleport(r.from.x + (to.x - r.from.x) * u, r.from.y + (to.y - r.from.y) * (rise ? up : u) + Math.sin(Math.PI * u) * (rise ? 0.3 * (1 - u) : 0.28), r.from.z + (to.z - r.from.z) * u); me.mode = 'air'; me.airT = 0.2; me.body.grounded = false; me.face(yawTo(r.from, f.p), 18, dt);
       me.vel.x = (p.x - x0) / dt; me.vel.y = (p.y - y0) / dt; me.vel.z = (p.z - z0) / dt; if (u >= 1) this.land(sim); return;
     }

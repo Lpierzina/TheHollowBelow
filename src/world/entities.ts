@@ -257,7 +257,7 @@ export const WAYLIGHTS: Waylight[] = [
   { id: 'wl_warden', name: "Warden's Threshold", region: 'warden', p: [-54, -31, -165.5], yaw: 60 },
 ];
 
-export type EnemyKind = 'skitterer' | 'stalker' | 'crawler' | 'goblin' | 'raider' | 'orc';
+export type EnemyKind = 'skitterer' | 'stalker' | 'crawler' | 'goblin' | 'raider' | 'orc' | 'thornshot' | 'pothelm' | 'warbraid' | 'skullmother' | 'champion';
 export interface Spawn { id: string; kind: EnemyKind; p: V3; yaw?: number; group: string; /** Only present while these flags hold. */ need?: Flag[]; not?: Flag[]; hidden?: boolean; once?: boolean; /** Which of its kind's looks it wears. */ guise?: number }
 const sp = (id: string, kind: EnemyKind, p: V3, group: string, o: Partial<Spawn> = {}): Spawn => ({ id, kind, p, group, ...o });
 export const SPAWNS: Spawn[] = [
@@ -281,17 +281,19 @@ export const SPAWNS: Spawn[] = [
   sp('or1', 'orc', [-65.6, -28.5, -77], 'vault', { yaw: 90, once: true }), sp('or2', 'orc', [-65.6, -28.5, -82], 'vault', { yaw: 90, once: true, guise: 1 }),
   // goblins keep apart from the others, where there is rock to squat behind, and seldom come alone
   sp('go1', 'goblin', [12, -6, -41], 'uw_e'), sp('go11', 'goblin', [16.4, -6, -37.8], 'uw_e'), sp('go2', 'goblin', [-16.5, -6, -35], 'uw_f'),
-  sp('go3', 'goblin', [52, -19, -100.5], 'gr_e'), sp('go4', 'goblin', [40, -19, -87], 'gr_e'), sp('go12', 'goblin', [44.5, -19, -90.2], 'gr_e'),
+  sp('go3', 'goblin', [52, -19, -100.5], 'gr_e'), sp('go4', 'thornshot', [40, -19, -87], 'gr_e'), sp('go12', 'goblin', [44.5, -19, -90.2], 'gr_e'),
   sp('go5', 'goblin', [-6, -26, -108.5], 'ww_c'), sp('go13', 'goblin', [-1.4, -26, -112.2], 'ww_c'), sp('go6', 'goblin', [-35.5, -28, -70.5], 'li_b', { hidden: true }),
-  sp('go7', 'goblin', [-57, -29.1, -128], 'ch_a', { need: ['chasm_bridge'] }), sp('go8', 'goblin', [-63, -30.6, -157], 'ch_e', { hidden: true }), sp('go14', 'goblin', [-61.6, -30.6, -152.7], 'ch_e', { hidden: true }),
-  sp('go9', 'goblin', [-10, -33, -159], 'wk_d'), sp('go10', 'goblin', [3.5, -33, -159], 'wk_d'), sp('go15', 'goblin', [-5.7, -33, -162.3], 'wk_d'),
+  sp('go7', 'goblin', [-57, -29.1, -128], 'ch_a', { need: ['chasm_bridge'] }), sp('go8', 'goblin', [-63, -30.6, -157], 'ch_e', { hidden: true }), sp('go14', 'thornshot', [-61.6, -30.6, -152.7], 'ch_e', { hidden: true }),
+  sp('go9', 'goblin', [-10, -33, -159], 'wk_d'), sp('go10', 'thornshot', [3.5, -33, -159], 'wk_d'), sp('go15', 'goblin', [-5.7, -33, -162.3], 'wk_d'),
   // raiders go ahead of the archers, and the big rooms are fuller for them
-  sp('ra1', 'raider', [-6, -6, -29.5], 'uw_g'), sp('ra2', 'raider', [17, -6, -47.4], 'uw_h'), sp('uw6', 'skitterer', [14.5, -6, -22.5], 'uw_i'), sp('uw7', 'skitterer', [-20.6, -6, -45.4], 'uw_f', { hidden: true }),
-  sp('ra3', 'raider', [53.3, -19, -84.6], 'gr_f'), sp('ra4', 'raider', [62.2, -19, -95.4], 'gr_g'), sp('ra5', 'raider', [56.6, -19.3, -107.4], 'gr_g'), sp('gr6', 'skitterer', [41.6, -19, -108.8], 'gr_b'),
-  sp('ra6', 'raider', [8.6, -26, -114.4], 'ww_d'), sp('ra7', 'raider', [-11.2, -26, -113.6], 'ww_c'), sp('ww4', 'skitterer', [-4.6, -25.4, -92.4], 'ww_b'),
+  sp('ra1', 'raider', [-6, -6, -29.5], 'uw_g'), sp('ra2', 'pothelm', [17, -6, -47.4], 'uw_h'), sp('uw6', 'skitterer', [14.5, -6, -22.5], 'uw_i'), sp('uw7', 'skitterer', [-20.6, -6, -45.4], 'uw_f', { hidden: true }),
+  sp('ra3', 'raider', [53.3, -19, -84.6], 'gr_f'), sp('ra4', 'raider', [62.2, -19, -95.4], 'gr_g'), sp('ra5', 'pothelm', [56.6, -19.3, -107.4], 'gr_g'), sp('gr6', 'skitterer', [41.6, -19, -108.8], 'gr_b'),
+  sp('ra6', 'pothelm', [8.6, -26, -114.4], 'ww_d'), sp('ra7', 'raider', [-11.2, -26, -113.6], 'ww_c'), sp('ww4', 'skitterer', [-4.6, -25.4, -92.4], 'ww_b'),
   sp('ra8', 'raider', [-40.4, -28.2, -79.2], 'li_c'), sp('ra9', 'raider', [-30.6, -28, -73.6], 'li_c'),
   sp('ra10', 'raider', [-52.1, -29, -111.6], 'ch_f'), sp('ra11', 'raider', [-44.4, -29, -103.4], 'ch_f'), sp('ch5', 'skitterer', [-53.2, -30, -145.4], 'ch_b'), sp('ch6', 'skitterer', [-41.2, -29, -109], 'ch_f'),
-  sp('ra12', 'raider', [-6.3, -33, -149], 'wk_c'), sp('ra13', 'raider', [7.4, -33, -166], 'wk_a'), sp('wk4', 'skitterer', [-16.8, -33, -157.3], 'wk_b'),
+  sp('ra12', 'pothelm', [-6.3, -33, -149], 'wk_c'), sp('wk4', 'skitterer', [-16.8, -33, -157.3], 'wk_b'),
+  // the women of the orc clan: one of each, in the middle of things, and gone for good once beaten
+  sp('wb1', 'warbraid', [-58.5, -29.1, -131.5], 'ch_a', { need: ['chasm_bridge'], once: true, yaw: 0 }), sp('sm1', 'skullmother', [-3, -26, -101], 'ww_e', { once: true, yaw: 40 }), sp('pc1', 'champion', [5.4, -33, -163.4], 'wk_e', { once: true, yaw: 0 }),
 ];
 /** One wave of an ambush: who comes, in this order, and what the adventurer has to say to it. */
 export interface WaveDef { who: EnemyKind[]; bark?: string; need?: Flag[] }
@@ -299,12 +301,12 @@ export interface WaveDef { who: EnemyKind[]; bark?: string; need?: Flag[] }
 export interface AmbushDef { id: string; box: [number, number, number, number, number, number]; groups: string[]; fell: number; need?: Flag[]; not?: Flag[]; waves: WaveDef[] }
 export const AMBUSHES: AmbushDef[] = [
   { id: 'amb_upper', box: [-33, -8, -52, 31, 1, -18], groups: ['uw_a', 'uw_b', 'uw_c', 'uw_d', 'uw_e', 'uw_f', 'uw_g', 'uw_h', 'uw_i'], fell: 5, waves: [{ who: ['skitterer', 'skitterer', 'skitterer'], bark: 'amb_roof' }] },
-  { id: 'amb_grotto', box: [26, -21, -112, 69, -13, -81], groups: ['gr_a', 'gr_b', 'gr_c', 'gr_d', 'gr_e', 'gr_f', 'gr_g'], fell: 6, waves: [{ who: ['raider', 'skitterer', 'raider', 'skitterer'], bark: 'amb_raid' }] },
-  { id: 'amb_water', box: [-28, -28, -126, 11, -22, -90], groups: ['ww_a', 'ww_b', 'ww_c', 'ww_d'], fell: 4, waves: [{ who: ['raider', 'raider', 'stalker'], bark: 'amb_raid' }] },
-  { id: 'amb_chasm', box: [-70, -33, -161, -35, -26, -141], groups: ['ch_a', 'ch_b', 'ch_c', 'ch_e'], fell: 3, waves: [{ who: ['skitterer', 'skitterer', 'raider', 'skitterer'], bark: 'amb_roof' }, { who: ['raider', 'stalker', 'raider'], bark: 'amb_third' }] },
-  { id: 'amb_work', box: [-20, -35, -170, 10, -29, -146], groups: ['wk_a', 'wk_b', 'wk_c', 'wk_d'], fell: 4, waves: [{ who: ['raider', 'skitterer', 'raider', 'skitterer'], bark: 'amb_raid' }] },
+  { id: 'amb_grotto', box: [26, -21, -112, 69, -13, -81], groups: ['gr_a', 'gr_b', 'gr_c', 'gr_d', 'gr_e', 'gr_f', 'gr_g'], fell: 6, waves: [{ who: ['raider', 'skitterer', 'pothelm', 'skitterer'], bark: 'amb_raid' }] },
+  { id: 'amb_water', box: [-28, -28, -126, 11, -22, -90], groups: ['ww_a', 'ww_b', 'ww_c', 'ww_d', 'ww_e'], fell: 4, waves: [{ who: ['raider', 'pothelm', 'stalker'], bark: 'amb_raid' }] },
+  { id: 'amb_chasm', box: [-70, -33, -161, -35, -26, -141], groups: ['ch_a', 'ch_b', 'ch_c', 'ch_e'], fell: 3, waves: [{ who: ['skitterer', 'skitterer', 'raider', 'skitterer'], bark: 'amb_roof' }, { who: ['raider', 'skullmother', 'pothelm'], bark: 'amb_third' }] },
+  { id: 'amb_work', box: [-20, -35, -170, 10, -29, -146], groups: ['wk_a', 'wk_b', 'wk_c', 'wk_d', 'wk_e'], fell: 4, waves: [{ who: ['raider', 'skitterer', 'thornshot', 'skitterer'], bark: 'amb_raid' }] },
   // the old machine wakes, and everything that heard it comes to see
-  { id: 'amb_machine', box: [-20, -35, -170, 10, -29, -146], groups: [], fell: 0, need: ['warden_gate'], not: ['warden_dead'], waves: [{ who: ['raider', 'orc', 'raider'], bark: 'amb_machine' }] },
+  { id: 'amb_machine', box: [-20, -35, -170, 10, -29, -146], groups: [], fell: 0, need: ['warden_gate'], not: ['warden_dead'], waves: [{ who: ['pothelm', 'orc', 'warbraid'], bark: 'amb_machine' }] },
 ];
 
 export interface Pickup { id: string; p: V3; item: string; n: number; prop?: string; region: RegionId; unique?: boolean; secret?: boolean }

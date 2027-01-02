@@ -26,7 +26,7 @@ function bout(h: HeroId, kind: EnemyKind, gap = 3, alone = true): [Sim, Enemy] {
 const run = (s: Sim, sec: number, i: () => Partial<PlayerInput>, each?: () => boolean | void): string[] => { const o: string[] = []; for (let n = 0; n < sec * 60; n++) { s.tick({ ...emptyInput(), ...i() }); quiet(s); for (const e of s.drain()) if (e.t === 'sfx') o.push(e.id); if (each?.()) break; } return o; };
 /** Collects the names of what somebody starts to do. */
 const log = (of: () => { action: { name: string } | null }): [string[], () => void] => { const seen: string[] = []; let was: unknown = null; return [seen, () => { const a = of().action; if (a && a !== was) seen.push(a.name); was = a; }]; };
-const KINDS: EnemyKind[] = ['skitterer', 'stalker', 'crawler', 'goblin', 'raider', 'orc'], PAIRS: HeroId[] = ['kael', 'nyra', 'bram', 'elara'];
+const KINDS: EnemyKind[] = ['skitterer', 'stalker', 'crawler', 'goblin', 'raider', 'orc'], ALL: EnemyKind[] = [...KINDS, 'thornshot', 'pothelm', 'warbraid', 'skullmother', 'champion'], PAIRS: HeroId[] = ['kael', 'nyra', 'bram', 'elara'];
 const most = (l: string[]): number => { let b = 0, n = 0; l.forEach((x, i) => { n = i && l[i - 1] === x ? n + 1 : 1; b = Math.max(b, n); }); return b; };
 
 describe('what they do', () => {
@@ -50,10 +50,10 @@ describe('what they do', () => {
 });
 
 describe('how they defend themselves', () => {
-  it.each(['skitterer', 'stalker', 'crawler', 'goblin', 'raider'] as const)('%s: gets out of the way of some blows, and most still land', (kind) => {
+  it.each(['skitterer', 'stalker', 'crawler', 'goblin', 'raider', 'thornshot', 'pothelm'] as const)('%s: gets out of the way of some blows, and most still land', (kind) => {
     const D = ENEMIES[kind].defend!, names = D.map((d) => d.anim); let swings = 0, landed = 0, wards = 0;
     // real fights, to the end: whoever is kept alive for ever spends it reeling
-    for (let n = 0; n < (ENEMIES[kind].hp < 60 ? 36 : 10); n++) { const [s, e] = bout(n % 2 ? 'kael' : 'nyra', kind, 1.8 + (n % 5) * 0.5); s.god = true; const [seen, look] = log(() => e), [mine, mark] = log(() => s.hero); let hp = e.hp;
+    for (let n = 0; n < (ENEMIES[kind].hp < 60 || kind === 'thornshot' ? 36 : 10); n++) { const [s, e] = bout(n % 2 ? 'kael' : 'nyra', kind, 1.8 + (n % 5) * 0.5); s.god = true; const [seen, look] = log(() => e), [mine, mark] = log(() => s.hero); let hp = e.hp;
       run(s, 14, () => ({ camYaw: yawTo(s.hero.p, e.p), my: distXZ(s.hero.p, e.p) > 1.5 ? 1 : 0, light: s.playSeconds % 0.5 < 0.03 }), () => { look(); mark(); if (e.hp < hp) landed++; hp = e.hp; return !e.alive; });
       swings += mine.filter((x) => /light|dash/.test(x)).length; wards += seen.filter((x) => names.includes(x)).length; }
     if (process.env.SAY) console.log(kind, 'swings', swings, 'landed', landed, 'wards', wards); expect(wards).toBeGreaterThan(3); expect(landed / swings).toBeGreaterThan(0.3); expect(wards / swings).toBeLessThan(0.45);
@@ -107,17 +107,17 @@ describe('the Stone Warden', () => {
 
 describe('edges and channels', () => {
   const put = (a: { body: { teleport(x: number, y: number, z: number): void } }, x: number, y: number, z: number): void => a.body.teleport(x, y + 0.05, z);
-  it.each(KINDS)('%s: goes round the mill race instead of walking into it', (kind) => {
+  it.each(ALL)('%s: goes round the mill race instead of walking into it', (kind) => {
     const [s, e] = bout('bram', kind); s.god = true; put(s.hero, -13, -26, -107); put(s.comp, 4, -23, -101); put(e, -5.5, -26, -107); Object.assign(e.home, { x: -5.5, y: -26, z: -107 }); e.alarm(s, s.hero, false); let low = 0, over = false;
     run(s, 14, () => ({ camYaw: yawTo(s.hero.p, e.p) }), () => { if (!over && e.p.z < -102) low = Math.min(low, e.p.y); over ||= e.p.x < -10.9 && e.p.y > -26.6; return over; });
-    expect(low).toBeGreaterThan(-26.9); if (kind !== 'goblin') expect(over).toBe(true);
+    expect(low).toBeGreaterThan(-26.9); if (!['goblin', 'thornshot', 'warbraid'].includes(kind)) expect(over).toBe(true); /* who shoots does not need to cross */
   });
   it('whoever comes to stand with the middle just over the rim steps back onto firm ground and is not thrown in', () => {
     const [s, e] = bout('bram', 'skitterer'), fell: string[] = []; s.god = true; put(s.hero, -13.4, -26, -106); put(s.comp, 4, -23, -101);
     for (const z of [-109.76, -109.3, -108.6]) for (let k = 0; k <= 16; k++) { const x = -10.84 + k * 0.02; put(e, x, -25.95, z); e.vel.x = e.vel.y = e.vel.z = 0; e.action = null; Object.assign(e.home, { x: -12.4, y: -26, z }); e.alarm(s, s.hero, false); let low = 0; run(s, 0.7, () => ({}), () => { low = Math.min(low, e.p.y); }); if (low < -26.6) fell.push(`${x.toFixed(2)} ${z}`); }
     expect(fell).toEqual([]);
   });
-  it.each(KINDS)('%s: climbs out again when it is knocked in', (kind) => {
+  it.each(ALL)('%s: climbs out again when it is knocked in', (kind) => {
     const [s, e] = bout('bram', kind); s.god = true; put(s.hero, -12.6, -26, -106); put(s.comp, 4, -23, -101); put(e, -12, -26, -108.5); Object.assign(e.home, { x: -12, y: -26, z: -108.5 }); run(s, 0.6, () => ({})); put(e, -9.6, -28.2, -108.3); let out = 99, n = 0;
     run(s, 8, () => ({}), () => { n++; if (e.body.grounded && e.p.y > -26.6) { out = Math.min(out, n / 60); } }); expect(out).toBeLessThan(kind === 'goblin' ? 7 : 5) /* one archer in twenty first keeps its head down for about five seconds */; expect(e.p.y).toBeGreaterThan(-26.6);
   });

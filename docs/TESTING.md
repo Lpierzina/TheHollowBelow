@@ -1,21 +1,21 @@
 # What was tested, and what was not
 
-Last full run: 1 January 2027. The browser suites ran against the committed build in `site/`, the one Shadw.cloud serves.
+Last full run: 2 January 2027. The browser suites ran against the committed build in `site/`, the one Shadw.cloud serves.
 Machine: a 4-core Linux container **without a graphics card**. Chromium drew everything in software.
 
 ## Results
 
 | Suite | What it covers | Result |
 | --- | --- | --- |
-| `npm test` | 585 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, the desktop shell, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, every lever and lock worked from several sides, aiming for all four, walking round the furniture, nothing to walk into or look through, plugs that fill their passages, animals climbing in front of the timbers and over the edge, nobody on two legs hopping up a wall, the three ladders up and down, the objective never falling back behind somebody who took another way, creatures finding their way back from ledges and off the top of things, the four rolls, the goblin archers, the raiders and their shields, the ambushes, the orc guards and their vault, how varied and how fair the fighting is, that no closed door can be walked round, waiting beside the lift, capes and coats against the body, clothing layers in the right order, how the animals walk and trot, how steadily they follow, villagers standing on the ground, the smith hitting her anvil, the F3 display and its graphics card readings, the way to the conduit in the Warden fight, running water, drips, wading and their sounds, the panther's leaps, hunting and riding, Nyra's part in it, the mark on every mechanism behind a passage | 585 passed |
-| `npm run test:play` | A scripted player finishes the chapter without a browser. It saves and reloads at 17 points and finds the secrets | 4 of 4 pairs, 8.0 to 11.1 minutes of direct play. Eight runs of 0.15 as it stands without a defeat; of sixteen before the last change to the ambushes, one (Nyra) had one. It does not visit the orc vault |
+| `npm test` | 650 checks: save format and damaged saves, asset files, packing and bundles, the hosting files, the desktop shell, unusual play sequences for all four pairs, camera line of sight, companion passages walked with corners cut, every lever and lock worked from several sides, aiming for all four, walking round the furniture, nothing to walk into or look through, plugs that fill their passages, animals climbing in front of the timbers and over the edge, nobody on two legs hopping up a wall, the three ladders up and down, the objective never falling back behind somebody who took another way, creatures finding their way back from ledges and off the top of things, the four rolls, the goblin archers, the raiders and their shields, the ambushes, the orc guards and their vault, how varied and how fair the fighting is, that no closed door can be walked round, waiting beside the lift, capes and coats against the body, clothing layers in the right order, how the animals walk and trot, how steadily they follow, villagers standing on the ground, the smith hitting her anvil, the F3 display and its graphics card readings, the way to the conduit in the Warden fight, running water, drips, wading and their sounds, the panther's leaps, hunting and riding, Nyra's part in it, the mark on every mechanism behind a passage | 585 passed |
+| `npm run test:play` | A scripted player finishes the chapter without a browser. It saves and reloads at 17 points and finds the secrets | 4 of 4 pairs, 8.6 to 11.9 minutes of direct play. Fifteen finished runs of 0.16 had two defeats between them (both Elara, one in the workshop). It does not visit the orc vault |
 | `npm run test:browser`, `pairs` | Every pair from title to play in the production build with real key and mouse events: previews, opening scene, walk, sprint, jump, roll, lantern, switch, companion movement, Rune's flight, pause, leave | passed |
 | ... `gamepad` | A simulated Xbox controller: menus, both sticks, dead zone, jump, roll, switch, button symbols, map, pause, unplugging and reconnecting | passed |
 | ... `saves` | Four stages of the story: load, save from the pause menu, reload the page, Continue; damaged save falls back to its backup; garbage is reported; deletion | passed |
 | ... `menus` | Mouse capture refused by the browser, settings, credits, map and marks, journal, inventory, world paused behind menus, rebinding, settings kept across a reload, four window sizes, lost focus, F3 opening and closing the performance display | passed |
 | ... `ready` | The first look at ten regions after loading: at most 2 shaders, 12 models and 12 textures may still have to be prepared in one frame | passed; the version before fails it |
-| ... `hosting` | A stand-in for Shadw.cloud's limits (100 requests in 10 seconds, its file types, headers and caching): a first visit, five quick reloads, and a host that refuses or cuts off every asset download once | passed: 26 requests for a visit, 21 for five quick reloads, none refused |
-| `npm run test:chapter` | The whole chapter in the page of the production build, once per pair, with save, leave, Continue at every stage and the secrets | 4 of 4 pairs passed, 0 defeats, 8.1 to 9.0 minutes of play |
+| ... `hosting` | A stand-in for Shadw.cloud's limits (100 requests in 10 seconds, its file types, headers and caching): a first visit, five quick reloads, and a host that refuses or cuts off every asset download once | passed: 28 requests for a visit, 23 for five quick reloads, none refused |
+| `npm run test:chapter` | The whole chapter in the page of the production build, once per pair, with save, leave, Continue at every stage and the secrets | 4 of 4 pairs passed, 0 defeats, 10.1 to 11.5 minutes of play |
 
 The raw picture was searched for broken pixels (negative, infinite or absurdly bright), which bloom turns into a coloured burst, in 42 views
 of the title and all regions at the high preset: none found. Before the fix of 27 December, 40 of the 42 had some.
@@ -196,6 +196,16 @@ before, and the game drops a roll asked for more than 0.2 s before landing. The 
 - On the Warden he used to be out of sight for two of his two and a half seconds, and was stone grey on stone. Now he keeps to the side from which he is watched, with a pale light round his edges, and leaps off towards the player. A test follows him from both sides.
 - Faults that turned up on the way, all gone: the crawler shot round the hall with him on its belly, pushed by his own body. A flash meant for single blows turned whoever he was on pink for two seconds. His growl came so often that the Warden fought with
   fewer kinds of attack (4 to 7 in 100 seconds instead of 6 or 7; now 6 or 7 again). And, since 0.8, whoever Fen let go of beside a ledge could slide over it (9 of 120 drags; now none).
+
+### Five women of the goblins and orcs (0.16)
+
+- `tests/unit/warband.test.ts`: each of them uses at least four different attacks and can be beaten; Thornshot shoots and mocks, the pot lid rings, Warbraid changes from bow to knives and back, Skullmother circles at a run, and the Champion's axes leave her hand, lie where they fell, and are fetched.
+  Also that every sound they ask for exists, and that each of them lives somewhere in the chapter.
+- The tests of Fen's jaws, Bristle's fury, Rune's flurry and the mill race now cover them too.
+- Every model was looked at from four sides, and the moves filmed in the viewer and in the game itself.
+- The scripted player showed up an older fault: since 0.14 a crack of a hand's breadth between the ledge and the near end of the chasm bridge counted as an edge for paws, so the guidance
+  sent a companion the long way round, through a passage only Bristle can dig. The bridge now overlaps the ledge, and a test crosses it both ways on boots and on paws.
+- The scripted player now walks back after a defeat, as anybody would. Before, a defeat late in the chapter could end the run for want of time.
 
 ### More enemies, more moves, and ambushes (0.15)
 

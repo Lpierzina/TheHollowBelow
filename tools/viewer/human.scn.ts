@@ -87,3 +87,9 @@ export class Sim {
     const s = v.speed > .05 ? 1 / v.speed : 0, cy = Math.cos(v.yaw), sy = Math.sin(v.yaw); v.localMoveX = -(v.vx * cy - v.vz * sy) * s; v.localMoveZ = (v.vx * sy + v.vz * cy) * s; return v;
   }
 }
+
+/** A scene for any single action: do_<action>_<seconds>[_<active>_<recovery>][_o (other weapon)][_g<n> (axes away)][_v<speed>], read from its name. */
+export function doing(name: string): void {
+  const m = /^do_(.+?)_([\d.]+)(?:_([\d.]+)_([\d.]+))?(_o)?(?:_g(\d))?(?:_v(-?[\d.]+))?$/.exec(name); if (!m) throw new Error('cannot read ' + name); const act = m[1], d = m[3] ? [+m[2], +m[3], +m[4]] : [+m[2]], all = d.reduce((a, b) => a + b, 0);
+  DUR[act] = d; SCENARIOS[name] = { dur: all + 0.5, step(t, c, at) { c.alert = 1; c.vx = 0; c.vz = +(m[7] ?? 0); c.extra.other = m[5] ? 1 : 0; c.extra.gone = +(m[6] ?? 0); if (act !== 'none' && at(0.25)) c.act = act; } };
+}

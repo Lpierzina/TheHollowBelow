@@ -5,9 +5,10 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { STRIDE, loadHumanClips, phaseTime, sample } from '../../src/render/anim/human_clips.ts';
 import { createHumanAnimator, type HumanStyle } from '../../src/render/anim/human.ts';
 import { HumanRig } from '../../src/render/anim/human_rig.ts';
+import { warlike } from '../../src/render/anim/human_style.ts';
 import { layered } from '../../src/render/layers.ts';
 import { standInGear } from './human.gear.ts';
-import { SCENARIOS, Sim } from './human.scn.ts';
+import { doing, SCENARIOS, Sim } from './human.scn.ts';
 
 const q = new URLSearchParams(location.search);
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -31,6 +32,7 @@ const style = (q.get('style') ?? 'kael') as HumanStyle, anim = createHumanAnimat
 const rig = new HumanRig(actor), pose = new Float32Array(STRIDE), leg = rig.leg;
 function applyRaw(name: string, t: number): void { const c = lib.clips[name]; if (!c) throw new Error('no clip ' + name); sample(pose, c, t); rig.write(pose); }
 
+const kit = warlike(style) && !q.has('standin') ? (await new GLTFLoader().loadAsync('/assets/chars/wargear.glb')).scene : null; kit?.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = true; m.frustumCulled = false; layered(m.material as THREE.Material, m.geometry); } });
 const gear = standInGear();
 /** Weapons shown for raw clips, by clip name prefix: [right hand, left hand]. */
 const RAW: Record<string, [string, string]> = { kael: ['kael_sword', ''], kaelb: ['kael_arrow', 'kael_bow'], nyra: ['nyra_blade', 'nyra_blade'], nyrak: ['nyra_knife', 'nyra_knife'], bram: ['bram_hammer', 'bram_shield'], elara: ['elara_staff', ''] };
@@ -79,7 +81,7 @@ const ledge = new THREE.Mesh(new THREE.BoxGeometry(3, 4, 3), new THREE.MeshStand
 const footRest = ['foot_l', 'foot_r'].map((n) => { actor.updateMatrixWorld(true); return actor.getObjectByName(n)!.getWorldQuaternion(new THREE.Quaternion()).invert(); });
 let equipped = false;
 function begin(name: string): Sim {
-  if (!SCENARIOS[name]) throw new Error('no scenario ' + name); for (const n in held) for (const o of held[n]) o.removeFromParent(); if (!equipped) { anim.equip(gear); equipped = true; } anim.reset(); return new Sim(SCENARIOS[name], lib);
+  if (name.startsWith('do_')) doing(name); if (!SCENARIOS[name]) throw new Error('no scenario ' + name); for (const n in held) for (const o of held[n]) o.removeFromParent(); if (!equipped) { anim.equip(kit ?? gear); equipped = true; } anim.reset(); return new Sim(SCENARIOS[name], lib);
 }
 function frame(sim: Sim, dt: number): number {
   const v = sim.step(dt); holder.position.set(v.x, v.y, v.z); holder.rotation.y = v.yaw; const t0 = performance.now(); anim.update(dt, v); const ms = performance.now() - t0;
@@ -90,7 +92,7 @@ window.scenario = (spec, w, h, a) => {
   const n = Number(a.n ?? 10), fps = Number(a.fps ?? 60), rows = spec.split(';'), W = w * n, H = h * rows.length; renderer.setPixelRatio(1); renderer.setSize(W, H); renderer.setScissorTest(true); over.width = W; over.height = H; octx.font = '11px sans-serif';
   const labels: [string, number, number][] = [];
   rows.forEach((r, j) => {
-    const m = /^(\w+)(?:@(-?\d+))?(?::([\d.]+)-([\d.]+))?$/.exec(r)!, sim = begin(m[1]), t0 = Number(m[3] ?? 0), t1 = Number(m[4] ?? SCENARIOS[m[1]].dur); let i = 0;
+    const m = /^([\w.]+)(?:@(-?\d+))?(?::([\d.]+)-([\d.]+))?$/.exec(r)!, sim = begin(m[1]), t0 = Number(m[3] ?? 0), t1 = Number(m[4] ?? SCENARIOS[m[1]].dur); let i = 0;
     while (i < n) { frame(sim, 1 / fps); const want = t0 + ((t1 - t0) * i) / Math.max(n - 1, 1); if (sim.t >= want) { shoot({ az: Number(m[2] ?? a.az ?? 40), el: Number(a.el ?? 8), dist: Number(a.dist ?? 5), ty: Number(a.ty ?? 0.95), head: !!a.head }, i * w, j * h, w, h, H); labels.push([`${m[1]} ${sim.t.toFixed(2)} ${sim.v.action}${sim.v.action ? ' ' + sim.v.phase.toFixed(2) : ''}`, i * w + 4, j * h + 13]); i++; } }
   });
   octx.drawImage(renderer.domElement, 0, 0); octx.fillStyle = '#ffe9b0'; for (const [s, x, y] of labels) octx.fillText(s, x, y); return over.toDataURL('image/png');

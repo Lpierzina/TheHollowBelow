@@ -8,7 +8,7 @@ import type { Sim } from './sim.ts';
 import { frail } from './prowl.ts';
 import { Warden } from './warden.ts';
 
-export interface Projectile { id: number; kind: string; p: Vec3; prev: Vec3; v: Vec3; owner: Actor; k: AttackDef; mult: number; life: number; g: number; home: Actor | null; hits: Set<Actor>; dead: number; /** Sent by the player's own aim: where on the body it lands counts. `up` is the height it was meant for. */ aimed?: boolean; up?: number; /** Drawn all the way. */ full?: boolean; /** On its way home to the arm it came from. */ back?: boolean; /** Metres since the floor last stood up. */ gone?: number }
+export interface Projectile { id: number; kind: string; p: Vec3; prev: Vec3; v: Vec3; owner: Actor; k: AttackDef; mult: number; life: number; g: number; home: Actor | null; hits: Set<Actor>; dead: number; /** Sent by the player's own aim: where on the body it lands counts. `up` is the height it was meant for. */ aimed?: boolean; up?: number; /** Drawn all the way. */ full?: boolean; /** On its way home to the arm it came from. */ back?: boolean; /** Metres since the floor last stood up. */ gone?: number; /** A thrown axe that has struck something: below 0 it is still falling, from 0 on it lies or sticks where it is, until somebody comes for it; `flat` when that is on the floor and not in a wall. */ rest?: number; flat?: boolean }
 export interface HitOpts { poise?: number; push?: number; env?: boolean; from?: Vec3; armorBreak?: number; kind?: string; light?: boolean }
 
 /** Hit detection, damage rules and projectiles. */
@@ -95,10 +95,10 @@ export class Combat {
     const o = { x: src.p.x + a.dirX * 0.55, y: src.p.y + src.height * 0.74, z: src.p.z + a.dirZ * 0.55 };
     // keep the muzzle out of walls
     if (!s.phys.sees(src.chest(), o)) { o.x = src.p.x; o.z = src.p.z; }
-    let yaw = Math.atan2(a.dirX, a.dirZ), pitch = src.foe ? 0 : a.aimY; const sp = (k.speed ?? 20) * (1 + (a.drawn ?? 0) * 0.35), g = k.proj === 'arrow' ? 3 : k.proj === 'knife' ? 4 : k.proj === 'shard' ? 5 : k.proj === 'pot' ? 11 : 0; if (k.proj === 'rift') { this.projectiles.push({ id: this.pid++, kind: 'rift', p: { x: src.p.x + a.dirX * 0.9, y: src.p.y, z: src.p.z + a.dirZ * 0.9 }, prev: { ...src.p }, v: { x: a.dirX * k.speed!, y: 0, z: a.dirZ * k.speed! }, owner: src, k, mult: 1, life: 1.05, g: 0, home: null, hits: new Set(), dead: 0, gone: 0 }); return; }
+    let yaw = Math.atan2(a.dirX, a.dirZ), pitch = src.foe ? 0 : a.aimY; const sp = (k.speed ?? 20) * (1 + (a.drawn ?? 0) * 0.35), g = k.proj === 'arrow' ? 3 : k.proj === 'knife' ? 4 : k.proj === 'shard' ? 5 : k.proj === 'pot' ? 11 : k.proj === 'greatarrow' ? 2 : k.proj === 'axe' ? 5 : 0; if (k.proj === 'rift') { this.projectiles.push({ id: this.pid++, kind: 'rift', p: { x: src.p.x + a.dirX * 0.9, y: src.p.y, z: src.p.z + a.dirZ * 0.9 }, prev: { ...src.p }, v: { x: a.dirX * k.speed!, y: 0, z: a.dirZ * k.speed! }, owner: src, k, mult: 1, life: 1.05, g: 0, home: null, hits: new Set(), dead: 0, gone: 0 }); return; }
     if (aim) { // to the very spot, allowing for the drop, and for most of the way a creature gets meanwhile
       const t = Math.hypot(aim.x - o.x, aim.y - o.y, aim.z - o.z) / sp, v = aim.foe?.vel, X = aim.x + (v ? v.x * t * 0.8 : 0) - o.x, Z = aim.z + (v ? v.z * t * 0.8 : 0) - o.z, d = Math.hypot(X, Z); if (d > 0.4) { yaw = Math.atan2(X, Z); pitch = Math.atan2(aim.y - o.y + 0.5 * g * t * t, d); }
-    } else if (tgt?.alive) { const c = tgt instanceof Warden ? { x: tgt.p.x, y: tgt.p.y + 3, z: tgt.p.z } : tgt.chest(), d = Math.hypot(c.x - o.x, c.z - o.z), t = d / sp, lead = src.foe ? 0.35 : 0.75; const X = c.x + tgt.vel.x * t * lead, Z = c.z + tgt.vel.z * t * lead; if (!src.foe || d < (k.proj === 'arrow' ? 24 : 14)) { if (!src.foe) yaw = Math.atan2(X - o.x, Z - o.z); pitch = Math.atan2(c.y - o.y + 0.5 * g * t * t, Math.max(d, 0.5)); } }
+    } else if (tgt?.alive) { const c = tgt instanceof Warden ? { x: tgt.p.x, y: tgt.p.y + 3, z: tgt.p.z } : tgt.chest(), d = Math.hypot(c.x - o.x, c.z - o.z), t = d / sp, lead = src.foe ? 0.35 : 0.75; const X = c.x + tgt.vel.x * t * lead, Z = c.z + tgt.vel.z * t * lead; if (!src.foe || d < (k.proj === 'arrow' || k.proj === 'greatarrow' ? 24 : 14)) { if (!src.foe) yaw = Math.atan2(X - o.x, Z - o.z); pitch = Math.atan2(c.y - o.y + 0.5 * g * t * t, Math.max(d, 0.5)); } }
     for (let i = 0; i < n; i++) {
       const y = yaw + (n > 1 ? (i - (n - 1) / 2) * (k.spread ?? 0.1) : 0), c = Math.cos(pitch);
       this.projectiles.push({ id: this.pid++, kind: k.proj!, p: { ...o }, prev: { ...o }, v: { x: Math.sin(y) * c * sp, y: Math.sin(pitch) * sp, z: Math.cos(y) * c * sp }, owner: src, k, mult: a.mult ?? 1, life: k.proj === 'shield' ? 0.5 + 0.35 * (a.drawn ?? 0) : 2.4, g, home: k.proj === 'bolt' || k.proj === 'ember' ? tgt ?? null : null, hits: new Set(), dead: 0, full: a.drawn === 1, aimed: !!aim, up: aim?.foe ? aim.y - aim.foe.p.y : undefined });
@@ -119,10 +119,17 @@ export class Combat {
     if (l < 0.6 + sp * dt || q.life > 3) { q.dead = 1; if (a.alive) { s.sfx('block_shield', a.p, 0.35); if (a === s.actor) s.emit({ t: 'rumble', strong: 0.15, weak: 0.25, time: 0.08 }); } return; }
     q.v.x = (dx / l) * sp; q.v.y = (dy / l) * sp; q.v.z = (dz / l) * sp; q.p.x += q.v.x * dt; q.p.y += q.v.y * dt; q.p.z += q.v.z * dt;
   }
+  /** An axe that has struck somebody: off them, and to the floor. */
+  private drop(q: Projectile, dx: number, dz: number): void { q.dead = 0; q.rest = -1; q.v.x = -dx * 1.6; q.v.y = 2.2; q.v.z = -dz * 1.6; q.g = 13; }
+  private lie(q: Projectile, dt: number): void {
+    const s = this.sim; copy(q.prev, q.p); if (q.dead > 0) { q.dead += dt; return; } if (q.rest! >= 0) { q.rest! += dt; if (!q.owner.alive && q.rest! > 14) q.dead = 0.01; return; }
+    if (q.v.y < -40) { q.dead = 0.01; return; } q.v.y -= q.g * dt; const sp = Math.hypot(q.v.x, q.v.y, q.v.z) || 1, l = sp * dt, w = s.phys.cast(q.p.x, q.p.y, q.p.z, q.v.x / sp, q.v.y / sp, q.v.z / sp, l + 0.06);
+    if (w >= 0 && q.v.y < 0 && s.phys.cast(q.p.x, q.p.y, q.p.z, 0, -1, 0, 0.4) >= 0) { q.rest = 0; q.flat = true; q.v.y = -1; s.sfx('axe_wall', q.p, 0.5); return; } if (w >= 0) { q.v.x *= -0.3; q.v.z *= -0.3; return; } q.p.x += q.v.x * dt; q.p.y += q.v.y * dt; q.p.z += q.v.z * dt;
+  }
   update(dt: number): void {
     const s = this.sim;
     for (const q of this.projectiles) {
-      if (q.back) { this.home(q, dt); continue; } if (q.kind === 'rift') { this.rift(q, dt); continue; }
+      if (q.back) { this.home(q, dt); continue; } if (q.kind === 'rift') { this.rift(q, dt); continue; } if (q.rest !== undefined) { this.lie(q, dt); continue; }
       copy(q.prev, q.p); if (q.dead > 0) { q.dead += dt; continue; } q.life -= dt; if (q.life <= 0) { if (q.kind === 'shield') { q.back = true; q.life = 0; } else q.dead = 0.01; continue; }
       if (q.home?.alive) { const c = q.up !== undefined ? { x: q.home.p.x, y: q.home.p.y + q.up, z: q.home.p.z } : q.home instanceof Warden ? { x: q.home.p.x, y: q.home.p.y + 3, z: q.home.p.z } : q.home.chest(), sp = Math.hypot(q.v.x, q.v.y, q.v.z), dx = c.x - q.p.x, dy = c.y - q.p.y, dz = c.z - q.p.z, l = Math.hypot(dx, dy, dz) || 1, r = Math.min(1, dt * 5); q.v.x += ((dx / l) * sp - q.v.x) * r; q.v.y += ((dy / l) * sp - q.v.y) * r; q.v.z += ((dz / l) * sp - q.v.z) * r; }
       q.v.y -= q.g * dt; const sp = Math.hypot(q.v.x, q.v.y, q.v.z), step = sp * dt, dx = q.v.x / sp, dy = q.v.y / sp, dz = q.v.z / sp, wall = s.phys.cast(q.p.x, q.p.y, q.p.z, dx, dy, dz, step + 0.05); const reach = wall >= 0 ? wall : step;
@@ -133,8 +140,9 @@ export class Combat {
         const src = q.owner, fake = { mult: q.mult, hits: q.hits, drawn: q.full ? 1 : 0 } as unknown as Action;
         if (q.k.blast) { s.sfx('ember_burst', q.p, 1); s.fx('ember_burst', q.p, 1.4); this.blast(src, { x: q.p.x, y: q.p.y - 0.8, z: q.p.z }, q.k, fake); q.dead = 0.01; }
         else if (hit && this.missed(hit, q.k)) { q.hits.add(hit); }
-        else if (hit) { q.hits.add(hit); fake.head = !!q.aimed && hit instanceof Enemy && q.p.y > hit.p.y + hit.height * 0.76; if (fake.head) fake.mult = q.mult * 1.5; if (src === s.actor && hit instanceof Foe) { s.mark.t = 0.28; s.mark.crit = fake.head; } this.apply(src, hit, q.k, this.scale(src, q.k, fake), fake, src.p); q.dead = 0.01; if (q.kind === 'bolt') s.fx('bolt_hit', q.p, 0.7); else if (q.kind === 'spit') s.fx('spit_hit', q.p, 0.9); }
-        else { q.dead = 0.01; s.fx(q.kind === 'bolt' ? 'bolt_hit' : q.kind === 'spit' ? 'spit_hit' : 'spark', q.p, 0.5); if (q.kind !== 'shield') s.sfx(q.kind + '_wall', q.p, 0.5); s.noise(q.p, 6, src); if (q.kind === 'arrow' || q.kind === 'knife') s.emit({ t: 'fx', id: 'stuck_' + q.kind, x: q.p.x, y: q.p.y, z: q.p.z, dx, dy, dz, kind: src.kind }); }
+        else if (hit) { q.hits.add(hit); fake.head = !!q.aimed && hit instanceof Enemy && q.p.y > hit.p.y + hit.height * 0.76; if (fake.head) fake.mult = q.mult * 1.5; if (src === s.actor && hit instanceof Foe) { s.mark.t = 0.28; s.mark.crit = fake.head; } this.apply(src, hit, q.k, this.scale(src, q.k, fake), fake, src.p); q.dead = 0.01; if (q.kind === 'bolt') s.fx('bolt_hit', q.p, 0.7); else if (q.kind === 'spit') s.fx('spit_hit', q.p, 0.9); else if (q.kind === 'axe') this.drop(q, dx, dz); }
+        else if (q.kind === 'axe') { s.fx('spark', q.p, 1); s.sfx('axe_wall', q.p, 0.9); s.noise(q.p, 8, src); q.rest = 0; q.flat = s.phys.cast(q.p.x - dx * 0.05, q.p.y - dy * 0.05 + 0.05, q.p.z - dz * 0.05, 0, -1, 0, 0.3) >= 0; }
+        else { q.dead = 0.01; s.fx(q.kind === 'bolt' ? 'bolt_hit' : q.kind === 'spit' ? 'spit_hit' : 'spark', q.p, 0.5); if (q.kind !== 'shield') s.sfx(q.kind + '_wall', q.p, 0.5); s.noise(q.p, 6, src); if (q.kind === 'arrow' || q.kind === 'knife' || q.kind === 'greatarrow') s.emit({ t: 'fx', id: 'stuck_' + (q.kind === 'knife' ? 'knife' : 'arrow'), x: q.p.x, y: q.p.y, z: q.p.z, dx, dy, dz, kind: src.kind }); }
       }
     }
     for (const q of this.projectiles) if (q.kind === 'shield' && q.dead > 0 && !q.back) { q.dead = 0; q.back = true; q.life = 0; s.sfx('block_shield', q.p, 0.9); s.fx('spark', q.p, 0.8); }

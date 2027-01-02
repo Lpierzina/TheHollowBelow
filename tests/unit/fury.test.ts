@@ -13,6 +13,7 @@ import { parseSave } from '../../src/sim/save.ts';
 import { Sim, type SimWorld } from '../../src/sim/sim.ts';
 import { Warden } from '../../src/sim/warden.ts';
 import { ARENA, SPAWNS, type Spawn } from '../../src/world/entities.ts';
+import { rock } from '../../src/world/sdf.ts';
 import { loadWorld } from '../world.ts';
 
 let world: SimWorld, sim: Sim | null = null; beforeAll(async () => { world = await loadWorld(); }); afterEach(() => { sim?.dispose(); sim = null; });
@@ -44,12 +45,17 @@ const go = (s: Sim, e: Foe, press: Partial<PlayerInput> = { heavy: true }): Run 
 };
 
 describe('whoever is stunned', () => {
-  it.each(['goblin', 'raider', 'skitterer', 'stalker'])('%s: nine blows from three sides, and he is off again unhurt', (kind) => {
+  it.each(['goblin', 'raider', 'skitterer', 'stalker', 'thornshot', 'pothelm', 'warbraid', 'skullmother', 'champion'])('%s: nine blows from three sides, and he is off again unhurt', (kind) => {
     for (const a of [0, 1.6, 3.1, -1.6]) {
       const s = begin(), e = meet(s, kind, a); e.hp = e.maxHp = 900; const r = go(s, e), at = `${kind} from ${a}`; expect(r.kind, at).toBe('maul'); expect(r.beats, at).toBe(9); expect(r.on / 60, at).toBeGreaterThan(1.5); expect(r.on / 60, at).toBeLessThan(2.1);
       expect(r.lost, at).toBeGreaterThan(60); expect(r.far, at).toBeLessThan(1); expect(r.blows, at).toBe(0); expect(r.hurt, at).toBeLessThanOrEqual(0); expect(r.off, at).toBeGreaterThan(1.5); expect(s.comp.mode).toBe('ground');
     }
   });
+  it('on the ramp in the chasm, uphill, downhill and across: never under the floor', () => {
+    const bad: string[] = []; let rides = 0; for (const kind of ['warbraid', 'goblin']) for (const [x, z] of [[-64, -127.8], [-63, -127.8], [-62, -128], [-65, -127.6]]) for (let a = 0; a < 6; a++) {
+      const s = begin(), e = make(s, kind, { x, y: -30, z }), o = s.nav.nearest('small', { x, y: -31, z }, 2)!; put(e, o, a); put(s.comp, near(s, o, a * 1.05, 2), yawTo(near(s, o, a * 1.05, 2), o)); put(s.hero, near(s, o, a + 2.5, 7)); if (e instanceof Enemy) e.alarm(s, s.hero, false); e.action = null; stun(e, 2); let deep = 0, on = false; for (let i = 0; i < 150; i++) { tick(s, { camYaw: yawTo(s.comp.p, e.p), heavy: !!s.comp.prowl!.opening && i < 90 && i % 2 === 0 && !on }); on ||= !!s.comp.prowl!.ride?.on; deep = Math.max(deep, rock(s.comp.p.x, s.comp.p.y + s.comp.height / 2, s.comp.p.z)); } if (on) rides++; if (deep > 0.45) bad.push(`${kind} ${x} ${z} ${a} ${deep.toFixed(2)}`);
+    } expect(bad).toEqual([]); expect(rides).toBeGreaterThan(20);
+  }, 30000);
   it('small ones do not live through it', () => { for (const kind of ['goblin', 'raider', 'skitterer']) { const s = begin(), e = meet(s, kind); go(s, e); expect(e.alive, kind).toBe(false); } });
   it.each(['orc', 'warden', 'crawler'])('%s: he crawls all over it, and leaps off', (kind) => {
     for (const a of [0, 1.6, 3.1, -1.6]) {
@@ -105,7 +111,7 @@ describe('whoever is stunned', () => {
 });
 
 describe('his growl', () => {
-  it.each(['goblin', 'raider', 'orc', 'stalker', 'warden'])('%s turns to him, its back to Bram, and strikes at nobody for a while', (kind) => {
+  it.each(['goblin', 'raider', 'orc', 'stalker', 'warden', 'thornshot', 'pothelm', 'warbraid', 'skullmother', 'champion'])('%s turns to him, its back to Bram, and strikes at nobody for a while', (kind) => {
     const s = begin('human'), e = kind === 'warden' ? warden(s) : make(s, kind), o = near(s, FIELD, 0, 0); put(e, o, 0); put(s.hero, near(s, o, 0, 2.6 + e.radius), Math.PI); put(s.comp, near(s, o, Math.PI, 3.4 + e.radius), 0); if (e instanceof Enemy) e.alarm(s, s.hero, false); e.target = s.hero; e.action = null; s.order = 'stay'; s.god = true;
     if (e instanceof Warden) Object.assign(e, { phase_: 1 }); tick(s, { ability: true }); let calm = 0, turned = 0; for (let i = 0; i < 150; i++) { tick(s); if (swings(e)) break; calm++; if (!turned && Math.abs(angDiff(yawTo(e.p, s.comp.p), e.yaw)) < 0.5) turned = i; }
     expect(e.target).toBe(s.comp); expect(calm / 60).toBeGreaterThan(2.3); expect(turned / 60).toBeGreaterThan(0); expect(turned / 60).toBeLessThan(1.7); const k = e.take(s, 20, 0, 0, s.hero, s.hero.p); expect(k.crit).toBe(true); expect(k.dmg).toBeGreaterThan(24);
@@ -130,7 +136,7 @@ describe('hard to hit, and soon up again', () => {
 describe('by himself, beside Bram', () => {
   it('is on whoever Bram has stunned at once, and growls when they crowd Bram', () => {
     const got = { maul: 0, crawl: 0 }, want = { maul: 0, crawl: 0 }; let waits = 0;
-    for (const kind of ['goblin', 'stalker', 'orc', 'crawler']) for (let k = 0; k < 3; k++) {
+    for (const kind of ['goblin', 'stalker', 'orc', 'crawler', 'pothelm', 'champion']) for (let k = 0; k < 3; k++) {
       const s = begin('human'), e = make(s, kind) as Enemy, how = crawlable(kind) ? 'crawl' : 'maul'; put(e, near(s, FIELD, 0, 0), 0); put(s.hero, near(s, e.p, k, 2)); put(s.comp, near(s, e.p, k + 1.5, 3.4)); e.alarm(s, s.hero, false); e.action = null; e.hp = e.maxHp = 2000; s.god = true; for (let i = 0; i < 20; i++) tick(s); if (ride(s)) continue; e.reel(e.def.staggerTime); want[how]++;
       for (let i = 0; i < 120; i++) { tick(s); if (ride(s)) { expect(ride(s)).toBe(how); got[how]++; waits += i / 60; break; } }
     }

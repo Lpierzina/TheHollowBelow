@@ -11,6 +11,7 @@ import * as ENEMY_DATA from '../../src/data/enemies.ts';
 import { CINEMATICS } from '../../src/data/cinematics.ts';
 import { DOORS, SPAWNS } from '../../src/world/entities.ts';
 import { REGIONS } from '../../src/world/layout.ts';
+import { borrowed } from '../../src/audio/engine.ts';
 import { MOODS, SCENERY, SPECIES, TELLS, type Manifest } from '../../src/audio/tables.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..'), dir = process.env.AUDIO_DIR ?? join(root, 'public/assets/audio'), bad: string[] = [], need = new Map<string, string>();
@@ -23,15 +24,18 @@ const files = walk(join(root, 'src')).filter((p) => !p.includes(join('src', 'aud
 for (const [p, s] of text) if (p.startsWith('src/sim')) for (const m of s.matchAll(/\b(?:fire|shoot|spawn|launch)\w*\(\s*'([a-z]+)'/g)) projectiles.add(m[1]);
 
 /** What a non-literal piece of a composed id can be. */
-const FAMILY: [RegExp, () => Iterable<string>][] = [
+const WHO: Record<string, string[]> = { 'src/sim/archer.ts': ['goblin', 'thornshot'], 'src/sim/raider.ts': ['raider', 'pothelm'], 'src/sim/warband.ts': ['warbraid', 'skullmother', 'champion'] }; // these files are about these creatures only
+const FAMILY: [RegExp, (file: string) => Iterable<string>][] = [
+  [/^this\.def\.big \?/, () => kinds.filter((k) => ENEMY_DATA.ENEMIES[k].big)],
   [/^'door_' \+/, () => DOORS.map((d) => d.sound)], [/^'(guard|block)_' \+/, () => heroes.map((h) => h.guard.kind)], [/^'ready_' \+/, () => heroes.map((h) => h.id)],
   [/^'step_' \+/, () => { const body = /step_\(a: Actor[\s\S]*?this\.emit/.exec(text.get('src/sim/sim.ts') ?? '')?.[0] ?? ''; return new Set([...body.matchAll(/'(stone|dirt|gravel|wood|water|[a-z]+)'(?=\s*(?:[;:)]|$))/g)].map((m) => m[1]).filter((w) => !REGIONS.some((r) => r.id === w) && !['pool', 'stream'].includes(w))); }],
-  [/\bdef\.id \+/, () => species], [/^q\.kind \+/, () => [...projectiles].filter((k) => k !== 'shield')] /* a thrown shield turns round before it strikes a wall */, [/\bkind \+/, () => kinds],
+  [/\bdef\.id \+/, () => species], [/^q\.kind \+/, () => [...projectiles].filter((k) => !['shield', 'rift', 'pot'].includes(k))] /* a thrown shield turns round before it strikes a wall; rifts run under it, pots burst */, [/\bkind \+/, (file) => WHO[file] ?? kinds],
 ];
 const strip = (e: string): string => e.replace(/[=!]==? *'[^']*'/g, '').replace(/\[[^\]]*\]\.includes\([^)]*\)/g, ''), lits = (e: string): string[] => [...strip(e).matchAll(/'([a-z][a-z0-9_]*|_[a-z0-9_]+)'/g)].map((m) => m[1]);
 function arg(s: string, i: number): string { let d = 0, q = ''; const a = i; for (; i < s.length; i++) { const c = s[i]; if (q) { if (c === q) q = ''; } else if (c === "'" || c === '`' || c === '"') q = c; else if ('([{'.includes(c)) d++; else if (')]}'.includes(c)) { if (!d--) break; } else if (c === ',' && !d) break; } return s.slice(a, i).trim(); }
 function resolve(e: string, where: string): string[] {
-  const fam = FAMILY.find(([re]) => re.test(e)); if (fam) { const vals = [...fam[1]()]; if (!vals.length) bad.push(`${where}: nothing known for ${e}`); const l = lits(e), pre = l.filter((x) => x.endsWith('_')), post = l.filter((x) => x.startsWith('_')); return vals.flatMap((v) => (pre.length ? pre.map((p) => p + v) : post.map((p) => v + p))); }
+  const fam = FAMILY.find(([re]) => re.test(e)); if (fam) { const vals = [...fam[1](where.replace(/:\d+$/, ''))]; if (!vals.length) bad.push(`${where}: nothing known for ${e}`); const l = lits(e), pre = l.filter((x) => x.endsWith('_')), post = l.filter((x) => x.startsWith('_')); return [...vals.flatMap((v) => (pre.length ? pre.map((p) => p + v) : post.map((p) => v + p))), ...(/^this\.def\.big/.test(e) ? l.filter((x) => /^[a-z]+_[a-z]/.test(x)) : [])]; }
+  const own = /^this\.(ring)$/.exec(e); if (own) return [...[...text.values()].join('\n').matchAll(new RegExp(`get ${own[1]}\\(\\)[^{]*\\{ return '(\\w+)'`, 'g'))].map((m) => m[1]); // a getter each of them may have her own of
   const list = /^(MIMIC|j)\[/.exec(e); if (list) { const all = new RegExp(`const ${list[1] === 'j' ? 'JEERS' : list[1]}\\b.*`).exec([...text.values()].join('\n'))?.[0] ?? ''; return lits(all).filter((x) => x.includes('_')); } // picked out of a table of them
   if (/^[\w.]+\.sfx$/.test(e)) return []; // attack data, gathered below
   const l = lits(e); if (!l.length || /\+|`/.test(e)) bad.push(`${where}: cannot tell what ${e} may be`); return l;
@@ -48,7 +52,7 @@ for (const [p, s] of text) {
 for (const id of gather(data, 'sfx', new Set<string>())) need.set(id, 'attack data');
 
 for (const id of ['move', 'confirm', 'back', 'tab', 'open', 'close', 'error', 'begin']) need.set('ui_' + id, 'interface');
-for (const [id, w] of need) if (!man.sfx[id] && !((id === 'level' || id === 'secret') && man.stingers[id])) bad.push(`${w}: no sound for '${id}'`);
+for (const [id, w] of need) if (!man.sfx[borrowed(id)?.[0] ?? id] && !((id === 'level' || id === 'secret') && man.stingers[id])) bad.push(`${w}: no sound for '${id}'`);
 for (const id of ['quest', 'secret', 'level', 'region', 'defeat', 'victory', 'complete']) if (!man.stingers[id]) bad.push(`no stinger ${id}`);
 for (const id of ['water_stream', 'waterfall', 'campfire', 'forge', 'lamp', 'water_wheel', 'gears', 'lift_motor', 'crystal_hum', 'seal_hum', 'warden_beam', 'warden_core', 'digging', 'brazier', 'wind_chasm', 'wind_rush', 'sense_bed', ...SCENERY]) if (!man.loops[id]) bad.push(`no loop ${id}`);
 for (const r of REGIONS) { const m = MOODS[r.id]; if (!m) { bad.push(`region ${r.id} has no mood`); continue; } if (!man.beds[m.bed]) bad.push(`${r.id}: no bed ${m.bed}`); for (const [id] of m.spots) if (!man.sfx[id]) bad.push(`${r.id}: no spot ${id}`); if (m.music && !Object.entries(man.music).some(([k, t]) => k === m.music || t.group === m.music)) bad.push(`${r.id}: no music ${m.music}`); }
@@ -62,7 +66,7 @@ for (const [k, f] of Object.entries(man.files)) { const p = join(dir, f.url); if
 for (const [tab, all] of [['sfx', man.sfx], ['loops', man.loops], ['beds', man.beds], ['music', man.music], ['stingers', man.stingers]] as const) for (const [id, e] of Object.entries(all)) if (!man.files[e.f]) bad.push(`${tab} ${id} points at unknown file ${e.f}`);
 for (const n of readdirSync(dir)) if (n !== 'manifest.json' && !Object.values(man.files).some((f) => f.url === n)) bad.push(`${n} is shipped but not used`);
 if (bytes > 16.5e6) bad.push(`${(bytes / 1e6).toFixed(2)} MB is over the 16.5 MB budget`); // music at 44.1 kHz: at lower rates its quiet high end turned to grit
-const idle = Object.keys(man.sfx).filter((k) => !need.has(k) && !k.startsWith('amb_') && k !== 'heartbeat' && !SPECIES.some((s) => k.endsWith('_' + s)));
+const asked = new Set([...need.keys()].map((id) => borrowed(id)?.[0] ?? id)), idle = Object.keys(man.sfx).filter((k) => !asked.has(k) && !k.startsWith('amb_') && k !== 'heartbeat' && !SPECIES.some((s) => k.endsWith('_' + s)));
 
 if (process.argv.includes('-v')) console.log([...need].map(([k, w]) => `${k.padEnd(20)} ${w}`).sort().join('\n'));
 console.log(`${need.size} ids the game can ask for, ${Object.keys(man.sfx).length} sounds, ${Object.keys(man.files).length} files, ${(bytes / 1e6).toFixed(2)} MB`); if (idle.length) console.log('made but not asked for yet:', idle.join(' '));

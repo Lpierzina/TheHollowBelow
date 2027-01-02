@@ -27,7 +27,7 @@ for (const q of placed()) for (const b of placedBoxes(q, table)) { const up = RO
 for (const l of WAYLIGHTS) box([l.p[0], l.p[1] + 0.6, l.p[2]], [0.34, 0.7, 0.34], 0);
 for (const q of STONES) for (const b of stoneBoxes(q)) box(b.c, b.h, b.yaw);
 for (const i of INTERACTS) if (i.prop && table[i.prop] && !['claw_marks', 'pressure_drum'].includes(i.prop)) for (const b of placedBoxes({ prop: i.prop, p: i.p, r: [0, ((i.yaw ?? 0) * Math.PI) / 180, 0], s: [1, 1, 1], region: i.region, solid: true }, table)) box(b.c, b.h, b.yaw);
-for (const d of DOORS) if (d.bridge) box([d.p[0], d.p[1] + d.lift, d.p[2]], d.half, (d.yaw * Math.PI) / 180);
+for (const d of DOORS) if (d.bridge) box([d.p[0], d.p[1] + d.lift, d.p[2]], [d.half[0], d.half[1], d.half[2] + 0.25], (d.yaw * Math.PI) / 180); // a little over the lip, or the crack between rock and deck counts as an edge
 for (const y of [LIFT.top, LIFT.bottom]) box([LIFT.x, y - 0.15, LIFT.z], [LIFT.half + 0.25, 0.15, LIFT.half + (y === LIFT.top ? 0.75 : 0.25)], 0);
 for (const y of [LIFT.top, LIFT.bottom]) for (const s of [-1, 1]) box([LIFT.x + s * LIFT.half, y + 0.6, LIFT.z], [0.08, 0.6, LIFT.half], 0); // its railings, as in physics.ts
 // smooth ribbons along the animal crawls: the rock there is too rough for the voxeliser but not for paws

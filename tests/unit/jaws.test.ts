@@ -28,7 +28,7 @@ const meet = (s: Sim, kind: string, at = FIELD, a = 0, d = 2.6): Foe => { const 
 const warden = (s: Sim): Warden => { const b = new Warden(s.phys); s.foes.push(b); (s as unknown as { warden: Warden }).warden = b; s.temp.add('boss_on'); b.asleep = false; return b; };
 
 describe('small ones', () => {
-  it.each(['skitterer', 'goblin', 'raider', 'stalker'])('hauls a %s away from Kael, shakes it, and springs back unharmed', (kind) => {
+  it.each(['skitterer', 'goblin', 'raider', 'stalker', 'thornshot', 'pothelm'])('hauls a %s away from Kael, shakes it, and springs back unharmed', (kind) => {
     for (const a of [0, 1.57, 3.14, 4.71]) {
       const s = begin(), e = meet(s, kind, FIELD, a), c = s.comp, hp = c.hp, e0 = e.hp, k0 = { ...s.hero.p }, d0 = distXZ(e.p, k0); let on = 0, blows = 0, bites = 0, last = e.hp, far = 0;
       for (let i = 0; i < 300; i++) { put(s.hero, k0, a + Math.PI); const o = c.prowl!.opening; tick(s, { camYaw: yawTo(c.p, e.p), heavy: !on && !!o && i % 2 === 0 }); if (c.prowl!.ride?.on) { on++; far = distXZ(e.p, k0); if (e.action?.atk) blows++; if (e.hp < last) bites++; } last = e.hp; if (on && !c.prowl!.ride && !c.busy) break; }
@@ -79,7 +79,7 @@ describe('big ones', () => {
 });
 
 describe('whoever he holds is taken out of the world', () => {
-  it.each(['goblin', 'orc'])('%s: his jaws are empty, and he goes on', (kind) => {
+  it.each(['goblin', 'orc', 'pothelm', 'warbraid', 'skullmother', 'champion'])('%s: his jaws are empty, and he goes on', (kind) => {
     const s = begin(), e = make(s, kind), c = s.comp, o = near(s, FIELD, 0, 0); put(e, o, 0); put(s.hero, near(s, o, 0, 5)); (e as Enemy).alarm(s, s.hero, false); e.action = null; put(c, near(s, o, -1, 2.4), 2.14); for (let i = 0; i < 90 && !c.prowl!.ride?.on; i++) tick(s, { camYaw: yawTo(c.p, e.p), heavy: !!c.prowl!.opening && i % 2 === 0 }); expect(c.prowl!.ride?.on).toBe(true);
     e.dispose(); s.foes.length = 0; for (let i = 0; i < 120; i++) tick(s, { my: 1, camYaw: 0 }); expect(c.prowl!.ride).toBeNull(); expect(c.mode).toBe('ground'); expect(c.speed).toBeGreaterThan(2);
   });

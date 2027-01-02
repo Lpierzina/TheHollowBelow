@@ -10,6 +10,8 @@ export type Move = AttackDef & {
   then?: [string, number][];
   /** It may start out as this one and turn into another half way: the name of the show it puts on, how often, and for how long. */
   feint?: { anim: string; p: number; time: number };
+  /** For those who carry two: only with the first (0) or the second (1) of their weapons in hand. */
+  arm?: 0 | 1;
 };
 /** One way of not being hit. */
 export interface Defence {
@@ -22,6 +24,7 @@ export interface Defence {
   speed?: number; ways?: ('back' | 'side')[];
   /** For a block: the share of the damage that still gets through. */
   through?: number;
+  /** Only with this weapon in hand, see `Move`. */ arm?: 0 | 1;
   /** What it does straight after, when it worked. */
   answer?: [string, number][];
   sfx: string;
@@ -35,6 +38,7 @@ export interface EnemyDef {
   /** Shell integrity: damage passes through scaled until broken. */
   armor?: number;
   hides?: boolean;
+  /** Too heavy to be knocked over by a rush from behind, and broad enough to be climbed on. */ big?: boolean;
   weak: string;
 }
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
@@ -104,7 +108,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     xp: 48, drops: [{ item: 'glowquartz', chance: 1 }, { item: 'ore', chance: 0.6 }], weak: 'Heavy blows crack its crystal shell. Let it charge into stone and it will tip over.',
   },
   orc: {
-    kind: 'orc', name: 'Orc Guard', hp: 360, poise: 120, staggerTime: 2, walk: 1.15, run: 2.5, accel: 10, turn: 2.5, radius: 0.62, height: 2.05, sight: 12.5, fov: 170, hearing: 0.75,
+    kind: 'orc', name: 'Orc Guard', hp: 360, poise: 120, staggerTime: 2, walk: 1.15, run: 2.5, accel: 10, turn: 2.5, radius: 0.62, height: 2.05, sight: 12.5, fov: 170, hearing: 0.75, big: true,
     attacks: [
       { anim: 'attack1', windup: 1.1, active: 0.2, recover: 1.05, dmg: 40, poise: 40, range: 2.5, arc: 160, lunge: 1.6, push: 8, sfx: 'orc_sweep', min: 0, max: 2.3, cd: 3.4, shake: 0.2, then: [['attack3', 0.4]] },
       { anim: 'attack2', windup: 1.45, active: 0.14, recover: 1.75, dmg: 62, poise: 60, push: 7, blast: 1.25, sfx: 'orc_chop', min: 0.5, max: 2.5, cd: 5, shake: 0.9 },
@@ -169,6 +173,123 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
       { anim: 'flip', kind: 'hop', time: 0.62, from: 0.08, to: 0.68, cd: 6, p: 0.1, speed: 6.2, ways: ['back'], answer: [['attack3', 0.6]], sfx: 'goblin_tumble' },
     ],
     xp: 24, drops: [{ item: 'ore', chance: 0.4 }, { item: 'draught', chance: 0.15 }], weak: 'What strikes its shield from in front does little. Break the guard with a heavy blow, go round it, or wait: behind its own swing it stands open.',
+  },
+  thornshot: {
+    kind: 'thornshot', name: 'Thornshot', hp: 68, poise: 28, staggerTime: 1.5, walk: 1.6, run: 5.4, accel: 30, turn: 9, radius: 0.34, height: 1.55, sight: 17, fov: 160, hearing: 1.25,
+    attacks: [
+      // the heel of her boot, for whoever gets within reach of a long leg
+      { anim: 'attack1', windup: 0.42, active: 0.14, recover: 0.55, dmg: 9, poise: 24, range: 1.6, arc: 80, lunge: 2.2, push: 7.5, sfx: 'thornshot_swat', min: 0, max: 1.6, cd: 2.4 },
+      { anim: 'attack2', windup: 0.92, active: 0.12, recover: 0.4, dmg: 13, poise: 11, push: 2, proj: 'arrow', speed: 24, sfx: 'thornshot_shoot', min: 3, max: 15, cd: 1.2 },
+      // three from a flat bow
+      { anim: 'attack3', windup: 1.15, active: 0.12, recover: 0.5, dmg: 9, poise: 9, push: 2, proj: 'arrow', count: 3, spread: 0.15, speed: 21, sfx: 'thornshot_shoot', min: 3, max: 12, cd: 4.5, w: 0.8 },
+      // the arrow in her fist
+      { anim: 'attack4', windup: 0.38, active: 0.13, recover: 0.5, dmg: 10, poise: 10, range: 1.6, arc: 70, lunge: 3, push: 2, sfx: 'thornshot_stab', min: 0, max: 1.6, cd: 2 },
+      // one and another straight after it
+      { anim: 'attack5', windup: 0.85, active: 0.55, recover: 0.4, dmg: 9, poise: 8, push: 1.5, proj: 'arrow', speed: 21, beats: [0, 0.86], sfx: 'thornshot_shoot', min: 3, max: 14, cd: 3, w: 0.8 },
+      // off her feet and sideways, and looses in the air
+      { anim: 'attack7', windup: 0.86, active: 0.14, recover: 0.5, dmg: 12, poise: 10, push: 2, proj: 'arrow', speed: 23, sfx: 'thornshot_shoot', min: 3, max: 13, cd: 4, w: 0.8 },
+    ],
+    defend: [
+      { anim: 'hop', kind: 'hop', time: 0.5, from: 0.06, to: 0.68, cd: 2.8, p: 0.36, shot: 0.4, speed: 6.2, ways: ['side', 'back'], answer: [['attack1', 0.35], ['attack5', 0.3]], sfx: 'thornshot_tumble' },
+      { anim: 'duck', kind: 'hop', time: 0.5, from: 0.14, to: 0.72, cd: 3, p: 0.18, shot: 0.18, speed: 0, answer: [['attack4', 0.5], ['attack1', 0.4]], sfx: 'thornshot_tumble' },
+    ],
+    xp: 34, drops: [{ item: 'ore', chance: 0.6 }, { item: 'draught', chance: 0.3 }], weak: 'She struts where you can see her because the others are where you cannot. Do not stand and stare. Keep off the line of her bow, and when she has shot, run her down.',
+  },
+  pothelm: {
+    kind: 'pothelm', name: 'Pot-Helm', hp: 80, poise: 30, staggerTime: 1.5, walk: 1.5, run: 4.9, accel: 28, turn: 7.5, radius: 0.36, height: 1.2, sight: 12, fov: 160, hearing: 0.9,
+    attacks: [
+      { anim: 'attack1', windup: 0.44, active: 0.16, recover: 0.5, dmg: 10, poise: 11, range: 1.55, arc: 110, lunge: 3.2, push: 2, sfx: 'pothelm_stab', min: 0, max: 1.6, cd: 1.8, then: [['attack2', 0.45]] },
+      { anim: 'attack2', windup: 0.48, active: 0.16, recover: 0.55, dmg: 11, poise: 13, range: 1.55, arc: 110, lunge: 3.2, push: 2.5, sfx: 'pothelm_stab', min: 0, max: 1.6, cd: 2.4, then: [['attack6', 0.35]] },
+      // off both feet, cleaver first
+      { anim: 'attack3', windup: 0.64, active: 0.34, recover: 0.8, dmg: 17, poise: 26, range: 1.35, arc: 80, lunge: 8.4, push: 4, sfx: 'pothelm_swat', min: 2.2, max: 4.6, cd: 5.5 },
+      // the lid, flat in the teeth
+      { anim: 'attack4', windup: 0.38, active: 0.16, recover: 0.5, dmg: 7, poise: 28, range: 1.3, arc: 90, lunge: 4, push: 7.5, sfx: 'pot_ring', min: 0, max: 1.3, cd: 4, w: 0.8, then: [['attack1', 0.4]] },
+      // at the shins
+      { anim: 'attack5', windup: 0.48, active: 0.18, recover: 0.6, dmg: 11, poise: 17, range: 1.65, arc: 190, reachY: 0.9, push: 2.5, sfx: 'pothelm_swat', min: 0, max: 1.5, cd: 4, w: 0.7 },
+      // and that is what the pot is for
+      { anim: 'attack6', windup: 0.6, active: 0.2, recover: 0.7, dmg: 13, poise: 38, range: 1.2, arc: 70, lunge: 6, push: 9, sfx: 'pot_ring', min: 0, max: 2.1, cd: 5, w: 0.9, shake: 0.2 },
+    ],
+    defend: [
+      { anim: 'parry', kind: 'parry', time: 0.58, from: 0.06, to: 0.66, cd: 4.6, p: 0.2, answer: [['attack6', 0.45], ['attack1', 0.4]], sfx: 'pot_ring' },
+      { anim: 'hop', kind: 'hop', time: 0.46, from: 0.05, to: 0.66, cd: 3.4, p: 0.2, shot: 0.12, speed: 5.8, ways: ['side', 'back'], answer: [['attack5', 0.4], ['attack3', 0.3]], sfx: 'pothelm_tumble' },
+      { anim: 'duck', kind: 'hop', time: 0.5, from: 0.14, to: 0.72, cd: 5, p: 0.1, shot: 0.14, speed: 0, answer: [['attack6', 0.7]], sfx: 'pothelm_tumble' },
+    ],
+    xp: 36, drops: [{ item: 'ore', chance: 0.7 }, { item: 'draught', chance: 0.25 }], weak: 'Everything from in front rings off the lid, and the pot has a harder head in it than yours. A heavy blow beats the lid down, or go round her while she swings.',
+  },
+  warbraid: {
+    kind: 'warbraid', name: 'Warbraid', hp: 230, poise: 76, staggerTime: 1.7, walk: 1.5, run: 4, accel: 18, turn: 5, radius: 0.46, height: 1.92, sight: 19, fov: 160, hearing: 0.9, big: true,
+    attacks: [
+      // a knife in each hand: one, the other, and both across each other
+      { anim: 'attack6', arm: 1, windup: 0.42, active: 0.14, recover: 0.42, dmg: 13, poise: 12, range: 1.75, arc: 110, lunge: 2.8, push: 2, sfx: 'swing_dagger', min: 0, max: 1.8, cd: 1.4, then: [['attack7', 0.6]] },
+      { anim: 'attack7', arm: 1, windup: 0.4, active: 0.14, recover: 0.45, dmg: 13, poise: 12, range: 1.75, arc: 110, lunge: 2.8, push: 2, sfx: 'swing_dagger', min: 0, max: 1.8, cd: 1.8, then: [['attack5', 0.45]] },
+      { anim: 'attack5', arm: 1, windup: 0.55, active: 0.22, recover: 0.6, dmg: 21, poise: 24, range: 1.75, arc: 130, lunge: 3.4, push: 4, sfx: 'warbraid_shove', min: 0, max: 1.9, cd: 3.4 },
+      // out of a run, the long way in
+      { anim: 'attack8', arm: 1, windup: 0.5, active: 0.28, recover: 0.7, dmg: 19, poise: 22, range: 1.6, arc: 70, lunge: 8.6, push: 4, sfx: 'swing_dagger', min: 2.2, max: 4.6, cd: 5 },
+      // a shaft as long as a spear, drawn all the way back: it goes through a guard's strength like a hammer
+      { anim: 'attack1', arm: 0, windup: 1.35, active: 0.12, recover: 0.75, dmg: 30, poise: 42, push: 8, proj: 'greatarrow', speed: 31, sfx: 'warbraid_shoot', min: 5, max: 21, cd: 2.6 },
+      { anim: 'attack2', arm: 0, windup: 0.85, active: 0.12, recover: 0.5, dmg: 16, poise: 16, push: 3, proj: 'greatarrow', speed: 26, sfx: 'warbraid_shoot', min: 3.4, max: 15, cd: 2.2, w: 0.7 },
+      // the ball goes round at the end of the braid, and everything near her had better be elsewhere
+      { anim: 'attack3', windup: 0.7, active: 0.5, recover: 0.7, dmg: 24, poise: 36, range: 2.3, arc: 360, push: 9, sfx: 'warbraid_sweep', min: 0, max: 2.1, cd: 5, w: 1.1, shake: 0.25 },
+      // over her head and down on theirs
+      { anim: 'attack4', windup: 0.85, active: 0.24, recover: 0.95, dmg: 36, poise: 48, range: 2.5, arc: 46, push: 6, sfx: 'warbraid_chop', min: 0.5, max: 2.4, cd: 6, w: 0.9, shake: 0.6 },
+      { anim: 'attack9', windup: 0.46, active: 0.14, recover: 0.6, dmg: 12, poise: 32, range: 1.7, arc: 70, lunge: 2, push: 11, sfx: 'warbraid_shove', min: 0, max: 1.5, cd: 4.5, w: 0.8 },
+    ],
+    defend: [
+      { anim: 'parry', arm: 1, kind: 'parry', time: 0.62, from: 0.06, to: 0.68, cd: 4.5, p: 0.24, answer: [['attack5', 0.5], ['attack3', 0.3]], sfx: 'parry' },
+      { anim: 'hop', kind: 'hop', time: 0.52, from: 0.07, to: 0.66, cd: 4, p: 0.18, shot: 0.22, speed: 5.4, ways: ['back', 'side'], answer: [['attack4', 0.4], ['attack2', 0.3]], sfx: 'warbraid_step' },
+      { anim: 'duck', kind: 'hop', time: 0.55, from: 0.14, to: 0.7, cd: 6, p: 0.1, shot: 0.16, speed: 0, answer: [['attack3', 0.7]], sfx: 'warbraid_step' },
+    ],
+    xp: 80, drops: [{ item: 'draught', chance: 1 }, { item: 'ironwood', chance: 1 }], weak: 'From afar she is at her worst: the long draw is your warning, so step aside when she holds still. Close in, and she must put the bow away for her knives. When the braid goes back over her shoulder, roll; while she hauls the ball in again she is yours.',
+  },
+  skullmother: {
+    kind: 'skullmother', name: 'Skullmother', hp: 180, poise: 58, staggerTime: 1.7, walk: 1.7, run: 6.4, accel: 30, turn: 7, radius: 0.42, height: 1.75, sight: 14, fov: 170, hearing: 1.2, big: true,
+    attacks: [
+      { anim: 'attack1', windup: 0.62, active: 0.2, recover: 0.6, dmg: 22, poise: 28, range: 2.2, arc: 150, lunge: 3, push: 6, sfx: 'skullmother_sweep', min: 0, max: 2.2, cd: 2.2, shake: 0.2, then: [['attack4', 0.4]] },
+      { anim: 'attack2', windup: 0.85, active: 0.16, recover: 0.95, dmg: 34, poise: 46, range: 2.1, arc: 60, push: 6, blast: 1.2, sfx: 'skullmother_chop', min: 0.4, max: 2.2, cd: 5, shake: 0.6 },
+      // once all the way round on one foot
+      { anim: 'attack3', windup: 0.66, active: 0.42, recover: 0.7, dmg: 21, poise: 32, range: 2.25, arc: 360, push: 8, sfx: 'skullmother_sweep', min: 0, max: 2, cd: 5, w: 0.8, wide: true },
+      { anim: 'attack4', windup: 0.56, active: 0.2, recover: 0.65, dmg: 24, poise: 34, range: 2.1, arc: 90, lunge: 2.4, push: 7, sfx: 'skullmother_sweep', min: 0.2, max: 2.2, cd: 4, w: 0.8, shake: 0.2 },
+      // the haft, straight into the chest
+      { anim: 'attack5', windup: 0.4, active: 0.14, recover: 0.5, dmg: 10, poise: 24, range: 1.7, arc: 60, lunge: 3, push: 7, sfx: 'skullmother_jab', min: 0, max: 1.5, cd: 3, then: [['attack1', 0.45]] },
+      // hooks a leg and pulls
+      { anim: 'attack6', windup: 0.5, active: 0.2, recover: 0.6, dmg: 14, poise: 40, range: 2.1, arc: 90, reachY: 1, push: -3, sfx: 'skullmother_wrench', min: 0.5, max: 2.2, cd: 6, w: 0.7, then: [['attack2', 0.6]] },
+      // off both feet from a long way out
+      { anim: 'attack7', windup: 0.62, active: 0.34, recover: 0.85, dmg: 32, poise: 44, range: 1.9, arc: 90, lunge: 11, push: 7, sfx: 'skullmother_chop', min: 2.6, max: 5.8, cd: 4.5, w: 1.3, shake: 0.6 },
+      { anim: 'attack8', windup: 0.4, active: 0.14, recover: 0.5, dmg: 11, poise: 26, range: 1.7, arc: 70, lunge: 2.4, push: 9, sfx: 'skullmother_shove', min: 0, max: 1.5, cd: 3.6, w: 0.9 },
+    ],
+    defend: [
+      { anim: 'hop', kind: 'hop', time: 0.48, from: 0.05, to: 0.68, cd: 2.4, p: 0.34, shot: 0.4, speed: 6.8, ways: ['side', 'back'], answer: [['attack7', 0.3], ['attack8', 0.3], ['attack1', 0.3]], sfx: 'skullmother_step' },
+      { anim: 'parry', kind: 'parry', time: 0.6, from: 0.06, to: 0.66, cd: 5, p: 0.18, answer: [['attack5', 0.5], ['attack4', 0.4]], sfx: 'skullmother_block' },
+      { anim: 'duck', kind: 'hop', time: 0.5, from: 0.12, to: 0.7, cd: 5, p: 0.12, shot: 0.16, speed: 0, answer: [['attack6', 0.7]], sfx: 'skullmother_step' },
+    ],
+    xp: 80, drops: [{ item: 'draught', chance: 1 }, { item: 'glowquartz', chance: 1 }], weak: 'Nobody outruns her, so do not try. She strikes, circles and comes in again with a leap: wait for the leap, step out from under it, and hit her while the maul is down.',
+  },
+  champion: {
+    kind: 'champion', name: 'Pit Champion', hp: 340, poise: 110, staggerTime: 1.8, walk: 1.5, run: 4.4, accel: 20, turn: 5.5, radius: 0.48, height: 1.62, sight: 15, fov: 170, hearing: 1, big: true,
+    attacks: [
+      { anim: 'attack1', arm: 0, windup: 0.46, active: 0.16, recover: 0.45, dmg: 17, poise: 20, range: 1.75, arc: 110, lunge: 3.2, push: 3, sfx: 'champion_shove', min: 0, max: 1.8, cd: 1.6, then: [['attack2', 0.6]] },
+      { anim: 'attack2', arm: 0, windup: 0.42, active: 0.16, recover: 0.5, dmg: 17, poise: 20, range: 1.75, arc: 110, lunge: 3.2, push: 3, sfx: 'champion_shove', min: 0, max: 1.8, cd: 2, then: [['attack3', 0.5]] },
+      { anim: 'attack3', arm: 0, windup: 0.56, active: 0.24, recover: 0.65, dmg: 23, poise: 34, range: 1.75, arc: 130, lunge: 3.4, push: 5, sfx: 'champion_sweep', min: 0, max: 1.9, cd: 4 },
+      { anim: 'attack4', arm: 0, windup: 0.7, active: 0.34, recover: 0.8, dmg: 22, poise: 32, range: 1.9, arc: 200, lunge: 3, push: 6, sfx: 'champion_sweep', min: 0, max: 2, cd: 5, w: 0.8 },
+      // her shoulder, and all of her behind it
+      { anim: 'attack5', windup: 0.56, active: 0.4, recover: 0.75, dmg: 20, poise: 46, range: 1.3, arc: 90, lunge: 9, push: 11, sfx: 'champion_shove', min: 2.2, max: 5, cd: 6.5, shake: 0.3 },
+      { anim: 'attack6', windup: 0.44, active: 0.16, recover: 0.6, dmg: 16, poise: 40, range: 1.35, arc: 70, lunge: 3.4, push: 8, sfx: 'champion_jab', min: 0, max: 1.3, cd: 4.5, w: 0.8, then: [['attack1', 0.4]] },
+      // one axe, and the other after it
+      { anim: 'throw_r', arm: 0, windup: 0.62, active: 0.1, recover: 0.5, dmg: 20, poise: 30, push: 6, proj: 'axe', speed: 17, sfx: 'swing_heavy', min: 3, max: 12, cd: 1.6, w: 1.4, then: [['throw_l', 0.55]] },
+      { anim: 'throw_l', arm: 0, windup: 0.58, active: 0.1, recover: 0.5, dmg: 20, poise: 30, push: 6, proj: 'axe', speed: 17, sfx: 'swing_heavy', min: 3, max: 12, cd: 1.6, w: 1.2 },
+      // the same great axe the guards carry, and she is stronger than they are
+      { anim: 'great1', arm: 1, windup: 0.82, active: 0.2, recover: 0.8, dmg: 30, poise: 42, range: 2.3, arc: 160, lunge: 2.2, push: 8, sfx: 'champion_sweep', min: 0, max: 2.3, cd: 2.6, shake: 0.25, then: [['great4', 0.4]] },
+      { anim: 'great2', arm: 1, windup: 1.1, active: 0.16, recover: 1.3, dmg: 46, poise: 60, range: 2.2, arc: 50, push: 7, blast: 1.3, sfx: 'champion_chop', min: 0.4, max: 2.4, cd: 5, shake: 0.9 },
+      { anim: 'great3', arm: 1, windup: 0.85, active: 0.42, recover: 0.9, dmg: 25, poise: 42, range: 2.3, arc: 360, push: 9, sfx: 'champion_sweep', min: 0, max: 2.1, cd: 6, w: 0.8, wide: true },
+      { anim: 'great4', arm: 1, windup: 0.75, active: 0.2, recover: 0.85, dmg: 26, poise: 46, range: 2.2, arc: 80, lunge: 2.4, push: 9, sfx: 'champion_sweep', min: 0.2, max: 2.3, cd: 4.5, w: 0.8, shake: 0.2 },
+      { anim: 'great5', arm: 1, windup: 0.42, active: 0.14, recover: 0.6, dmg: 12, poise: 32, range: 1.8, arc: 60, lunge: 3, push: 8, sfx: 'champion_jab', min: 0, max: 1.6, cd: 3.4, then: [['great1', 0.45]] },
+    ],
+    defend: [
+      { anim: 'parry', arm: 0, kind: 'parry', time: 0.62, from: 0.06, to: 0.68, cd: 4.5, p: 0.24, answer: [['attack6', 0.35], ['attack3', 0.4]], sfx: 'parry' },
+      { anim: 'guard2', arm: 1, kind: 'parry', time: 0.7, from: 0.06, to: 0.64, cd: 5, p: 0.24, answer: [['great5', 0.5], ['great4', 0.35]], sfx: 'champion_block' },
+      { anim: 'hop', kind: 'hop', time: 0.5, from: 0.06, to: 0.64, cd: 4.5, p: 0.14, shot: 0.2, speed: 5, ways: ['side', 'back'], answer: [['attack5', 0.4], ['throw_r', 0.3]], sfx: 'champion_step' },
+    ],
+    xp: 130, drops: [{ item: 'draught', chance: 1 }, { item: 'bronze', chance: 1 }, { item: 'glowquartz', chance: 1 }], weak: 'An axe she has thrown is an axe she wants back. Stand between her and it, or strike while she bends down for it. With both gone she takes the great axe from her back: slower, heavier, and stuck in the floor for a moment after the big chop.',
   },
 };
 /** Ordinary creatures return after resting at a waylight, or this many seconds after the area was last visited. */

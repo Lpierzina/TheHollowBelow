@@ -1,3 +1,4 @@
+import { ENEMIES } from '../data/enemies.ts';
 import { AMBUSHES, SPAWNS, type AmbushDef, type EnemyKind, type Spawn, type WaveDef } from '../world/entities.ts';
 import { Archer } from './archer.ts';
 import { Enemy } from './enemy.ts';
@@ -6,9 +7,11 @@ import { Orc } from './orc.ts';
 import type { Physics } from './physics.ts';
 import { Raider } from './raider.ts';
 import type { Sim } from './sim.ts';
+import { Champion, PotHelm, Skullmother, Thornshot, Warbraid } from './warband.ts';
 
 /** Whatever a place in the list of creatures calls for. */
-export const hatch = (s: Spawn, phys: Physics): Enemy => s.kind === 'goblin' ? new Archer(s, phys) : s.kind === 'raider' ? new Raider(s, phys) : s.kind === 'orc' ? new Orc(s, phys) : new Enemy(s, phys);
+export const hatch = (s: Spawn, phys: Physics): Enemy => new (BORN[s.kind] ?? Enemy)(s, phys);
+const BORN: Partial<Record<EnemyKind, new (s: Spawn, phys: Physics) => Enemy>> = { goblin: Archer, raider: Raider, orc: Orc, thornshot: Thornshot, pothelm: PotHelm, warbraid: Warbraid, skullmother: Skullmother, champion: Champion };
 
 /** Seconds from the first sound of it to the first of them, and between two of them. */
 export const WARN = 1.9, GAP = 0.34;
@@ -19,7 +22,9 @@ const REST = 9, GONE = 25;
 /** Seconds after which those who fell in a room no longer count as the first of an ambush, for how long all has to be quiet before the next wave, and how long a beaten ambush keeps away. */
 const FRESH = 200, LULL = 1.6, AWAY = 900;
 /** They are in a hurry, and fewer things were eaten that day: what is left of their strength. */
-const HP: Record<EnemyKind, number> = { skitterer: 0.75, goblin: 0.8, raider: 0.75, stalker: 0.65, crawler: 0.6, orc: 0.5 };
+const HP: Record<EnemyKind, number> = { skitterer: 0.75, goblin: 0.8, raider: 0.75, stalker: 0.65, crawler: 0.6, orc: 0.5, thornshot: 0.75, pothelm: 0.75, warbraid: 0.58, skullmother: 0.6, champion: 0.65 };
+/** Those that come down from above, and those the floor feels. */
+const DROPS: EnemyKind[] = ['skitterer', 'raider', 'orc', 'pothelm', 'skullmother', 'champion'], heavy = (k: EnemyKind): boolean => !!ENEMIES[k].big;
 
 /**
  * The first ones in a big room are not all there are. When most of them lie on the floor something stirs overhead or answers out of the dark, and a
@@ -64,18 +69,18 @@ export class Ambush {
   private crowd(sim: Sim): number { let n = 0; for (const f of sim.foes) if (f.alive && f.engaged && !f.echo && distXZ(f.p, sim.hero.p) < 22) n++; return n; }
 
   private warn(sim: Sim, w: WaveDef): void {
-    const h = sim.hero.p, up = w.who.includes('skitterer'); sim.sfx(up ? 'swarm_stir' : 'goblin_signal', { x: h.x, y: h.y + 6, z: h.z }, 1); if (w.bark) sim.story.bark(w.bark); sim.emit({ t: 'shake', amt: w.who.includes('orc') ? 0.45 : 0.2 }); if (w.who.includes('orc')) sim.sfx('orc_alert', { x: h.x + 8, y: h.y + 1, z: h.z }, 1);
+    const h = sim.hero.p, up = w.who.includes('skitterer'); sim.sfx(up ? 'swarm_stir' : 'goblin_signal', { x: h.x, y: h.y + 6, z: h.z }, 1); if (w.bark) sim.story.bark(w.bark); sim.emit({ t: 'shake', amt: w.who.some(heavy) ? 0.45 : 0.2 }); if (w.who.includes('orc')) sim.sfx('orc_alert', { x: h.x + 8, y: h.y + 1, z: h.z }, 1);
     for (let i = 0; i < 6; i++) { const a = i * 1.047; sim.fx('dust', { x: h.x + Math.sin(a) * 4.5, y: h.y + 3 + (i % 3), z: h.z + Math.cos(a) * 4.5 }, 0.8); }
   }
   private come(sim: Sim, kind: EnemyKind, i: number): void {
-    const roof = kind === 'skitterer' || kind === 'raider' || kind === 'orc', at = (roof && this.under(sim, kind, i)) || null, p = at?.to ?? this.dark(sim, kind); if (!p) return;
+    const roof = DROPS.includes(kind), at = (roof && this.under(sim, kind, i)) || null, p = at?.to ?? this.dark(sim, kind); if (!p) return;
     const f = hatch({ id: `wave_${this.on!.id}_${this.n++}`, kind, p: [p.x, p.y, p.z], group: 'wave', guise: this.n % (kind === 'orc' ? 2 : 3) }, sim.phys); f.band = 'wave'; f.hp = f.maxHp = Math.round(f.maxHp * HP[kind]); f.yaw = f.prevYaw = yawTo(p, sim.hero.p); this.mob.push(f); sim.foes.push(f);
     if (at) { f.hold = FALL + 0.9 + i * 0.35; f.body.teleport(at.from.x, at.from.y, at.from.z); f.prev.x = f.p.x; f.prev.y = f.p.y; f.prev.z = f.p.z; f.descend(p, 0, FALL, 0.01); } else { f.hold = 0.8; f.alarm(sim, sim.hero, false); }
   }
   /** A place on the floor a few metres from the adventurer with enough height above it to drop from. */
   private under(sim: Sim, kind: EnemyKind, i: number): { from: Vec3; to: Vec3 } | null {
     const h = sim.hero.p, nav = kind === 'skitterer' ? 'small' as const : 'human' as const; for (let k = 0; k < 24; k++) {
-      const a = this.turn + (i / this.of) * 6.283 + (k & 1 ? 1 : -1) * k * 0.16, r = (kind === 'orc' ? 6 : 4.6) + Math.random() * 2.4 - (k > 12 ? 1 : 0), q = sim.nav.nearest(nav, { x: h.x + Math.sin(a) * r, y: h.y, z: h.z + Math.cos(a) * r }, 0.6); if (!q || Math.abs(q.y - h.y) > 1.2 || distXZ(q, h) < 2.6 || !this.inside(this.on!, { x: q.x, y: q.y + 0.5, z: q.z })) continue;
+      const a = this.turn + (i / this.of) * 6.283 + (k & 1 ? 1 : -1) * k * 0.16, r = (heavy(kind) ? 6 : 4.6) + Math.random() * 2.4 - (k > 12 ? 1 : 0), q = sim.nav.nearest(nav, { x: h.x + Math.sin(a) * r, y: h.y, z: h.z + Math.cos(a) * r }, 0.6); if (!q || Math.abs(q.y - h.y) > 1.2 || distXZ(q, h) < 2.6 || !this.inside(this.on!, { x: q.x, y: q.y + 0.5, z: q.z })) continue;
       if (this.mob.some((f) => f.alive && f.arriving && distXZ(f.home, q) < 1.3) || !sim.nav.path(nav, q, h).complete) continue; const up = sim.phys.cast(q.x, q.y + 0.6, q.z, 0, 1, 0, HIGH + 2), high = Math.min(HIGH, (up < 0 ? HIGH + 2 : up + 0.6) - 1.6); if (high < 3) continue;
       return { to: q, from: { x: q.x + (Math.random() - 0.5) * 0.6, y: q.y + high, z: q.z + (Math.random() - 0.5) * 0.6 } };
     }

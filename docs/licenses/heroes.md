@@ -1,6 +1,6 @@
 # Human characters and gear
 
-Files: `public/assets/chars/{kael,nyra,bram,elara,elder,smith,merchant,miner}.glb` and `public/assets/chars/gear.glb`, all built by the
+Files: `public/assets/chars/{kael,nyra,bram,elara,elder,smith,merchant,miner,thornshot,pothelm,warbraid,skullmother,champion}.glb`, `public/assets/chars/gear.glb` and `wargear.glb`, all built by the
 scripts in `tools/assets/heroes/`.
 
 ## Third-party source: MakeHuman base mesh
@@ -25,7 +25,8 @@ or embedded. The rune borders are invented marks; any likeness to a real writing
 | --- | --- |
 | `kael.glb`, `nyra.glb`, `bram.glb`, `elara.glb` | `kael.py`, `nyra.py`, `bram.py`, `elara.py` |
 | `elder.glb`, `smith.glb`, `merchant.glb`, `miner.glb` | `npcs.py` |
-| `gear.glb` | `gear.py` |
+| `thornshot.glb`, `pothelm.glb`, `warbraid.glb`, `skullmother.glb`, `champion.glb` | `warband.py` |
+| `gear.glb`, `wargear.glb` | `gear.py`, `wargear.py` |
 | shared: base mesh reader, recipes, skeleton | `mh.py`, `people.py`, `rig.py` |
 | shared: modelling, clothing, heads, hair, ornament | `geo.py`, `wear.py`, `head.py`, `hair.py`, `orn.py` |
 | shared: materials, bake, GLB reading and writing | `mats.py`, `bake.py`, `blk.py`, `glb.py` |

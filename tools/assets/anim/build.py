@@ -3,7 +3,7 @@ import importlib, os, sys
 from pack import write
 from skel import ROOT
 
-MODS = ['loco', 'moves_kael', 'moves_nyra', 'moves_bram', 'moves_elara', 'moves_shared', 'moves_climb']
+MODS = ['loco', 'moves_kael', 'moves_nyra', 'moves_bram', 'moves_elara', 'moves_shared', 'moves_climb', 'moves_warband']
 
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else ROOT + '/public/assets/anim/human.bin'; mods = sys.argv[2].split(',') if len(sys.argv) > 2 else MODS

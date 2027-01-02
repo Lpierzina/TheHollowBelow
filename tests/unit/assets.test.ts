@@ -31,7 +31,7 @@ describe('bundles', () => {
     const out = mkdtempSync(path.join(tmpdir(), 'hollowbound-')); try {
       cpSync(A, path.join(out, 'assets'), { recursive: true }); const r = bundleAssets(out), at = path.join(out, 'assets'), index = JSON.parse(readFileSync(path.join(at, 'index.json'), 'utf8')) as { file: string; size: number; boot: boolean; files: Record<string, [number, number]> }[], seen = new Set<string>();
       for (const p of index) { const b = readFileSync(path.join(at, p.file)); expect(b.length).toBe(p.size); expect(p.file).toMatch(/\.[0-9a-f]{16}\.pack$/); for (const [f, [from, n]] of Object.entries(p.files)) { expect(b.subarray(from, from + n).equals(readFileSync(path.join(A, f))), f).toBe(true); expect(seen.has(f), f).toBe(false); seen.add(f); } }
-      expect([...seen].sort()).toEqual(walk(A).map((f) => path.relative(A, f).split(path.sep).join('/')).sort()); expect(r.packs).toBeLessThan(20); expect(walk(at).length).toBe(index.length + 1);
+      expect([...seen].sort()).toEqual(walk(A).map((f) => path.relative(A, f).split(path.sep).join('/')).sort()); expect(r.packs).toBeLessThan(25); expect(walk(at).length).toBe(index.length + 1);
       for (const f of ['world/terrain.hbz', 'tex/moss_nrm.webp', 'chars/kael.glb', 'chars/gear.glb', 'anim/human.bin']) expect(index.find((p) => f in p.files)?.boot, f).toBe(true);
     } finally { rmSync(out, { recursive: true, force: true }); }
   });
