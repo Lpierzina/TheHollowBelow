@@ -57,7 +57,7 @@ const A = (a: AttackDef): AttackDef => a;
 export const HEROES: Record<HeroId, HeroDef> = {
   kael: {
     id: 'kael', name: 'Kael Thornwood', title: 'The Ranger', companion: 'fen', gender: 'male', scale: 1,
-    hp: 110, stamina: 100, staminaRegen: 26, armor: 0.08, poise: 24, walk: 1.8, run: 4.5, sprint: 6.7, accel: 26, jump: 5.7, climb: 1, noise: 0.85,
+    hp: 125, stamina: 100, staminaRegen: 26, armor: 0.13, poise: 28, walk: 1.8, run: 4.5, sprint: 6.7, accel: 26, jump: 5.7, climb: 1, noise: 0.85,
     lights: [
       A({ anim: 'light1', windup: 0.2, active: 0.13, recover: 0.27, dmg: 14, poise: 11, range: 2.25, arc: 120, lunge: 2.6, push: 2.2, sfx: 'swing_sword' }),
       A({ anim: 'light2', windup: 0.17, active: 0.13, recover: 0.28, dmg: 14, poise: 11, range: 2.25, arc: 130, lunge: 2.4, push: 2.2, sfx: 'swing_sword' }),
@@ -71,11 +71,11 @@ export const HEROES: Record<HeroId, HeroDef> = {
     heavy: A({ anim: 'heavy', windup: 0.52, active: 0.16, recover: 0.5, dmg: 38, poise: 40, range: 2.8, arc: 90, lunge: 4.6, push: 5, stamina: 22, armorBreak: 0.35, sfx: 'swing_heavy', shake: 0.3 }),
     swing: A({ anim: 'heavy2', windup: 0.42, active: 0.22, recover: 0.5, dmg: 33, poise: 34, range: 2.65, arc: 320, lunge: 2.6, push: 5, stamina: 20, armorBreak: 0.3, sfx: 'swing_heavy', shake: 0.25 }),
     dash: A({ anim: 'dash', windup: 0.16, active: 0.18, recover: 0.36, dmg: 20, poise: 20, range: 2.5, arc: 150, lunge: 7.5, push: 4, stamina: 8, sfx: 'swing_sword' }),
-    riposte: A({ anim: 'riposte', windup: 0.13, active: 0.14, recover: 0.34, dmg: 30, poise: 30, range: 2.5, arc: 120, lunge: 3.4, push: 4.5, armorBreak: 0.2, sfx: 'swing_sword', shake: 0.2 }),
+    riposte: A({ anim: 'riposte', windup: 0.13, active: 0.14, recover: 0.34, dmg: 36, poise: 36, range: 2.5, arc: 120, lunge: 3.4, push: 4.5, armorBreak: 0.2, sfx: 'swing_sword', shake: 0.2 }),
     signature: A({ anim: 'shoot', windup: 0.46, active: 0.08, recover: 0.36, dmg: 40, poise: 26, proj: 'arrow', speed: 44, focus: 1, armorBreak: 0.25, sfx: 'bow' }),
     shot: A({ anim: 'shoot', windup: 0.4, active: 0.07, recover: 0.3, dmg: 15, poise: 10, proj: 'arrow', speed: 34, stamina: 9, draw: 0.75, gain: 1, armorBreak: 0.08, sfx: 'bow' }),
     signatureName: 'Longshot', signatureText: 'A heavy arrow, loosed in a heartbeat and without drawing for long. Breaks armour.',
-    guard: { kind: 'parry', block: 0.65, drain: 15, arc: 150, name: 'Sword guard', text: 'Turn blades aside. A guard raised at the last moment staggers the attacker. With nobody at arm\'s length, he takes up the bow instead.' },
+    guard: { kind: 'parry', block: 0.75, drain: 13, arc: 150, name: 'Sword guard', text: 'Turn blades aside. A guard raised at the last moment staggers the attacker. With nobody at arm\'s length, he takes up the bow instead.' },
     roll: { kind: 'roll', name: 'Quick roll', text: 'Tumbles low and is back up at once, ready to roll or strike again.', time: 0.42, speed: 9.4, iframes: 0.3, cost: 14 },
     weapon: 'kael_sword', weaponName: 'Wayfinder blade', weaponT2: 'Thornsong blade',
     style: 'Balanced sword and bow', blurb: 'A tracker who has never lost a trail, and has never walked one without Fen.',

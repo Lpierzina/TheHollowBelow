@@ -55,7 +55,7 @@ const CLOSE = 2.9, CROWD = 6.5, FAR = 4.6, WHILE = 1, YIELD = 2;
  * after that there is a knife for each hand, until somebody else takes the front again.
  */
 export abstract class Bowman extends Warrior {
-  private shiftT = 0; private side = 1; private seekT = 0; private spot: Vec3 | null = null; /** Where it gives way to, and for how much longer. */ private off: Vec3 | null = null; private offT = 0; private backs = 0; /** Seconds it still hurries sideways, because one of its own stood in the way. */ private round_ = 0; private slowT = 0;
+  private shiftT = 0; private side = 1; private seekT = 0; private spot: Vec3 | null = null; /** Where it gives way to, and for how much longer. */ private off: Vec3 | null = null; private offT = 0; private backs = 0; /** Seconds it still hurries sideways, because one of its own stood in the way. */ private round_ = 0; private slowT = 0; private stuckT = 0;
   constructor(sp: Spawn, phys: Physics) { super(sp, phys); this.patience = 16; this.leash = 34; }
   override get melee(): boolean { return this.other; } override get far(): boolean { return !this.other; }
   /** Something it does with neither bow nor knives when somebody is at its throat. */ protected sudden(_sim: Sim, _gap: number, _off: number, _yaw: number): boolean { return false; }
@@ -72,7 +72,9 @@ export abstract class Bowman extends Warrior {
     if (N && ng < CROWD && this.backs < YIELD && this.clear(sim, N)) { const to = this.vantage(sim, N, true); this.backs = to ? this.backs + 1 : YIELD; if (to) { this.off = to; this.offT = 4.5; this.spot = null; sim.sfx(this.kind + '_step', this.p, 0.8); return; } } else if (ng > 9) this.backs = 0;
     if (N && ng < CLOSE && this.clear(sim, N)) { this.target = N; if (can && this.sudden(sim, ng, Math.abs(angDiff(yawTo(this.p, N.p), this.yaw)), yawTo(this.p, N.p))) return; this.change(sim, 1); return; }
     if (los && gap < reach) {
-      this.spot = null; const shut = this.shiftT <= 0 && this.inTheWay(sim, T); if (shut) { this.shiftT = 0.25; this.round_ = 0.6; } this.round_ -= dt; if (this.round_ > 0 && this.speed < 0.8 && (this.slowT += dt) > 0.6) { this.slowT = 0; this.side = -this.side; }
+      this.spot = null; const shut = this.shiftT <= 0 && this.inTheWay(sim, T); if (shut) { this.shiftT = 0.25; this.round_ = 0.6; } this.round_ -= dt;
+      this.stuckT = this.round_ > 0 ? this.stuckT + dt : 0; if (this.stuckT > 1.8) { this.stuckT = 0; const to = this.vantage(sim, T, false, true); if (to) { this.off = to; this.offT = 4; return; } } // no way round by stepping aside: off to another place
+      if (this.round_ > 0 && this.speed < 0.8 && (this.slowT += dt) > 0.6) { this.slowT = 0; this.side = -this.side; }
       if (can && off < 0.25 && this.shiftT <= 0) { const k = this.option(gap, off); if (k?.proj) { this.launch(sim, k, yaw); this.shiftT = k.windup + k.active + k.recover + 0.35 + Math.random() * 0.7; this.side = Math.random() < 0.5 ? -1 : 1; if (T === sim.actor) sim.hint('greatbow'); return; } }
       if (this.brag(sim, gap, dt)) return; const r = clamp((gap - 13) / 3, -1, 1); // between two shots it does not stand where the last one came from
       if (this.shiftT > 0) this.steer(sim, yaw + this.side * (Math.PI / 2) * (1 - r * 0.55), this.round_ > 0 ? d.run * 0.8 : d.walk * 1.6, dt, yaw); else { this.walkMove(0, 0, d.accel, dt); this.face(yaw, d.turn, dt); } return;
@@ -80,12 +82,12 @@ export abstract class Bowman extends Warrior {
     if ((this.seekT -= dt) <= 0) { this.seekT = 2.4; this.spot = this.vantage(sim, T, false); } if (this.go(sim, this.spot ?? T.p, d.run * 0.85, dt)) { this.spot = null; this.seekT = Math.min(this.seekT, 0.4); this.walkMove(0, 0, d.accel, dt); this.face(yaw, d.turn, dt); }
   }
   /** One of their own stands where the arrow would go. */
-  private inTheWay(sim: Sim, T: Actor): boolean { const x = T.p.x - this.p.x, z = T.p.z - this.p.z, l = Math.hypot(x, z) || 1; return sim.foes.some((f) => { if (f === this || !f.alive || f.deaf) return false; const u = ((f.p.x - this.p.x) * x + (f.p.z - this.p.z) * z) / l; return u > 0.5 && u < l - 1 && Math.abs((f.p.x - this.p.x) * z - (f.p.z - this.p.z) * x) / l < f.radius * 0.85 + 0.05 && Math.abs(f.p.y + f.height * 0.6 - (this.p.y + this.height * 0.76 + (T.p.y + 1 - this.p.y - this.height * 0.76) * u / l)) < f.height * 0.6; }); }
+  private inTheWay(sim: Sim, T: Actor, at: Vec3 = this.p): boolean { const x = T.p.x - at.x, z = T.p.z - at.z, l = Math.hypot(x, z) || 1; return sim.foes.some((f) => { if (f === this || !f.alive || f.deaf) return false; const u = ((f.p.x - at.x) * x + (f.p.z - at.z) * z) / l; return u > 0.5 && u < l - 1 && Math.abs((f.p.x - at.x) * z - (f.p.z - at.z) * x) / l < f.radius * 0.85 + 0.05 && Math.abs(f.p.y + f.height * 0.6 - (at.y + this.height * 0.76 + (T.p.y + 1 - at.y - this.height * 0.76) * u / l)) < f.height * 0.6; }); }
   /** Somewhere from which there is a clear line to them, better far than near and better above them than below; with `flee`, away from them too. */
-  private vantage(sim: Sim, T: Actor, flee: boolean): Vec3 | null {
+  private vantage(sim: Sim, T: Actor, flee: boolean, free = false): Vec3 | null {
     const list: { p: Vec3; s: number }[] = [], a0 = Math.random() * 6.28, ux = this.p.x - T.p.x, uz = this.p.z - T.p.z, ul = Math.hypot(ux, uz) || 1; for (let i = 0; i < 30; i++) {
       const r = (flee ? 4 : 1.5) + 11 * Math.sqrt((i + 0.5) / 30), a = a0 + i * 2.39996, q = sim.nav.nearest(this.navKind, { x: this.p.x + Math.cos(a) * r, y: this.p.y + [0, 0, 3, -2][i % 4], z: this.p.z + Math.sin(a) * r }, 1); if (!q || distXZ(q, this.home) > this.leash - 4) continue;
-      const far = distXZ(q, T.p), on = distXZ(q, this.p); if (far < (flee ? 9 : 5) || far > 22 || (flee && ((q.x - this.p.x) * ux + (q.z - this.p.z) * uz) / (ul * (on || 1)) < -0.25) || !this.clear(sim, T, q)) continue; list.push({ p: q, s: on * 0.7 + Math.abs(far - 15) * 0.6 - clamp(q.y - T.p.y, -2, 4) * 1.2 });
+      const far = distXZ(q, T.p), on = distXZ(q, this.p); if (far < (flee ? 9 : 5) || far > 22 || (flee && ((q.x - this.p.x) * ux + (q.z - this.p.z) * uz) / (ul * (on || 1)) < -0.25) || !this.clear(sim, T, q) || (free && (on < 1.5 || this.inTheWay(sim, T, q)))) continue; list.push({ p: q, s: on * 0.7 + Math.abs(far - 15) * 0.6 - clamp(q.y - T.p.y, -2, 4) * 1.2 });
     }
     list.sort((a, b) => a.s - b.s); for (const c of list.slice(0, 4)) if (sim.nav.path(this.navKind, this.p, c.p).complete) return c.p; return null;
   }

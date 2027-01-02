@@ -383,9 +383,16 @@ export class Sim {
     if ((a.mode !== 'air' && a.mode !== 'ground') || this.temp.has('riding') || this.liftMoving || Math.floor(this.time * 5) === Math.floor((this.time - dt) * 5) || Number.isFinite(this.phys.ground(a.p.x, a.p.y, a.p.z, 0.3, 8))) return false;
     const n = this.nav.nearest(a === this.hero ? 'human' : 'small', a.p, 0.5); return !!n && n.y - a.p.y > 0.7 && n.y - a.p.y < 4;
   }
+  private shutInT = 0;
+  /** The passage behind the return gate has no other way out. Nobody can walk in there before the gate has been raised, and whoever turns up in it all the same is set down in front of it. */
+  private sealed(dt: number): void {
+    if ((this.shutInT -= dt) > 0) return; this.shutInT = 1; if (this.flags.has('return_open') || this.inputLocked) return; const g = DOORS.find((d) => d.id === 'gate3')!, r = (g.yaw * Math.PI) / 180, out = { x: g.p[0] - Math.sin(r) * 1.4, y: g.p[1], z: g.p[2] - Math.cos(r) * 1.4 };
+    for (const a of this.party) { if (dist(a.p, out) > 40 || (a.p.x - g.p[0]) * Math.sin(r) + (a.p.z - g.p[2]) * Math.cos(r) < 0.3) continue; const k = a === this.hero ? 'human' as const : 'small' as const, w = this.nav.path(k, a.p, out); if (!w.complete || w.blocked !== 'gate3') continue;
+      const to = this.nav.nearest(k, out, 1.5) ?? out; if (a === this.hero) this.hero.cancelMantle(); a.body.teleport(to.x, to.y + 0.08, to.z); copy(a.prev, a.p); a.vel.x = a.vel.y = a.vel.z = 0; a.airT = 0; a.action = null; copy(a === this.hero ? this.safePos.h : this.safePos.c, to); if (a === this.actor) { this.emit({ t: 'fade', time: 0.8 }); this.fadeT = 0.5; } this.stats.unwedged++; }
+  }
   private fell = new Map<Actor, { at: number; n: number }>();
   private falls(dt: number): void {
-    this.safeT -= dt; const ok = (a: Actor) => a.body.grounded && a.mode === 'ground' && a.alive;
+    this.sealed(dt); this.safeT -= dt; const ok = (a: Actor) => a.body.grounded && a.mode === 'ground' && a.alive;
     if (this.safeT <= 0) { this.safeT = 0.4; if (ok(this.hero) && !this.temp.has('riding')) { const n = this.nav.nearest('human', this.hero.p, 0.5); if (n && Math.abs(n.y - this.hero.p.y) < 0.6 && !this.swept(n)) copy(this.safePos.h, n); } if ((ok(this.comp) || this.comp.mode === 'perch') && !this.temp.has('riding')) { const n = this.nav.nearest('small', this.comp.p, 0.5); if (n && Math.abs(n.y - this.comp.p.y) < 0.6 && !this.swept(n)) copy(this.safePos.c, n); } }
     for (const a of this.party) {
       if (a instanceof Companion && (a.flying || a.mode === 'climb') && a.p.y > -58) continue; let wet = false; const lost = this.stranded(a, dt); let low = lost || a.p.y < -62 || a.airT > 4.5 || this.under(a, dt) || !Number.isFinite(a.p.y); for (const f of FALL_LIMITS) if (a.p.x > f.box[0] && a.p.x < f.box[2] && a.p.z > f.box[1] && a.p.z < f.box[3] && a.p.y < f.y) { low = true; wet = !!f.soft; } if (!low) continue; if (a instanceof Hero) a.cancelMantle();
